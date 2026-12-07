@@ -1,0 +1,37 @@
+// Keeps the browser's blocking rules in step with the settings and the clock.
+// Chrome runs this as a service worker; Firefox loads rules.js from the manifest.
+if (typeof importScripts === "function") importScripts("rules.js");
+const api = globalThis.browser || globalThis.chrome;
+
+async function update() {
+  const sites = blockedSites(await api.storage.local.get(DEFAULTS));
+  const old = await api.declarativeNetRequest.getDynamicRules();
+  await api.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: old.map(rule => rule.id),
+    addRules: sites.length
+      ? [{ id: 1, action: { type: "block" }, condition: { requestDomains: sites, resourceTypes: ["main_frame"] } }]
+      : [],
+  });
+}
+
+// One update at a time, so two of them can't both try to add the rule.
+let queue = Promise.resolve();
+const schedule = () => (queue = queue.then(update).catch(console.error));
+
+api.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type !== "history") return;
+  const monthAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  api.history.search({ text: "", startTime: monthAgo, maxResults: 5000 })
+    .then(items => reply(items.map(({ url, visitCount }) => ({ url, visitCount }))), () => reply([]));
+  return true; // the reply is sent asynchronously
+});
+
+api.storage.onChanged.addListener(changes => {
+  if (changes.enabled || changes.windows || changes.sites) schedule();
+});
+api.alarms.onAlarm.addListener(schedule);
+api.alarms.create("hours", { periodInMinutes: 1 });
+schedule();
+// Registering these wakes the script when the browser starts or the extension updates.
+api.runtime.onStartup.addListener(schedule);
+api.runtime.onInstalled.addListener(schedule);

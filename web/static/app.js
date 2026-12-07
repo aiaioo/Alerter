@@ -7,6 +7,7 @@ let usage;
 let saving = false;
 let dailyLimit;
 let longLimit = null;
+let keptSites = [];
 
 function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -16,6 +17,12 @@ function element(tag, props = {}, ...children) {
 
 const splitPhrases = text => text.split(",").map(p => p.trim()).filter(Boolean);
 const warningItems = phrases => phrases.map(phraseWarning).filter(Boolean).map(text => element("li", { textContent: text }));
+
+// "https://www.reddit.com/r/x" -> "reddit.com", or "" if it isn't a website.
+function domainOf(text) {
+  const host = text.trim().toLowerCase().replace(/^https?:\/\//, "").split(/[/?#:]/)[0].replace(/^www\./, "");
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) && !/(^|\.)(youtube|minclutter)\.com$/.test(host) ? host : "";
+}
 
 // How each kind of restriction is edited, read back and described.
 const KINDS = {
@@ -38,6 +45,21 @@ const KINDS = {
     describe: w => [element("strong", { textContent: `${w.start} to ${w.end}` }),
       element("span", { className: "muted", textContent: w.days.map(d => DAYS[d]).join(", ") })],
     label: w => `${w.start} to ${w.end}`,
+  },
+  sites: {
+    blank: "",
+    fields: () => '<p><label>Website <input class="site" placeholder="reddit.com" required></label></p>',
+    fill(form, site) {
+      form.querySelector(".site").value = site;
+    },
+    read(form) {
+      const input = form.querySelector(".site");
+      const site = domainOf(input.value);
+      input.setCustomValidity(site ? "" : "Enter a website such as reddit.com. YouTube is limited separately.");
+      return site;
+    },
+    describe: site => [element("strong", { textContent: site })],
+    label: site => site,
   },
   topics: {
     blank: { name: "", phrases: [] },
@@ -138,10 +160,31 @@ function showUsage() {
   $("today").hidden = false;
 }
 
+// Asks about each frequently visited site until the user has answered.
+function showSuggestions(suggestions = []) {
+  const decided = [...values("sites"), ...keptSites];
+  const open = suggestions.filter(s => !decided.includes(s.domain));
+  $("suggested").replaceChildren(...open.map(({ domain, visits }) => {
+    const answer = act => () => {
+      act();
+      showSuggestions(suggestions);
+      save();
+    };
+    const details = element("span", { className: "details" }, element("strong", { textContent: domain }),
+      element("span", { className: "muted", textContent: `${visits} visits` }));
+    const restrict = element("button", { type: "button", className: "primary", textContent: "Restrict",
+      onclick: answer(() => addItem("sites", domain)) });
+    const keep = element("button", { type: "button", textContent: "No thanks",
+      onclick: answer(() => keptSites.push(domain)) });
+    return element("li", { className: "item" }, element("div", { className: "row" }, details, restrict, keep));
+  }));
+  $("suggestions").hidden = !open.length;
+}
+
 function save() {
   saving = true;
   $("status").textContent = "Saving…";
-  post({ type: "save", settings: { dailyLimit, longLimit, windows: values("windows"), topics: values("topics") } });
+  post({ type: "save", settings: { dailyLimit, longLimit, windows: values("windows"), sites: values("sites"), keptSites, topics: values("topics") } });
 }
 
 window.addEventListener("message", event => {
@@ -171,6 +214,8 @@ window.addEventListener("message", event => {
     (msg.settings[kind] || []).forEach(value => addItem(kind, value));
     showAddForm(kind);
   }
+  keptSites = msg.settings.keptSites || [];
+  showSuggestions(msg.suggestions);
   showUsage();
   $("settings").hidden = false;
 });

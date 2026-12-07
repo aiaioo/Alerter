@@ -1,5 +1,5 @@
 // Shared logic: settings, schedule and the daily Shorts count.
-const DEFAULTS = { enabled: true, allowAutoplay: true, dailyLimit: 10, longLimit: null, windows: [], topics: [] };
+const DEFAULTS = { enabled: true, allowAutoplay: true, dailyLimit: 10, longLimit: null, windows: [], topics: [], sites: [], keptSites: [] };
 
 // A window is {days: [0-6, Sunday = 0], start: "HH:MM", end: "HH:MM"}.
 // end <= start means it runs past midnight. Returns the Date the active
@@ -54,6 +54,40 @@ function at(now, dayOffset, hhmm) {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, h, m);
 }
 
+// "https://www.Reddit.com/r/x" -> "reddit.com". Returns "" for anything that
+// isn't a website, and for sites that must stay reachable or are handled separately.
+function cleanDomain(text) {
+  if (typeof text !== "string") return "";
+  let host;
+  try {
+    host = new URL(text.includes("://") ? text : `https://${text.trim()}`).hostname;
+  } catch {
+    return "";
+  }
+  host = host.replace(/^www\./, "");
+  const exempt = /(^|\.)(youtube\.com|minclutter\.com)$/.test(host);
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]+$/.test(host) && !exempt ? host : "";
+}
+
+const cleanDomains = list => [...new Set((Array.isArray(list) ? list : []).map(cleanDomain).filter(Boolean))];
+
+// The most visited domains among history entries ({url, visitCount}), leaving
+// out those the user has already decided about.
+function topSites(history, decided, count = 8) {
+  const totals = new Map();
+  for (const { url, visitCount } of history) {
+    const domain = /^https?:/.test(url) ? cleanDomain(url) : "";
+    if (domain && !decided.includes(domain)) totals.set(domain, (totals.get(domain) || 0) + (visitCount || 1));
+  }
+  return [...totals].sort((a, b) => b[1] - a[1]).slice(0, count).map(([domain, visits]) => ({ domain, visits }));
+}
+
+// Sites to block right now: only while restrictions are on, inside set hours.
+function blockedSites(state, now = new Date()) {
+  const inHours = state.windows.length > 0 && !!activeUntil(state.windows, now);
+  return state.enabled && inHours ? cleanDomains(state.sites) : [];
+}
+
 function cleanSettings(s) {
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   const limit = Math.floor(Number(s && s.dailyLimit));
@@ -69,6 +103,8 @@ function cleanSettings(s) {
       .filter(t => t && typeof t.name === "string" && Array.isArray(t.phrases))
       .map(t => ({ name: t.name.trim(), phrases: t.phrases.filter(p => typeof p === "string" && words(p)).map(p => p.trim()) }))
       .filter(t => t.name || t.phrases.length),
+    sites: cleanDomains(s && s.sites),
+    keptSites: cleanDomains(s && s.keptSites),
   };
 }
 
@@ -101,4 +137,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };

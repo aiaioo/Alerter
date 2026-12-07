@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "MinClutter",
-  "description": "Hides YouTube Shorts shelves and enforces a daily Shorts budget.",
+  "description": "Limits YouTube watching and blocks distracting sites during restricted hours.",
   "version": "1.0.0",
-  "permissions": ["storage"],
+  "permissions": ["storage", "history", "declarativeNetRequest", "alarms"],
+  "background": { "service_worker": "background.js", "scripts": ["rules.js", "background.js"] },
   "action": { "default_title": "MinClutter", "default_popup": "popup.html" },
   "content_scripts": [
     {

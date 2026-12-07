@@ -1,12 +1,21 @@
 // Lets the settings page on minclutter.com read and save the extension's limits.
 const api = globalThis.browser || globalThis.chrome;
 
+// Read once per page load, because searching history is comparatively slow.
+let history;
+function recentHistory() {
+  history ||= api.runtime.sendMessage({ type: "history" });
+  return history;
+}
+
 async function send() {
   if (!api.runtime?.id) return; // orphaned by an extension reload
   const s = await api.storage.local.get({ ...DEFAULTS, day: "", seen: [], seenLong: [] });
   const today = s.day === new Date().toDateString();
   const usage = { shorts: today ? s.seen.length : 0, long: today ? s.seenLong.length : 0 };
-  window.postMessage({ from: "minclutter-extension", enabled: s.enabled, allowAutoplay: s.allowAutoplay, usage, settings: cleanSettings(s) }, location.origin);
+  const decided = cleanDomains([...s.sites, ...s.keptSites]);
+  const suggestions = topSites((await recentHistory()) || [], decided);
+  window.postMessage({ from: "minclutter-extension", enabled: s.enabled, allowAutoplay: s.allowAutoplay, usage, suggestions, settings: cleanSettings(s) }, location.origin);
 }
 
 window.addEventListener("message", async event => {

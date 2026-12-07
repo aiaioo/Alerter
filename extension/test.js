@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
+const { cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
 const d = (day, h) => new Date(2026, 11, day, h); // 7 Dec 2026 is a Monday
 const work = [{ days: [1], start: "09:00", end: "18:00" }];
 const night = [{ days: [1], start: "22:00", end: "06:00" }];
@@ -9,7 +9,7 @@ assert.strictEqual(activeUntil(work, d(8, 10)), null);
 assert.deepStrictEqual(activeUntil(night, d(8, 2)), d(8, 6));
 assert.strictEqual(activeUntil(night, d(7, 2)), null);
 assert.deepStrictEqual(activeUntil([], d(7, 10)), d(8, 0));
-assert.deepStrictEqual(cleanSettings({ dailyLimit: -1, windows: [{ days: [1], start: "x", end: "y" }] }), { longLimit: null, dailyLimit: 10, windows: [], topics: [] });
+assert.deepStrictEqual(cleanSettings({ dailyLimit: -1, windows: [{ days: [1], start: "x", end: "y" }] }), { longLimit: null, dailyLimit: 10, windows: [], topics: [], sites: [], keptSites: [] });
 const ai = [{ name: "AI", phrases: ["artificial intelligence"] }];
 assert(onTopic("What is AI?", ai));
 assert(onTopic("Artificial-Intelligence explained", ai));
@@ -50,4 +50,15 @@ assert(!autoplayOff(auto, d(7, 20)));
 assert(autoplayOff({ ...auto, allowAutoplay: false }, d(7, 20)));
 assert(!autoplayOff({ ...auto, windows: [] }, d(7, 10)));
 assert(!autoplayOff({ ...auto, enabled: false, allowAutoplay: false }, d(7, 10)));
+assert.strictEqual(cleanDomain("https://www.Reddit.com/r/x"), "reddit.com");
+for (const bad of ["youtube.com", "m.youtube.com", "localhost", "127.0.0.1", "nonsense", ""]) assert.strictEqual(cleanDomain(bad), "");
+assert.deepStrictEqual(
+  topSites([{ url: "https://a.com/1", visitCount: 2 }, { url: "https://www.a.com/2", visitCount: 3 },
+    { url: "https://b.com", visitCount: 9 }, { url: "https://c.com", visitCount: 99 }], ["c.com"]),
+  [{ domain: "b.com", visits: 9 }, { domain: "a.com", visits: 5 }]);
+const sites = { enabled: true, windows: work, sites: ["a.com"] };
+assert.deepStrictEqual(blockedSites(sites, d(7, 10)), ["a.com"]);
+assert.deepStrictEqual(blockedSites(sites, d(7, 20)), []);
+assert.deepStrictEqual(blockedSites({ ...sites, windows: [] }, d(7, 10)), []);
+assert.deepStrictEqual(blockedSites({ ...sites, enabled: false }, d(7, 10)), []);
 console.log("all tests passed");
