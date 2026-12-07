@@ -1,5 +1,5 @@
 // Shared logic: settings, schedule and the daily Shorts count.
-const DEFAULTS = { enabled: true, dailyLimit: 10, windows: [] };
+const DEFAULTS = { enabled: true, dailyLimit: 10, windows: [], topics: [] };
 
 // A window is {days: [0-6, Sunday = 0], start: "HH:MM", end: "HH:MM"}.
 // end <= start means it runs past midnight. Returns the Date the active
@@ -32,7 +32,24 @@ function cleanSettings(s) {
     windows: (Array.isArray(s && s.windows) ? s.windows : [])
       .filter(w => w && Array.isArray(w.days) && time.test(w.start) && time.test(w.end))
       .map(w => ({ days: w.days.filter(d => [0, 1, 2, 3, 4, 5, 6].includes(d)), start: w.start, end: w.end })),
+    topics: (Array.isArray(s && s.topics) ? s.topics : [])
+      .filter(t => t && typeof t.name === "string" && Array.isArray(t.phrases))
+      .map(t => ({ name: t.name.trim(), phrases: t.phrases.filter(p => typeof p === "string" && words(p)).map(p => p.trim()) }))
+      .filter(t => t.name || t.phrases.length),
   };
 }
 
-if (typeof module !== "undefined") module.exports = { activeUntil, cleanSettings };
+// Lower-cased words separated by single spaces, so punctuation doesn't matter.
+function words(text) {
+  return (text.toLowerCase().match(/[\p{L}\p{M}\p{N}+#]+/gu) || []).join(" ");
+}
+
+// True if the title mentions any topic name or keyphrase as whole words
+// ("AI" does not match "rain"). With no topics, everything is allowed.
+function onTopic(title, topics) {
+  const phrases = topics.flatMap(t => [t.name, ...t.phrases]).map(words).filter(Boolean);
+  const haystack = ` ${words(title)} `;
+  return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
+}
+
+if (typeof module !== "undefined") module.exports = { activeUntil, cleanSettings, onTopic, words };

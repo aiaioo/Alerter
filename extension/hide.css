@@ -10,3 +10,8 @@ html.minclutter-on ytm-rich-section-renderer:has(a[href^="/shorts/"]),
 html.minclutter-on ytm-pivot-bar-item-renderer:has(.pivot-shorts) {
   display: none !important;
 }
+
+/* Videos outside the allowed topics. */
+.minclutter-offtopic {
+  display: none !important;
+}

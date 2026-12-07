@@ -9,9 +9,15 @@
   <p>With no hours added, restrictions apply all the time. An end time earlier than the start runs past midnight.</p>
   <div id="windows"></div>
   <button type="button" id="add">Add hours</button>
+  <h2>Allowed topics</h2>
+  <p>During restricted hours, videos whose titles mention none of these are hidden. With no topics, nothing is filtered.
+     The topic name counts as a keyphrase.</p>
+  <div id="topics"></div>
+  <button type="button" id="add-topic">Add topic</button>
   <button>Save</button>
 </form>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='phrases.js') }}"></script>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 {% endblock %}

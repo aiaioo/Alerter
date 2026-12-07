@@ -16,6 +16,30 @@ function addWindow(w = { days: [1, 2, 3, 4, 5], start: "09:00", end: "18:00" }) 
   $("windows").append(row);
 }
 
+function addTopic(t = { name: "", phrases: [] }) {
+  const row = document.createElement("fieldset");
+  row.innerHTML =
+    '<p><label>Topic <input class="name" placeholder="AI" required></label></p>' +
+    '<p><label>Keyphrases, separated by commas<br><input class="phrases" size="50" placeholder="artificial intelligence, LLM"></label></p>' +
+    '<ul class="warnings" aria-live="polite"></ul><button type="button">Remove</button>';
+  const name = row.querySelector(".name");
+  const phrases = row.querySelector(".phrases");
+  name.value = t.name;
+  phrases.value = t.phrases.join(", ");
+  const check = () => {
+    const items = [name.value, ...phrases.value.split(",")].map(p => p.trim()).filter(Boolean);
+    row.querySelector(".warnings").replaceChildren(...items.map(phraseWarning).filter(Boolean).map(text => {
+      const li = document.createElement("li");
+      li.textContent = text;
+      return li;
+    }));
+  };
+  row.addEventListener("input", check);
+  row.querySelector("button").onclick = () => row.remove();
+  check();
+  $("topics").append(row);
+}
+
 const post = msg => window.postMessage({ from: "minclutter-page", ...msg }, location.origin);
 
 window.addEventListener("message", event => {
@@ -28,10 +52,13 @@ window.addEventListener("message", event => {
   loaded = true;
   $("limit").value = msg.settings.dailyLimit;
   msg.settings.windows.forEach(addWindow);
+  // An extension that hasn't been reloaded sends no topics.
+  (msg.settings.topics || []).forEach(addTopic);
   $("form").hidden = false;
 });
 
 $("add").onclick = () => addWindow();
+$("add-topic").onclick = () => addTopic();
 $("form").onsubmit = event => {
   event.preventDefault();
   saving = true;
@@ -40,7 +67,11 @@ $("form").onsubmit = event => {
     start: row.querySelector(".start").value,
     end: row.querySelector(".end").value,
   }));
-  post({ type: "save", settings: { dailyLimit: Number($("limit").value), windows } });
+  const topics = [...$("topics").children].map(row => ({
+    name: row.querySelector(".name").value,
+    phrases: row.querySelector(".phrases").value.split(","),
+  }));
+  post({ type: "save", settings: { dailyLimit: Number($("limit").value), windows, topics } });
 };
 
 post({ type: "get" });
