@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
+const { autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
 const d = (day, h) => new Date(2026, 11, day, h); // 7 Dec 2026 is a Monday
 const work = [{ days: [1], start: "09:00", end: "18:00" }];
 const night = [{ days: [1], start: "22:00", end: "06:00" }];
@@ -44,4 +44,10 @@ assert.strictEqual(cleanSettings({ longLimit: 0 }).longLimit, 0);
 assert.strictEqual(tally(3, 10), "3 watched, 7 left");
 assert.strictEqual(tally(3, 1), "3 watched, 0 left");
 assert.strictEqual(tally(3, null), "3 watched, no limit");
+const auto = { enabled: true, allowAutoplay: true, windows: work };
+assert(autoplayOff(auto, d(7, 10)));
+assert(!autoplayOff(auto, d(7, 20)));
+assert(autoplayOff({ ...auto, allowAutoplay: false }, d(7, 20)));
+assert(!autoplayOff({ ...auto, windows: [] }, d(7, 10)));
+assert(!autoplayOff({ ...auto, enabled: false, allowAutoplay: false }, d(7, 10)));
 console.log("all tests passed");

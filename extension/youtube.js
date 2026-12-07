@@ -14,6 +14,23 @@ function filterTopics(topics) {
   }
 }
 
+// Turns YouTube's autoplay switch off while restricted, and back on afterwards
+// if it was this extension that turned it off.
+async function setAutoplay(restricted) {
+  const button = document.querySelector(".ytp-autonav-toggle-button");
+  if (!button) return;
+  const on = button.getAttribute("aria-checked") === "true";
+  if (restricted && on) {
+    await api.storage.local.set({ restoreAutoplay: true });
+    button.click();
+  } else if (!restricted) {
+    const { restoreAutoplay } = await api.storage.local.get({ restoreAutoplay: false });
+    if (!restoreAutoplay) return;
+    if (!on) button.click();
+    await api.storage.local.set({ restoreAutoplay: false });
+  }
+}
+
 async function check() {
   // Reloading or removing the extension orphans this copy of the script: stop it.
   if (!api.runtime?.id) return clearInterval(timer);
@@ -27,6 +44,7 @@ async function check() {
     const until = state.enabled ? activeUntil(state.windows) : null;
     document.documentElement.classList.toggle("minclutter-on", !!until);
     filterTopics(until ? state.topics : []);
+    await setAutoplay(autoplayOff(state));
 
     const short = location.pathname.match(/^\/shorts\/([^/]+)/)?.[1];
     const long = location.pathname === "/watch" ? new URLSearchParams(location.search).get("v") : null;

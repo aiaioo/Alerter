@@ -6,7 +6,7 @@ async function send() {
   const s = await api.storage.local.get({ ...DEFAULTS, day: "", seen: [], seenLong: [] });
   const today = s.day === new Date().toDateString();
   const usage = { shorts: today ? s.seen.length : 0, long: today ? s.seenLong.length : 0 };
-  window.postMessage({ from: "minclutter-extension", enabled: s.enabled, usage, settings: cleanSettings(s) }, location.origin);
+  window.postMessage({ from: "minclutter-extension", enabled: s.enabled, allowAutoplay: s.allowAutoplay, usage, settings: cleanSettings(s) }, location.origin);
 }
 
 window.addEventListener("message", async event => {
@@ -15,6 +15,7 @@ window.addEventListener("message", async event => {
   if (!msg || msg.from !== "minclutter-page" || !api.runtime?.id) return;
   if (msg.type === "save") await api.storage.local.set(cleanSettings(msg.settings));
   if (msg.type === "toggle") await api.storage.local.set({ enabled: msg.enabled === true });
+  if (msg.type === "autoplay") await api.storage.local.set({ allowAutoplay: msg.allow === true });
   send();
 });
 // Keeps the page's switch and counts up to date.

@@ -155,6 +155,11 @@ window.addEventListener("message", event => {
     $("enabled").checked = msg.enabled;
     $("toggle").hidden = false;
   }
+  // An extension that hasn't been reloaded doesn't report this setting.
+  if (typeof msg.allowAutoplay === "boolean") {
+    $("autoplay").checked = msg.allowAutoplay;
+    $("autoplay-card").hidden = false;
+  }
   usage = msg.usage;
   if (loaded) return showUsage();
   loaded = true;
@@ -171,6 +176,7 @@ window.addEventListener("message", event => {
 });
 
 $("enabled").onchange = () => post({ type: "toggle", enabled: $("enabled").checked });
+$("autoplay").onchange = () => post({ type: "autoplay", allow: $("autoplay").checked });
 $("budget").onsubmit = event => {
   event.preventDefault();
   dailyLimit = Number($("limit").value);

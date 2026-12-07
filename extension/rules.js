@@ -1,5 +1,5 @@
 // Shared logic: settings, schedule and the daily Shorts count.
-const DEFAULTS = { enabled: true, dailyLimit: 10, longLimit: null, windows: [], topics: [] };
+const DEFAULTS = { enabled: true, allowAutoplay: true, dailyLimit: 10, longLimit: null, windows: [], topics: [] };
 
 // A window is {days: [0-6, Sunday = 0], start: "HH:MM", end: "HH:MM"}.
 // end <= start means it runs past midnight. Returns the Date the active
@@ -40,6 +40,13 @@ function longBlock(state, seen, id, now = new Date()) {
 // "3 watched, 7 left" for today. A null limit means there is no budget.
 function tally(watched, limit) {
   return `${watched} watched, ${limit === null ? "no limit" : `${Math.max(0, limit - watched)} left`}`;
+}
+
+// Autoplay is always off during restricted hours. At other times it is off only
+// if the user has disallowed it.
+function autoplayOff(state, now = new Date()) {
+  if (!state.enabled) return false;
+  return !state.allowAutoplay || (state.windows.length > 0 && !!activeUntil(state.windows, now));
 }
 
 function at(now, dayOffset, hhmm) {
@@ -94,4 +101,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };
