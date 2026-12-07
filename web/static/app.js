@@ -7,7 +7,6 @@ let usage;
 let saving = false;
 let dailyLimit;
 let longLimit = null;
-let keptSites = [];
 let suggestions = [];
 
 function element(tag, props = {}, ...children) {
@@ -25,6 +24,16 @@ function domainOf(text) {
   return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) && !/(^|\.)(youtube|minclutter)\.com$/.test(host) ? host : "";
 }
 
+// Describes a saved time slot, in any group, that clashes with this one.
+function overlapping(slot, editing) {
+  for (const card of $("groups").children) {
+    const item = [...card.querySelector(".windows").children]
+      .find(other => other !== editing && windowsOverlap(slot, other.value_));
+    if (item) return `${item.value_.start} to ${item.value_.end} in "${card.value_}"`;
+  }
+  return null;
+}
+
 // How each kind of restriction is edited, read back and described.
 const KINDS = {
   windows: {
@@ -39,9 +48,12 @@ const KINDS = {
     },
     read(form) {
       const days = [...form.querySelectorAll("[type=checkbox]:checked")].map(c => Number(c.value));
+      const slot = { days, start: form.querySelector(".start").value, end: form.querySelector(".end").value };
       // With no day ticked the hours would never apply.
-      form.querySelector("[type=checkbox]").setCustomValidity(days.length ? "" : "Choose at least one day.");
-      return { days, start: form.querySelector(".start").value, end: form.querySelector(".end").value };
+      const clash = slot.start && slot.end && overlapping(slot, form.item_);
+      form.querySelector("[type=checkbox]").setCustomValidity(
+        !days.length ? "Choose at least one day." : clash ? `These hours overlap ${clash}.` : "");
+      return slot;
     },
     describe: w => [element("strong", { textContent: `${w.start} to ${w.end}` }),
       element("span", { className: "muted", textContent: w.days.map(d => DAYS[d]).join(", ") })],
@@ -81,8 +93,10 @@ const KINDS = {
 };
 
 // A form for one restriction, used both for adding and for editing.
-function editor(kind, value, submitLabel, onSubmit) {
-  const form = element("form", { className: "editor" });
+function editor(kind, value, submitLabel, onSubmit, item) {
+  // Validated on submit only, since another slot's removal can lift a clash.
+  const form = element("form", { className: "editor", noValidate: true });
+  form.item_ = item;
   form.innerHTML = KINDS[kind].fields() + `<div class="actions"><button class="primary">${submitLabel}</button></div>`;
   KINDS[kind].fill(form, value);
   const refresh = () => {
@@ -131,7 +145,7 @@ function addItem(kind, value, list) {
       item.value_ = data;
       view();
       save();
-    });
+    }, item);
     form.querySelector(".actions").append(element("button", { type: "button", textContent: "Cancel", onclick: view }));
     item.replaceChildren(form);
   }
@@ -192,6 +206,7 @@ function showName(card) {
 function addGroup(group) {
   const card = $("group-template").content.firstElementChild.cloneNode(true);
   card.value_ = group.name;
+  card.kept_ = [...(group.keptSites || [])];
   showName(card);
   for (const kind of Object.keys(KINDS)) {
     group[kind].forEach(value => addItem(kind, value, card.querySelector(`.${kind}`)));
@@ -213,6 +228,7 @@ const post = msg => window.postMessage({ from: "minclutter-page", ...msg }, loca
 const values = list => [...list.children].map(item => item.value_);
 const readGroups = () => [...$("groups").children].map(card => ({
   name: card.value_,
+  keptSites: card.kept_,
   ...Object.fromEntries(Object.keys(KINDS).map(kind => [kind, values(card.querySelector(`.${kind}`))])),
 }));
 
@@ -228,9 +244,9 @@ function showUsage() {
 
 // Asks about each frequently visited site until the user has answered.
 function showSuggestions() {
-  const decided = [...readGroups().flatMap(g => g.sites), ...keptSites];
-  const open = suggestions.filter(s => !decided.includes(s.domain));
   for (const card of $("groups").children) {
+    const decided = [...values(card.querySelector(".sites")), ...card.kept_];
+    const open = suggestions.filter(s => !decided.includes(s.domain)).slice(0, 8);
     card.querySelector(".suggested").replaceChildren(...open.map(({ domain, visits }) => {
       const answer = act => () => {
         act();
@@ -241,7 +257,7 @@ function showSuggestions() {
       const restrict = element("button", { type: "button", className: "primary", textContent: "Restrict",
         onclick: answer(() => addItem("sites", domain, card.querySelector(".sites"))) });
       const keep = element("button", { type: "button", textContent: "No thanks",
-        onclick: answer(() => keptSites.push(domain)) });
+        onclick: answer(() => card.kept_.push(domain)) });
       return element("li", { className: "item" }, element("div", { className: "row" }, details, restrict, keep));
     }));
     card.querySelector(".suggestions").hidden = !open.length;
@@ -252,7 +268,7 @@ function save() {
   saving = true;
   $("status").textContent = "Saving…";
   showSuggestions();
-  post({ type: "save", settings: { dailyLimit, longLimit, keptSites, groups: readGroups() } });
+  post({ type: "save", settings: { dailyLimit, longLimit, groups: readGroups() } });
 }
 
 window.addEventListener("message", event => {
@@ -284,7 +300,6 @@ window.addEventListener("message", event => {
   longLimit = msg.settings.longLimit ?? null;
   $("long-limit").value = longLimit ?? "";
   msg.settings.groups.forEach(addGroup);
-  keptSites = msg.settings.keptSites || [];
   suggestions = msg.suggestions || [];
   showSuggestions();
   showUsage();

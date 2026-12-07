@@ -13,8 +13,7 @@ async function send() {
   const s = await api.storage.local.get({ ...DEFAULTS, day: "", seen: [], seenLong: [] });
   const today = s.day === new Date().toDateString();
   const usage = { shorts: today ? s.seen.length : 0, long: today ? s.seenLong.length : 0 };
-  const decided = cleanDomains([...groupsOf(s).flatMap(g => g.sites), ...s.keptSites]);
-  const suggestions = topSites((await recentHistory()) || [], decided);
+  const suggestions = topSites((await recentHistory()) || []);
   window.postMessage({ from: "minclutter-extension", enabled: s.enabled, allowAutoplay: s.allowAutoplay, usage, suggestions, settings: cleanSettings(s) }, location.origin);
 }
 

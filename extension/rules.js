@@ -1,5 +1,5 @@
 // Shared logic: settings, schedule and the daily Shorts count.
-const DEFAULTS = { enabled: true, allowAutoplay: true, dailyLimit: 10, longLimit: null, groups: null, keptSites: [],
+const DEFAULTS = { enabled: true, allowAutoplay: true, dailyLimit: 10, longLimit: null, groups: null,
   // Used before restrictions were grouped; read once to build the first group.
   windows: [], topics: [], sites: [] };
 
@@ -101,12 +101,12 @@ function cleanDomain(text) {
 const cleanDomains = list => [...new Set((Array.isArray(list) ? list : []).map(cleanDomain).filter(Boolean))];
 
 // The most visited domains among history entries ({url, visitCount}), leaving
-// out those the user has already decided about.
-function topSites(history, decided, count = 8) {
+// out invalid ones. The settings page filters them for each group.
+function topSites(history, count = 30) {
   const totals = new Map();
   for (const { url, visitCount } of history) {
     const domain = /^https?:/.test(url) ? cleanDomain(url) : "";
-    if (domain && !decided.includes(domain)) totals.set(domain, (totals.get(domain) || 0) + (visitCount || 1));
+    if (domain) totals.set(domain, (totals.get(domain) || 0) + (visitCount || 1));
   }
   return [...totals].sort((a, b) => b[1] - a[1]).slice(0, count).map(([domain, visits]) => ({ domain, visits }));
 }
@@ -155,6 +155,8 @@ function cleanGroup(g) {
       .map(t => ({ name: t.name.trim(), phrases: t.phrases.filter(p => typeof p === "string" && words(p)).map(p => p.trim()) }))
       .filter(t => t.name || t.phrases.length),
     sites: cleanDomains(g?.sites),
+    // Suggestions answered "No thanks" for this group.
+    keptSites: cleanDomains(g?.keptSites),
   };
 }
 
@@ -166,7 +168,6 @@ function cleanSettings(s) {
     longLimit: typeof long === "number" && long >= 0 ? Math.floor(long) : null,
     dailyLimit: limit >= 0 ? limit : DEFAULTS.dailyLimit,
     groups: groupsOf(s || {}).map(cleanGroup),
-    keptSites: cleanDomains(s && s.keptSites),
   };
 }
 

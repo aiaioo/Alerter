@@ -107,3 +107,6 @@ label.day:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset
 #groups { margin: 40px 0; }
 #groups > .group { margin-bottom: 32px; }
 #groups > .group:last-child { margin-bottom: 0; }
+/* Shown only while the group's topic list is empty. */
+.no-topics { display: none; margin-top: 12px; }
+.topics:empty + .no-topics { display: block; }

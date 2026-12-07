@@ -16,4 +16,17 @@ function phraseWarning(phrase) {
   return null;
 }
 
-if (typeof module !== "undefined") module.exports = { phraseWarning };
+// Whether two time slots ({days, start, end}) share any time in the week. An end
+// at or before the start runs into the next day, including Saturday into Sunday.
+function windowsOverlap(a, b) {
+  const WEEK = 7 * 24 * 60;
+  const minutes = hhmm => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+  const spans = w => w.days.map(day => {
+    const start = day * 24 * 60 + minutes(w.start);
+    return [start, start + ((minutes(w.end) - minutes(w.start) + 24 * 60) % (24 * 60) || 24 * 60)];
+  });
+  return spans(a).some(([s1, e1]) => spans(b).some(([s2, e2]) =>
+    [-WEEK, 0, WEEK].some(shift => s1 < e2 + shift && s2 + shift < e1)));
+}
+
+if (typeof module !== "undefined") module.exports = { phraseWarning, windowsOverlap };
