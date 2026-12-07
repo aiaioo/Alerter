@@ -196,3 +196,17 @@ dialog::backdrop { background: #0007; }
 /* A half-hour block has room for one line only. */
 .times button.open { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .days-7 .times .open small { display: none; }
+
+/* Narrow screens: the theme button sits beside the title, and the page links
+   become a full-width row of equal tabs underneath. */
+@media (max-width: 640px) {
+  body { padding: 20px 12px 96px; }
+  header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 12px; margin-bottom: 20px; }
+  header nav { display: contents; }
+  #theme { grid-area: 1 / 2; align-self: start; white-space: nowrap; }
+  header .menu { grid-area: 2 / 1 / auto / -1; }
+  .menu > * { flex: 1; text-align: center; white-space: nowrap; }
+  header .menu a { padding: 10px 4px; }
+  #views { width: 100%; }
+  #views button { padding: 8px 4px; }
+}
