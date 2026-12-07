@@ -13,7 +13,7 @@
   <label class="switch">Restrictions <input type="checkbox" role="switch" id="enabled"></label>
   <p class="muted">Switch off to drop all limits for now.</p>
 </div>
-<div id="settings" hidden>
+<div id="settings" class="columns" hidden>
   <section class="card" id="autoplay-card" hidden>
     <label class="switch">Autoplay outside restricted hours <input type="checkbox" role="switch" id="autoplay"></label>
     <p class="muted">Autoplay is always off during restricted hours. Switch this off to disable it the rest of the time too.</p>
@@ -32,32 +32,50 @@
       <button class="primary">Save</button>
     </form>
   </section>
+</div>
+<div id="restrictions" hidden>
+  <div id="groups"></div>
   <section class="card">
-    <h2>Restricted hours</h2>
-    <p class="muted"><strong>Shorts are not allowed during restricted hours.</strong> With no hours added, Shorts follow your daily budget, and Shorts shelves and topic filtering apply all the time. An end time earlier than the start runs past midnight.</p>
-    <ul class="items" id="windows"></ul>
-    <div id="add-windows"></div>
+    <h2>New group</h2>
+    <p class="muted">Each group has its own hours, topics and sites, for example one for work and one for bedtime.</p>
+    <form id="new-group" class="actions">
+      <input id="group-name" aria-label="Group name" placeholder="Bedtime" required pattern=".*\S.*">
+      <button class="primary">Add group</button>
+    </form>
   </section>
-  <section class="card">
-    <h2>Allowed topics</h2>
-    <p class="muted">During restricted hours, videos whose titles mention none of these are hidden. With no topics, nothing is filtered. The topic name counts as a keyphrase.</p>
-    <ul class="items" id="topics"></ul>
-    <div id="add-topics"></div>
-  </section>
-  <section class="card">
-    <h2>Restricted sites</h2>
-    <p class="muted">These sites are blocked during restricted hours. Nothing is blocked if you have no hours set.</p>
-    <ul class="items" id="sites"></ul>
-    <button type="button" id="new-site" aria-expanded="false" aria-controls="adding-site">+ Add sites</button>
-    <div id="adding-site" hidden>
-      <div id="add-sites"></div>
-      <div id="suggestions" hidden>
-        <p><strong>You visit these often. Restrict them during restricted hours?</strong></p>
-        <ul class="items" id="suggested"></ul>
+</div>
+<template id="group-template">
+  <section class="card group">
+    <div class="group-head"></div>
+    <div class="parts">
+      <div>
+        <h3>Restricted hours</h3>
+        <p class="muted"><strong>Shorts are not allowed during restricted hours.</strong> An end time earlier than the start runs past midnight.</p>
+        <ul class="items windows"></ul>
+        <div class="add-windows"></div>
+      </div>
+      <div>
+        <h3>Allowed topics</h3>
+        <p class="muted">During this group's hours (or all the time, if it has none), videos whose titles mention none of the allowed topics are hidden. The topic name counts as a keyphrase.</p>
+        <ul class="items topics"></ul>
+        <div class="add-topics"></div>
+      </div>
+      <div>
+        <h3>Restricted sites</h3>
+        <p class="muted">Blocked during this group's hours. Nothing is blocked if it has none.</p>
+        <ul class="items sites"></ul>
+        <button type="button" class="new-site" aria-expanded="false">+ Add sites</button>
+        <div class="adding-site" hidden>
+          <div class="add-sites"></div>
+          <div class="suggestions" hidden>
+            <p><strong>You visit these often. Restrict them during these hours?</strong></p>
+            <ul class="items suggested"></ul>
+          </div>
+        </div>
       </div>
     </div>
   </section>
-</div>
+</template>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='phrases.js') }}"></script>

@@ -8,6 +8,7 @@ let saving = false;
 let dailyLimit;
 let longLimit = null;
 let keptSites = [];
+let suggestions = [];
 
 function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -98,17 +99,30 @@ function editor(kind, value, submitLabel, onSubmit) {
   return form;
 }
 
+// Asks, in red, before deleting something.
+function confirmation(label, onDelete, onCancel) {
+  const cancel = element("button", { type: "button", textContent: "Cancel", onclick: onCancel });
+  const confirm = element("button", { type: "button", className: "danger", textContent: "Delete", onclick: onDelete });
+  const question = element("span", { textContent: `Delete ${label}?` });
+  return [element("span", { className: "confirm", role: "alert" }, question, confirm, cancel), cancel];
+}
+
+function removeButton(label, onclick) {
+  const button = element("button", { type: "button", className: "icon", title: "Remove", onclick });
+  button.innerHTML = TRASH;
+  button.setAttribute("aria-label", `Remove ${label}`);
+  return button;
+}
+
 // A saved restriction: read-only until Edit is pressed.
-function addItem(kind, value) {
+function addItem(kind, value, list) {
   const item = element("li", { className: "item" });
   item.value_ = value;
 
   function view() {
     const details = element("span", { className: "details" }, ...KINDS[kind].describe(item.value_));
     const edit = element("button", { type: "button", textContent: "Edit", onclick: change });
-    const remove = element("button", { type: "button", className: "icon", title: "Remove", onclick: confirmRemove });
-    remove.innerHTML = TRASH;
-    remove.setAttribute("aria-label", `Remove ${KINDS[kind].label(item.value_)}`);
+    const remove = removeButton(KINDS[kind].label(item.value_), confirmRemove);
     item.replaceChildren(element("div", { className: "row" }, details, edit, remove));
   }
 
@@ -124,31 +138,83 @@ function addItem(kind, value) {
 
   function confirmRemove() {
     view();
-    const cancel = element("button", { type: "button", textContent: "Cancel", onclick: view });
-    const confirm = element("button", { type: "button", className: "danger", textContent: "Delete", onclick: () => {
+    const [strip, cancel] = confirmation(`"${KINDS[kind].label(item.value_)}"`, () => {
       item.remove();
       save();
-    } });
-    const question = element("span", { textContent: `Delete "${KINDS[kind].label(item.value_)}"?` });
-    item.append(element("span", { className: "confirm", role: "alert" }, question, confirm, cancel));
+    }, view);
+    item.append(strip);
     cancel.focus();
   }
 
   view();
-  $(kind).append(item);
+  list.append(item);
 }
 
-function showAddForm(kind) {
+function showAddForm(kind, card) {
   const form = editor(kind, KINDS[kind].blank, "Add", data => {
-    addItem(kind, data);
-    showAddForm(kind);
+    addItem(kind, data, card.querySelector(`.${kind}`));
+    showAddForm(kind, card);
     save();
   });
-  $(`add-${kind}`).replaceChildren(form);
+  card.querySelector(`.add-${kind}`).replaceChildren(form);
+}
+
+// The group's name, with Edit and Remove.
+function showName(card) {
+  const head = card.querySelector(".group-head");
+  const name = element("h2", { className: "details", textContent: card.value_ });
+  const edit = element("button", { type: "button", textContent: "Edit", onclick: () => {
+    const input = element("input", { value: card.value_, required: true, pattern: ".*\\S.*", ariaLabel: "Group name" });
+    const form = element("form", { className: "actions" }, input,
+      element("button", { className: "primary", textContent: "Done" }),
+      element("button", { type: "button", textContent: "Cancel", onclick: () => showName(card) }));
+    form.onsubmit = event => {
+      event.preventDefault();
+      card.value_ = input.value.trim();
+      showName(card);
+      save();
+    };
+    head.replaceChildren(form);
+    input.focus();
+  } });
+  const remove = removeButton(`group ${card.value_}`, () => {
+    showName(card);
+    const [strip, cancel] = confirmation(`"${card.value_}" and everything in it`, () => {
+      card.remove();
+      save();
+    }, () => showName(card));
+    head.append(strip);
+    cancel.focus();
+  });
+  head.replaceChildren(element("div", { className: "row" }, name, edit, remove));
+}
+
+function addGroup(group) {
+  const card = $("group-template").content.firstElementChild.cloneNode(true);
+  card.value_ = group.name;
+  showName(card);
+  for (const kind of Object.keys(KINDS)) {
+    group[kind].forEach(value => addItem(kind, value, card.querySelector(`.${kind}`)));
+    showAddForm(kind, card);
+  }
+  // The add form and suggestions stay out of the way until asked for.
+  const button = card.querySelector(".new-site");
+  const adding = card.querySelector(".adding-site");
+  button.onclick = () => {
+    const open = adding.hidden;
+    adding.hidden = !open;
+    button.setAttribute("aria-expanded", open);
+    button.textContent = open ? "Close" : "+ Add sites";
+  };
+  $("groups").append(card);
 }
 
 const post = msg => window.postMessage({ from: "minclutter-page", ...msg }, location.origin);
-const values = kind => [...$(kind).children].map(item => item.value_);
+const values = list => [...list.children].map(item => item.value_);
+const readGroups = () => [...$("groups").children].map(card => ({
+  name: card.value_,
+  ...Object.fromEntries(Object.keys(KINDS).map(kind => [kind, values(card.querySelector(`.${kind}`))])),
+}));
 
 // Watched and remaining, using the budgets as last saved.
 function showUsage() {
@@ -161,30 +227,32 @@ function showUsage() {
 }
 
 // Asks about each frequently visited site until the user has answered.
-function showSuggestions(suggestions = []) {
-  const decided = [...values("sites"), ...keptSites];
+function showSuggestions() {
+  const decided = [...readGroups().flatMap(g => g.sites), ...keptSites];
   const open = suggestions.filter(s => !decided.includes(s.domain));
-  $("suggested").replaceChildren(...open.map(({ domain, visits }) => {
-    const answer = act => () => {
-      act();
-      showSuggestions(suggestions);
-      save();
-    };
-    const details = element("span", { className: "details" }, element("strong", { textContent: domain }),
-      element("span", { className: "muted", textContent: `${visits} visits` }));
-    const restrict = element("button", { type: "button", className: "primary", textContent: "Restrict",
-      onclick: answer(() => addItem("sites", domain)) });
-    const keep = element("button", { type: "button", textContent: "No thanks",
-      onclick: answer(() => keptSites.push(domain)) });
-    return element("li", { className: "item" }, element("div", { className: "row" }, details, restrict, keep));
-  }));
-  $("suggestions").hidden = !open.length;
+  for (const card of $("groups").children) {
+    card.querySelector(".suggested").replaceChildren(...open.map(({ domain, visits }) => {
+      const answer = act => () => {
+        act();
+        save();
+      };
+      const details = element("span", { className: "details" }, element("strong", { textContent: domain }),
+        element("span", { className: "muted", textContent: `${visits} visits` }));
+      const restrict = element("button", { type: "button", className: "primary", textContent: "Restrict",
+        onclick: answer(() => addItem("sites", domain, card.querySelector(".sites"))) });
+      const keep = element("button", { type: "button", textContent: "No thanks",
+        onclick: answer(() => keptSites.push(domain)) });
+      return element("li", { className: "item" }, element("div", { className: "row" }, details, restrict, keep));
+    }));
+    card.querySelector(".suggestions").hidden = !open.length;
+  }
 }
 
 function save() {
   saving = true;
   $("status").textContent = "Saving…";
-  post({ type: "save", settings: { dailyLimit, longLimit, windows: values("windows"), sites: values("sites"), keptSites, topics: values("topics") } });
+  showSuggestions();
+  post({ type: "save", settings: { dailyLimit, longLimit, keptSites, groups: readGroups() } });
 }
 
 window.addEventListener("message", event => {
@@ -205,29 +273,32 @@ window.addEventListener("message", event => {
   }
   usage = msg.usage;
   if (loaded) return showUsage();
+  // Saving from this page would lose settings held by an out-of-date extension.
+  if (!msg.settings.groups) {
+    $("status").textContent = "Reload the MinClutter extension, then reload this page.";
+    return;
+  }
   loaded = true;
   dailyLimit = msg.settings.dailyLimit;
   $("limit").value = dailyLimit;
   longLimit = msg.settings.longLimit ?? null;
   $("long-limit").value = longLimit ?? "";
-  for (const kind of Object.keys(KINDS)) {
-    (msg.settings[kind] || []).forEach(value => addItem(kind, value));
-    showAddForm(kind);
-  }
+  msg.settings.groups.forEach(addGroup);
   keptSites = msg.settings.keptSites || [];
-  showSuggestions(msg.suggestions);
+  suggestions = msg.suggestions || [];
+  showSuggestions();
   showUsage();
   $("settings").hidden = false;
+  $("restrictions").hidden = false;
 });
 
 $("enabled").onchange = () => post({ type: "toggle", enabled: $("enabled").checked });
 $("autoplay").onchange = () => post({ type: "autoplay", allow: $("autoplay").checked });
-// The add form and suggestions stay out of the way until asked for.
-$("new-site").onclick = () => {
-  const open = $("adding-site").hidden;
-  $("adding-site").hidden = !open;
-  $("new-site").setAttribute("aria-expanded", open);
-  $("new-site").textContent = open ? "Close" : "+ Add sites";
+$("new-group").onsubmit = event => {
+  event.preventDefault();
+  addGroup({ name: $("group-name").value.trim(), windows: [], topics: [], sites: [] });
+  $("group-name").value = "";
+  save();
 };
 $("budget").onsubmit = event => {
   event.preventDefault();

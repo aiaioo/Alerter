@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
+const { hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
 const d = (day, h) => new Date(2026, 11, day, h); // 7 Dec 2026 is a Monday
 const work = [{ days: [1], start: "09:00", end: "18:00" }];
 const night = [{ days: [1], start: "22:00", end: "06:00" }];
@@ -9,7 +9,7 @@ assert.strictEqual(activeUntil(work, d(8, 10)), null);
 assert.deepStrictEqual(activeUntil(night, d(8, 2)), d(8, 6));
 assert.strictEqual(activeUntil(night, d(7, 2)), null);
 assert.deepStrictEqual(activeUntil([], d(7, 10)), d(8, 0));
-assert.deepStrictEqual(cleanSettings({ dailyLimit: -1, windows: [{ days: [1], start: "x", end: "y" }] }), { longLimit: null, dailyLimit: 10, windows: [], topics: [], sites: [], keptSites: [] });
+assert.deepStrictEqual(cleanSettings({ dailyLimit: -1, windows: [{ days: [1], start: "x", end: "y" }] }), { longLimit: null, dailyLimit: 10, groups: [{ name: "Group 1", windows: [], topics: [], sites: [] }], keptSites: [] });
 const ai = [{ name: "AI", phrases: ["artificial intelligence"] }];
 assert(onTopic("What is AI?", ai));
 assert(onTopic("Artificial-Intelligence explained", ai));
@@ -69,4 +69,19 @@ assert(blockedPath("https://www.a.com/page?x=1", sites, d(7, 10)));
 assert.strictEqual(blockedPath("https://nota.com/", sites, d(7, 10)), null);
 assert.strictEqual(blockedPath("https://a.com/", sites, d(7, 20)), null);
 assert.strictEqual(blockedPath("chrome://extensions", sites, d(7, 10)), null);
+// Settings saved before grouping become the first group.
+const migrated = cleanSettings({ windows: work, topics: ai, sites: ["a.com"] }).groups;
+assert.deepStrictEqual(migrated, [{ name: "Group 1", windows: work, topics: ai, sites: ["a.com"] }]);
+assert.deepStrictEqual(cleanSettings({ groups: [], sites: ["a.com"] }).groups, []);
+// Each group blocks its own sites in its own hours.
+const two = { enabled: true, dailyLimit: 1, groups: [
+  { name: "Work", windows: work, topics: ai, sites: ["a.com"] },
+  { name: "Night", windows: night, topics: [], sites: ["b.com"] }] };
+assert.deepStrictEqual(blockedSites(two, d(7, 10)), ["a.com"]);
+assert.deepStrictEqual(blockedSites(two, d(7, 23)), ["b.com"]);
+assert.deepStrictEqual(activeTopics(two, d(7, 10)), ai);
+assert.deepStrictEqual(activeTopics(two, d(7, 20)), []);
+assert.deepStrictEqual(hoursUntil(two, d(7, 23)), d(8, 6));
+assert(shelvesHidden(two, d(7, 10)) && !shelvesHidden(two, d(7, 20)));
+assert(shelvesHidden({ enabled: true, groups: [] }, d(7, 20)));
 console.log("all tests passed");

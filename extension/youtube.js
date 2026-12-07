@@ -41,9 +41,8 @@ async function check() {
     const today = new Date().toDateString();
     const seen = state.day === today ? state.seen : [];
     const seenLong = state.day === today ? state.seenLong : [];
-    const until = state.enabled ? activeUntil(state.windows) : null;
-    document.documentElement.classList.toggle("minclutter-on", !!until);
-    filterTopics(until ? state.topics : []);
+    document.documentElement.classList.toggle("minclutter-on", shelvesHidden(state));
+    filterTopics(activeTopics(state));
     await setAutoplay(autoplayOff(state));
 
     const short = location.pathname.match(/^\/shorts\/([^/]+)/)?.[1];
