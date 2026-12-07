@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "MinDistance",
+  "name": "MinClutter",
   "description": "Hides YouTube Shorts shelves and enforces a daily Shorts budget.",
   "version": "1.0.0",
   "permissions": ["storage"],
-  "action": { "default_title": "MinDistance", "default_popup": "popup.html" },
+  "action": { "default_title": "MinClutter", "default_popup": "popup.html" },
   "content_scripts": [
     {
       "matches": ["*://*.youtube.com/*"],
@@ -13,7 +13,7 @@
       "run_at": "document_start"
     },
     {
-      "matches": ["https://mindistance.in/*", "https://www.mindistance.in/*", "http://localhost/*"],
+      "matches": ["https://minclutter.com/*", "https://www.minclutter.com/*", "http://localhost/*"],
       "js": ["rules.js", "bridge.js"]
     }
   ],
@@ -22,7 +22,7 @@
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "extension@mindistance.in",
+      "id": "extension@minclutter.com",
       "strict_min_version": "142.0",
       "data_collection_permissions": { "required": ["none"] }
     },

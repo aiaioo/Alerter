@@ -16,11 +16,11 @@ function addWindow(w = { days: [1, 2, 3, 4, 5], start: "09:00", end: "18:00" }) 
   $("windows").append(row);
 }
 
-const post = msg => window.postMessage({ from: "mindistance-page", ...msg }, location.origin);
+const post = msg => window.postMessage({ from: "minclutter-page", ...msg }, location.origin);
 
 window.addEventListener("message", event => {
   const msg = event.data;
-  if (event.source !== window || !msg || msg.from !== "mindistance-extension") return;
+  if (event.source !== window || !msg || msg.from !== "minclutter-extension") return;
   if (saving) $("status").textContent = "Saved.";
   else if (!loaded) $("status").textContent = "Connected to the extension.";
   saving = false;

@@ -9,7 +9,7 @@ async function check() {
     const today = new Date().toDateString();
     const seen = state.day === today ? state.seen : [];
     const until = state.enabled ? activeUntil(state.windows) : null;
-    document.documentElement.classList.toggle("mindistance-on", !!until);
+    document.documentElement.classList.toggle("minclutter-on", !!until);
 
     const match = location.pathname.match(/^\/shorts\/([^/]+)/);
     if (!match || seen.includes(match[1])) return;
