@@ -16,9 +16,11 @@
     <p class="muted">{{ self.tagline() }}</p>
   </div>
   <nav>
+    <div class="menu">
     {% for endpoint, label in [("index", "Home"), ("limits", "Limits"), ("queue", "Queue")] %}
     <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
+    </div>
     <button type="button" id="theme">Theme</button>
   </nav>
 </header>
