@@ -1,0 +1,12 @@
+/* Shorts shelves and navigation entries, desktop and mobile layouts. */
+html.mindistance-on ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+html.mindistance-on ytd-rich-shelf-renderer[is-shorts],
+html.mindistance-on ytd-reel-shelf-renderer,
+html.mindistance-on grid-shelf-view-model:has(a[href^="/shorts/"]),
+html.mindistance-on ytd-guide-entry-renderer:has(a[title="Shorts"]),
+html.mindistance-on ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
+html.mindistance-on ytm-reel-shelf-renderer,
+html.mindistance-on ytm-rich-section-renderer:has(a[href^="/shorts/"]),
+html.mindistance-on ytm-pivot-bar-item-renderer:has(.pivot-shorts) {
+  display: none !important;
+}

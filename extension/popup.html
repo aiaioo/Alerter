@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<style>
+  body { font: 15px system-ui; width: 230px; margin: 16px; }
+  label { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+  input { appearance: none; width: 52px; height: 28px; border-radius: 14px; background: #999; position: relative; cursor: pointer; }
+  input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .15s; }
+  input:checked { background: #c00; }
+  input:checked::after { left: 27px; }
+</style>
+<label>Restrictions <input type="checkbox" id="enabled"></label>
+<p id="status"></p>
+<a href="https://mindistance.in" target="_blank">Set limits and hours</a>
+<script src="rules.js"></script>
+<script src="popup.js"></script>
