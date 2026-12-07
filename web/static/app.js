@@ -48,6 +48,11 @@ window.addEventListener("message", event => {
   if (saving) $("status").textContent = "Saved.";
   else if (!loaded) $("status").textContent = "Connected to the extension.";
   saving = false;
+  // An extension that hasn't been reloaded doesn't report the switch.
+  if (typeof msg.enabled === "boolean") {
+    $("enabled").checked = msg.enabled;
+    $("toggle").hidden = false;
+  }
   if (loaded) return;
   loaded = true;
   $("limit").value = msg.settings.dailyLimit;
@@ -57,6 +62,7 @@ window.addEventListener("message", event => {
   $("form").hidden = false;
 });
 
+$("enabled").onchange = () => post({ type: "toggle", enabled: $("enabled").checked });
 $("add").onclick = () => addWindow();
 $("add-topic").onclick = () => addTopic();
 $("form").onsubmit = event => {
