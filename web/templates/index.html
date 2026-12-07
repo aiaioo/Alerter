@@ -4,6 +4,10 @@
 {% block tagline %}Less noise, more of what you meant to do.{% endblock %}
 {% block content %}
 <div class="columns">
+  <a class="card tile" href="{{ url_for('plan') }}">
+    <h2>Plan</h2>
+    <p class="muted">A to-do list and calendar side by side.</p>
+  </a>
   <a class="card tile" href="{{ url_for('limits') }}">
     <h2>Content limits</h2>
     <p class="muted">Set restricted hours, budgets, topics and sites.</p>

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Plan{% endblock %}
+{% block heading %}Plan{% endblock %}
+{% block tagline %}Write it down, then give it a time.{% endblock %}
+{% block content %}
+<p id="focus" class="card" aria-live="polite"></p>
+<div class="planner">
+  <aside class="card">
+    <h2>To do</h2>
+    <form id="add">
+      <input id="title" aria-label="New to-do" placeholder="What do you need to do?" required pattern=".*\S.*" autocomplete="off">
+      <div class="actions">
+        <select id="repeat" aria-label="How often"></select>
+        <button class="primary">Add</button>
+      </div>
+    </form>
+    <p class="muted">Drag one onto the calendar, or click it and then click a time.</p>
+    <div id="lists"></div>
+  </aside>
+  <section class="card calendar">
+    <div class="toolbar">
+      <div class="menu" id="views" role="group" aria-label="Calendar view"></div>
+      <div class="actions">
+        <button type="button" id="prev" aria-label="Earlier">‹</button>
+        <button type="button" id="today">Today</button>
+        <button type="button" id="next" aria-label="Later">›</button>
+      </div>
+    </div>
+    <h2 id="range"></h2>
+    <div id="picked" class="picked" role="status" hidden></div>
+    <div id="grid"></div>
+  </section>
+</div>
+<dialog id="editor">
+  <form method="dialog" id="edit">
+    <label>What <input id="e-title" required pattern=".*\S.*"></label>
+    <label>How often <select id="e-repeat"></select></label>
+    <fieldset id="e-days"><legend>Which days</legend></fieldset>
+    <label><span id="e-date-label">Day</span> <input id="e-date" type="date"></label>
+    <label>Time (blank for any time) <input id="e-time" type="time" step="1800"></label>
+    <label>How long <select id="e-length"></select></label>
+    <p id="e-warning" class="warnings" role="alert" hidden></p>
+    <div class="actions">
+      <button class="primary" id="e-save">Save</button>
+      <button type="button" id="e-done">Done ✓</button>
+      <button type="button" id="e-move">Move</button>
+      <button type="button" id="e-skip">Skip this one</button>
+      <button type="button" id="e-clear">Take off calendar</button>
+      <button type="button" id="e-delete">Delete</button>
+      <button type="button" id="e-close">Cancel</button>
+    </div>
+  </form>
+</dialog>
+<div id="status" role="status" hidden><span id="message"></span> <button type="button" id="undo">Undo</button></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='plan-core.js') }}"></script>
+<script src="{{ url_for('static', filename='plan.js') }}"></script>
+{% endblock %}

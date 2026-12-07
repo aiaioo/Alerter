@@ -1,5 +1,6 @@
-"""MinClutter site. Limits and the queue live in the browser extension, so the
-server only serves pages and stores nothing."""
+"""MinClutter site. Limits and the queue live in the browser extension, and the
+plan in the page's local storage, so the server only serves pages and stores
+nothing."""
 
 from flask import Flask, render_template
 
@@ -19,6 +20,11 @@ def limits():
 @app.route("/queue/")
 def queue():
     return render_template("queue.html")
+
+
+@app.route("/plan/")
+def plan():
+    return render_template("plan.html")
 
 
 if __name__ == "__main__":
