@@ -1,84 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Content limits{% endblock %}
+{% block title %}Home{% endblock %}
+{% block heading %}MinClutter{% endblock %}
+{% block tagline %}Less noise, more of what you meant to do.{% endblock %}
 {% block content %}
-<header>
-  <div>
-    <h1>Content limits</h1>
-    <p class="muted">Decide what gets your attention, and when.</p>
-  </div>
-  <button type="button" id="theme">Theme</button>
-</header>
-<p id="status" role="status">Looking for the MinClutter extension…</p>
-<div class="card" id="toggle" hidden>
-  <label class="switch">Restrictions <input type="checkbox" role="switch" id="enabled"></label>
-  <p class="muted">Switch off to drop all limits for now.</p>
+<div class="columns">
+  <a class="card tile" href="{{ url_for('limits') }}">
+    <h2>Content limits</h2>
+    <p class="muted">Set restricted hours, budgets, topics and sites.</p>
+  </a>
+  <a class="card tile" href="{{ url_for('queue') }}">
+    <h2>Later queue</h2>
+    <p class="muted">Videos and articles you saved to watch or read later.</p>
+  </a>
 </div>
-<div id="settings" class="columns" hidden>
-  <section class="card" id="autoplay-card" hidden>
-    <label class="switch">YouTube autoplay outside restricted hours <input type="checkbox" role="switch" id="autoplay"></label>
-    <p class="muted">YouTube autoplay is always off during restricted hours. Switch this off to disable it the rest of the time too.</p>
-  </section>
-  <section class="card" id="today" hidden>
-    <h2>Today on YouTube</h2>
-    <p>Shorts: <strong id="used-shorts"></strong></p>
-    <p>Long videos: <strong id="used-long"></strong></p>
-  </section>
-  <section class="card">
-    <h2>YouTube daily budgets</h2>
-    <p class="muted">The Shorts budget applies outside restricted hours, or all day if you have none. The long video budget applies at any hour; leave it blank for no limit.</p>
-    <form id="budget" class="actions">
-      <label>Shorts allowed per day <input id="limit" type="number" min="0" required></label>
-      <label>Long videos allowed per day <input id="long-limit" type="number" min="0" step="1" placeholder="No limit"></label>
-      <button class="primary">Save</button>
-    </form>
-  </section>
-</div>
-<div id="restrictions" hidden>
-  <div id="groups"></div>
-  <section class="card">
-    <h2>New group</h2>
-    <p class="muted">Each group has its own hours, topics and sites, for example one for work and one for bedtime.</p>
-    <form id="new-group" class="actions">
-      <input id="group-name" aria-label="Group name" placeholder="Bedtime" required pattern=".*\S.*">
-      <button class="primary">Add group</button>
-    </form>
-  </section>
-</div>
-<template id="group-template">
-  <section class="card group">
-    <div class="group-head"></div>
-    <div class="parts">
-      <div>
-        <h3>Restricted hours</h3>
-        <p class="muted"><strong>YouTube Shorts are not allowed during restricted hours.</strong> Time slots can't overlap, within or across groups. An end time earlier than the start runs past midnight.</p>
-        <ul class="items windows"></ul>
-        <div class="add-windows"></div>
-      </div>
-      <div>
-        <h3>Allowed topics (YouTube only)</h3>
-        <p class="muted">During this group's hours (or all the time, if it has none), YouTube videos whose titles mention none of the allowed topics are hidden. The topic name counts as a keyphrase.</p>
-        <ul class="items topics"></ul>
-        <p class="no-topics"><strong>No topics added, so all topics are allowed.</strong></p>
-        <div class="add-topics"></div>
-      </div>
-      <div>
-        <h3>Restricted sites</h3>
-        <p class="muted">Blocked during this group's hours. Nothing is blocked if it has none.</p>
-        <ul class="items sites"></ul>
-        <button type="button" class="new-site" aria-expanded="false">+ Add sites</button>
-        <div class="adding-site" hidden>
-          <div class="add-sites"></div>
-          <div class="suggestions" hidden>
-            <p><strong>You visit these often. Restrict them during these hours?</strong></p>
-            <ul class="items suggested"></ul>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-</template>
-{% endblock %}
-{% block scripts %}
-<script src="{{ url_for('static', filename='phrases.js') }}"></script>
-<script src="{{ url_for('static', filename='app.js') }}"></script>
 {% endblock %}

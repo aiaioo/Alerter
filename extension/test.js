@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
+const { addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
 const d = (day, h) => new Date(2026, 11, day, h); // 7 Dec 2026 is a Monday
 const work = [{ days: [1], start: "09:00", end: "18:00" }];
 const night = [{ days: [1], start: "22:00", end: "06:00" }];
@@ -91,4 +91,11 @@ assert(!windowsOverlap(slot([1], "09:00", "18:00"), slot([1], "18:00", "19:00"))
 assert(!windowsOverlap(slot([1], "09:00", "18:00"), slot([2], "09:00", "18:00")));
 assert(windowsOverlap(slot([1], "22:00", "06:00"), slot([2], "05:00", "07:00")));
 assert(windowsOverlap(slot([6], "22:00", "06:00"), slot([0], "05:00", "07:00")));
+const first = addToQueue([], [{ url: "https://a.com/1", title: "One" }, { url: "chrome://x" }, { url: "javascript:alert(1)" }], 1);
+assert.deepStrictEqual(first, [{ url: "https://a.com/1", title: "One", added: 1 }]);
+const next = addToQueue(first, [{ url: "https://a.com/1" }, { url: "https://b.com/" }], 2);
+assert.deepStrictEqual(next.map(i => [i.url, i.title, i.added]), [["https://b.com/", "https://b.com/", 2], ["https://a.com/1", "One", 1]]);
+assert(blockedPath("https://a.com/x?y=1", sites, d(7, 10)).endsWith("#https://a.com/x?y=1"));
+assert.strictEqual(blockingRules(sites, d(7, 10), "ext://id/")[0].action.redirect.regexSubstitution,
+  `ext://id/blocked.html?reason=site&site=a.com&until=${d(7, 18).getTime()}#\\0`);
 console.log("all tests passed");

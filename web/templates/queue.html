@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Later queue{% endblock %}
+{% block heading %}Later queue{% endblock %}
+{% block tagline %}Saved to watch or read later, newest first.{% endblock %}
+{% block content %}
+<p id="status" role="status">Looking for the MinClutter extension…</p>
+<section class="card" id="saved" hidden>
+  <p id="empty">Nothing saved yet. Use <strong>Save for later</strong> on a blocked page, or the buttons in the MinClutter toolbar popup.</p>
+  <ul class="items" id="queue"></ul>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='queue.js') }}"></script>
+{% endblock %}

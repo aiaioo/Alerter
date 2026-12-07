@@ -52,7 +52,7 @@ async function check() {
     const watched = short ? seen : seenLong;
     const block = (short ? shortsBlock : longBlock)(state, watched, id);
     if (block) {
-      location.replace(`${api.runtime.getURL("blocked.html")}?reason=${block.reason}&until=${block.until.getTime()}`);
+      location.replace(`${api.runtime.getURL("blocked.html")}?reason=${block.reason}&until=${block.until.getTime()}#${location.href}`);
       return;
     }
     if (watched.includes(id)) return;

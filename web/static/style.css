@@ -110,3 +110,8 @@ label.day:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset
 /* Shown only while the group's topic list is empty. */
 .no-topics { display: none; margin-top: 12px; }
 .topics:empty + .no-topics { display: block; }
+nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 16px; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+nav a[aria-current] { font-weight: 600; text-decoration: none; color: var(--ink); }
+.tile { display: block; text-decoration: none; color: var(--ink); break-inside: avoid; }
+.tile:hover { border-color: var(--accent); }

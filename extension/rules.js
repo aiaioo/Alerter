@@ -117,15 +117,17 @@ function blockedSites(state, now = new Date()) {
   return cleanDomains(groupsOf(state).filter(g => inItsHours(g, now)).flatMap(g => g.sites));
 }
 
-// One redirect rule per site, so the blocked page can name it.
-function blockingRules(state, now = new Date()) {
+// One redirect rule per site, so the blocked page can name it. With the
+// extension's base address, the page is also told what was blocked (after "#").
+function blockingRules(state, now = new Date(), base = "") {
   return blockedSites(state, now).map((site, i) => {
     const groups = groupsOf(state).filter(g => cleanDomains(g.sites).includes(site));
     const until = hoursUntil({ groups }, now).getTime();
+    const path = `/blocked.html?reason=site&site=${site}&until=${until}`;
     return {
       id: i + 1,
-      action: { type: "redirect", redirect: { extensionPath: `/blocked.html?reason=site&site=${site}&until=${until}` } },
-      condition: { requestDomains: [site], resourceTypes: ["main_frame"] },
+      action: { type: "redirect", redirect: base ? { regexSubstitution: `${base}${path.slice(1)}#\\0` } : { extensionPath: path } },
+      condition: { requestDomains: [site], resourceTypes: ["main_frame"], ...(base && { regexFilter: "^https?://.*" }) },
     };
   });
 }
@@ -138,7 +140,7 @@ function blockedPath(url, state, now = new Date()) {
     const [site] = r.condition.requestDomains;
     return host === site || host.endsWith(`.${site}`);
   });
-  return rule ? rule.action.redirect.extensionPath : null;
+  return rule ? `${rule.action.redirect.extensionPath}#${url}` : null;
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -158,6 +160,19 @@ function cleanGroup(g) {
     // Suggestions answered "No thanks" for this group.
     keptSites: cleanDomains(g?.keptSites),
   };
+}
+
+// Adds pages ({url, title}) to the read or watch later queue, newest first. Only
+// web addresses are kept, and a page already queued keeps its original date.
+function addToQueue(queue, pages, now = Date.now()) {
+  const seen = new Set(queue.map(item => item.url));
+  const added = [];
+  for (const { url, title } of pages) {
+    if (!/^https?:\/\//.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    added.push({ url, title: title || url, added: now });
+  }
+  return [...added, ...queue].sort((a, b) => b.added - a.added);
 }
 
 function cleanSettings(s) {
@@ -200,4 +215,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };

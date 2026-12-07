@@ -19,3 +19,28 @@ function tick() {
 }
 setInterval(tick, 1000);
 tick();
+
+// Offer to queue whatever was blocked.
+const api = globalThis.browser || globalThis.chrome;
+const blocked = location.hash.slice(1);
+const later = document.getElementById("later");
+
+// YouTube gives a video's title without opening it; other pages go by address.
+async function titleOf(url) {
+  if (!/^https:\/\/(www|m)\.youtube\.com\//.test(url)) return url;
+  try {
+    const response = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`);
+    return (await response.json()).title;
+  } catch {
+    return url;
+  }
+}
+
+later.hidden = !/^https?:\/\//.test(blocked);
+later.onclick = async () => {
+  later.disabled = true;
+  const title = await titleOf(blocked);
+  const { queue } = await api.storage.local.get({ queue: [] });
+  await api.storage.local.set({ queue: addToQueue(queue, [{ url: blocked, title }]) });
+  later.textContent = "Saved to your queue";
+};

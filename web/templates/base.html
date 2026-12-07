@@ -10,6 +10,18 @@
 </head>
 <body>
 <main>
+<header>
+  <div>
+    <h1>{{ self.heading() }}</h1>
+    <p class="muted">{{ self.tagline() }}</p>
+  </div>
+  <nav>
+    {% for endpoint, label in [("index", "Home"), ("limits", "Limits"), ("queue", "Queue")] %}
+    <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    <button type="button" id="theme">Theme</button>
+  </nav>
+</header>
 {% block content %}{% endblock %}
 </main>
 {% block scripts %}{% endblock %}

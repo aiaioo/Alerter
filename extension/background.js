@@ -4,7 +4,7 @@ if (typeof importScripts === "function") importScripts("rules.js");
 const api = globalThis.browser || globalThis.chrome;
 
 async function update() {
-  const addRules = blockingRules(await api.storage.local.get(DEFAULTS));
+  const addRules = blockingRules(await api.storage.local.get(DEFAULTS), new Date(), api.runtime.getURL(""));
   const old = await api.declarativeNetRequest.getDynamicRules();
   await api.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old.map(rule => rule.id), addRules });
 }

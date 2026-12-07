@@ -18,3 +18,25 @@ box.addEventListener("change", async () => {
   render();
 });
 render();
+
+// Moving tabs into the queue. Pinned tabs, browser pages and MinClutter's own
+// pages are left alone.
+const saveable = tab => /^https?:\/\//.test(tab.url || "") && !tab.pinned &&
+  !/^https?:\/\/(localhost|(www\.)?minclutter\.com)([:/]|$)/.test(tab.url);
+
+async function queueTabs(query, close) {
+  const open = await api.tabs.query({ currentWindow: true });
+  const tabs = (await api.tabs.query(query)).filter(saveable);
+  const { queue } = await api.storage.local.get({ queue: [] });
+  // Saved before anything is closed, so a failure can't lose a tab.
+  await api.storage.local.set({ queue: addToQueue(queue, tabs) });
+  document.getElementById("saved").textContent =
+    tabs.length ? `Saved ${tabs.length} to your queue.` : "Nothing here to save.";
+  if (!close || !tabs.length) return;
+  // Keep the window open if every tab in it is about to go.
+  if (open.length === tabs.length) await api.tabs.create({ active: false });
+  await api.tabs.remove(tabs.map(tab => tab.id));
+}
+
+document.getElementById("save-tab").onclick = () => queueTabs({ active: true, currentWindow: true }, false);
+document.getElementById("save-all").onclick = () => queueTabs({ currentWindow: true }, true);

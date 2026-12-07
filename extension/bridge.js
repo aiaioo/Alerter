@@ -1,4 +1,4 @@
-// Lets the settings page on minclutter.com read and save the extension's limits.
+// Lets the pages on minclutter.com read and change the extension's limits and queue.
 const api = globalThis.browser || globalThis.chrome;
 
 // Read once per page load, because searching history is comparatively slow.
@@ -8,8 +8,15 @@ function recentHistory() {
   return history;
 }
 
+const onQueue = location.pathname.startsWith("/queue");
+
 async function send() {
   if (!api.runtime?.id) return; // orphaned by an extension reload
+  if (onQueue) {
+    const { queue } = await api.storage.local.get({ queue: [] });
+    window.postMessage({ from: "minclutter-extension", queue }, location.origin);
+    return;
+  }
   const s = await api.storage.local.get({ ...DEFAULTS, day: "", seen: [], seenLong: [] });
   const today = s.day === new Date().toDateString();
   const usage = { shorts: today ? s.seen.length : 0, long: today ? s.seenLong.length : 0 };
@@ -24,10 +31,14 @@ window.addEventListener("message", async event => {
   if (msg.type === "save") await api.storage.local.set(cleanSettings(msg.settings));
   if (msg.type === "toggle") await api.storage.local.set({ enabled: msg.enabled === true });
   if (msg.type === "autoplay") await api.storage.local.set({ allowAutoplay: msg.allow === true });
+  if (msg.type === "unqueue") {
+    const { queue } = await api.storage.local.get({ queue: [] });
+    await api.storage.local.set({ queue: queue.filter(item => item.url !== msg.url) });
+  }
   send();
 });
 // Keeps the page's switch and counts up to date.
 api.storage.onChanged.addListener(changes => {
-  if (changes.enabled || changes.seen || changes.seenLong || changes.day) send();
+  if (changes.enabled || changes.seen || changes.seenLong || changes.day || (onQueue && changes.queue)) send();
 });
 send();

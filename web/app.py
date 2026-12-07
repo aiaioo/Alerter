@@ -1,4 +1,4 @@
-"""MinClutter settings site. Settings live in the browser extension, so the
+"""MinClutter site. Limits and the queue live in the browser extension, so the
 server only serves pages and stores nothing."""
 
 from flask import Flask, render_template
@@ -9,6 +9,16 @@ app = Flask(__name__)
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/limits/")
+def limits():
+    return render_template("limits.html")
+
+
+@app.route("/queue/")
+def queue():
+    return render_template("queue.html")
 
 
 if __name__ == "__main__":
