@@ -478,7 +478,7 @@ class OffTopicAlert(Alert):
         "openai.com", "anthropic.com", "claude.ai", "chat.openai.com",
         "huggingface.co", "pytorch.org", "tensorflow.org", "kaggle.com",
         "leetcode.com", "realpython.com", "developer.mozilla.org", "readthedocs.io",
-    "linkedin.com", "mercor.com", "alignerr.com", "labelbox.com", "turing.com", "gmail.com", "google.com", "slack.com", "okta.com", "alignerr.com", "easyeda.com", "lioncircuits.com", "okta.com", "amazon.com", "alibaba.com",
+    "linkedin.com", "mercor.com", "alignerr.com", "labelbox.com", "turing.com", "micro1.ai", "gmail.com", "google.com", "slack.com", "okta.com", "alignerr.com", "easyeda.com", "lioncircuits.com", "okta.com", "amazon.com", "alibaba.com",
     "arxiv.org", "github.com", "kaggle.com", "notion.com", "mechanicalchef.com", "aiaioo.com", "medicalsafety.in", "udemy.com", "udemycdn.com", "coursera.org", "nls.ac.in", "caseplan.in",
     "vercel.com", "zapier.com", "azure.com", "microsoft.com", "zoom.com", "aws.amazon.com", "digitalocean.com", "linode.com", "akamai.com", "porkbun.com", "firebase.google.com", "cloud.microsoft", "postmarkapp.com",
     "naukri.com", "shine.com", "ashbyhq.com", "myworkdayjobs.com",
@@ -1054,7 +1054,7 @@ ALERT_MESSAGES = {
 # long-form, off-topic, or YouTube-limit alerts for these, no matter how
 # they're used.
 EXCLUDED_DOMAINS = {
-    "linkedin.com", "mercor.com", "alignerr.com", "labelbox.com", "turing.com", "gmail.com", "google.com", "slack.com", "okta.com", "alignerr.com", "easyeda.com", "lioncircuits.com", "okta.com", "amazon.com", "alibaba.com",
+    "linkedin.com", "mercor.com", "alignerr.com", "labelbox.com", "turing.com", "micro1.ai", "gmail.com", "google.com", "slack.com", "okta.com", "alignerr.com", "easyeda.com", "lioncircuits.com", "okta.com", "amazon.com", "alibaba.com",
     "arxiv.org", "aclanthology.org", "github.com", "github.io", "kaggle.com", "notion.com", "mechanicalchef.com", "aiaioo.com", "medicalsafety.in", "coursera.org", "udemy.com", "udemycdn.com", "nls.ac.in", "caseplan.in",
     "vercel.com", "zapier.com", "azure.com", "microsoft.com", "zoom.com", "aws.amazon.com", "digitalocean.com", "linode.com", "akamai.com", "porkbun.com", "firebase.google.com", "cloud.microsoft", "postmarkapp.com",
     "naukri.com", "shine.com", "ashbyhq.com", "myworkdayjobs.com",
