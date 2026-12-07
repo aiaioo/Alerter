@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}YouTube limits{% endblock %}
+{% block title %}Content limits{% endblock %}
 {% block content %}
 <header>
   <div>
-    <h1>YouTube limits</h1>
+    <h1>Content limits</h1>
     <p class="muted">Decide what gets your attention, and when.</p>
   </div>
   <button type="button" id="theme">Theme</button>
@@ -15,16 +15,16 @@
 </div>
 <div id="settings" class="columns" hidden>
   <section class="card" id="autoplay-card" hidden>
-    <label class="switch">Autoplay outside restricted hours <input type="checkbox" role="switch" id="autoplay"></label>
-    <p class="muted">Autoplay is always off during restricted hours. Switch this off to disable it the rest of the time too.</p>
+    <label class="switch">YouTube autoplay outside restricted hours <input type="checkbox" role="switch" id="autoplay"></label>
+    <p class="muted">YouTube autoplay is always off during restricted hours. Switch this off to disable it the rest of the time too.</p>
   </section>
   <section class="card" id="today" hidden>
-    <h2>Today</h2>
+    <h2>Today on YouTube</h2>
     <p>Shorts: <strong id="used-shorts"></strong></p>
     <p>Long videos: <strong id="used-long"></strong></p>
   </section>
   <section class="card">
-    <h2>Daily budgets</h2>
+    <h2>YouTube daily budgets</h2>
     <p class="muted">The Shorts budget applies outside restricted hours, or all day if you have none. The long video budget applies at any hour; leave it blank for no limit.</p>
     <form id="budget" class="actions">
       <label>Shorts allowed per day <input id="limit" type="number" min="0" required></label>
@@ -50,13 +50,13 @@
     <div class="parts">
       <div>
         <h3>Restricted hours</h3>
-        <p class="muted"><strong>Shorts are not allowed during restricted hours.</strong> An end time earlier than the start runs past midnight.</p>
+        <p class="muted"><strong>YouTube Shorts are not allowed during restricted hours.</strong> An end time earlier than the start runs past midnight.</p>
         <ul class="items windows"></ul>
         <div class="add-windows"></div>
       </div>
       <div>
-        <h3>Allowed topics</h3>
-        <p class="muted">During this group's hours (or all the time, if it has none), videos whose titles mention none of the allowed topics are hidden. The topic name counts as a keyphrase.</p>
+        <h3>Allowed topics (YouTube only)</h3>
+        <p class="muted">During this group's hours (or all the time, if it has none), YouTube videos whose titles mention none of the allowed topics are hidden. The topic name counts as a keyphrase.</p>
         <ul class="items topics"></ul>
         <div class="add-topics"></div>
       </div>
