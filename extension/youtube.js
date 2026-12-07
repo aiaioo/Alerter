@@ -15,6 +15,8 @@ function filterTopics(topics) {
 }
 
 async function check() {
+  // Reloading or removing the extension orphans this copy of the script: stop it.
+  if (!api.runtime?.id) return clearInterval(timer);
   if (busy) return;
   busy = true;
   try {
@@ -34,11 +36,14 @@ async function check() {
       return;
     }
     await api.storage.local.set({ day: today, seen: [...seen, match[1]] });
+  } catch (error) {
+    // A reload can invalidate the context partway through a check.
+    if (api.runtime?.id) throw error;
   } finally {
     busy = false;
   }
 }
 
 // YouTube changes pages without reloading, so poll instead of relying on load.
-setInterval(check, 500);
+const timer = setInterval(check, 500);
 check();

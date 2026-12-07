@@ -2,6 +2,7 @@
 const api = globalThis.browser || globalThis.chrome;
 
 async function send() {
+  if (!api.runtime?.id) return; // orphaned by an extension reload
   const s = await api.storage.local.get(DEFAULTS);
   window.postMessage({ from: "minclutter-extension", settings: cleanSettings(s) }, location.origin);
 }
@@ -9,7 +10,7 @@ async function send() {
 window.addEventListener("message", async event => {
   if (event.source !== window || event.origin !== location.origin) return;
   const msg = event.data;
-  if (!msg || msg.from !== "minclutter-page") return;
+  if (!msg || msg.from !== "minclutter-page" || !api.runtime?.id) return;
   if (msg.type === "save") await api.storage.local.set(cleanSettings(msg.settings));
   send();
 });
