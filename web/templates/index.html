@@ -47,12 +47,15 @@
   <section class="card">
     <h2>Restricted sites</h2>
     <p class="muted">These sites are blocked during restricted hours. Nothing is blocked if you have no hours set.</p>
-    <div id="suggestions" hidden>
-      <p><strong>You visit these often. Restrict them during restricted hours?</strong></p>
-      <ul class="items" id="suggested"></ul>
-    </div>
     <ul class="items" id="sites"></ul>
-    <div id="add-sites"></div>
+    <button type="button" id="new-site" aria-expanded="false" aria-controls="adding-site">+ Add sites</button>
+    <div id="adding-site" hidden>
+      <div id="add-sites"></div>
+      <div id="suggestions" hidden>
+        <p><strong>You visit these often. Restrict them during restricted hours?</strong></p>
+        <ul class="items" id="suggested"></ul>
+      </div>
+    </div>
   </section>
 </div>
 {% endblock %}

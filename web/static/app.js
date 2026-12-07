@@ -222,6 +222,13 @@ window.addEventListener("message", event => {
 
 $("enabled").onchange = () => post({ type: "toggle", enabled: $("enabled").checked });
 $("autoplay").onchange = () => post({ type: "autoplay", allow: $("autoplay").checked });
+// The add form and suggestions stay out of the way until asked for.
+$("new-site").onclick = () => {
+  const open = $("adding-site").hidden;
+  $("adding-site").hidden = !open;
+  $("new-site").setAttribute("aria-expanded", open);
+  $("new-site").textContent = open ? "Close" : "+ Add sites";
+};
 $("budget").onsubmit = event => {
   event.preventDefault();
   dailyLimit = Number($("limit").value);
