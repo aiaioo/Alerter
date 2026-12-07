@@ -10,11 +10,29 @@ function element(tag, props = {}, ...children) {
   return node;
 }
 
-function row({ url, title, added }) {
+// YouTube thumbnails follow from the address; other pages use the image the
+// extension found. Without one, or if it fails to load, show the site's initial.
+function thumbnail(url, image) {
+  const { hostname, pathname, searchParams } = new URL(url);
+  const video = /(^|\.)youtube\.com$/.test(hostname) &&
+    (searchParams.get("v") || pathname.match(/^\/shorts\/([^/]+)/)?.[1]);
+  const source = video ? `https://i.ytimg.com/vi/${encodeURIComponent(video)}/hqdefault.jpg`
+    : /^https:\/\//.test(image || "") ? image : "";
+  const letter = element("span", { className: "letter", textContent: hostname.replace(/^www\./, "")[0].toUpperCase() });
+  const box = element("a", { className: "thumb", href: url, target: "_blank", rel: "noopener noreferrer", tabIndex: -1 }, letter);
+  box.setAttribute("aria-hidden", "true");
+  if (source) {
+    const picture = element("img", { alt: "", loading: "lazy", referrerPolicy: "no-referrer", src: source });
+    picture.onerror = () => picture.replaceWith(letter);
+    box.replaceChildren(picture);
+  }
+  return box;
+}
+
+function card({ url, title, added, image }) {
   const date = new Date(added).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  const link = element("a", { href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" });
-  const details = element("span", { className: "details" }, link,
-    element("span", { className: "muted", textContent: `${new URL(url).hostname} · saved ${date}` }));
+  const link = element("a", { className: "name", href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" });
+  const meta = element("span", { className: "muted", textContent: `${new URL(url).hostname.replace(/^www\./, "")} · ${date}` });
   const item = element("li", { className: "item" });
   const show = () => {
     const remove = element("button", { type: "button", className: "icon", title: "Remove", ariaLabel: `Remove ${title}`, onclick: () => {
@@ -27,7 +45,8 @@ function row({ url, title, added }) {
       cancel.focus();
     } });
     remove.innerHTML = TRASH;
-    item.replaceChildren(element("div", { className: "row" }, details, remove));
+    item.replaceChildren(thumbnail(url, image), link,
+      element("div", { className: "row" }, element("span", { className: "details" }, meta), remove));
   };
   show();
   return item;
@@ -38,7 +57,7 @@ window.addEventListener("message", event => {
   if (event.source !== window || !msg || msg.from !== "minclutter-extension" || !msg.queue) return;
   loaded = true;
   const items = msg.queue.filter(item => /^https?:\/\//.test(item.url)).sort((a, b) => b.added - a.added);
-  $("queue").replaceChildren(...items.map(row));
+  $("queue").replaceChildren(...items.map(card));
   $("empty").hidden = items.length > 0;
   $("saved").hidden = false;
   $("status").hidden = true;

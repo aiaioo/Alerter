@@ -39,3 +39,35 @@ schedule();
 // Registering these wakes the script when the browser starts or the extension updates.
 api.runtime.onStartup.addListener(schedule);
 api.runtime.onInstalled.addListener(schedule);
+
+// Fetches a preview for each newly queued page. Cookies are left out, so this
+// sees only what a signed-out visitor would. YouTube thumbnails need no fetch.
+async function preview(url) {
+  if (/^https?:\/\/(www\.|m\.)?youtube\.com\//.test(url)) return { image: "", title: "" };
+  try {
+    const response = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout(8000) });
+    if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) return { image: "", title: "" };
+    return pagePreview((await response.text()).slice(0, 300000), response.url);
+  } catch {
+    return { image: "", title: "" };
+  }
+}
+
+async function addPreviews() {
+  const { queue } = await api.storage.local.get({ queue: [] });
+  for (const { url } of queue.filter(item => item.image === undefined)) {
+    const { image, title } = await preview(url);
+    // Re-read, since items may have been added or removed during the fetch.
+    const latest = (await api.storage.local.get({ queue: [] })).queue;
+    await api.storage.local.set({ queue: latest.map(item => item.url === url
+      ? { ...item, image, title: item.title === url && title ? title : item.title }
+      : item) });
+  }
+}
+
+let previews = Promise.resolve();
+const schedulePreviews = () => (previews = previews.then(addPreviews).catch(console.error));
+api.storage.onChanged.addListener(changes => {
+  if (changes.queue) schedulePreviews();
+});
+schedulePreviews();

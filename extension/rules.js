@@ -175,6 +175,24 @@ function addToQueue(queue, pages, now = Date.now()) {
   return [...added, ...queue].sort((a, b) => b.added - a.added);
 }
 
+// The preview image and title a page declares for itself. The image is "" if it
+// has none (or only an insecure one).
+function pagePreview(html, url) {
+  const decode = text => text.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&#x27;/g, "'").trim();
+  let image = "";
+  for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
+    if (!/\b(property|name)\s*=\s*["'](og:image|twitter:image)["']/i.test(tag)) continue;
+    const content = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    if (!content) continue;
+    try {
+      const found = new URL(decode(content[1] ?? content[2]), url);
+      if (found.protocol === "https:") image = found.href;
+    } catch {}
+    if (image) break;
+  }
+  return { image, title: decode(html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] || "") };
+}
+
 function cleanSettings(s) {
   const limit = Math.floor(Number(s && s.dailyLimit));
   const long = s && s.longLimit;
@@ -215,4 +233,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { pagePreview, addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };

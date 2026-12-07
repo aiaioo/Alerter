@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
+const { pagePreview, addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
 const d = (day, h) => new Date(2026, 11, day, h); // 7 Dec 2026 is a Monday
 const work = [{ days: [1], start: "09:00", end: "18:00" }];
 const night = [{ days: [1], start: "22:00", end: "06:00" }];
@@ -98,4 +98,8 @@ assert.deepStrictEqual(next.map(i => [i.url, i.title, i.added]), [["https://b.co
 assert(blockedPath("https://a.com/x?y=1", sites, d(7, 10)).endsWith("#https://a.com/x?y=1"));
 assert.strictEqual(blockingRules(sites, d(7, 10), "ext://id/")[0].action.redirect.regexSubstitution,
   `ext://id/blocked.html?reason=site&site=a.com&until=${d(7, 18).getTime()}#\\0`);
+assert.deepStrictEqual(
+  pagePreview('<title>A &amp; B</title><meta content="/p.png?a=1&amp;b=2" property="og:image">', "https://a.com/x"),
+  { image: "https://a.com/p.png?a=1&b=2", title: "A & B" });
+assert.strictEqual(pagePreview('<meta property="og:image" content="http://a.com/p.png">', "https://a.com").image, "");
 console.log("all tests passed");
