@@ -44,11 +44,27 @@ function words(text) {
   return (text.toLowerCase().match(/[\p{L}\p{M}\p{N}+#]+/gu) || []).join(" ");
 }
 
+// Reduces an English word to a rough root, so plurals and related forms match:
+// transformers -> transform, programming -> program, intelligent -> intellig.
+// The root need not be a real word, as titles and keyphrases are both reduced.
+function stem(word) {
+  if (!/^[a-z]+$/.test(word) || word.length < 3) return word;
+  let w = word;
+  if (w.length > 4 && w.endsWith("ies")) w = w.slice(0, -3) + "y";
+  else if (/(ch|sh|x|ss)es$/.test(w)) w = w.slice(0, -2);
+  else if (!/(ss|us|is)$/.test(w)) w = w.replace(/s$/, "");
+  const suffix = w.match(/^(?:([a-z]{3,}?)(?:ization|ation|ing|ed|er)|([a-z]{4,}?)(?:ence|ency|ent|ance|ant|ion|or|al))$/);
+  if (suffix) w = (suffix[1] || suffix[2]).replace(/([bdgmnprt])\1$/, "$1");
+  return w.length > 3 ? w.replace(/e$/, "") : w;
+}
+
+const stems = text => words(text).split(" ").map(stem).join(" ");
+
 // True if the title mentions any topic name or keyphrase as whole words
 // ("AI" does not match "rain"). With no topics, everything is allowed.
 function onTopic(title, topics) {
-  const phrases = topics.flatMap(t => [t.name, ...t.phrases]).map(words).filter(Boolean);
-  const haystack = ` ${words(title)} `;
+  const phrases = topics.flatMap(t => [t.name, ...t.phrases]).map(stems).filter(Boolean);
+  const haystack = ` ${stems(title)} `;
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 

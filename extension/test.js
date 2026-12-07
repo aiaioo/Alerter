@@ -15,6 +15,15 @@ assert(onTopic("What is AI?", ai));
 assert(onTopic("Artificial-Intelligence explained", ai));
 assert(!onTopic("Rain sounds for sleep", ai));
 assert(onTopic("Anything", []));
+const matches = (phrase, title) => onTopic(title, [{ name: phrase, phrases: [] }]);
+for (const [a, b] of [
+  ["transformer", "Transformers lack this wiring your brain has. We fixed it."],
+  ["programming", "How programmers program"], ["code", "Coding for beginners"],
+  ["computer", "Computation explained"], ["intelligence", "Intelligent machines"],
+  ["LLM", "Why LLMs fail"], ["neural network", "Neural networking"], ["study", "Case studies"],
+]) assert(matches(a, b), `${a} should match ${b}`);
+assert(!matches("AI", "Aid for rain victims"));
+assert(!matches("transformer", "Transport news"));
 const { phraseWarning } = require("../web/static/phrases.js");
 assert(phraseWarning("how to") && phraseWarning("learning") && phraseWarning("x"));
 assert(!phraseWarning("AI") && !phraseWarning("machine learning"));
