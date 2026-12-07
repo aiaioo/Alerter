@@ -88,6 +88,29 @@ function blockedSites(state, now = new Date()) {
   return state.enabled && inHours ? cleanDomains(state.sites) : [];
 }
 
+// One redirect rule per site, so the blocked page can name it.
+function blockingRules(state, now = new Date()) {
+  return blockedSites(state, now).map((site, i) => {
+    const until = activeUntil(state.windows, now).getTime();
+    return {
+      id: i + 1,
+      action: { type: "redirect", redirect: { extensionPath: `/blocked.html?reason=site&site=${site}&until=${until}` } },
+      condition: { requestDomains: [site], resourceTypes: ["main_frame"] },
+    };
+  });
+}
+
+// The blocked page to show instead of this address, or null if it is allowed.
+function blockedPath(url, state, now = new Date()) {
+  if (!/^https?:/.test(url)) return null;
+  const host = new URL(url).hostname;
+  const rule = blockingRules(state, now).find(r => {
+    const [site] = r.condition.requestDomains;
+    return host === site || host.endsWith(`.${site}`);
+  });
+  return rule ? rule.action.redirect.extensionPath : null;
+}
+
 function cleanSettings(s) {
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   const limit = Math.floor(Number(s && s.dailyLimit));
@@ -137,4 +160,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };

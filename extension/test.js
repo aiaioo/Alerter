@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
+const { blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
 const d = (day, h) => new Date(2026, 11, day, h); // 7 Dec 2026 is a Monday
 const work = [{ days: [1], start: "09:00", end: "18:00" }];
 const night = [{ days: [1], start: "22:00", end: "06:00" }];
@@ -61,4 +61,12 @@ assert.deepStrictEqual(blockedSites(sites, d(7, 10)), ["a.com"]);
 assert.deepStrictEqual(blockedSites(sites, d(7, 20)), []);
 assert.deepStrictEqual(blockedSites({ ...sites, windows: [] }, d(7, 10)), []);
 assert.deepStrictEqual(blockedSites({ ...sites, enabled: false }, d(7, 10)), []);
+const [rule] = blockingRules(sites, d(7, 10));
+assert.strictEqual(rule.action.redirect.extensionPath, `/blocked.html?reason=site&site=a.com&until=${d(7, 18).getTime()}`);
+assert.deepStrictEqual(rule.condition.requestDomains, ["a.com"]);
+assert.deepStrictEqual(blockingRules(sites, d(7, 20)), []);
+assert(blockedPath("https://www.a.com/page?x=1", sites, d(7, 10)));
+assert.strictEqual(blockedPath("https://nota.com/", sites, d(7, 10)), null);
+assert.strictEqual(blockedPath("https://a.com/", sites, d(7, 20)), null);
+assert.strictEqual(blockedPath("chrome://extensions", sites, d(7, 10)), null);
 console.log("all tests passed");

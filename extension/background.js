@@ -4,19 +4,23 @@ if (typeof importScripts === "function") importScripts("rules.js");
 const api = globalThis.browser || globalThis.chrome;
 
 async function update() {
-  const sites = blockedSites(await api.storage.local.get(DEFAULTS));
+  const addRules = blockingRules(await api.storage.local.get(DEFAULTS));
   const old = await api.declarativeNetRequest.getDynamicRules();
-  await api.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: old.map(rule => rule.id),
-    addRules: sites.length
-      ? [{ id: 1, action: { type: "block" }, condition: { requestDomains: sites, resourceTypes: ["main_frame"] } }]
-      : [],
-  });
+  await api.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old.map(rule => rule.id), addRules });
 }
 
 // One update at a time, so two of them can't both try to add the rule.
 let queue = Promise.resolve();
 const schedule = () => (queue = queue.then(update).catch(console.error));
+
+// Backs up the rules above, which only see network requests: a page served from
+// a site's own cache or preloaded by the browser can get past them.
+api.tabs.onUpdated.addListener(async (tabId, change, tab) => {
+  const url = change.url || (change.status === "loading" && tab.url);
+  if (!url) return;
+  const path = blockedPath(url, await api.storage.local.get(DEFAULTS));
+  if (path) await api.tabs.update(tabId, { url: api.runtime.getURL(path) });
+});
 
 api.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type !== "history") return;

@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "permissions": ["storage", "history", "declarativeNetRequest", "alarms"],
   "background": { "service_worker": "background.js", "scripts": ["rules.js", "background.js"] },
+  "host_permissions": ["*://*/*"],
   "action": { "default_title": "MinClutter", "default_popup": "popup.html" },
   "content_scripts": [
     {
@@ -19,7 +20,7 @@
     }
   ],
   "web_accessible_resources": [
-    { "resources": ["blocked.html"], "matches": ["*://*.youtube.com/*"] }
+    { "resources": ["blocked.html"], "matches": ["*://*/*"] }
   ],
   "browser_specific_settings": {
     "gecko": {
