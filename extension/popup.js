@@ -38,5 +38,20 @@ async function queueTabs(query, close) {
   await api.tabs.remove(tabs.map(tab => tab.id));
 }
 
-document.getElementById("save-tab").onclick = () => queueTabs({ active: true, currentWindow: true }, false);
+// Shows when the current tab is already in the queue, so it needn't be saved again.
+async function showTabState() {
+  const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+  const { queue } = await api.storage.local.get({ queue: [] });
+  const saved = queue.some(item => item.url === tab?.url);
+  const button = document.getElementById("save-tab");
+  button.classList.toggle("done", saved);
+  button.disabled = saved;
+  button.textContent = saved ? "✓ This tab is in your queue" : "Save this tab for later";
+}
+
+document.getElementById("save-tab").onclick = async () => {
+  await queueTabs({ active: true, currentWindow: true }, false);
+  await showTabState();
+};
+showTabState();
 document.getElementById("save-all").onclick = () => queueTabs({ currentWindow: true }, true);
