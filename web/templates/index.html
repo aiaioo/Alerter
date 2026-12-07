@@ -1,13 +1,6 @@
-<!DOCTYPE html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MinClutter: YouTube limits</title>
-<style>
-  body { font: 16px system-ui; max-width: 640px; margin: 32px auto; padding: 0 16px; }
-  fieldset { margin: 12px 0; } fieldset label { margin-right: 8px; white-space: nowrap; }
-  button { padding: 6px 14px; }
-</style>
+{% extends "base.html" %}
+{% block title %}YouTube limits{% endblock %}
+{% block content %}
 <h1>YouTube limits</h1>
 <p id="status">Looking for the MinClutter extension…</p>
 <form id="form" hidden>
@@ -18,5 +11,7 @@
   <button type="button" id="add">Add hours</button>
   <button>Save</button>
 </form>
-<script src="app.js"></script>
-</html>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}
