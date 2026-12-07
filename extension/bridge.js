@@ -3,8 +3,10 @@ const api = globalThis.browser || globalThis.chrome;
 
 async function send() {
   if (!api.runtime?.id) return; // orphaned by an extension reload
-  const s = await api.storage.local.get(DEFAULTS);
-  window.postMessage({ from: "minclutter-extension", enabled: s.enabled, settings: cleanSettings(s) }, location.origin);
+  const s = await api.storage.local.get({ ...DEFAULTS, day: "", seen: [], seenLong: [] });
+  const today = s.day === new Date().toDateString();
+  const usage = { shorts: today ? s.seen.length : 0, long: today ? s.seenLong.length : 0 };
+  window.postMessage({ from: "minclutter-extension", enabled: s.enabled, usage, settings: cleanSettings(s) }, location.origin);
 }
 
 window.addEventListener("message", async event => {
@@ -15,8 +17,8 @@ window.addEventListener("message", async event => {
   if (msg.type === "toggle") await api.storage.local.set({ enabled: msg.enabled === true });
   send();
 });
-// Keeps the page's switch in step with the toolbar popup.
+// Keeps the page's switch and counts up to date.
 api.storage.onChanged.addListener(changes => {
-  if (changes.enabled) send();
+  if (changes.enabled || changes.seen || changes.seenLong || changes.day) send();
 });
 send();

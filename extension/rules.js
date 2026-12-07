@@ -1,5 +1,5 @@
 // Shared logic: settings, schedule and the daily Shorts count.
-const DEFAULTS = { enabled: true, dailyLimit: 10, windows: [], topics: [] };
+const DEFAULTS = { enabled: true, dailyLimit: 10, longLimit: null, windows: [], topics: [] };
 
 // A window is {days: [0-6, Sunday = 0], start: "HH:MM", end: "HH:MM"}.
 // end <= start means it runs past midnight. Returns the Date the active
@@ -19,6 +19,29 @@ function activeUntil(windows, now = new Date()) {
   return until;
 }
 
+// Whether a Short may be played. Returns null if so, otherwise why not and when
+// that lifts. During restricted hours no Shorts are allowed; outside them (or
+// all day, if no hours are set) the daily budget applies.
+function shortsBlock(state, seen, id, now = new Date()) {
+  if (!state.enabled) return null;
+  const until = state.windows.length ? activeUntil(state.windows, now) : null;
+  if (until) return { reason: "hours", until };
+  if (seen.includes(id) || seen.length < state.dailyLimit) return null;
+  return { reason: "budget", until: at(now, 1, "00:00") };
+}
+
+// Long (regular, non-Short) videos have their own daily budget, which applies
+// at any hour while restrictions are on.
+function longBlock(state, seen, id, now = new Date()) {
+  if (!state.enabled || state.longLimit === null || seen.includes(id) || seen.length < state.longLimit) return null;
+  return { reason: "long", until: at(now, 1, "00:00") };
+}
+
+// "3 watched, 7 left" for today. A null limit means there is no budget.
+function tally(watched, limit) {
+  return `${watched} watched, ${limit === null ? "no limit" : `${Math.max(0, limit - watched)} left`}`;
+}
+
 function at(now, dayOffset, hhmm) {
   const [h, m] = hhmm.split(":").map(Number);
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, h, m);
@@ -27,7 +50,10 @@ function at(now, dayOffset, hhmm) {
 function cleanSettings(s) {
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   const limit = Math.floor(Number(s && s.dailyLimit));
+  const long = s && s.longLimit;
   return {
+    // null means long videos are not limited.
+    longLimit: typeof long === "number" && long >= 0 ? Math.floor(long) : null,
     dailyLimit: limit >= 0 ? limit : DEFAULTS.dailyLimit,
     windows: (Array.isArray(s && s.windows) ? s.windows : [])
       .filter(w => w && Array.isArray(w.days) && time.test(w.start) && time.test(w.end))
@@ -68,4 +94,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };

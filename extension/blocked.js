@@ -1,4 +1,12 @@
-const until = Number(new URLSearchParams(location.search).get("until"));
+const params = new URLSearchParams(location.search);
+const until = Number(params.get("until"));
+if (params.get("reason") === "long") {
+  document.getElementById("heading").textContent = "Your long video budget is used up";
+}
+if (params.get("reason") === "hours") {
+  document.getElementById("heading").textContent = "Shorts are not allowed during restricted hours";
+  document.getElementById("lead").textContent = "Restricted hours end in";
+}
 function tick() {
   const s = Math.max(0, Math.ceil((until - Date.now()) / 1000));
   document.getElementById("timer").textContent =

@@ -1,22 +1,46 @@
 {% extends "base.html" %}
 {% block title %}YouTube limits{% endblock %}
 {% block content %}
-<h1>YouTube limits</h1>
-<p id="status">Looking for the MinClutter extension…</p>
-<p id="toggle" hidden><label class="switch">Restrictions <input type="checkbox" role="switch" id="enabled"></label></p>
-<form id="form" hidden>
-  <p><label>Shorts allowed per day <input id="limit" type="number" min="0" required></label></p>
-  <h2>Restricted hours</h2>
-  <p>With no hours added, restrictions apply all the time. An end time earlier than the start runs past midnight.</p>
-  <div id="windows"></div>
-  <button type="button" id="add">Add hours</button>
-  <h2>Allowed topics</h2>
-  <p>During restricted hours, videos whose titles mention none of these are hidden. With no topics, nothing is filtered.
-     The topic name counts as a keyphrase.</p>
-  <div id="topics"></div>
-  <button type="button" id="add-topic">Add topic</button>
-  <button>Save</button>
-</form>
+<header>
+  <div>
+    <h1>YouTube limits</h1>
+    <p class="muted">Decide what gets your attention, and when.</p>
+  </div>
+  <button type="button" id="theme">Theme</button>
+</header>
+<p id="status" role="status">Looking for the MinClutter extension…</p>
+<div class="card" id="toggle" hidden>
+  <label class="switch">Restrictions <input type="checkbox" role="switch" id="enabled"></label>
+  <p class="muted">Switch off to drop all limits for now.</p>
+</div>
+<div id="settings" hidden>
+  <section class="card" id="today" hidden>
+    <h2>Today</h2>
+    <p>Shorts: <strong id="used-shorts"></strong></p>
+    <p>Long videos: <strong id="used-long"></strong></p>
+  </section>
+  <section class="card">
+    <h2>Daily budgets</h2>
+    <p class="muted">The Shorts budget applies outside restricted hours, or all day if you have none. The long video budget applies at any hour; leave it blank for no limit.</p>
+    <form id="budget" class="actions">
+      <label>Shorts allowed per day <input id="limit" type="number" min="0" required></label>
+      <label>Long videos allowed per day <input id="long-limit" type="number" min="0" step="1" placeholder="No limit"></label>
+      <button class="primary">Save</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Restricted hours</h2>
+    <p class="muted"><strong>Shorts are not allowed during restricted hours.</strong> With no hours added, Shorts follow your daily budget, and Shorts shelves and topic filtering apply all the time. An end time earlier than the start runs past midnight.</p>
+    <ul class="items" id="windows"></ul>
+    <div id="add-windows"></div>
+  </section>
+  <section class="card">
+    <h2>Allowed topics</h2>
+    <p class="muted">During restricted hours, videos whose titles mention none of these are hidden. With no topics, nothing is filtered. The topic name counts as a keyphrase.</p>
+    <ul class="items" id="topics"></ul>
+    <div id="add-topics"></div>
+  </section>
+</div>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='phrases.js') }}"></script>

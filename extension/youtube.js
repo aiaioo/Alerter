@@ -20,22 +20,27 @@ async function check() {
   if (busy) return;
   busy = true;
   try {
-    const state = await api.storage.local.get({ ...DEFAULTS, day: "", seen: [] });
+    const state = await api.storage.local.get({ ...DEFAULTS, day: "", seen: [], seenLong: [] });
     const today = new Date().toDateString();
     const seen = state.day === today ? state.seen : [];
+    const seenLong = state.day === today ? state.seenLong : [];
     const until = state.enabled ? activeUntil(state.windows) : null;
     document.documentElement.classList.toggle("minclutter-on", !!until);
     filterTopics(until ? state.topics : []);
 
-    const match = location.pathname.match(/^\/shorts\/([^/]+)/);
-    if (!match || seen.includes(match[1])) return;
-    if (until && seen.length >= state.dailyLimit) {
-      // The budget resets at midnight, so the block never outlasts the day.
-      const midnight = at(new Date(), 1, "00:00");
-      location.replace(api.runtime.getURL("blocked.html") + "?until=" + Math.min(until, midnight));
+    const short = location.pathname.match(/^\/shorts\/([^/]+)/)?.[1];
+    const long = location.pathname === "/watch" ? new URLSearchParams(location.search).get("v") : null;
+    const id = short || long;
+    if (!id) return;
+    const watched = short ? seen : seenLong;
+    const block = (short ? shortsBlock : longBlock)(state, watched, id);
+    if (block) {
+      location.replace(`${api.runtime.getURL("blocked.html")}?reason=${block.reason}&until=${block.until.getTime()}`);
       return;
     }
-    await api.storage.local.set({ day: today, seen: [...seen, match[1]] });
+    if (watched.includes(id)) return;
+    watched.push(id);
+    await api.storage.local.set({ day: today, seen, seenLong });
   } catch (error) {
     // A reload can invalidate the context partway through a check.
     if (api.runtime?.id) throw error;

@@ -1,46 +1,148 @@
 const $ = id => document.getElementById(id);
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg>';
 let loaded = false;
+let usage;
 let saving = false;
+let dailyLimit;
+let longLimit = null;
 
-function addWindow(w = { days: [1, 2, 3, 4, 5], start: "09:00", end: "18:00" }) {
-  const row = document.createElement("fieldset");
-  row.innerHTML =
-    DAYS.map((d, i) => `<label><input type="checkbox" value="${i}">${d}</label>`).join("") +
-    '<p>From <input type="time" class="start" required> to <input type="time" class="end" required> ' +
-    '<button type="button">Remove</button></p>';
-  row.querySelectorAll("[type=checkbox]").forEach(c => (c.checked = w.days.includes(Number(c.value))));
-  row.querySelector(".start").value = w.start;
-  row.querySelector(".end").value = w.end;
-  row.querySelector("button").onclick = () => row.remove();
-  $("windows").append(row);
+function element(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
 }
 
-function addTopic(t = { name: "", phrases: [] }) {
-  const row = document.createElement("fieldset");
-  row.innerHTML =
-    '<p><label>Topic <input class="name" placeholder="AI" required></label></p>' +
-    '<p><label>Keyphrases, separated by commas<br><input class="phrases" size="50" placeholder="artificial intelligence, LLM"></label></p>' +
-    '<ul class="warnings" aria-live="polite"></ul><button type="button">Remove</button>';
-  const name = row.querySelector(".name");
-  const phrases = row.querySelector(".phrases");
-  name.value = t.name;
-  phrases.value = t.phrases.join(", ");
-  const check = () => {
-    const items = [name.value, ...phrases.value.split(",")].map(p => p.trim()).filter(Boolean);
-    row.querySelector(".warnings").replaceChildren(...items.map(phraseWarning).filter(Boolean).map(text => {
-      const li = document.createElement("li");
-      li.textContent = text;
-      return li;
-    }));
+const splitPhrases = text => text.split(",").map(p => p.trim()).filter(Boolean);
+const warningItems = phrases => phrases.map(phraseWarning).filter(Boolean).map(text => element("li", { textContent: text }));
+
+// How each kind of restriction is edited, read back and described.
+const KINDS = {
+  windows: {
+    blank: { days: [1, 2, 3, 4, 5], start: "09:00", end: "18:00" },
+    fields: () =>
+      "<p>" + DAYS.map((d, i) => `<label class="day"><input type="checkbox" value="${i}">${d}</label>`).join("") + "</p>" +
+      '<p>From <input type="time" class="start" required> to <input type="time" class="end" required></p>',
+    fill(form, w) {
+      form.querySelectorAll("[type=checkbox]").forEach(c => (c.checked = w.days.includes(Number(c.value))));
+      form.querySelector(".start").value = w.start;
+      form.querySelector(".end").value = w.end;
+    },
+    read(form) {
+      const days = [...form.querySelectorAll("[type=checkbox]:checked")].map(c => Number(c.value));
+      // With no day ticked the hours would never apply.
+      form.querySelector("[type=checkbox]").setCustomValidity(days.length ? "" : "Choose at least one day.");
+      return { days, start: form.querySelector(".start").value, end: form.querySelector(".end").value };
+    },
+    describe: w => [element("strong", { textContent: `${w.start} to ${w.end}` }),
+      element("span", { className: "muted", textContent: w.days.map(d => DAYS[d]).join(", ") })],
+    label: w => `${w.start} to ${w.end}`,
+  },
+  topics: {
+    blank: { name: "", phrases: [] },
+    fields: () =>
+      '<p><label>Topic <input class="name" placeholder="AI" required pattern=".*\\S.*"></label></p>' +
+      '<p><label>Keyphrases, separated by commas <input class="phrases" placeholder="artificial intelligence, LLM"></label></p>' +
+      '<ul class="warnings" aria-live="polite"></ul>',
+    fill(form, t) {
+      form.querySelector(".name").value = t.name;
+      form.querySelector(".phrases").value = t.phrases.join(", ");
+    },
+    read: form => ({ name: form.querySelector(".name").value.trim(), phrases: splitPhrases(form.querySelector(".phrases").value) }),
+    describe: t => [element("strong", { textContent: t.name }),
+      element("span", { className: "muted", textContent: t.phrases.join(", ") || "No extra keyphrases" }),
+      element("ul", { className: "warnings" }, ...warningItems([t.name, ...t.phrases].filter(Boolean)))],
+    label: t => t.name,
+  },
+};
+
+// A form for one restriction, used both for adding and for editing.
+function editor(kind, value, submitLabel, onSubmit) {
+  const form = element("form", { className: "editor" });
+  form.innerHTML = KINDS[kind].fields() + `<div class="actions"><button class="primary">${submitLabel}</button></div>`;
+  KINDS[kind].fill(form, value);
+  const refresh = () => {
+    const data = KINDS[kind].read(form);
+    form.querySelector(".warnings")?.replaceChildren(...warningItems([data.name, ...(data.phrases || [])].filter(Boolean)));
   };
-  row.addEventListener("input", check);
-  row.querySelector("button").onclick = () => row.remove();
-  check();
-  $("topics").append(row);
+  form.addEventListener("input", refresh);
+  form.onsubmit = event => {
+    event.preventDefault();
+    const data = KINDS[kind].read(form);
+    if (form.reportValidity()) onSubmit(data, form);
+  };
+  refresh();
+  return form;
+}
+
+// A saved restriction: read-only until Edit is pressed.
+function addItem(kind, value) {
+  const item = element("li", { className: "item" });
+  item.value_ = value;
+
+  function view() {
+    const details = element("span", { className: "details" }, ...KINDS[kind].describe(item.value_));
+    const edit = element("button", { type: "button", textContent: "Edit", onclick: change });
+    const remove = element("button", { type: "button", className: "icon", title: "Remove", onclick: confirmRemove });
+    remove.innerHTML = TRASH;
+    remove.setAttribute("aria-label", `Remove ${KINDS[kind].label(item.value_)}`);
+    item.replaceChildren(element("div", { className: "row" }, details, edit, remove));
+  }
+
+  function change() {
+    const form = editor(kind, item.value_, "Done", data => {
+      item.value_ = data;
+      view();
+      save();
+    });
+    form.querySelector(".actions").append(element("button", { type: "button", textContent: "Cancel", onclick: view }));
+    item.replaceChildren(form);
+  }
+
+  function confirmRemove() {
+    view();
+    const cancel = element("button", { type: "button", textContent: "Cancel", onclick: view });
+    const confirm = element("button", { type: "button", className: "danger", textContent: "Delete", onclick: () => {
+      item.remove();
+      save();
+    } });
+    const question = element("span", { textContent: `Delete "${KINDS[kind].label(item.value_)}"?` });
+    item.append(element("span", { className: "confirm", role: "alert" }, question, confirm, cancel));
+    cancel.focus();
+  }
+
+  view();
+  $(kind).append(item);
+}
+
+function showAddForm(kind) {
+  const form = editor(kind, KINDS[kind].blank, "Add", data => {
+    addItem(kind, data);
+    showAddForm(kind);
+    save();
+  });
+  $(`add-${kind}`).replaceChildren(form);
 }
 
 const post = msg => window.postMessage({ from: "minclutter-page", ...msg }, location.origin);
+const values = kind => [...$(kind).children].map(item => item.value_);
+
+// Watched and remaining, using the budgets as last saved.
+function showUsage() {
+  // An extension that hasn't been reloaded sends no counts.
+  if (!usage) return;
+  const tally = (watched, limit) => `${watched} watched, ${limit === null ? "no limit" : `${Math.max(0, limit - watched)} left`}`;
+  $("used-shorts").textContent = tally(usage.shorts, dailyLimit);
+  $("used-long").textContent = tally(usage.long, longLimit);
+  $("today").hidden = false;
+}
+
+function save() {
+  saving = true;
+  $("status").textContent = "Saving…";
+  post({ type: "save", settings: { dailyLimit, longLimit, windows: values("windows"), topics: values("topics") } });
+}
 
 window.addEventListener("message", event => {
   const msg = event.data;
@@ -53,31 +155,27 @@ window.addEventListener("message", event => {
     $("enabled").checked = msg.enabled;
     $("toggle").hidden = false;
   }
-  if (loaded) return;
+  usage = msg.usage;
+  if (loaded) return showUsage();
   loaded = true;
-  $("limit").value = msg.settings.dailyLimit;
-  msg.settings.windows.forEach(addWindow);
-  // An extension that hasn't been reloaded sends no topics.
-  (msg.settings.topics || []).forEach(addTopic);
-  $("form").hidden = false;
+  dailyLimit = msg.settings.dailyLimit;
+  $("limit").value = dailyLimit;
+  longLimit = msg.settings.longLimit ?? null;
+  $("long-limit").value = longLimit ?? "";
+  for (const kind of Object.keys(KINDS)) {
+    (msg.settings[kind] || []).forEach(value => addItem(kind, value));
+    showAddForm(kind);
+  }
+  showUsage();
+  $("settings").hidden = false;
 });
 
 $("enabled").onchange = () => post({ type: "toggle", enabled: $("enabled").checked });
-$("add").onclick = () => addWindow();
-$("add-topic").onclick = () => addTopic();
-$("form").onsubmit = event => {
+$("budget").onsubmit = event => {
   event.preventDefault();
-  saving = true;
-  const windows = [...$("windows").children].map(row => ({
-    days: [...row.querySelectorAll("[type=checkbox]:checked")].map(c => Number(c.value)),
-    start: row.querySelector(".start").value,
-    end: row.querySelector(".end").value,
-  }));
-  const topics = [...$("topics").children].map(row => ({
-    name: row.querySelector(".name").value,
-    phrases: row.querySelector(".phrases").value.split(","),
-  }));
-  post({ type: "save", settings: { dailyLimit: Number($("limit").value), windows, topics } });
+  dailyLimit = Number($("limit").value);
+  longLimit = $("long-limit").value === "" ? null : Number($("long-limit").value);
+  save();
 };
 
 post({ type: "get" });
