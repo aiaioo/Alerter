@@ -115,3 +115,5 @@ a { color: var(--accent); overflow-wrap: anywhere; }
 nav a[aria-current] { font-weight: 600; text-decoration: none; color: var(--ink); }
 .tile { display: block; text-decoration: none; color: var(--ink); break-inside: avoid; }
 .tile:hover { border-color: var(--accent); }
+/* Queue entries sit directly on the page, without a surrounding panel. */
+#queue > .item { background: var(--card); }
