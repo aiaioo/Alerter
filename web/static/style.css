@@ -140,14 +140,16 @@ select { font: inherit; color: inherit; background: var(--card); border: 1px sol
 #lists h3, #lists details { margin-top: 18px; }
 summary { cursor: pointer; font-weight: 600; }
 .todo { list-style: none; margin: 0; padding: 0; }
-.todo li { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+/* Each to-do is one box, holding its tick (or repeat mark) and its name. */
+.todo li { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding-left: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .todo input, .chip input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .loop { flex: none; width: 18px; text-align: center; color: var(--muted); }
-button.task { flex: 1; min-width: 0; text-align: left; border-radius: 12px; padding: 8px 12px; cursor: grab; overflow-wrap: anywhere; }
+button.task { flex: 1; min-width: 0; text-align: left; border: 0; border-radius: 8px; padding: 8px 4px; cursor: grab; overflow-wrap: anywhere; }
 .task span, .task small { display: block; }
 small { color: var(--muted); font-size: 0.8125rem; }
-button.task[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-button.task[aria-pressed="true"] small { color: inherit; }
+/* A picked-up to-do fills the whole box. */
+.todo li:has([aria-pressed="true"]) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.todo li:has([aria-pressed="true"]) :is(small, .loop, .more) { color: inherit; }
 button.more { border: 0; padding: 4px 8px; }
 .done .task span, .chip.done .open span { text-decoration: line-through; }
 .done { opacity: .6; }
