@@ -1,0 +1,5 @@
+<label>Type the characters you see
+  <img src="{{ captcha.image }}" alt="Captcha: distorted letters and digits" width="200" height="70">
+  <input type="hidden" name="captcha_id" value="{{ captcha.id }}">
+  <input type="text" name="captcha_answer" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" required>
+</label>

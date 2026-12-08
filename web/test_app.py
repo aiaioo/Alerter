@@ -26,6 +26,16 @@ def solved(client):
             "captcha_id": captcha_id, "captcha_answer": answer.lower()}
 
 
+def account_captcha(client, which):
+    """The form token and the answer for one of the account page's two forms."""
+    page = client.get("/account/").get_data(as_text=True)
+    captcha_id = re.findall(r'name="captcha_id" value="([\w-]+)"', page)[which]
+    with app.app_context():
+        answer = db().execute("SELECT answer FROM signup_captchas WHERE id = %s", (captcha_id,)).fetchone()[0]
+    return {"csrf": re.search(r'name="csrf" value="(\w+)"', page)[1],
+            "captcha_id": captcha_id, "captcha_answer": answer}
+
+
 def signed_up(email):
     client = app.test_client()
     form = {"email": email, "accept_terms": "1", "password": "long enough", "confirm": "long enough", **solved(client)}
@@ -80,8 +90,20 @@ assert result.exit_code == 0, result.output
 assert ann.get("/api/data").status_code == 401  # Signed out everywhere.
 assert anonymous.get("/api/data", headers=bearer).status_code == 401
 
-form = {"password": "long enough", "csrf": csrf(bob, "/account/")}
-assert bob.post("/account/", data=form).status_code == 302
+# Changing the password needs the old one and a captcha.
+other = app.test_client()
+form = {"email": "bob@example.com", "password": "long enough", "csrf": csrf(other, "/signin")}
+assert other.post("/signin", data=form).status_code == 302
+change = {"current": "long enough", "password": "much longer", "confirm": "much longer"}
+for wrong in ({"captcha_answer": "nope"}, {"current": "wrong one"}, {"confirm": "different"}):
+    assert bob.post("/account/password", data={**change, **account_captcha(bob, 0), **wrong}).status_code == 400
+assert bob.post("/account/password", data={**change, **account_captcha(bob, 0)}).location == "/account/?changed=1"
+assert bob.get("/api/data").status_code == 200 and other.get("/api/data").status_code == 401
+
+delete = {"password": "much longer", "sure": "1"}
+for wrong in ({"captcha_answer": "nope"}, {"password": "long enough"}, {"sure": ""}):
+    assert bob.post("/account/", data={**delete, **account_captcha(bob, 1), **wrong}).status_code == 400
+assert bob.post("/account/", data={**delete, **account_captcha(bob, 1)}).status_code == 302
 with app.app_context():
     assert db().execute("SELECT count(*) FROM documents d JOIN users u ON u.id = d.user_id WHERE email = 'bob@example.com'").fetchone()[0] == 0
 # Emails are matched however they are typed, and signing out ends the session.

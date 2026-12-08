@@ -141,7 +141,7 @@ def _cookie_options():
     return {"httponly": True, "samesite": "Lax", "secure": current_app.config["SESSION_COOKIE_SECURE"]}
 
 
-def _start_session(user: User, next_url: str):
+def start_session(user: User, next_url: str):
     response = redirect(next_url)
     response.set_cookie(SESSION_COOKIE, create_session(user.id), max_age=SESSION_LIFETIME, **_cookie_options())
     return response
@@ -191,7 +191,7 @@ def signup():
         db().execute("UPDATE users SET terms_accepted_at = now() WHERE id = %s", (user.id,))
     if user is None:
         return _render("signup", "An account with that email already exists. Sign in instead.", 409)
-    return _start_session(user, _safe_next(request.values.get("next")))
+    return start_session(user, _safe_next(request.values.get("next")))
 
 
 @bp.route("/signin", methods=["GET", "POST"])
@@ -202,7 +202,7 @@ def signin():
     user = User.authenticate(request.form.get("email"), password)
     if user is None:
         return _render("signin", "Incorrect email or password.", 401)
-    return _start_session(user, _safe_next(request.values.get("next")))
+    return start_session(user, _safe_next(request.values.get("next")))
 
 
 @bp.route("/signout", methods=["POST"])

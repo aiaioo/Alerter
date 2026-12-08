@@ -134,18 +134,50 @@ def terms():
     return render_template("terms.html")
 
 
+def account_page(user, status=200, **context):
+    return render_template("account.html", user=user.id, email=user.email, password_captcha=auth.new_captcha(),
+                           delete_captcha=auth.new_captcha(), **context), status
+
+
+def check_account_form(user, password_field):
+    """What is wrong with a change to the account, or "". The captcha comes
+    first, so that passwords can't be guessed without solving one each time."""
+    if not auth.captcha_passed(request.form.get("captcha_id") or "", request.form.get("captcha_answer") or ""):
+        return "The characters you typed didn't match the image. Please try the new one."
+    if not user.check_password(request.form.get(password_field, "")[:auth.PASSWORD_MAX_CHARS]):
+        return "Wrong password."
+    return ""
+
+
 @app.route("/account/", methods=["GET", "POST"])
 def account():
+    """The account page; posting to it deletes the account."""
     user = auth.current_user()
     if not user:
         return redirect(url_for("auth.signin", next=request.path))
-    error = None
-    if request.method == "POST":
-        if user.check_password(request.form.get("password", "")[:auth.PASSWORD_MAX_CHARS]):
-            db().execute("DELETE FROM users WHERE id = %s", (user.id,))
-            return auth.end_session(url_for("auth.signup"))
-        error = "Wrong password."
-    return render_template("account.html", user=user.id, email=user.email, error=error)
+    if request.method == "GET":
+        return account_page(user, changed="changed" in request.args)
+    error = check_account_form(user, "password")
+    if not error and not request.form.get("sure"):
+        error = "Please tick the box to confirm."
+    if error:
+        return account_page(user, 400, delete_error=error)
+    db().execute("DELETE FROM users WHERE id = %s", (user.id,))
+    return auth.end_session(url_for("auth.signup"))
+
+
+@app.route("/account/password", methods=["POST"])
+def change_password():
+    user = auth.current_user()
+    if not user:
+        return redirect(url_for("auth.signin", next=url_for("account")))
+    password = request.form.get("password", "")
+    error = check_account_form(user, "current") or auth.password_error(password, request.form.get("confirm", ""))
+    if error:
+        return account_page(user, 400, password_error=error)
+    # Signs out everywhere, then this browser back in.
+    auth.set_password(user.id, password)
+    return auth.start_session(user, url_for("account", changed=1))
 
 
 def api_user():

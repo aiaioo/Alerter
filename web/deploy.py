@@ -138,7 +138,7 @@ limits=/etc/nginx/conf.d/minclutter-limits.conf
 cat > "$limits" <<'NGINX'
 map "$request_method $uri" $minclutter_password_try {
     default "";
-    "~^POST /(signin|signup|account/|forgot-password|reset-password/.*)$" $binary_remote_addr;
+    "~^POST /(signin|signup|account/|account/password|forgot-password|reset-password/.*)$" $binary_remote_addr;
 }
 limit_req_zone $minclutter_password_try zone=minclutter_passwords:1m rate=10r/m;
 limit_req zone=minclutter_passwords burst=5 nodelay;

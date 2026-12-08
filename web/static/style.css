@@ -404,3 +404,11 @@ button.close:hover { color: var(--danger); }
 .home .account + p, .home .account ~ p { margin: 0 0 12px; }
 .home .areas { margin-top: 24px; }
 .home > div > .areas:first-child { margin-top: 0; }
+
+/* Show/hide button on password fields (password-toggle.js). */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap > input { width: 100%; box-sizing: border-box; padding-right: 2.75rem; }
+.pw-wrap > button.pw-toggle { position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; min-height: 0;
+  padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.pw-wrap > button.pw-toggle:hover { color: var(--ink); background: var(--inset); }

@@ -36,6 +36,7 @@
 <script type="application/json" id="store">{{ {"user": user, "docs": docs} | tojson }}</script>
 <script src="{{ url_for('static', filename='store.js') }}"></script>
 {% endif %}
+<script src="{{ url_for('static', filename='password-toggle.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
