@@ -2,6 +2,9 @@ A tool to watch my time usage and alert me when I am not making good use of my t
 
 # Alerter — User Manual
 
+The local alert code is in `alerter/`. Run the commands and Python examples
+below from inside that folder.
+
 `alerter.py` reads your Chrome, Firefox, Safari, Edge, and Internet Explorer
 browsing history and alerts you to these patterns:
 
@@ -406,7 +409,7 @@ day could miss the earlier Shorts that pushed you over the limit.
 with `cron` or `launchd`, every minute:
 
 ```
-* * * * * /usr/bin/python3 /path/to/alerter.py >> /path/to/alerter.log 2>&1
+* * * * * /usr/bin/python3 /path/to/alerter/alerter.py >> /path/to/alerter.log 2>&1
 ```
 
 `main()` treats a browsing visit as "current" only if it happened within
