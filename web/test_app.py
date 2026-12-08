@@ -46,7 +46,7 @@ def signed_up(email):
 anonymous = app.test_client()
 assert anonymous.get("/todos/").location == "/events/"
 assert anonymous.get("/events/").location.startswith("/signin")
-for path in ("/home/", "/plan/"):
+for path in ("/home/", "/plan/", "/goals/"):
     welcome = anonymous.get(path).get_data(as_text=True)
     assert 'action="/signin"' in welcome and "A distraction shield" in welcome and 'class="areas"' in welcome
 assert anonymous.get("/api/data").status_code == 401

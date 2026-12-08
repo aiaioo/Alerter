@@ -116,7 +116,7 @@ def old_todos():
 
 @app.route("/goals/")
 def goals():
-    return page("goals.html")
+    return page("goals.html") if current_user_id() else render_template("index.html")
 
 
 @app.route("/limits/")
