@@ -34,7 +34,10 @@ def signed_up(email):
 
 
 anonymous = app.test_client()
-assert anonymous.get("/plan/").location.startswith("/signin")
+assert anonymous.get("/todos/").location.startswith("/signin")
+for path in ("/home/", "/plan/"):
+    welcome = anonymous.get(path).get_data(as_text=True)
+    assert 'action="/signin"' in welcome and "Distraction Blocker" in welcome and 'class="areas"' in welcome
 assert anonymous.get("/api/data").status_code == 401
 assert anonymous.post("/signin", data={}).status_code == 400  # No form token.
 
@@ -68,6 +71,7 @@ token = ann.post("/api/token", json={}).json["token"]
 bearer = {"Authorization": f"Bearer {token}"}
 assert anonymous.get("/api/data", headers=bearer).json["tasks"]["value"] == ["two"]
 
+assert 'action="/signin"' not in ann.get("/home/").get_data(as_text=True)
 for path in ("/home/", "/plan/", "/goals/", "/todos/", "/limits/", "/queue/", "/account/"):
     assert ann.get(path).status_code == 200, path
 

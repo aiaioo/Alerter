@@ -400,3 +400,7 @@ button.close:hover { color: var(--danger); }
 .account .terms-check { display: flex; align-items: center; gap: 8px; }
 .terms li { margin-bottom: 12px; max-width: 42rem; }
 .account img { max-width: 100%; height: auto; border-radius: 8px; }
+.home .account { max-width: none; }
+.home .account + p, .home .account ~ p { margin: 0 0 12px; }
+.home .areas { margin-top: 24px; }
+.home > div > .areas:first-child { margin-top: 0; }

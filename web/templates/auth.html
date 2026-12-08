@@ -5,25 +5,5 @@
 {% block heading %}{{ title }}{% endblock %}
 {% block tagline %}Plan ahead + clear obstacles + reminders = meet goals{% endblock %}
 {% block content %}
-<form method="post" class="card account">
-  {% if error %}<p class="late" role="alert">{{ error }}</p>{% endif %}
-  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  <input type="hidden" name="next" value="{{ next }}">
-  <label>Email <input type="email" name="email" value="{{ email }}" autocomplete="username" maxlength="254" required></label>
-  <label>Password <input type="password" name="password" autocomplete="{{ 'new-password' if signup else 'current-password' }}"{% if signup %} minlength="8"{% endif %} required></label>
-  {% if signup %}<label>Password again <input type="password" name="confirm" autocomplete="new-password" required></label>{% endif %}
-  {% if signup %}
-  <label>Type the characters you see
-    <img src="{{ captcha.image }}" alt="Captcha: distorted letters and digits" width="200" height="70">
-    <input type="hidden" name="captcha_id" value="{{ captcha.id }}">
-    <input type="text" name="captcha_answer" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" required>
-  </label>
-  <label class="terms-check"><input type="checkbox" name="accept_terms" value="1" required>
-    <span>I accept the <a href="{{ url_for('terms') }}" target="_blank">terms and conditions</a></span></label>
-  {% endif %}
-  <button class="primary">{{ title }}</button>
-</form>
-{% if not signup %}<p><a href="{{ url_for('auth.forgot_password') }}">Forgot your password?</a></p>{% endif %}
-<p>{% if signup %}Have an account? <a href="{{ url_for('auth.signin', next=next) }}">Sign in</a>
-{% else %}New here? <a href="{{ url_for('auth.signup', next=next) }}">Create an account</a>{% endif %}</p>
+{% include "_auth_form.html" %}
 {% endblock %}

@@ -125,7 +125,8 @@ def queue():
 
 @app.route("/plan/")
 def plan():
-    return page("plan.html")
+    # Signed out, this is where visitors land, so it introduces the app.
+    return page("plan.html") if current_user_id() else render_template("index.html")
 
 
 @app.route("/terms/")
