@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 POSTMARK_URL = "https://api.postmarkapp.com/email"
 SITE_NAME = "Goal Shepherd"
 DOMAINS = ("goalshepherd.com", "goalshepherd.in", "minclutter.com")  # The first is the main one.
-SENDER = "noreply@minclutter.com"
+SENDER = "noreply@goalshepherd.com"
 
 
 def base_url(host: str) -> str:

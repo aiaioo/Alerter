@@ -509,7 +509,7 @@ its top). In production `SECRET_KEY` and `COOKIE_SECURE=1` are set; the script
 does this.
 
 "Forgot your password?" emails a reset link through Postmark. Verify
-`minclutter.com` there, then add `POSTMARK_TOKEN=...` to
+`goalshepherd.com` there, then add `POSTMARK_TOKEN=...` to
 `/etc/minclutter/minclutter.env` on the server and restart `minclutter`. Run
 locally without a token, the link is printed in the server's log.
 
