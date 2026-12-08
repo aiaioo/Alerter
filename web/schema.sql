@@ -37,5 +37,12 @@ CREATE TABLE IF NOT EXISTS email_tokens (
 );
 CREATE INDEX IF NOT EXISTS email_tokens_user_idx ON email_tokens (user_id, purpose);
 
--- When the terms and conditions were last agreed to, at sign-up or sign-in.
+-- When the terms and conditions were agreed to, at sign-up.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;
+
+-- The answers to the sign-up form's images, each good for one try.
+CREATE TABLE IF NOT EXISTS signup_captchas (
+  id TEXT PRIMARY KEY,
+  answer TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL
+);

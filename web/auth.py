@@ -7,12 +7,15 @@ extension holds one of its own. The server keeps only each token's SHA-256."""
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from captcha.image import ImageCaptcha
 from flask import Blueprint, current_app, redirect, render_template, request, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -29,7 +32,30 @@ EMAIL_MAX_CHARS = 254
 PASSWORD_MIN_CHARS = 8
 PASSWORD_MAX_CHARS = 1024
 
+# The "are you human?" image on the sign-up form, as Medical Safety makes it.
+CAPTCHA_LIFETIME = timedelta(minutes=10)
+CAPTCHA_LENGTH = 5
+CAPTCHA_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # No 0/O or 1/I: easy to confuse.
+
 bp = Blueprint("auth", __name__)
+_captcha_image = ImageCaptcha(width=200, height=70)
+
+
+def new_captcha() -> dict:
+    """A fresh challenge, {"id", "image"}. The answer stays on the server."""
+    answer = "".join(secrets.choice(CAPTCHA_ALPHABET) for _ in range(CAPTCHA_LENGTH))
+    captcha_id = secrets.token_urlsafe(16)
+    db().execute("DELETE FROM signup_captchas WHERE expires_at <= now()")
+    db().execute("INSERT INTO signup_captchas (id, answer, expires_at) VALUES (%s, %s, %s)",
+                 (captcha_id, answer, datetime.now(timezone.utc) + CAPTCHA_LIFETIME))
+    png = _captcha_image.generate(answer).getvalue()
+    return {"id": captcha_id, "image": "data:image/png;base64," + base64.b64encode(png).decode("ascii")}
+
+
+def captcha_passed(captcha_id: str, attempt: str) -> bool:
+    """Checks a challenge and uses it up."""
+    row = one("DELETE FROM signup_captchas WHERE id = %s AND expires_at > now() RETURNING answer", captcha_id)
+    return row is not None and hmac.compare_digest(row[0].encode(), (attempt or "").strip().upper().encode())
 
 
 def normalize_email(email: str) -> str:
@@ -115,12 +141,7 @@ def _cookie_options():
     return {"httponly": True, "samesite": "Lax", "secure": current_app.config["SESSION_COOKIE_SECURE"]}
 
 
-TERMS_ERROR = "Please accept the terms and conditions."
-
-
 def _start_session(user: User, next_url: str):
-    """Signs in someone who has just accepted the terms."""
-    db().execute("UPDATE users SET terms_accepted_at = now() WHERE id = %s", (user.id,))
     response = redirect(next_url)
     response.set_cookie(SESSION_COOKIE, create_session(user.id), max_age=SESSION_LIFETIME, **_cookie_options())
     return response
@@ -144,13 +165,18 @@ def _safe_next(raw: str | None) -> str:
 
 def _render(mode: str, error: str = "", status: int = 200):
     return render_template("auth.html", mode=mode, error=error, email=normalize_email(request.form.get("email")),
-                           next=_safe_next(request.values.get("next"))), status
+                           next=_safe_next(request.values.get("next")),
+                           captcha=new_captcha() if mode == "signup" else None), status
 
 
 @bp.route("/signup", methods=["GET", "POST"])
 def signup():
     if request.method == "GET":
         return _render("signup")
+    # Checked first, so that without solving one nothing can be tried, not even
+    # whether an email is registered.
+    if not captcha_passed(request.form.get("captcha_id") or "", request.form.get("captcha_answer") or ""):
+        return _render("signup", "The characters you typed didn't match the image. Please try the new one.", 400)
     email = normalize_email(request.form.get("email"))
     password = request.form.get("password") or ""
     if not EMAIL_RE.match(email) or len(email) > EMAIL_MAX_CHARS:
@@ -159,8 +185,10 @@ def signup():
     if error:
         return _render("signup", error, 400)
     if not request.form.get("accept_terms"):
-        return _render("signup", TERMS_ERROR, 400)
+        return _render("signup", "Please accept the terms and conditions.", 400)
     user = User.register(email, password)
+    if user is not None:
+        db().execute("UPDATE users SET terms_accepted_at = now() WHERE id = %s", (user.id,))
     if user is None:
         return _render("signup", "An account with that email already exists. Sign in instead.", 409)
     return _start_session(user, _safe_next(request.values.get("next")))
@@ -170,8 +198,6 @@ def signup():
 def signin():
     if request.method == "GET":
         return _render("signin")
-    if not request.form.get("accept_terms"):
-        return _render("signin", TERMS_ERROR, 400)
     password = (request.form.get("password") or "")[:PASSWORD_MAX_CHARS]
     user = User.authenticate(request.form.get("email"), password)
     if user is None:
