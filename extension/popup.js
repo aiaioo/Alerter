@@ -9,7 +9,7 @@ async function render() {
   document.getElementById("long").textContent = "Long videos: " + tally(today ? s.seenLong.length : 0, s.longLimit);
   document.getElementById("status").textContent =
     !s.enabled ? "Restrictions are off."
-    : hoursUntil(s) ? "Restricted hours: Shorts are not allowed."
+    : hoursUntil(s) ? "Restricted hours: no Shorts, or videos on Facebook, Instagram and X."
     : "";
 }
 

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Goal Shepherd",
   "description": "Set up from your goalshepherd.com account. Limits distracting sites and videos in your browser during restricted hours.",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "permissions": ["storage", "history", "declarativeNetRequest", "alarms"],
   "background": { "service_worker": "background.js", "scripts": ["rules.js", "sync.js", "background.js"] },
   "host_permissions": ["*://*/*"],

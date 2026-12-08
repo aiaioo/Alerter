@@ -14,7 +14,7 @@
     <p class="muted">YouTube autoplay is always off during restricted hours. Switch this off to disable it the rest of the time too.</p>
   </section>
   <section class="card" id="today" hidden>
-    <h2>Today on YouTube</h2>
+    <h2>Videos watched today</h2>
     <p>Shorts: <strong id="used-shorts"></strong></p>
     <p>Long videos: <strong id="used-long"></strong></p>
   </section>
@@ -32,7 +32,7 @@
   <div id="groups"></div>
   <section id="goal-limits" hidden>
     <h2>Goal time limitations</h2>
-    <p class="muted">A goal's limits apply during its hours, on top of your groups. A goal with any topic or listed site also bars YouTube Shorts and autoplay then. Change the hours on the <a href="{{ url_for('goals') }}">Goals page</a>.</p>
+    <p class="muted">A goal's limits apply during its hours, on top of your groups. A goal with any topic or listed site also bars YouTube Shorts and autoplay, and videos on Facebook, Instagram and X, then. Change the hours on the <a href="{{ url_for('goals') }}">Goals page</a>.</p>
     <p id="no-goals">You have no unmet goals yet.</p>
     <div id="goal-groups"></div>
   </section>
@@ -57,13 +57,13 @@
     <div class="parts">
       <div class="hours-part">
         <h3>Restricted hours</h3>
-        <p class="muted"><strong>YouTube Shorts are not allowed during restricted hours.</strong> Time slots can't overlap, within or across groups. An end time earlier than the start runs past midnight.</p>
+        <p class="muted"><strong>During restricted hours, YouTube Shorts and videos on Facebook, Instagram and X are not allowed.</strong> Time slots can't overlap, within or across groups. An end time earlier than the start runs past midnight.</p>
         <ul class="items windows"></ul>
         <div class="add-windows"></div>
       </div>
       <div>
-        <h3>Allowed topics (YouTube only)</h3>
-        <p class="muted">During this group's hours (or all the time, if it has none), YouTube videos whose titles mention none of the allowed topics are hidden. The topic name counts as a keyphrase.</p>
+        <h3>Allowed topics</h3>
+        <p class="muted">During this group's hours (or all the time, if it has none), YouTube videos whose titles mention none of the allowed topics are hidden, as are Facebook, Instagram and X posts whose text mentions none. The topic name counts as a keyphrase.</p>
         <ul class="items topics"></ul>
         <p class="no-topics"><strong>No topics added, so all topics are allowed.</strong></p>
         <div class="existing-topics" hidden>

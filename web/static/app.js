@@ -325,7 +325,7 @@ function addGoal(goal) {
     element("p", { className: "muted", textContent: hours || "No hours yet, so these limits don't apply." }));
   card.querySelector(".hours-part").remove();
   card.querySelector(".topics").previousElementSibling.textContent =
-    "During this goal's hours, only YouTube videos whose titles mention one of these are shown. If your groups also limit topics, a video must match both.";
+    "During this goal's hours, only YouTube videos whose titles mention one of these are shown, and only Facebook, Instagram and X posts whose text does. If your groups also limit topics, a video must match both.";
   card.querySelector(".restrict-mode > p").textContent = "Blocked during this goal's hours.";
   card.querySelector(".allow-mode > p").textContent =
     "During this goal's hours, these are the only sites you can visit, besides Goal Shepherd. Include any sign-in sites they need. Nothing is blocked until you add one.";
