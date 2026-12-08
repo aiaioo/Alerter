@@ -18,7 +18,7 @@ def csrf(client, path):
 
 def signed_up(email):
     client = app.test_client()
-    form = {"email": email, "password": "long enough", "confirm": "long enough", "csrf": csrf(client, "/signup")}
+    form = {"email": email, "accept_terms": "1", "password": "long enough", "confirm": "long enough", "csrf": csrf(client, "/signup")}
     assert client.post("/signup", data=form).status_code == 302
     return client
 
@@ -27,6 +27,12 @@ anonymous = app.test_client()
 assert anonymous.get("/plan/").location.startswith("/signin")
 assert anonymous.get("/api/data").status_code == 401
 assert anonymous.post("/signin", data={}).status_code == 400  # No form token.
+
+assert anonymous.get("/terms/").status_code == 200
+for path in ("/signin", "/signup"):
+    form = {"email": "no@example.com", "password": "long enough", "confirm": "long enough", "csrf": csrf(anonymous, path)}
+    refused = anonymous.post(path, data=form)
+    assert refused.status_code == 400 and "accept the terms" in refused.get_data(as_text=True)
 
 ann, bob = signed_up("ann@example.com"), signed_up("bob@example.com")
 put = lambda client, value, version, **kw: client.put("/api/data/tasks", json={"value": value, "version": version}, **kw)
@@ -64,7 +70,7 @@ cookie = eve.get_cookie("mc_session").value
 assert eve.post("/signout", data={"csrf": csrf(eve, "/account/")}).status_code == 302
 eve.set_cookie("mc_session", cookie)
 assert eve.get("/api/data").status_code == 401
-form = {"email": "EVE@example.com", "password": "long enough", "csrf": csrf(eve, "/signin?next=//evil.example")}
+form = {"email": "EVE@example.com", "accept_terms": "1", "password": "long enough", "csrf": csrf(eve, "/signin?next=//evil.example")}
 assert eve.post("/signin?next=//evil.example", data=form).location == "/plan/"
 # Forgotten password: a link by email that works once.
 import mailer
@@ -95,6 +101,8 @@ assert guest.post(link, data=form).status_code == 400
 assert guest.post(link, data={**form, "confirm": "brand new one"}).status_code == 200
 assert guest.get(link).status_code == 400 and guest.get(other).status_code == 400
 assert eve.get("/api/data").status_code == 401
-form = {"email": "eve@example.com", "password": "brand new one", "csrf": csrf(guest, "/signin")}
+form = {"email": "eve@example.com", "accept_terms": "1", "password": "brand new one", "csrf": csrf(guest, "/signin")}
 assert guest.post("/signin", data=form).status_code == 302
+with app.app_context():
+    assert db().execute("SELECT count(*) FROM users WHERE terms_accepted_at IS NULL").fetchone()[0] == 0
 print("ok")

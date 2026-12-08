@@ -36,3 +36,6 @@ CREATE TABLE IF NOT EXISTS email_tokens (
   expires_at TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX IF NOT EXISTS email_tokens_user_idx ON email_tokens (user_id, purpose);
+
+-- When the terms and conditions were last agreed to, at sign-up or sign-in.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;

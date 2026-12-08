@@ -128,6 +128,11 @@ def plan():
     return page("plan.html")
 
 
+@app.route("/terms/")
+def terms():
+    return render_template("terms.html")
+
+
 @app.route("/account/", methods=["GET", "POST"])
 def account():
     user = auth.current_user()

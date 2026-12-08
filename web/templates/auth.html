@@ -12,6 +12,8 @@
   <label>Email <input type="email" name="email" value="{{ email }}" autocomplete="username" maxlength="254" required></label>
   <label>Password <input type="password" name="password" autocomplete="{{ 'new-password' if signup else 'current-password' }}"{% if signup %} minlength="8"{% endif %} required></label>
   {% if signup %}<label>Password again <input type="password" name="confirm" autocomplete="new-password" required></label>{% endif %}
+  <label class="terms-check"><input type="checkbox" name="accept_terms" value="1" required>
+    <span>I accept the <a href="{{ url_for('terms') }}" target="_blank">terms and conditions</a></span></label>
   <button class="primary">{{ title }}</button>
 </form>
 {% if not signup %}<p><a href="{{ url_for('auth.forgot_password') }}">Forgot your password?</a></p>{% endif %}

@@ -115,7 +115,12 @@ def _cookie_options():
     return {"httponly": True, "samesite": "Lax", "secure": current_app.config["SESSION_COOKIE_SECURE"]}
 
 
+TERMS_ERROR = "Please accept the terms and conditions."
+
+
 def _start_session(user: User, next_url: str):
+    """Signs in someone who has just accepted the terms."""
+    db().execute("UPDATE users SET terms_accepted_at = now() WHERE id = %s", (user.id,))
     response = redirect(next_url)
     response.set_cookie(SESSION_COOKIE, create_session(user.id), max_age=SESSION_LIFETIME, **_cookie_options())
     return response
@@ -153,6 +158,8 @@ def signup():
     error = password_error(password, request.form.get("confirm") or "")
     if error:
         return _render("signup", error, 400)
+    if not request.form.get("accept_terms"):
+        return _render("signup", TERMS_ERROR, 400)
     user = User.register(email, password)
     if user is None:
         return _render("signup", "An account with that email already exists. Sign in instead.", 409)
@@ -163,6 +170,8 @@ def signup():
 def signin():
     if request.method == "GET":
         return _render("signin")
+    if not request.form.get("accept_terms"):
+        return _render("signin", TERMS_ERROR, 400)
     password = (request.form.get("password") or "")[:PASSWORD_MAX_CHARS]
     user = User.authenticate(request.form.get("email"), password)
     if user is None:
