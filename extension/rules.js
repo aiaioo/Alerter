@@ -101,6 +101,17 @@ function longBlock(state, seen, id, now = new Date()) {
   return { reason: "long", until: at(now, 1, "00:00") };
 }
 
+// Off YouTube, Reels and videos of up to three minutes count as Shorts.
+const isShort = (seconds, reel) => reel || seconds <= 180;
+
+// Whether a video off YouTube must not play: any during restricted hours,
+// otherwise one that its daily budget has no room for.
+function videoBlocked(state, short, id, now = new Date()) {
+  if (!state.enabled) return false;
+  if (hoursUntil(state, now)) return true;
+  return !!(short ? shortsBlock(state, state.seen, id, now) : longBlock(state, state.seenLong, id, now));
+}
+
 // "3 watched, 7 left" for today. A null limit means there is no budget.
 function tally(watched, limit) {
   return `${watched} watched, ${limit === null ? "no limit" : `${Math.max(0, limit - watched)} left`}`;
@@ -327,4 +338,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };

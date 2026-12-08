@@ -178,3 +178,14 @@ console.log("all tests passed");
   assert(previewsOff({ ...hours, longLimit: 3 }, sunday));
   assert(!previewsOff({ ...hours, enabled: false }, monday));
 }
+
+// Videos off YouTube share the budgets.
+{
+  const { isShort, videoBlocked } = require("./rules.js");
+  assert(isShort(30, false) && isShort(900, true) && !isShort(181, false) && !isShort(Infinity, false));
+  const state = { enabled: true, groups: [], dailyLimit: 1, longLimit: null, seen: ["a"], seenLong: ["b"] };
+  assert(videoBlocked(state, true, "c") && !videoBlocked(state, true, "a"));
+  assert(!videoBlocked(state, false, "c"));
+  assert(videoBlocked({ ...state, longLimit: 1 }, false, "c"));
+  assert(!videoBlocked({ ...state, enabled: false }, true, "c"));
+}
