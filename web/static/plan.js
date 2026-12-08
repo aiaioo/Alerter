@@ -646,3 +646,9 @@ addEventListener("touchend", event => {
 }, { passive: true });
 narrow.addEventListener("change", () => { openDrawer(false); render(); });
 render();
+// A card on the Goals page links here to open that to-do's details.
+if (location.hash.startsWith("#todo=")) {
+  const id = decodeURIComponent(location.hash.slice(6));
+  history.replaceState(null, "", location.pathname);
+  if (find(id)) openEditor(id);
+}

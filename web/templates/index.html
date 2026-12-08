@@ -8,12 +8,16 @@
     <h2>Plan</h2>
     <p class="muted">A to-do list and calendar side by side.</p>
   </a>
+  <a class="card tile" href="{{ url_for('goals') }}">
+    <h2>Goals</h2>
+    <p class="muted">Your to-dos, as cards.</p>
+  </a>
   <a class="card tile" href="{{ url_for('limits') }}">
     <h2>Content limits</h2>
     <p class="muted">Set restricted hours, budgets, topics and sites.</p>
   </a>
   <a class="card tile" href="{{ url_for('queue') }}">
-    <h2>Later queue</h2>
+    <h2>Content</h2>
     <p class="muted">Videos and articles you saved to watch or read later.</p>
   </a>
 </div>

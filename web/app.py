@@ -12,6 +12,11 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/goals/")
+def goals():
+    return render_template("goals.html")
+
+
 @app.route("/limits/")
 def limits():
     return render_template("limits.html")
