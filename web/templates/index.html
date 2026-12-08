@@ -3,7 +3,9 @@
 {% block heading %}MinClutter{% endblock %}
 {% block tagline %}A smart calendar for smart goals.{% endblock %}
 {% block content %}
-<div class="columns tiles">
+<h2 class="pitch">Manage goals, plan your day, block distractions.</h2>
+<div class="home">
+<div class="areas">
   <a class="card tile" href="{{ url_for('plan') }}">
     <h2>Plan</h2>
     <p class="muted">A to-do list and calendar side by side.</p>
@@ -24,5 +26,13 @@
     <h2>Content</h2>
     <p class="muted">Videos and articles you saved to watch or read later.</p>
   </a>
+</div>
+<section class="about" aria-label="What MinClutter does">
+  <ol>
+    <li><strong>A calendar for your goals.</strong> Allocate time each day to your goals, in three-hour chunks (an eighth of a day).</li>
+    <li><strong>A calendar for working together.</strong> Coordinate tasks, meetings and projects with colleagues and friends.</li>
+    <li><strong>An assistant that keeps you on target.</strong> It blocks distractions and nudges you to keep progressing towards your goals.</li>
+  </ol>
+</section>
 </div>
 {% endblock %}

@@ -381,8 +381,12 @@ button.close:hover { color: var(--danger); }
 .block.short span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .block.short small, .block.short .handle::after { display: none; }
 
-/* Home's tiles read left to right in the menu's order, not down each column. */
-.columns.tiles { columns: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr)); column-gap: 16px; }
+/* Home: the areas down the left, what the software does to their right. */
+.pitch { margin: 0 0 20px; font-size: 1.5rem; }
+.home { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 32px; align-items: start; }
+.about ol { margin-top: 0; }
+.about li { margin-bottom: 16px; max-width: 40rem; }
+@media (max-width: 640px) { .home { grid-template-columns: minmax(0, 1fr); } }
 .parts .allow-switch { font-size: 1rem; font-weight: 500; }
 
 /* Sign in and account forms. */
