@@ -2,12 +2,18 @@
 plan and goals in the page's local storage, so the server only serves pages and stores
 nothing."""
 
-from flask import Flask, render_template
+from flask import Flask, redirect, render_template, url_for
 
 app = Flask(__name__)
 
 
+# Opening the app goes to the Plan page; Home has its own address.
 @app.route("/")
+def start():
+    return redirect(url_for("plan"))
+
+
+@app.route("/home/")
 def index():
     return render_template("index.html")
 

@@ -132,7 +132,13 @@ a { color: var(--accent); overflow-wrap: anywhere; }
 /* ---- Plan page: to-do list beside the calendar. ---- */
 .planner { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 16px; align-items: start; }
 .planner .card { padding: 18px; }
-#focus { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0 0 16px; padding: 14px 18px; border-left: 6px solid var(--accent); }
+#focus { display: grid; gap: 14px; margin: 0 0 18px; }
+.focus-card .item { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 0; padding: 12px; border-radius: 18px; }
+.focus-card .thumb { aspect-ratio: 3 / 1; background: color-mix(in srgb, var(--c, var(--muted)) 20%, var(--card)); }
+.focus-card .name { padding: 0; border: 0; border-radius: 0; text-align: left; font-weight: 600; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.focus-card .name:hover { color: var(--accent); }
+.focus-card .row { justify-content: space-between; }
+.focus-card .row button { padding: 2px 12px; font-size: 0.8125rem; }
 select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
 #add { display: grid; gap: 8px; margin-top: 12px; }
 #add select { flex: 1; }
@@ -335,18 +341,41 @@ button.close:hover { color: var(--danger); }
 .block span, .block small { display: block; overflow-wrap: anywhere; }
 .block button { position: absolute; top: 0; right: 0; padding: 0 4px; border: 0; line-height: 15px; }
 .block .handle::after { border-color: var(--c); }
-.goal { border-left: 4px solid var(--c); }
-.goal.current { background: color-mix(in srgb, var(--c) 12%, var(--card)); }
-.goal button.pick { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; text-align: left; overflow-wrap: anywhere; }
-.goal button.pick > * { display: block; }
-.goal .actions { margin-top: 8px; }
-.goal .actions button { padding: 4px 12px; font-size: 0.8125rem; }
+/* Goal cards, like the to-do cards, but with a shorter picture in the goal's colour. */
+#goal-list, #done-list { margin-top: 16px; }
+#finished { margin-top: 16px; }
+.cards > .goal { position: relative; gap: 8px; cursor: grab; user-select: none; -webkit-user-select: none; }
+.cards > .goal.current { border-color: var(--c); box-shadow: 0 0 0 2px var(--c); }
+.cards > .goal.dragging { cursor: grabbing; opacity: .6; border: 2px dashed var(--accent); }
+.goal .thumb { aspect-ratio: 3 / 1; background: color-mix(in srgb, var(--c) 20%, var(--card)); }
+.goal button.name { padding: 0; border: 0; border-radius: 0; text-align: left; overflow-wrap: anywhere; }
+#done-list .name { text-decoration: line-through; }
+.goal .row { justify-content: space-between; }
+.goal button.more { padding: 2px 12px; font-size: 0.8125rem; }
+#d-name { display: block; width: 100%; margin: 4px 0 12px; }
+#d-hours { margin: 4px 0 16px; }
+#detail-form { clear: both; }
+.hour-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.hour-list button { padding: 0 8px; border: 0; color: var(--muted); }
+.hour-list button:hover { color: var(--danger); }
+#details .switch { font-size: var(--text); font-weight: 400; margin-bottom: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 #new-goal { margin-top: 8px; }
 #new-goal input { flex: 1; min-width: 0; }
-#slot-form select, #slot-form input { margin: 4px 0; }
+.goal details { cursor: auto; }
+.slot-form { display: grid; gap: 8px; margin-top: 8px; }
+.slot-form label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
 /* Goal hours on the Plan calendar: a faint wash with a stripe down the right,
    in the strip that to-dos leave free. */
 .goal-hours { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; text-align: right;
   padding-right: 8px; border-right: 4px solid var(--c); background: color-mix(in srgb, var(--c) 10%, transparent);
   color: var(--muted); font-size: 0.75rem; font-style: italic; line-height: 14px; }
+/* Keep the text clear of the ✕ and of the top edge's bar. */
+.block { padding: 4px 5px 0; }
+.block:not(.other) { padding-right: 18px; }
+.block.short { padding-top: 0; }
+.block.short span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.block.short small, .block.short .handle::after { display: none; }
+
+/* Home's tiles read left to right in the menu's order, not down each column. */
+.columns.tiles { columns: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr)); column-gap: 16px; }

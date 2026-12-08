@@ -3,7 +3,11 @@
 {% block heading %}MinClutter{% endblock %}
 {% block tagline %}Less noise, more of what you meant to do.{% endblock %}
 {% block content %}
-<div class="columns">
+<div class="columns tiles">
+  <a class="card tile" href="{{ url_for('plan') }}">
+    <h2>Plan</h2>
+    <p class="muted">A to-do list and calendar side by side.</p>
+  </a>
   <a class="card tile" href="{{ url_for('goals') }}">
     <h2>Goals</h2>
     <p class="muted">Give each goal its hours of the week.</p>
@@ -12,12 +16,8 @@
     <h2>To-dos</h2>
     <p class="muted">Your to-dos, as cards.</p>
   </a>
-  <a class="card tile" href="{{ url_for('plan') }}">
-    <h2>Plan</h2>
-    <p class="muted">A to-do list and calendar side by side.</p>
-  </a>
   <a class="card tile" href="{{ url_for('limits') }}">
-    <h2>Content limits</h2>
+    <h2>Limits</h2>
     <p class="muted">Set restricted hours, budgets, topics and sites.</p>
   </a>
   <a class="card tile" href="{{ url_for('queue') }}">

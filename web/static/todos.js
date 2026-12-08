@@ -39,20 +39,8 @@ function card(task) {
   const meta = element("span", { className: isOverdue(task, today, minutes) ? "late" : "muted", textContent: summary(task, today, minutes) });
   const item = element("li", { className: "item" });
   item.dataset.id = task.id;
-  // Drags the card on a touchscreen, and moves it with the arrow keys.
-  const grip = element("button", { type: "button", className: "grip", textContent: "⠿", title: "Drag to move",
-    ariaLabel: `Move ${task.title} (arrow keys)` });
-  grip.onkeydown = event => {
-    const back = ["ArrowLeft", "ArrowUp"].includes(event.key);
-    if (!back && !["ArrowRight", "ArrowDown"].includes(event.key)) return;
-    event.preventDefault();
-    const other = back ? item.previousElementSibling : item.nextElementSibling;
-    if (!other) return;
-    other[back ? "before" : "after"](item);
-    keepOrder(item.parentElement);
-    grip.focus();
-  };
-  item.onpointerdown = event => startDrag(item, event);
+  const grip = gripFor(item, task.title, keepOrder);
+  item.onpointerdown = event => startDrag(item, event, keepOrder);
   const show = () => {
     const remove = element("button", { type: "button", className: "close", textContent: "✕", title: "Delete", ariaLabel: `Delete ${task.title}`, onclick: () => {
       const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
@@ -79,42 +67,6 @@ function keepOrder(list) {
   const moved = ids.map(id => tasks.find(t => t.id === id)).filter(Boolean);
   // The other list's tasks stay where they are.
   localStorage.setItem(STORE, JSON.stringify(tasks.map(t => ids.includes(t.id) ? moved.shift() : t)));
-}
-
-// A mouse can drag a card from anywhere on it; a finger only from the grip, so
-// that swiping over the cards still scrolls the page.
-function startDrag(item, event) {
-  const grip = event.target.closest(".grip");
-  if (event.button !== 0 || (!grip && (event.pointerType !== "mouse" || event.target.closest("button, .confirm")))) return;
-  const list = item.parentElement;
-  const { clientX, clientY } = event;
-  let dragging = false;
-  const move = e => {
-    if (!dragging && Math.hypot(e.clientX - clientX, e.clientY - clientY) < 6) return;
-    dragging = true;
-    item.classList.add("dragging");
-    if (e.clientY < 60) scrollBy(0, -16);
-    if (e.clientY > innerHeight - 60) scrollBy(0, 16);
-    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest(".item");
-    if (!over || over === item || over.parentElement !== list) return;
-    const cards = [...list.children];
-    over[cards.indexOf(item) < cards.indexOf(over) ? "after" : "before"](item);
-  };
-  const end = () => {
-    removeEventListener("pointermove", move);
-    removeEventListener("pointerup", end);
-    removeEventListener("pointercancel", end);
-    if (!dragging) return;
-    item.classList.remove("dragging");
-    keepOrder(list);
-    // Letting go over a link must not follow it.
-    const swallow = e => { e.preventDefault(); e.stopPropagation(); };
-    addEventListener("click", swallow, { capture: true, once: true });
-    setTimeout(() => removeEventListener("click", swallow, { capture: true }));
-  };
-  addEventListener("pointermove", move);
-  addEventListener("pointerup", end);
-  addEventListener("pointercancel", end);
 }
 
 function render() {

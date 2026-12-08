@@ -301,11 +301,13 @@ function lanes(list) {
 
 // The hours the Goals page gives to unmet goals: a backdrop only, which clicks
 // and drops pass through. Past days have none.
+const unmetGoals = () => {
+  try { return (JSON.parse(localStorage.getItem("minclutter-goals")) || []).filter(g => !g.met); } catch { return []; }
+};
+
 function goalHours(key, from, to) {
   if (key < todayKey()) return [];
-  let goals = [];
-  try { goals = JSON.parse(localStorage.getItem("minclutter-goals")) || []; } catch {}
-  return goals.filter(g => !g.met).flatMap(goal => goal.slots
+  return unmetGoals().flatMap(goal => goal.slots
     .filter(s => s.day === weekdayOf(key) && s.start < to && s.end > from)
     .map(s => {
       const top = Math.max(s.start, from), bottom = Math.min(s.end, to);
@@ -456,11 +458,31 @@ function renderCalendar() {
   scrollKey = key;
 }
 
+// A small version of the cards on the Goals and To-dos pages, under a label.
+function focusCard(label, letter, name, ...foot) {
+  const picture = element("span", { className: "thumb", ariaHidden: "true" }, element("span", { className: "letter", textContent: letter }));
+  return element("div", { className: "focus-card" }, element("strong", { textContent: label }),
+    element("div", { className: "item" }, picture, name, element("div", { className: "row" }, ...foot)));
+}
+
 function renderFocus() {
   const { now, next } = nowAndNext(tasks, todayKey(), minutesNow());
-  const part = (label, o) => element("span", {}, element("strong", { textContent: `${label}: ` }),
-    `${shortName(o.task)} (${o.time}) `, button("Done ✓", () => replace(withDone(o.task, o.place.id, o.orig, true), `Nice work: ${shortName(o.task)} ✓`)));
-  const parts = [now && part("Now", now), next && part(now ? "Then" : "Next", next)].filter(Boolean);
+  const part = (label, o) => focusCard(label, o.task.repeat === "once" ? [...o.task.title][0].toUpperCase() : "↻",
+    button(shortName(o.task), () => openEditor(o.task.id, o), { className: "name" }),
+    element("span", { className: "muted", textContent: o.time }),
+    button("Done ✓", () => replace(withDone(o.task, o.place.id, o.orig, true), `Nice work: ${shortName(o.task)} ✓`)));
+  // The goal whose hours these are; goals never overlap, so there is one at most.
+  const day = weekdayOf(todayKey()), minutes = minutesNow();
+  const [goal] = unmetGoals().flatMap(g => g.slots
+    .filter(s => s.day === day && s.start <= minutes && minutes < s.end)
+    .map(s => {
+      const card = focusCard("Goal now", [...g.name][0].toUpperCase(),
+        element("a", { className: "name", href: $("focus").dataset.goals, textContent: g.name }),
+        element("span", { className: "muted", textContent: `Until ${timeOf(s.end % 1440)}` }));
+      card.style.setProperty("--c", g.colour);
+      return card;
+    }));
+  const parts = [goal, now && part("Now", now), next && part("Next task", next)].filter(Boolean);
   $("focus").hidden = !parts.length;
   $("focus").replaceChildren(...parts);
 }

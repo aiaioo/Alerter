@@ -59,6 +59,8 @@ const minutesAt = (column, y) => (y - column.getBoundingClientRect().top) / HOUR
 function place(node, slot) {
   node.style.top = `${slot.start / 60 * HOUR}px`;
   node.style.height = `${(slot.end - slot.start) / 60 * HOUR - 1}px`;
+  // Half an hour or less has room for one line only.
+  node.classList.toggle("short", slot.end - slot.start <= 30);
 }
 
 // A mouse drags out a new slot; a tap makes an hour, so that swiping still scrolls.
@@ -167,20 +169,68 @@ function total(goal) {
   return minutes ? `${+(minutes / 60).toFixed(2)} h a week` : "No hours yet";
 }
 
+// The goals whose hours are expanded, so that redrawing keeps it so.
+const expanded = new Set();
+
+// A goal's hours, each removable, then a form that adds more by typing them, for
+// exact times or without a mouse. Used on the card and in the details.
+function hoursPanel(goal) {
+  const rows = goal.slots.map(slot => {
+    const times = `${DAYS[slot.day]} ${clock(slot.start)} to ${clock(slot.end)}`;
+    return element("li", {}, element("span", { textContent: times }),
+      button("✕", () => change(goal.id, g => ({ ...g, slots: g.slots.filter(s => s !== slot) })),
+        { title: "Remove", ariaLabel: `Remove ${times} from ${goal.name}` }));
+  });
+  const list = element("ul", { className: "items hour-list" },
+    ...(rows.length ? rows : [element("li", { className: "muted", textContent: "No hours yet" })]));
+  // A met goal has given its hours back, so it takes no new ones.
+  return goal.met ? [list] : [list, addForm(goal)];
+}
+
+function addForm(goal) {
+  const day = element("select", {}, ...WEEK.map(d => new Option(DAYS[d], d)));
+  const [start, end] = [0, 1].map(() => element("input", { type: "time", step: 900, required: true }));
+  const form = element("form", { className: "slot-form" }, element("label", {}, "Day ", day),
+    element("label", {}, "From ", start), element("label", {}, "to ", end),
+    element("button", { className: "primary", textContent: "Add" }));
+  form.oninput = () => end.setCustomValidity("");
+  form.onsubmit = event => {
+    event.preventDefault();
+    const minutes = input => Number(input.value.slice(0, 2)) * 60 + Number(input.value.slice(3));
+    const slot = { day: Number(day.value), start: minutes(start), end: minutes(end) || 1440 };
+    const clash = taken(goals).find(other => other.goal.id !== goal.id && clashes(slot, other));
+    end.setCustomValidity(slot.end <= slot.start ? "End after the start."
+      : clash ? `These hours overlap “${clash.goal.name}”.` : "");
+    if (!end.reportValidity()) return;
+    current = goal.id;
+    change(goal.id, g => ({ ...g, slots: join(g.slots, slot) }));
+  };
+  return form;
+}
+
+function hoursSection(goal) {
+  const section = element("details", { open: expanded.has(goal.id) }, element("summary", { textContent: "Hours" }), ...hoursPanel(goal));
+  section.ontoggle = () => expanded[section.open ? "add" : "delete"](goal.id);
+  return section;
+}
+
 function card(goal) {
   const item = element("li", { className: `item goal${goal.id === current ? " current" : ""}` });
+  item.dataset.id = goal.id;
   item.style.setProperty("--c", goal.colour);
-  const name = button("", () => pick(goal.id), { className: "pick" });
-  name.setAttribute("aria-pressed", goal.id === current);
-  name.append(element("strong", { textContent: goal.name }),
-    element("small", { textContent: goal.met ? "Met" : total(goal) }),
-    ...(goal.met ? [] : goal.slots.map(s => element("small", { textContent: `${DAYS[s.day]} ${clock(s.start)} to ${clock(s.end)}` }))));
-  const met = button(goal.met ? "Take up again" : "Mark as met", () => {
-    current = goal.met ? goal.id : goals.find(g => !g.met && g.id !== goal.id)?.id;
-    change(goal.id, g => g.met ? reopened(goals, g) : { ...g, met: true });
-  });
-  const actions = element("div", { className: "actions" }, met, button("Delete", () => { doomed = goal.id; render(); }));
-  item.append(name, actions);
+  const grip = gripFor(item, goal.name, keepOrder);
+  item.onpointerdown = event => startDrag(item, event, keepOrder);
+  item.onclick = event => { if (!goal.met && !event.target.closest("button, details, .confirm")) pick(goal.id); };
+  const picture = element("span", { className: "thumb", ariaHidden: "true" },
+    element("span", { className: "letter", textContent: goal.met ? "✓" : [...goal.name][0].toUpperCase() }));
+  const name = button(goal.name, () => { if (!goal.met) pick(goal.id); }, { className: "name" });
+  if (!goal.met) name.setAttribute("aria-pressed", goal.id === current);
+  const meta = element("span", { className: "muted", textContent: goal.met ? "Done" : total(goal) });
+  const details = button("Details", () => openDetails(goal.id), { className: "more" });
+  const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
+  item.append(picture, name, element("div", { className: "row" }, meta, details),
+    element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove));
+  if (!goal.met) item.append(hoursSection(goal));
   if (doomed === goal.id) {
     item.append(element("span", { className: "confirm", role: "alert" }, element("span", { textContent: "Delete this goal and its hours?" }),
       button("Delete", () => { goals = goals.filter(g => g !== goal); save(); }, { className: "danger" }),
@@ -189,16 +239,50 @@ function card(goal) {
   return item;
 }
 
+// Saves the order the cards of one list are now in; the others stay put.
+function keepOrder(list) {
+  const ids = [...list.children].map(node => node.dataset.id);
+  const moved = ids.map(goalOf);
+  goals = goals.map(g => ids.includes(g.id) ? moved.shift() : g);
+  localStorage.setItem(STORE, JSON.stringify(goals));
+}
+
+// The goal whose details are open.
+let shown;
+
+function showHours() {
+  const goal = goalOf(shown);
+  $("d-done").checked = goal.met;
+  $("d-hours").replaceChildren(...hoursPanel(goal));
+}
+
+function openDetails(id) {
+  shown = id;
+  $("d-name").value = goalOf(id).name;
+  showHours();
+  $("details").showModal();
+}
+
+// The switch takes effect at once: a done goal gives its hours back.
+$("d-done").onchange = () => {
+  if (!$("d-done").checked) current = shown;
+  change(shown, g => $("d-done").checked ? { ...g, met: true } : reopened(goals, g));
+};
+$("e-close").onclick = () => $("details").close();
+$("detail-form").onsubmit = () => change(shown, g => ({ ...g, name: $("d-name").value.trim() }));
+
 function render() {
   if (!goalOf(current) || goalOf(current).met) current = goals.find(g => !g.met)?.id;
   const top = $("week").querySelector(".scroll")?.scrollTop ?? 8 * HOUR;
   $("week").replaceChildren(weekGrid());
   $("week").querySelector(".scroll").scrollTop = top;
-  $("goal-list").replaceChildren(...[...goals.filter(g => !g.met), ...goals.filter(g => g.met)].map(card));
+  $("goal-list").replaceChildren(...goals.filter(g => !g.met).map(card));
+  if ($("details").open && goalOf(shown)) showHours();
+  $("done-list").replaceChildren(...goals.filter(g => g.met).map(card));
+  $("finished").hidden = !goals.some(g => g.met);
   $("how").textContent = current
     ? `Drag on the calendar to give hours to “${goalOf(current).name}” (on a touchscreen, tap). Drag a block to move it, or its edge to resize it.`
     : "Create a goal, then give it hours on the calendar.";
-  $("exact").hidden = !current;
 }
 
 $("new-goal").onsubmit = event => {
@@ -209,18 +293,6 @@ $("new-goal").onsubmit = event => {
   current = goal.id;
   $("goal-name").value = "";
   save();
-};
-
-$("slot-day").append(...WEEK.map(day => new Option(DAYS[day], day)));
-$("slot-form").oninput = () => $("slot-end").setCustomValidity("");
-$("slot-form").onsubmit = event => {
-  event.preventDefault();
-  const minutes = id => Number($(id).value.slice(0, 2)) * 60 + Number($(id).value.slice(3));
-  const slot = { day: Number($("slot-day").value), start: minutes("slot-start"), end: minutes("slot-end") || 1440 };
-  const clash = taken(goals).find(other => other.goal.id !== current && clashes(slot, other));
-  $("slot-end").setCustomValidity(slot.end <= slot.start ? "End after the start."
-    : clash ? `These hours overlap “${clash.goal.name}”.` : "");
-  if ($("slot-end").reportValidity()) change(current, g => ({ ...g, slots: join(g.slots, slot) }));
 };
 
 addEventListener("storage", event => { if (event.key === STORE) { goals = load(); render(); } });

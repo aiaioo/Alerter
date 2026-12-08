@@ -15,20 +15,26 @@
       <input id="goal-name" aria-label="New goal" placeholder="Your goal" required pattern=".*\S.*">
       <button class="primary">Create</button>
     </form>
-    <ul class="items" id="goal-list"></ul>
-    <details id="exact" hidden>
-      <summary>Add hours by typing them</summary>
-      <form id="slot-form" class="editor">
-        <label>Day <select id="slot-day"></select></label>
-        <p><label>From <input type="time" id="slot-start" step="900" required></label>
-          <label>to <input type="time" id="slot-end" step="900" required></label></p>
-        <button class="primary">Add</button>
-      </form>
-    </details>
+    <ul class="items cards" id="goal-list"></ul>
+    <section id="finished" hidden>
+      <h2>Done</h2>
+      <ul class="items cards" id="done-list"></ul>
+    </section>
   </aside>
 </div>
+<dialog id="details" aria-label="Goal details">
+  <button type="button" id="e-close" aria-label="Close">✕</button>
+  <form method="dialog" id="detail-form">
+    <label>Goal <input id="d-name" required pattern=".*\S.*"></label>
+  </form>
+  <h3>Hours each week</h3>
+  <div id="d-hours"></div>
+  <label class="switch">Goal has been met <input type="checkbox" role="switch" id="d-done"></label>
+  <div class="actions"><button class="primary" form="detail-form">Save</button></div>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='goals-core.js') }}"></script>
+<script src="{{ url_for('static', filename='cards.js') }}"></script>
 <script src="{{ url_for('static', filename='goals.js') }}"></script>
 {% endblock %}

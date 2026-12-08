@@ -3,7 +3,6 @@
 {% block heading %}Plan{% endblock %}
 {% block tagline %}Write it down, then give it a time.{% endblock %}
 {% block content %}
-<p id="focus" class="card" aria-live="polite"></p>
 <div class="planner">
   <section class="card calendar">
     <div class="toolbar">
@@ -20,6 +19,7 @@
   </section>
   <aside class="card" id="drawer" aria-label="To-do list">
     <button type="button" id="close-drawer" aria-label="Hide to-do list">✕</button>
+    <div id="focus" aria-live="polite" data-goals="{{ url_for('goals') }}"></div>
     <h2>New to-do</h2>
     <form id="add">
       <textarea id="title" rows="3" aria-label="New to-do" placeholder="What do you need to do?" required></textarea>
