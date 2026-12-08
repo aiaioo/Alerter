@@ -39,7 +39,8 @@
 </div>
 <dialog id="editor">
   <form method="dialog" id="edit">
-    <label>What <textarea id="e-title" rows="4" required></textarea></label>
+    <button type="button" id="e-close" aria-label="Close">✕</button>
+    <label>What <textarea id="e-title" rows="4" required autofocus></textarea></label>
     <label>How often <select id="e-repeat"></select></label>
     <label>How long <select id="e-length"></select></label>
     <fieldset id="e-finish">
@@ -51,13 +52,11 @@
     <p id="e-warning" class="warnings" role="alert" hidden></p>
     <div class="actions">
       <button class="primary" id="e-save">Save</button>
-      <button type="button" id="e-move">Move</button>
       <button type="button" id="e-move-all">Move all repeats</button>
       <button type="button" id="e-skip">Skip this one</button>
       <button type="button" id="e-remove">Take off calendar</button>
       <button type="button" id="e-clear">Take off calendar</button>
       <button type="button" id="e-delete">Delete</button>
-      <button type="button" id="e-close">Cancel</button>
     </div>
   </form>
 </dialog>

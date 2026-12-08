@@ -34,6 +34,8 @@ assert.deepEqual(["07", "08", "10", "14"].map(d => on(gym, `2026-12-${d}`)), [1,
 const week = t => [7, 8, 9, 10, 11, 12, 13].map(d => on(t, `2026-12-${String(d).padStart(2, "0")}`)).join("");
 assert.equal(week(task("thrice", "2026-12-07")), "1010100");
 assert.equal(week(task("four", "2026-12-07")), "1101100");
+assert.equal(week(task("five", "2026-12-07")), "1111100");
+assert.equal(week(task("six", "2026-12-07")), "1111110");
 assert.equal(week(task("weekdays", "2026-12-07")), "1111100");
 assert.equal(week(task("weekends", "2026-12-07")), "0000011");
 

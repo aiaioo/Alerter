@@ -6,6 +6,7 @@ const STORE = "minclutter-plan";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const VIEWS = { half: "Half day", day: "Day", week: "Week", month: "Month" };
 const HOUR = 64; // Height in pixels of an hour.
+const GUTTER = 14; // Left free beside the cards, to pick a time that is already taken.
 const narrow = matchMedia("(max-width: 820px)");
 
 function element(tag, props = {}, ...children) {
@@ -95,7 +96,7 @@ function place(date, time) {
   else if (move.onlyThis) replace(moveOne(task, from.id, move.orig, date, at), `Moved this one to ${when}`);
   else replace(movePlace(task, from.id, date, at), `${shortName(task)}: ${when}`);
 }
-// How dragging or "Move" treats something already on the calendar.
+// How dragging treats something already on the calendar.
 const moveOf = o => ({ placeId: o.place.id, orig: o.orig, onlyThis: o.task.repeat !== "once" });
 
 // Makes a node draggable and clickable as "this thing".
@@ -230,6 +231,11 @@ function chip(o) {
   open.title = `${task.title}${o.time ? ` at ${o.time}, ${o.length} minutes` : ""}`;
   const node = element("div", { className: `chip${o.done ? " done" : ""}` }, open);
   node.dataset.key = chipKey(o);
+  // Anywhere on the card is the card, never the time underneath it.
+  node.onclick = event => {
+    if (event.target !== node) return;
+    openEditor(task.id, o);
+  };
   return node;
 }
 
@@ -253,7 +259,12 @@ function handle(node, o, edge, from) {
     bar.onpointerup = bar.onpointercancel = end => {
       bar.onpointermove = bar.onpointerup = bar.onpointercancel = null;
       resizing = false;
-      if (end.type === "pointercancel" || (result.start === start && result.length === o.length)) return render();
+      if (end.type === "pointercancel") return render();
+      if (result.start === start && result.length === o.length) {
+        render();
+        // A press on the bar without a drag is a click on the card.
+        return openEditor(o.task.id, o);
+      }
       const { task } = o;
       const time = timeOf(result.start);
       const message = `${shortName(task)}: ${time}, ${result.length} minutes`;
@@ -298,7 +309,7 @@ function timeGrid(keys, from, to) {
 
     const top = dropTarget(element("div", { className: "col" }), key, null);
     top.append(...plan.filter(o => !o.time).map(chip));
-    top.append(button("+", () => choose(key, null), { className: `slot${isSelected(key, null) ? " selected" : ""}`,
+    top.append(button("", () => choose(key, null), { className: `slot${isSelected(key, null) ? " selected" : ""}`,
       ariaLabel: `Any time on ${format(key, { dateStyle: "full" })}` }));
     anytime.append(top);
 
@@ -321,7 +332,7 @@ function timeGrid(keys, from, to) {
       const node = chip(o);
       const top = Math.max(start, from), bottom = Math.min(end, to);
       node.style.cssText = `top:${(top - from) / 60 * HOUR}px;height:${(bottom - top) / 60 * HOUR - 1}px;` +
-        `left:${lane / of * 100}%;width:${100 / of}%`;
+        `left:calc((100% - ${GUTTER}px) * ${lane / of});width:calc((100% - ${GUTTER}px) / ${of})`;
       // A clipped edge isn't the real one, so it has no bar.
       if (start >= from) node.append(handle(node, o, "top", from));
       if (end <= to) node.append(handle(node, o, "bottom", from));
@@ -462,8 +473,6 @@ function openEditor(id, occurrence = null, at = null) {
   $("e-done").checked = occurrence ? occurrence.done : task.done;
   editing.done = $("e-done").checked;
   $("e-warning").hidden = true;
-  $("e-move").hidden = !occurrence;
-  $("e-move").textContent = repeats ? "Move just this one" : "Move";
   $("e-move-all").hidden = !occurrence || !repeats;
   $("e-skip").hidden = !occurrence || !repeats;
   $("e-remove").hidden = !occurrence;
@@ -544,7 +553,6 @@ $("undo").onclick = () => {
 $("e-repeat").onchange = syncEditor;
 $("edit").onsubmit = save;
 $("e-close").onclick = () => $("editor").close();
-$("e-move").onclick = closeThen(({ task, occurrence }) => pickUp(task.id, moveOf(occurrence)));
 $("e-move-all").onclick = closeThen(({ task, occurrence }) => pickUp(task.id, { ...moveOf(occurrence), onlyThis: false }));
 $("e-skip").onclick = closeThen(({ task, occurrence }) =>
   replace(moveOne(task, occurrence.place.id, occurrence.orig, null, null), `Skipped ${shortName(task)} this time`));

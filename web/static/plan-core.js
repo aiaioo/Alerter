@@ -4,11 +4,13 @@
 const REPEATS = {
   once: "Just once", daily: "Every day", weekdays: "Monday to Friday", weekends: "Weekends",
   weekly: "Every week", twice: "Twice a week", thrice: "Thrice a week", four: "Four times a week",
+  five: "Five times a week", six: "Six times a week",
   monthly: "Every month", quarterly: "Every 3 months", yearly: "Every year",
 };
 
 // Several times a week is that many weekly places, first set these days apart.
-const SPREAD = { twice: [0, 3], thrice: [0, 2, 4], four: [0, 1, 3, 4] };
+const SPREAD = { twice: [0, 3], thrice: [0, 2, 4], four: [0, 1, 3, 4],
+  five: [0, 1, 2, 3, 4], six: [0, 1, 2, 3, 4, 5] };
 
 const pad = n => String(n).padStart(2, "0");
 const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

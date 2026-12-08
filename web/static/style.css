@@ -168,6 +168,8 @@ small { color: var(--muted); font-size: 0.8125rem; }
 .head, .anytime { overflow: hidden; scrollbar-gutter: stable; }
 .head button { border: 0; border-radius: 0; padding: 6px; font-weight: 600; }
 .anytime > .col { padding: 2px; }
+/* Blank, but still tall enough to click. */
+.anytime .slot { height: 24px; }
 .times { position: relative; }
 button.slot { display: block; width: 100%; border: 0; border-radius: 0; padding: 0; color: var(--muted); }
 .times .slot { border-bottom: 1px solid var(--line); }
@@ -189,8 +191,9 @@ button.slot { display: block; width: 100%; border: 0; border-radius: 0; padding:
 @media (pointer: coarse) { .handle { height: 7px; } }
 button.open { flex: 1; min-width: 0; border: 0; border-radius: 0; padding: 0; text-align: left; overflow-wrap: anywhere; cursor: grab; }
 .open small { margin-left: 6px; }
-/* While placing, clicks pass through what is already there to the slot below. */
-.placing .times .chip { pointer-events: none; opacity: .6; }
+.times .chip { cursor: pointer; }
+/* While placing, fade what is already there. */
+.placing .times .chip { opacity: .6; }
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 40rem; }
 .month > strong { padding: 4px 8px; color: var(--muted); }
 .cell { min-height: 6.5rem; padding: 4px; border: 1px solid var(--line); margin: 0 -1px -1px 0; cursor: pointer; }
@@ -247,3 +250,7 @@ textarea { font: inherit; color: inherit; width: 100%; resize: vertical; backgro
 
 /* The block that "Show" has just jumped to. */
 .chip.flash { outline: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 30%, var(--card)); }
+
+/* Closes the details without saving, from the top right corner. */
+#e-close { float: right; width: 32px; height: 32px; padding: 0; margin: -12px -12px 0 8px; border: 0; color: var(--muted); }
+#e-close + label { clear: both; }
