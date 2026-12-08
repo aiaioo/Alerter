@@ -31,6 +31,7 @@
   </nav>
 </header>
 {% block content %}{% endblock %}
+<footer class="muted"><a href="{{ url_for('privacy') }}">Privacy</a> · <a href="{{ url_for('terms') }}">Terms</a></footer>
 </main>
 {% if docs is defined %}
 <script type="application/json" id="store">{{ {"user": user, "docs": docs} | tojson }}</script>

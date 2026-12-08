@@ -54,6 +54,7 @@ assert anonymous.get("/api/data").status_code == 401
 assert anonymous.post("/signin", data={}).status_code == 400  # No form token.
 
 assert anonymous.get("/terms/").status_code == 200
+assert anonymous.get("/privacy/").status_code == 200
 form = {"email": "no@example.com", "password": "long enough", "confirm": "long enough", **solved(anonymous)}
 refused = anonymous.post("/signup", data=form)
 assert refused.status_code == 400 and "accept the terms" in refused.get_data(as_text=True)
