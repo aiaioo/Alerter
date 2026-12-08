@@ -9,8 +9,8 @@ certificate, PostgreSQL and python3-venv are already installed.
 
 It refuses unless the working tree is clean and HEAD is pushed, copies exactly
 the committed files, then on the server: installs the Python packages, creates
-the database and settings file if missing, backs up the database, creates any
-new tables, limits how fast passwords can be tried, restarts the service and
+the database and settings file if missing, backs up the database (and sets up a
+nightly backup, in /var/backups/minclutter), creates any new tables, limits how fast passwords can be tried, restarts the service and
 checks that it can reach the database. It is safe to run again.
 """
 
@@ -30,7 +30,6 @@ set -euo pipefail
 export LC_ALL=C.UTF-8
 APP_DIR=@APP_DIR@
 ENV_FILE=/etc/minclutter/minclutter.env
-BACKUP_DIR=/var/backups/minclutter
 
 id minclutter >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin minclutter
 chown -R -h root:root "$APP_DIR/web"
@@ -60,12 +59,26 @@ if [ ! -f "$ENV_FILE" ]; then
   echo "created $ENV_FILE"
 fi
 
-install -d -m 700 "$BACKUP_DIR"
-backup="$BACKUP_DIR/minclutter-$(date +%Y%m%d-%H%M%S).dump"
-(umask 077; as_postgres pg_dump -Fc minclutter > "$backup.part")
+# One script for the backups taken before a deploy and every night. Each kind is
+# pruned on its own, so that many deploys don't push out the nightly ones.
+cat > /usr/local/sbin/minclutter-backup <<'BACKUP'
+#!/usr/bin/env bash
+# Usage: minclutter-backup NAME KEEP
+set -euo pipefail
+dir=/var/backups/minclutter
+install -d -m 700 "$dir"
+umask 077
+backup="$dir/$1-$(date +%Y%m%d-%H%M%S).dump"
+# Written aside first, so that a failed dump is never kept as a backup.
+trap 'rm -f "$backup.part"' EXIT
+cd /tmp
+runuser -u postgres -- pg_dump -Fc minclutter > "$backup.part"
 mv "$backup.part" "$backup"
 echo "backed up the database to $backup"
-ls -1t "$BACKUP_DIR"/*.dump | tail -n +11 | xargs -r rm -f   # keep the newest 10
+ls -1t "$dir/$1"-*.dump | tail -n +$(($2 + 1)) | xargs -r rm -f
+BACKUP
+chmod 755 /usr/local/sbin/minclutter-backup
+/usr/local/sbin/minclutter-backup deploy 10
 
 (set -a; . "$ENV_FILE"; set +a; cd "$APP_DIR/web" \
   && PYTHONDONTWRITEBYTECODE=1 runuser -u minclutter -- "$APP_DIR/.venv/bin/flask" --app app init-db)
@@ -93,6 +106,29 @@ ProtectHome=true
 WantedBy=multi-user.target
 UNIT
 
+cat > /etc/systemd/system/minclutter-backup.service <<'UNIT'
+[Unit]
+Description=Back up the MinClutter database
+After=postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/minclutter-backup nightly 14
+UNIT
+cat > /etc/systemd/system/minclutter-backup.timer <<'UNIT'
+[Unit]
+Description=Back up the MinClutter database every night
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Asia/Kolkata
+# A night missed while the server was off is made up when it starts.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+
 # Ten password attempts a minute from one address. Other requests have an empty
 # key, which nginx does not limit. The site's own file is left to Certbot.
 limits=/etc/nginx/conf.d/minclutter-limits.conf
@@ -111,6 +147,7 @@ systemctl reload nginx
 
 systemctl daemon-reload
 systemctl enable --quiet minclutter
+systemctl enable --quiet --now minclutter-backup.timer
 systemctl restart minclutter
 # A made-up token makes the app look it up, so 401 means the database answers.
 for _ in $(seq 1 20); do

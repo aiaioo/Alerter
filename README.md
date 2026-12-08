@@ -506,6 +506,10 @@ python3 app.py                  # http://localhost:8000
 
 To deploy the committed, pushed code: `python3 web/deploy.py` (see the notes at
 its top). In production `SECRET_KEY` and `COOKIE_SECURE=1` are set; the script
-does this. To reset a forgotten
+does this.
+
+The server backs up the database every night at 02:30 IST, keeping 14, in
+`/var/backups/minclutter`. To restore one, as root on the server:
+`cd /tmp && runuser -u postgres -- pg_restore --clean --if-exists -d minclutter < FILE`. To reset a forgotten
 password: `flask --app app set-password you@example.com`. To test:
 `createdb minclutter_test && python3 test_app.py`.
