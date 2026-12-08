@@ -299,6 +299,23 @@ function lanes(list) {
   return placed;
 }
 
+// The hours the Goals page gives to unmet goals: a backdrop only, which clicks
+// and drops pass through. Past days have none.
+function goalHours(key, from, to) {
+  if (key < todayKey()) return [];
+  let goals = [];
+  try { goals = JSON.parse(localStorage.getItem("minclutter-goals")) || []; } catch {}
+  return goals.filter(g => !g.met).flatMap(goal => goal.slots
+    .filter(s => s.day === weekdayOf(key) && s.start < to && s.end > from)
+    .map(s => {
+      const top = Math.max(s.start, from), bottom = Math.min(s.end, to);
+      const node = element("div", { className: "goal-hours" }, element("span", { textContent: goal.name }));
+      node.style.cssText = `top:${(top - from) / 60 * HOUR}px;height:${(bottom - top) / 60 * HOUR - 1}px`;
+      node.style.setProperty("--c", goal.colour);
+      return node;
+    }));
+}
+
 function timeGrid(keys, from, to) {
   const today = todayKey();
   const head = element("div", { className: "line head" }, element("span", { className: "hours" }));
@@ -335,6 +352,8 @@ function timeGrid(keys, from, to) {
         return timeOf(m + Math.max(0, Math.min(3, Math.floor(down * 4))) * 15);
       }));
     }
+    // Added first, so that to-dos are drawn over them.
+    column.append(...goalHours(key, from, to));
     // Things that began before this window but run into it are drawn clipped.
     const timed = plan.filter(o => o.time && minutesOf(o.time) < to && minutesOf(o.time) + o.length > from);
     for (const { o, start, end, lane, of } of lanes(timed)) {
@@ -623,6 +642,7 @@ addEventListener("keydown", event => {
   if (picked || selected) { picked = selected = null; render(); }
 });
 // Another tab changed the plan.
+addEventListener("storage", event => { if (event.key === "minclutter-goals") render(); });
 addEventListener("storage", event => { if (event.key === STORE) { tasks = load(); previous = null; $("status").hidden = true; render(); } });
 // Move the "now" line along, but never in the middle of a drag.
 setInterval(() => { if (!picked && !resizing) render(); }, 60000);

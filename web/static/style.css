@@ -344,3 +344,9 @@ button.close:hover { color: var(--danger); }
 #new-goal { margin-top: 8px; }
 #new-goal input { flex: 1; min-width: 0; }
 #slot-form select, #slot-form input { margin: 4px 0; }
+
+/* Goal hours on the Plan calendar: a faint wash with a stripe down the right,
+   in the strip that to-dos leave free. */
+.goal-hours { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; text-align: right;
+  padding-right: 8px; border-right: 4px solid var(--c); background: color-mix(in srgb, var(--c) 10%, transparent);
+  color: var(--muted); font-size: 0.75rem; font-style: italic; line-height: 14px; }
