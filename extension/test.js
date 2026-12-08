@@ -1,4 +1,11 @@
 const assert = require("assert");
+{
+  const { siteOf, cleanDomain } = require("./rules.js");
+  for (const origin of ["https://goalshepherd.com", "https://www.goalshepherd.in", "https://minclutter.com"])
+    assert.strictEqual(siteOf(origin), "https://minclutter.com");
+  assert.strictEqual(siteOf("https://evilgoalshepherd.com"), "https://evilgoalshepherd.com");
+  assert.strictEqual(cleanDomain("goalshepherd.com"), "");
+}
 const { same, MERGE } = require("./sync.js");
 assert(same({ a: 1, b: [2] }, { b: [2], a: 1 }) && !same([1], { 0: 1 }));
 assert.deepStrictEqual(MERGE.settings(undefined, { dailyLimit: 3, enabled: true }, { dailyLimit: 5 }), { dailyLimit: 5, enabled: true });

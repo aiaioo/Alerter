@@ -22,7 +22,7 @@ render();
 // Moving tabs into the queue. Pinned tabs, browser pages and Goal Shepherd's own
 // pages are left alone.
 const saveable = tab => /^https?:\/\//.test(tab.url || "") && !tab.pinned &&
-  !/^https?:\/\/(localhost|(www\.)?minclutter\.com)([:/]|$)/.test(tab.url);
+  !/^https?:\/\/(localhost|(www\.)?(minclutter\.com|goalshepherd\.(com|in)))([:/]|$)/.test(tab.url);
 
 async function queueTabs(query, close) {
   const open = await api.tabs.query({ currentWindow: true });

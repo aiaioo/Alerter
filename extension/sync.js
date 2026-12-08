@@ -95,7 +95,7 @@ async function syncNow(api, tries = 3) {
 // Signs in to an account. Another account's data is cleared first, so that it
 // is not copied across; data from before any sign-in is kept and uploaded.
 async function linkAccount(api, { base, token, user }) {
-  const owner = `${base} ${user}`;
+  const owner = `${siteOf(base)} ${user}`;
   const { account } = await api.storage.local.get({ account: null });
   if (account && account.owner !== owner) await api.storage.local.remove([...SYNCED, "goalHours", "synced"]);
   await api.storage.local.set({ account: { base, token, owner } });

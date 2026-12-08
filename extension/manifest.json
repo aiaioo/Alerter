@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Goal Shepherd",
   "description": "Limits YouTube watching and blocks distracting sites during restricted hours.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "permissions": ["storage", "history", "declarativeNetRequest", "alarms"],
   "background": { "service_worker": "background.js", "scripts": ["rules.js", "sync.js", "background.js"] },
   "host_permissions": ["*://*/*"],
@@ -16,7 +16,7 @@
       "run_at": "document_start"
     },
     {
-      "matches": ["https://minclutter.com/*", "https://www.minclutter.com/*", "http://localhost/*"],
+      "matches": ["https://minclutter.com/*", "https://www.minclutter.com/*", "https://goalshepherd.com/*", "https://www.goalshepherd.com/*", "https://goalshepherd.in/*", "https://www.goalshepherd.in/*", "http://localhost/*"],
       "js": ["rules.js", "bridge.js"]
     }
   ],

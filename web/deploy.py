@@ -22,6 +22,7 @@ from pathlib import Path
 
 HOST = os.environ.get("MINCLUTTER_HOST", "minclutter")
 APP_DIR = "/opt/minclutter"
+DOMAINS = ("goalshepherd.com", "goalshepherd.in", "minclutter.com")
 REPO = Path(__file__).resolve().parent.parent
 
 # The server's half, run there as root.
@@ -132,6 +133,54 @@ Persistent=true
 WantedBy=timers.target
 UNIT
 
+# One certificate and one site for all the names. A name is added to the
+# certificate only once its DNS points here.
+site=/etc/nginx/sites-available/minclutter
+live=/etc/letsencrypt/live/minclutter.com
+names="@NAMES@"
+mine=" $(hostname -I) "
+certified=$(openssl x509 -in "$live/fullchain.pem" -noout -ext subjectAltName | grep -o 'DNS:[^,]*' | cut -d: -f2 | tr -d ' ')
+wanted="$certified"
+for name in $names; do
+  address=$(getent ahostsv4 "$name" | awk 'NR == 1 {print $1}' || true)
+  if [ -n "$address" ] && [[ "$mine" == *" $address "* ]]; then
+    wanted="$wanted $name"
+  else
+    echo "WARNING: $name does not point to this server, so it is not being certified." >&2
+  fi
+done
+wanted=$(printf '%s\n' $wanted | sort -u)
+if [ "$wanted" != "$(printf '%s\n' $certified | sort -u)" ]; then
+  certbot certonly --nginx --non-interactive --cert-name minclutter.com --expand \
+    --deploy-hook "systemctl reload nginx" $(printf -- '-d %s ' $wanted) \
+    || echo "WARNING: couldn't add the new names to the certificate (see above)." >&2
+fi
+cp "$site" "$site.previous"
+cat > "$site" <<SITE
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $names;
+    return 301 https://\$host\$request_uri;
+}
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name $names;
+    ssl_certificate $live/fullchain.pem;
+    ssl_certificate_key $live/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+}
+SITE
+nginx -t -q || { cp "$site.previous" "$site"; echo "FAILED: nginx rejected the site; the old one is kept." >&2; exit 1; }
+
 # Ten password attempts a minute from one address. Other requests have an empty
 # key, which nginx does not limit. The site's own file is left to Certbot.
 limits=/etc/nginx/conf.d/minclutter-limits.conf
@@ -161,7 +210,8 @@ done
 echo "FAILED: minclutter isn't answering (last HTTP code: $code). Recent log:" >&2
 journalctl -u minclutter -n 30 --no-pager >&2
 exit 1
-""".replace("@APP_DIR@", APP_DIR)
+""".replace("@APP_DIR@", APP_DIR).replace("@NAMES@", " ".join(
+    f"{prefix}{domain}" for domain in DOMAINS for prefix in ("", "www.")))
 
 
 def run(*command, **kwargs):

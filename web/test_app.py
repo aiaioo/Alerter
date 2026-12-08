@@ -117,6 +117,9 @@ assert eve.post("/signin?next=//evil.example", data=form).location == "/plan/"
 # Forgotten password: a link by email that works once.
 import mailer
 
+assert mailer.base_url("www.goalshepherd.in") == "https://goalshepherd.in"
+assert mailer.base_url("minclutter.com") == "https://minclutter.com"
+
 sent = []
 mailer.send_email = lambda to, subject, text: sent.append((to, text))
 guest = app.test_client()
@@ -135,7 +138,7 @@ assert not sent
 for _ in range(4):
     assert forgot("EVE@example.com").status_code == 200
 assert len(sent) == 3 and sent[0][0] == "eve@example.com"
-link = re.search(r"https://minclutter\.com(/reset-password/\S+)", sent[0][1])[1]  # Never the forged host.
+link = re.search(r"https://goalshepherd\.com(/reset-password/\S+)", sent[0][1])[1]  # Never the forged host.
 other = re.search(r"/reset-password/\S+", sent[1][1])[0]
 assert guest.get(link).status_code == 200 and guest.get(link).headers["Referrer-Policy"] == "no-referrer"
 form = {"password": "brand new one", "confirm": "different", "csrf": csrf(guest, link)}

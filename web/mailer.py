@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 
 POSTMARK_URL = "https://api.postmarkapp.com/email"
 SITE_NAME = "Goal Shepherd"
+DOMAINS = ("goalshepherd.com", "goalshepherd.in", "minclutter.com")  # The first is the main one.
 SENDER = "noreply@minclutter.com"
 
 
@@ -22,7 +23,11 @@ def base_url(host: str) -> str:
     """For links in an email. The Host header can be forged, so it is echoed
     back only for local use: otherwise a reset link could be made to point at
     someone else's site."""
-    return f"http://{host}" if host.split(":")[0] in {"localhost", "127.0.0.1"} else "https://minclutter.com"
+    name = host.split(":")[0].lower()
+    if name in {"localhost", "127.0.0.1"}:
+        return f"http://{host}"
+    name = name.removeprefix("www.")
+    return f"https://{name if name in DOMAINS else DOMAINS[0]}"
 
 
 def send_email(to: str, subject: str, text: str) -> None:

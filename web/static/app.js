@@ -28,7 +28,7 @@ const warningItems = phrases => phrases.map(phraseWarning).filter(Boolean).map(t
 // "https://www.reddit.com/r/x" -> "reddit.com", or "" if it isn't a website.
 function domainOf(text, youtubeToo) {
   const host = text.trim().toLowerCase().replace(/^https?:\/\//, "").split(/[/?#:]/)[0].replace(/^www\./, "");
-  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) && !/(^|\.)minclutter\.com$/.test(host) &&
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) && !/(^|\.)(minclutter\.com|goalshepherd\.(com|in))$/.test(host) &&
     (youtubeToo || !/(^|\.)youtube\.com$/.test(host)) ? host : "";
 }
 

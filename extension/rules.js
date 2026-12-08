@@ -124,7 +124,7 @@ function cleanDomain(text, youtubeToo = false) {
     return "";
   }
   host = host.replace(/^www\./, "");
-  const exempt = (youtubeToo ? /(^|\.)minclutter\.com$/ : /(^|\.)(youtube\.com|minclutter\.com)$/).test(host);
+  const exempt = (youtubeToo ? /(^|\.)(minclutter\.com|goalshepherd\.(com|in))$/ : /(^|\.)(youtube\.com|minclutter\.com|goalshepherd\.(com|in))$/).test(host);
   return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]+$/.test(host) && !exempt ? host : "";
 }
 
@@ -148,8 +148,12 @@ function blockedSites(state, now = new Date()) {
   return cleanDomains(allGroups(state).filter(g => !g.allowOnly && inItsHours(g, now)).flatMap(g => g.sites));
 }
 
+// The site's addresses all serve one set of accounts, so they count as one. The
+// name used is the first one, so that earlier sign-ins still match.
+const siteOf = origin => /^https:\/\/(www\.)?(minclutter\.com|goalshepherd\.(com|in))$/.test(origin) ? "https://minclutter.com" : origin;
+
 // Reachable even when only listed sites are: Goal Shepherd itself, to change this.
-const ALWAYS = ["minclutter.com", "localhost", "127.0.0.1"];
+const ALWAYS = ["goalshepherd.com", "goalshepherd.in", "minclutter.com", "localhost", "127.0.0.1"];
 
 // One redirect rule per blocked site, so the blocked page can name it, then one
 // per group in its hours that allows only listed sites. A page must get past all
@@ -317,4 +321,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };

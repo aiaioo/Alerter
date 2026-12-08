@@ -1,4 +1,4 @@
-// Lets the pages on minclutter.com read and change the extension's limits and queue.
+// Lets the Goal Shepherd site's pages read and change the extension's limits and queue.
 const api = globalThis.browser || globalThis.chrome;
 
 // Read once per page load, because searching history is comparatively slow.
@@ -20,7 +20,7 @@ async function connect() {
   if (!user) return;
   const { account } = await api.storage.local.get({ account: null });
   // The page answers with a "link" message carrying a new token.
-  if (!account?.token || account.owner !== `${location.origin} ${user}`) {
+  if (!account?.token || account.owner !== `${siteOf(location.origin)} ${user}`) {
     window.postMessage({ from: "minclutter-link" }, location.origin);
     return;
   }
