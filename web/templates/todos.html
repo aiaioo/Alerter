@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Events{% endblock %}
 {% block heading %}Events{% endblock %}
-{% block tagline %}Newest first. Drag the cards into any order you like.{% endblock %}
+{% block tagline %}An event can be a to-do, a task, a meeting or a happening.<br>Newest first. Drag the cards into any order you like.{% endblock %}
 {% block content %}
 <p id="empty" hidden>No events yet. <a href="{{ url_for('plan') }}">Create your first one on the Plan page.</a></p>
 <ul class="items cards" id="open" data-plan="{{ url_for('plan') }}"></ul>
