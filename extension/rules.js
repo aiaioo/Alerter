@@ -33,8 +33,8 @@ function groupsOf(state) {
 // Goals that have restrictions work as extra groups during their own hours. One
 // with no hours or no restrictions has no effect.
 function goalGroups(state) {
-  return (state.goalHours || []).map(goal => ({ topics: [], sites: [], ...state.goalLimits?.[goal.id], windows: goal.windows }))
-    .filter(g => g.windows.length && (g.topics.length || g.sites.length));
+  return (state.goalHours || []).map(goal => ({ topics: [], sites: [], allowed: [], ...state.goalLimits?.[goal.id], windows: goal.windows }))
+    .filter(g => g.windows.length && (g.topics.length || (g.allowOnly ? g.allowed.length : g.sites.length)));
 }
 
 const allGroups = state => [...groupsOf(state), ...goalGroups(state)];
@@ -110,7 +110,8 @@ function at(now, dayOffset, hhmm) {
 
 // "https://www.Reddit.com/r/x" -> "reddit.com". Returns "" for anything that
 // isn't a website, and for sites that must stay reachable or are handled separately.
-function cleanDomain(text) {
+// YouTube can be listed only among a group's allowed sites.
+function cleanDomain(text, youtubeToo = false) {
   if (typeof text !== "string") return "";
   let host;
   try {
@@ -119,11 +120,12 @@ function cleanDomain(text) {
     return "";
   }
   host = host.replace(/^www\./, "");
-  const exempt = /(^|\.)(youtube\.com|minclutter\.com)$/.test(host);
+  const exempt = (youtubeToo ? /(^|\.)minclutter\.com$/ : /(^|\.)(youtube\.com|minclutter\.com)$/).test(host);
   return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]+$/.test(host) && !exempt ? host : "";
 }
 
-const cleanDomains = list => [...new Set((Array.isArray(list) ? list : []).map(cleanDomain).filter(Boolean))];
+const cleanDomains = (list, youtubeToo = false) =>
+  [...new Set((Array.isArray(list) ? list : []).map(text => cleanDomain(text, youtubeToo)).filter(Boolean))];
 
 // The most visited domains among history entries ({url, visitCount}), leaving
 // out invalid ones. The settings page filters them for each group.
@@ -139,32 +141,43 @@ function topSites(history, count = 30) {
 // Sites to block right now: those of every group that is in its hours.
 function blockedSites(state, now = new Date()) {
   if (!state.enabled) return [];
-  return cleanDomains(allGroups(state).filter(g => inItsHours(g, now)).flatMap(g => g.sites));
+  return cleanDomains(allGroups(state).filter(g => !g.allowOnly && inItsHours(g, now)).flatMap(g => g.sites));
 }
 
-// One redirect rule per site, so the blocked page can name it. With the
-// extension's base address, the page is also told what was blocked (after "#").
+// Reachable even when only listed sites are: MinClutter itself, to change this.
+const ALWAYS = ["minclutter.com", "localhost", "127.0.0.1"];
+
+// One redirect rule per blocked site, so the blocked page can name it, then one
+// per group in its hours that allows only listed sites. A page must get past all
+// of them. A group with nothing listed yet blocks nothing. With the extension's
+// base address, the page is also told what was blocked (after "#").
 function blockingRules(state, now = new Date(), base = "") {
-  return blockedSites(state, now).map((site, i) => {
-    const groups = allGroups(state).filter(g => cleanDomains(g.sites).includes(site));
-    const until = hoursUntil({ groups }, now).getTime();
-    const path = `/blocked.html?reason=site&site=${site}&until=${until}`;
+  const rule = (id, query, groups, condition) => {
+    const path = `/blocked.html?${query}&until=${hoursUntil({ groups }, now).getTime()}`;
     return {
-      id: i + 1,
+      id,
       action: { type: "redirect", redirect: base ? { regexSubstitution: `${base}${path.slice(1)}#\\0` } : { extensionPath: path } },
-      condition: { requestDomains: [site], resourceTypes: ["main_frame"], ...(base && { regexFilter: "^https?://.*" }) },
+      condition: { ...condition, resourceTypes: ["main_frame"], ...((base || !condition.requestDomains) && { regexFilter: "^https?://.*" }) },
     };
+  };
+  const sites = blockedSites(state, now).map((site, i) => {
+    const groups = allGroups(state).filter(g => !g.allowOnly && cleanDomains(g.sites).includes(site));
+    return rule(i + 1, `reason=site&site=${site}`, groups, { requestDomains: [site] });
   });
+  const only = state.enabled
+    ? allGroups(state).filter(g => g.allowOnly && inItsHours(g, now) && cleanDomains(g.allowed, true).length)
+    : [];
+  return [...sites, ...only.map((g, i) => rule(sites.length + i + 1, "reason=only", [g],
+    { excludedRequestDomains: [...cleanDomains(g.allowed, true), ...ALWAYS] }))];
 }
 
 // The blocked page to show instead of this address, or null if it is allowed.
 function blockedPath(url, state, now = new Date()) {
   if (!/^https?:/.test(url)) return null;
   const host = new URL(url).hostname;
-  const rule = blockingRules(state, now).find(r => {
-    const [site] = r.condition.requestDomains;
-    return host === site || host.endsWith(`.${site}`);
-  });
+  const within = site => host === site || host.endsWith(`.${site}`);
+  const rule = blockingRules(state, now).find(({ condition }) =>
+    condition.requestDomains ? condition.requestDomains.some(within) : !condition.excludedRequestDomains.some(within));
   return rule ? `${rule.action.redirect.extensionPath}#${url}` : null;
 }
 
@@ -182,6 +195,9 @@ function cleanGroup(g) {
       .map(t => ({ name: t.name.trim(), phrases: t.phrases.filter(p => typeof p === "string" && words(p)).map(p => p.trim()) }))
       .filter(t => t.name || t.phrases.length),
     sites: cleanDomains(g?.sites),
+    // When on, only the allowed sites can be visited and "sites" is set aside.
+    allowOnly: g?.allowOnly === true,
+    allowed: cleanDomains(g?.allowed, true),
     // Suggestions answered "No thanks" for this group.
     keptSites: cleanDomains(g?.keptSites),
   };
@@ -228,8 +244,8 @@ function cleanSettings(s) {
     groups: groupsOf(s || {}).map(cleanGroup),
     // Left out if not given, so that saving without it keeps what is stored.
     ...(s?.goalLimits && { goalLimits: Object.fromEntries(Object.entries(s.goalLimits).map(([id, g]) => {
-      const { topics, sites, keptSites } = cleanGroup(g);
-      return [id, { topics, sites, keptSites }];
+      const { name, windows, ...limits } = cleanGroup(g);
+      return [id, limits];
     })) }),
   };
 }

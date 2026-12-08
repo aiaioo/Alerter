@@ -10,6 +10,9 @@ let longLimit = null;
 let suggestions = [];
 // Includes the limits of goals not shown here, so that saving keeps them.
 let goalLimits;
+// False for an extension that hasn't been reloaded, which would drop allowed sites.
+let allowLists = false;
+const GOAL_KINDS = ["topics", "sites", "allowed"];
 
 function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -21,9 +24,10 @@ const splitPhrases = text => text.split(",").map(p => p.trim()).filter(Boolean);
 const warningItems = phrases => phrases.map(phraseWarning).filter(Boolean).map(text => element("li", { textContent: text }));
 
 // "https://www.reddit.com/r/x" -> "reddit.com", or "" if it isn't a website.
-function domainOf(text) {
+function domainOf(text, youtubeToo) {
   const host = text.trim().toLowerCase().replace(/^https?:\/\//, "").split(/[/?#:]/)[0].replace(/^www\./, "");
-  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) && !/(^|\.)(youtube|minclutter)\.com$/.test(host) ? host : "";
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) && !/(^|\.)minclutter\.com$/.test(host) &&
+    (youtubeToo || !/(^|\.)youtube\.com$/.test(host)) ? host : "";
 }
 
 // Describes a saved time slot, in any group, that clashes with this one.
@@ -93,6 +97,26 @@ const KINDS = {
     label: t => t.name,
   },
 };
+
+// Allowed sites are edited like restricted ones, but may include YouTube.
+KINDS.allowed = {
+  ...KINDS.sites,
+  fields: () => KINDS.sites.fields().replace("reddit.com", "wikipedia.org"),
+  read(form) {
+    const input = form.querySelector(".site");
+    const site = domainOf(input.value, true);
+    input.setCustomValidity(site ? "" : "Enter a website such as wikipedia.org.");
+    return site;
+  },
+};
+
+// Shows the list that matches the card's switch.
+function showMode(card) {
+  const only = card.querySelector(".allow-only").checked;
+  card.querySelector(".sites-title").textContent = only ? "Allowed sites" : "Restricted sites";
+  card.querySelector(".restrict-mode").hidden = only;
+  card.querySelector(".allow-mode").hidden = !only;
+}
 
 // A form for one restriction, used both for adding and for editing.
 function editor(kind, value, submitLabel, onSubmit, item) {
@@ -209,8 +233,16 @@ function groupCard(group, kinds) {
   const card = $("group-template").content.firstElementChild.cloneNode(true);
   card.value_ = group.name;
   card.kept_ = [...(group.keptSites || [])];
+  const only = card.querySelector(".allow-only");
+  only.checked = group.allowOnly === true;
+  only.onchange = () => {
+    showMode(card);
+    save();
+  };
+  card.querySelector(".allow-switch").hidden = !allowLists;
+  showMode(card);
   for (const kind of kinds) {
-    group[kind].forEach(value => addItem(kind, value, card.querySelector(`.${kind}`)));
+    (group[kind] || []).forEach(value => addItem(kind, value, card.querySelector(`.${kind}`)));
     showAddForm(kind, card);
   }
   // The add form and suggestions stay out of the way until asked for.
@@ -234,7 +266,7 @@ function addGroup(group) {
 // A goal's card: its name and hours come from the Goals page, so only its topics
 // and sites are edited here.
 function addGoal(goal) {
-  const card = groupCard({ topics: [], sites: [], ...goalLimits[goal.id] }, ["topics", "sites"]);
+  const card = groupCard({ topics: [], sites: [], ...goalLimits[goal.id] }, GOAL_KINDS);
   card.goal_ = goal.id;
   const time = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   const hours = goal.slots.map(s => `${DAYS[s.day]} ${time(s.start)} to ${time(s.end)}`).join(", ");
@@ -243,13 +275,16 @@ function addGoal(goal) {
   card.querySelector(".hours-part").remove();
   card.querySelector(".topics").previousElementSibling.textContent =
     "During this goal's hours, only YouTube videos whose titles mention one of these are shown. If your groups also limit topics, a video must match both.";
-  card.querySelector(".sites").previousElementSibling.textContent = "Blocked during this goal's hours.";
+  card.querySelector(".restrict-mode > p").textContent = "Blocked during this goal's hours.";
+  card.querySelector(".allow-mode > p").textContent =
+    "During this goal's hours, these are the only sites you can visit, besides MinClutter. Include any sign-in sites they need. Nothing is blocked until you add one.";
   $("goal-groups").append(card);
 }
 
 function showGoals() {
   let goals = [];
   try { goals = (JSON.parse(localStorage.getItem("minclutter-goals")) || []).filter(g => !g.met); } catch {}
+  $("goal-groups").replaceChildren();
   goals.forEach(addGoal);
   $("no-goals").hidden = goals.length > 0;
   $("goal-limits").hidden = false;
@@ -259,11 +294,12 @@ const post = msg => window.postMessage({ from: "minclutter-page", ...msg }, loca
 const values = list => [...list.children].map(item => item.value_);
 const readCard = (card, kinds) => ({
   keptSites: card.kept_,
+  allowOnly: card.querySelector(".allow-only").checked,
   ...Object.fromEntries(kinds.map(kind => [kind, values(card.querySelector(`.${kind}`))])),
 });
 const readGroups = () => [...$("groups").children].map(card => ({ name: card.value_, ...readCard(card, Object.keys(KINDS)) }));
 const readGoals = () => ({ ...goalLimits,
-  ...Object.fromEntries([...$("goal-groups").children].map(card => [card.goal_, readCard(card, ["topics", "sites"])])) });
+  ...Object.fromEntries([...$("goal-groups").children].map(card => [card.goal_, readCard(card, GOAL_KINDS)])) });
 
 // Watched and remaining, using the budgets as last saved.
 function showUsage() {
@@ -328,6 +364,7 @@ window.addEventListener("message", event => {
     return;
   }
   loaded = true;
+  allowLists = msg.allowLists === true;
   dailyLimit = msg.settings.dailyLimit;
   $("limit").value = dailyLimit;
   longLimit = msg.settings.longLimit ?? null;
@@ -342,6 +379,14 @@ window.addEventListener("message", event => {
   showUsage();
   $("settings").hidden = false;
   $("restrictions").hidden = false;
+});
+
+// Goals changed in another tab: redraw, so that met goals drop out.
+addEventListener("storage", event => {
+  if (event.key !== "minclutter-goals" || !loaded || !goalLimits) return;
+  goalLimits = readGoals();
+  showGoals();
+  showSuggestions();
 });
 
 $("enabled").onchange = () => post({ type: "toggle", enabled: $("enabled").checked });

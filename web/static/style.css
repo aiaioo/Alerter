@@ -107,7 +107,9 @@ label.day:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset
 #groups { margin: 40px 0; }
 #groups > .group { margin-bottom: 32px; }
 #groups > .group:last-child { margin-bottom: 0; }
-#goal-limits { margin-bottom: 40px; }
+#goal-limits { margin: 80px 0; }
+#goal-limits > h2 { font-size: 1.75rem; margin: 0 0 12px; }
+#goal-limits > p { margin: 0 0 24px; }
 #goal-groups > .group { margin-bottom: 32px; }
 /* Shown only while the group's topic list is empty. */
 .no-topics { display: none; margin-top: 12px; }
@@ -381,3 +383,4 @@ button.close:hover { color: var(--danger); }
 
 /* Home's tiles read left to right in the menu's order, not down each column. */
 .columns.tiles { columns: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr)); column-gap: 16px; }
+.parts .allow-switch { font-size: 1rem; font-weight: 500; }

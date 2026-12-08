@@ -31,8 +31,8 @@
 <div id="restrictions" hidden>
   <div id="groups"></div>
   <section id="goal-limits" hidden>
-    <h2>During your goals' hours</h2>
-    <p class="muted">A goal's limits apply during its hours, on top of your groups. A goal with any topic or site also bars YouTube Shorts and autoplay then. Change the hours on the <a href="{{ url_for('goals') }}">Goals page</a>.</p>
+    <h2>Goal time limitations</h2>
+    <p class="muted">A goal's limits apply during its hours, on top of your groups. A goal with any topic or listed site also bars YouTube Shorts and autoplay then. Change the hours on the <a href="{{ url_for('goals') }}">Goals page</a>.</p>
     <p id="no-goals">You have no unmet goals yet.</p>
     <div id="goal-groups"></div>
   </section>
@@ -63,16 +63,24 @@
         <div class="add-topics"></div>
       </div>
       <div>
-        <h3>Restricted sites</h3>
-        <p class="muted">Blocked during this group's hours. Nothing is blocked if it has none.</p>
-        <ul class="items sites"></ul>
-        <button type="button" class="new-site" aria-expanded="false">+ Add sites</button>
-        <div class="adding-site" hidden>
-          <div class="add-sites"></div>
-          <div class="suggestions" hidden>
-            <p><strong>You visit these often. Restrict them during these hours?</strong></p>
-            <ul class="items suggested"></ul>
+        <h3 class="sites-title">Restricted sites</h3>
+        <label class="switch allow-switch" hidden>Only allow listed sites <input type="checkbox" role="switch" class="allow-only"></label>
+        <div class="restrict-mode">
+          <p class="muted">Blocked during this group's hours. Nothing is blocked if it has none.</p>
+          <ul class="items sites"></ul>
+          <button type="button" class="new-site" aria-expanded="false">+ Add sites</button>
+          <div class="adding-site" hidden>
+            <div class="add-sites"></div>
+            <div class="suggestions" hidden>
+              <p><strong>You visit these often. Restrict them during these hours?</strong></p>
+              <ul class="items suggested"></ul>
+            </div>
           </div>
+        </div>
+        <div class="allow-mode" hidden>
+          <p class="muted">During this group's hours, these are the only sites you can visit, besides MinClutter. Include any sign-in sites they need. Nothing is blocked until you add one.</p>
+          <ul class="items allowed"></ul>
+          <div class="add-allowed"></div>
         </div>
       </div>
     </div>

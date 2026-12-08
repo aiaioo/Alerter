@@ -9,7 +9,7 @@ assert.strictEqual(activeUntil(work, d(8, 10)), null);
 assert.deepStrictEqual(activeUntil(night, d(8, 2)), d(8, 6));
 assert.strictEqual(activeUntil(night, d(7, 2)), null);
 assert.deepStrictEqual(activeUntil([], d(7, 10)), d(8, 0));
-assert.deepStrictEqual(cleanSettings({ dailyLimit: -1, windows: [{ days: [1], start: "x", end: "y" }] }), { longLimit: null, dailyLimit: 10, groups: [{ name: "Group 1", windows: [], topics: [], sites: [], keptSites: [] }] });
+assert.deepStrictEqual(cleanSettings({ dailyLimit: -1, windows: [{ days: [1], start: "x", end: "y" }] }), { longLimit: null, dailyLimit: 10, groups: [{ name: "Group 1", windows: [], topics: [], sites: [], keptSites: [], allowOnly: false, allowed: [] }] });
 const ai = [{ name: "AI", phrases: ["artificial intelligence"] }];
 assert(onTopic("What is AI?", ai));
 assert(onTopic("Artificial-Intelligence explained", ai));
@@ -71,7 +71,7 @@ assert.strictEqual(blockedPath("https://a.com/", sites, d(7, 20)), null);
 assert.strictEqual(blockedPath("chrome://extensions", sites, d(7, 10)), null);
 // Settings saved before grouping become the first group.
 const migrated = cleanSettings({ windows: work, topics: ai, sites: ["a.com"] }).groups;
-assert.deepStrictEqual(migrated, [{ name: "Group 1", windows: work, topics: ai, sites: ["a.com"], keptSites: [] }]);
+assert.deepStrictEqual(migrated, [{ name: "Group 1", windows: work, topics: ai, sites: ["a.com"], keptSites: [], allowOnly: false, allowed: [] }]);
 assert.deepStrictEqual(cleanSettings({ groups: [], sites: ["a.com"] }).groups, []);
 // Each group blocks its own sites in its own hours.
 const two = { enabled: true, dailyLimit: 1, groups: [
@@ -120,5 +120,21 @@ assert(shelvesHidden(goalOnly, d(7, 13))); // no group hours: still hidden all d
 assert.strictEqual(shortsBlock({ ...goalOnly, goalLimits: {} }, [], "a", d(7, 11)), null);
 assert(!("goalLimits" in cleanSettings({})));
 assert.deepStrictEqual(cleanSettings({ goalLimits: { g: { sites: ["https://www.c.com/x"] } } }).goalLimits,
-  { g: { topics: [], sites: ["c.com"], keptSites: [] } });
+  { g: { topics: [], sites: ["c.com"], keptSites: [], allowOnly: false, allowed: [] } });
+// Allowing only listed sites: everything else is blocked during the group's hours.
+const only = { enabled: true, windows: work, sites: ["x.com"], allowOnly: true, allowed: ["a.com", "youtube.com"] };
+const asGroup = { enabled: true, groups: [{ name: "W", topics: [], ...only }] };
+for (const url of ["https://a.com/", "https://docs.a.com/", "https://www.youtube.com/", "http://localhost:8000/", "https://minclutter.com/"])
+  assert.strictEqual(blockedPath(url, asGroup, d(7, 10)), null, url);
+assert(blockedPath("https://x.com/", asGroup, d(7, 10)).includes("reason=only"));
+assert.strictEqual(blockedPath("https://x.com/", asGroup, d(7, 20)), null);
+assert.strictEqual(blockedPath("https://x.com/", { ...asGroup, enabled: false }, d(7, 10)), null);
+assert.deepStrictEqual(blockingRules({ enabled: true, groups: [{ ...asGroup.groups[0], allowed: [] }] }, d(7, 10)), []);
+assert.strictEqual(blockingRules(asGroup, d(7, 10), "ext://id/")[0].condition.regexFilter, "^https?://.*");
+// A goal's allowed list narrows further, and other groups' blocked sites stay blocked.
+const both = { ...asGroup, goalHours, goalLimits: { g: { allowOnly: true, allowed: ["a.com", "b.com"] } } };
+assert.strictEqual(blockedPath("https://a.com/", both, d(7, 11)), null);
+assert(blockedPath("https://b.com/", both, d(7, 11)) && blockedPath("https://youtube.com/", both, d(7, 11)));
+assert(blockedPath("https://a.com/", { ...both, groups: [...both.groups, { name: "N", windows: work, topics: [], sites: ["a.com"] }] }, d(7, 11)));
+assert.deepStrictEqual(cleanSettings({ groups: [{ allowOnly: true, allowed: ["https://m.youtube.com/x", "minclutter.com"] }] }).groups[0].allowed, ["m.youtube.com"]);
 console.log("all tests passed");

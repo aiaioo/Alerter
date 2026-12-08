@@ -5,6 +5,13 @@ if (params.get("reason") === "site") {
   document.getElementById("lead").textContent = "Restricted hours end in";
   document.getElementById("back").hidden = true;
 }
+if (params.get("reason") === "only") {
+  let host = "This site";
+  try { host = new URL(location.hash.slice(1)).hostname; } catch {}
+  document.getElementById("heading").textContent = `${host} is not one of your allowed sites`;
+  document.getElementById("lead").textContent = "Restricted hours end in";
+  document.getElementById("back").hidden = true;
+}
 if (params.get("reason") === "long") {
   document.getElementById("heading").textContent = "Your long video budget is used up";
 }
