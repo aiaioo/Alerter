@@ -315,7 +315,7 @@ function timeGrid(keys, from, to) {
     const isToday = key === today ? " is-today" : "";
     head.append(button(format(key, { weekday: "short", day: "numeric" }), () => show("day", key), { className: "col" + isToday }));
 
-    const top = dropTarget(element("div", { className: "col" }), key, null);
+    const top = dropTarget(element("div", { className: "col" + isToday }), key, null);
     top.append(...plan.filter(o => !o.time).map(chip));
     top.append(button("", () => choose(key, null), { className: `slot${isSelected(key, null) ? " selected" : ""}`,
       ariaLabel: `Any time on ${format(key, { dateStyle: "full" })}` }));

@@ -164,9 +164,21 @@ small { color: var(--muted); font-size: 0.8125rem; }
 .line > .col { flex: 1; min-width: 0; border-left: 1px solid var(--line); }
 .hours { flex: none; width: 4.5rem; color: var(--muted); font-size: 0.8125rem; }
 .hours span { display: block; }
-.scroll { max-height: 65vh; overflow-y: auto; scrollbar-gutter: stable; border-top: 1px solid var(--line); }
+.scroll { max-height: 65vh; overflow-y: auto; scrollbar-gutter: stable; }
+/* The hours sit in a sunken well, like a Windows 3.1 window: shaded along the top
+   and left, lit along the bottom and right, meeting at 45 degrees in the corners.
+   The rows above have clear sides as wide, to keep the columns in line. */
+.scroll { --shade: #80848f; --lit: #d6d9e0; border: 5px solid; border-color: var(--shade) var(--lit) var(--lit) var(--shade); }
+.head, .anytime { border-left: 5px solid transparent; padding-right: 5px; }
+/* Their last column runs on over that space, so they end flat. */
+.head > .col:last-child { margin-right: -5px; padding-right: 11px; }
+.anytime > .col:last-child { margin-right: -5px; padding-right: 7px; }
+:root[data-theme="dark"] .scroll { --shade: #050507; --lit: #5c5c67; }
 .head, .anytime { overflow: hidden; scrollbar-gutter: stable; }
+/* The day names are tinted, to set them apart from the places a to-do can go. */
+.head { background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
 .head button { border: 0; border-radius: 0; padding: 6px; font-weight: 600; }
+.head button.is-today { background: color-mix(in srgb, var(--accent) 32%, var(--card)); }
 .anytime > .col { padding: 2px; }
 /* Blank, but still tall enough to click. */
 .anytime .slot { height: 24px; }
@@ -280,5 +292,32 @@ textarea { font: inherit; color: inherit; width: 100%; resize: vertical; backgro
 /* Goal cards can be dragged into any order. */
 #goals > .item, #done > .item { position: relative; cursor: grab; user-select: none; -webkit-user-select: none; }
 #goals > .item.dragging, #done > .item.dragging { cursor: grabbing; opacity: .6; border: 2px dashed var(--accent); }
-button.grip { position: absolute; z-index: 1; top: 18px; right: 18px; width: 36px; height: 36px; padding: 0;
-  background: var(--card); color: var(--muted); cursor: grab; touch-action: none; }
+/* Two flat rows of dots at the top left, above the picture. The button is a bit
+   bigger than the dots, so that a finger can still catch it. */
+button.grip { display: grid; place-items: center; width: 32px; height: 18px; padding: 0;
+  border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 0; cursor: grab; touch-action: none; }
+button.grip::before { content: ""; width: 18px; height: 10px;
+  background: radial-gradient(circle, currentColor 1.6px, transparent 2.1px) 0 0 / 6px 5px; }
+button.grip:hover { color: var(--accent); }
+/* The grip and ✕ sit in notches taken out of the picture's top corners. A notch
+   is the card's colour, and its two ::before and ::after pieces curve it smoothly
+   into the picture's edges. */
+.notch { position: absolute; z-index: 1; top: 12px; display: grid; place-items: center; width: 36px; height: 26px; background: var(--card); }
+.notch::before, .notch::after { content: ""; position: absolute; width: 12px; height: 12px; }
+.notch::before { top: 0; }
+.notch::after { top: 100%; }
+.notch.left { left: 12px; border-bottom-right-radius: 12px; }
+.notch.left::before { left: 100%; }
+.notch.left::after { left: 0; }
+.notch.left::before, .notch.left::after { background: radial-gradient(circle at 100% 100%, transparent 11.5px, var(--card) 12px); }
+.notch.right { right: 12px; border-bottom-left-radius: 12px; }
+.notch.right::before { right: 100%; }
+.notch.right::after { right: 0; }
+.notch.right::before, .notch.right::after { background: radial-gradient(circle at 0 100%, transparent 11.5px, var(--card) 12px); }
+button.close { display: grid; place-items: center; width: 32px; height: 18px; padding: 0; border: 0; border-radius: 6px; background: transparent;
+  color: var(--muted); line-height: 18px; }
+button.close:hover { color: var(--danger); }
+/* Never break a tab's name across lines. */
+.menu a { white-space: nowrap; }
+/* Keep the times clear of the bevel. */
+.timegrid .hours { padding-left: 4px; }

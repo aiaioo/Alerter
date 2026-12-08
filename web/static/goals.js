@@ -4,8 +4,6 @@
 
 const $ = id => document.getElementById(id);
 const STORE = "minclutter-plan";
-const TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ' +
-  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg>';
 
 function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -56,7 +54,7 @@ function card(task) {
   };
   item.onpointerdown = event => startDrag(item, event);
   const show = () => {
-    const remove = element("button", { type: "button", className: "icon", title: "Delete", ariaLabel: `Delete ${task.title}`, onclick: () => {
+    const remove = element("button", { type: "button", className: "close", textContent: "✕", title: "Delete", ariaLabel: `Delete ${task.title}`, onclick: () => {
       const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
       const confirm = element("button", { type: "button", className: "danger", textContent: "Delete", onclick: () => {
         localStorage.setItem(STORE, JSON.stringify(load().filter(t => t.id !== task.id)));
@@ -67,8 +65,8 @@ function card(task) {
       remove.disabled = true;
       cancel.focus();
     } });
-    remove.innerHTML = TRASH;
-    item.replaceChildren(grip, picture, name, element("div", { className: "row" }, element("span", { className: "details" }, meta), remove));
+    item.replaceChildren(picture, name, meta, element("span", { className: "notch left" }, grip),
+      element("span", { className: "notch right" }, remove));
   };
   show();
   return item;
