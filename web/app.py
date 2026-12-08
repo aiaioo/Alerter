@@ -1,10 +1,92 @@
-"""MinClutter site. Limits and the queue live in the browser extension, and the
-plan and goals in the page's local storage, so the server only serves pages and stores
-nothing."""
+"""MinClutter site. Accounts and everything they save are kept in PostgreSQL. The
+browser extension keeps a copy, so that it can block while offline.
 
-from flask import Flask, redirect, render_template, url_for
+Set DATABASE_URL (default: the local "minclutter" database), then run
+`flask --app app init-db` once. In production also set SECRET_KEY and
+COOKIE_SECURE=1."""
+
+import os
+import secrets
+from pathlib import Path
+
+import click
+from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
+from psycopg.types.json import Jsonb
+
+import auth
+from db import close_db, db, one
+
+HERE = Path(__file__).parent
+KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage"}
+
+
+def secret_key():
+    """SECRET_KEY, or for local use one made once and kept in instance/."""
+    if os.environ.get("SECRET_KEY"):
+        return os.environ["SECRET_KEY"]
+    path = HERE / "instance" / "secret_key"
+    if not path.exists():
+        path.parent.mkdir(exist_ok=True)
+        path.touch(mode=0o600)
+        path.write_text(secrets.token_hex(32))
+    return path.read_text()
+
 
 app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=secret_key(),
+    DATABASE_URL=os.environ.get("DATABASE_URL", "dbname=minclutter"),
+    # Flask's own session holds only the token that protects forms.
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE") == "1",
+    MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+)
+
+
+app.teardown_appcontext(close_db)
+app.register_blueprint(auth.bp)
+
+
+def current_user_id():
+    user = auth.current_user()
+    return user and user.id
+
+
+def documents(user):
+    rows = db().execute("SELECT key, value, version FROM documents WHERE user_id = %s", (user,))
+    return {key: {"value": value, "version": version} for key, value, version in rows}
+
+
+def csrf_token():
+    return session.setdefault("csrf", secrets.token_hex(16))
+
+
+app.jinja_env.globals["csrf_token"] = csrf_token
+
+
+@app.before_request
+def check_form():
+    # Forms carry a token. The API takes only JSON, which other sites can't send.
+    if request.method == "POST" and not request.path.startswith("/api/"):
+        if not secrets.compare_digest(request.form.get("csrf", "").encode(), session.get("csrf", "-").encode()):
+            abort(400, "This form has expired. Go back, reload the page and try again.")
+
+
+@app.after_request
+def no_store(response):
+    # Pages carry the user's data, which must not be left in a cache.
+    if request.endpoint != "static":
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def page(template):
+    """A page for a signed-in user, carrying their data for store.js."""
+    user = current_user_id()
+    if not user:
+        return redirect(url_for("auth.signin", next=request.path))
+    docs = documents(user)
+    return render_template(template, user=user, docs=docs, theme=docs.get("prefs", {}).get("value", {}).get("theme"))
 
 
 # Opening the app goes to the Plan page; Home has its own address.
@@ -15,32 +97,110 @@ def start():
 
 @app.route("/home/")
 def index():
-    return render_template("index.html")
+    return page("index.html") if current_user_id() else render_template("index.html")
 
 
 @app.route("/todos/")
 def todos():
-    return render_template("todos.html")
+    return page("todos.html")
 
 
 @app.route("/goals/")
 def goals():
-    return render_template("goals.html")
+    return page("goals.html")
 
 
 @app.route("/limits/")
 def limits():
-    return render_template("limits.html")
+    return page("limits.html")
 
 
 @app.route("/queue/")
 def queue():
-    return render_template("queue.html")
+    return page("queue.html")
 
 
 @app.route("/plan/")
 def plan():
-    return render_template("plan.html")
+    return page("plan.html")
+
+
+@app.route("/account/", methods=["GET", "POST"])
+def account():
+    user = auth.current_user()
+    if not user:
+        return redirect(url_for("auth.signin", next=request.path))
+    error = None
+    if request.method == "POST":
+        if user.check_password(request.form.get("password", "")[:auth.PASSWORD_MAX_CHARS]):
+            db().execute("DELETE FROM users WHERE id = %s", (user.id,))
+            return auth.end_session(url_for("auth.signup"))
+        error = "Wrong password."
+    return render_template("account.html", user=user.id, email=user.email, error=error)
+
+
+def api_user():
+    user = current_user_id()
+    if not user:
+        abort(401)
+    return user
+
+
+@app.route("/api/token", methods=["POST"])
+def new_token():
+    user = api_user()
+    if not request.is_json:
+        abort(415)
+    return jsonify(token=auth.create_session(user, auth.EXTENSION_LIFETIME), user=user)
+
+
+@app.route("/api/data")
+def read_all():
+    return jsonify(documents(api_user()))
+
+
+@app.route("/api/data/<key>", methods=["PUT"])
+def write(key):
+    """Saves {value, version}, where version is the one the change was made to (0
+    for a new document). If it has since moved on, answers 409 with the latest."""
+    user = api_user()
+    if key not in KEYS:
+        abort(404)
+    body = request.get_json()
+    if not isinstance(body, dict) or body.get("value") is None or type(body.get("version")) is not int:
+        abort(400)
+    value, version = Jsonb(body["value"]), body["version"]
+    if version == 0:
+        row = one("INSERT INTO documents (user_id, key, value) VALUES (%s, %s, %s) "
+                  "ON CONFLICT DO NOTHING RETURNING version", user, key, value)
+    else:
+        row = one("UPDATE documents SET value = %s, version = version + 1, updated_at = now() "
+                  "WHERE user_id = %s AND key = %s AND version = %s RETURNING version", value, user, key, version)
+    if row:
+        return jsonify(version=row[0])
+    return jsonify(documents(user).get(key, {"value": None, "version": 0})), 409
+
+
+@app.cli.command("init-db")
+def init_db():
+    """Creates any missing tables."""
+    db().execute((HERE / "schema.sql").read_text())
+    click.echo("Database ready.")
+
+
+@app.cli.command("set-password")
+@click.argument("email")
+@click.password_option()
+def set_password(email, password):
+    """Resets a forgotten password and signs the account out everywhere."""
+    if not auth.PASSWORD_MIN_CHARS <= len(password) <= auth.PASSWORD_MAX_CHARS:
+        raise click.ClickException(f"Use {auth.PASSWORD_MIN_CHARS} to {auth.PASSWORD_MAX_CHARS} characters.")
+    row = one("UPDATE users SET password_hash = %s WHERE lower(email) = %s RETURNING id",
+              auth.User.hash_password(password), auth.normalize_email(email))
+    if not row:
+        raise click.ClickException("No such account.")
+    db().execute("DELETE FROM user_sessions WHERE user_id = %s", (row[0],))
+    click.echo("Password changed.")
 
 
 if __name__ == "__main__":

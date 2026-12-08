@@ -1,4 +1,15 @@
 const assert = require("assert");
+const { same, MERGE } = require("./sync.js");
+assert(same({ a: 1, b: [2] }, { b: [2], a: 1 }) && !same([1], { 0: 1 }));
+assert.deepStrictEqual(MERGE.settings(undefined, { dailyLimit: 3, enabled: true }, { dailyLimit: 5 }), { dailyLimit: 5, enabled: true });
+assert.deepStrictEqual(MERGE.settings({ dailyLimit: 5, longLimit: 1 }, { dailyLimit: 3, longLimit: 1 }, { dailyLimit: 5, longLimit: 2 }), { dailyLimit: 3, longLimit: 2 });
+const [qa, qb, qc] = ["a", "b", "c"].map((url, added) => ({ url, added }));
+assert.deepStrictEqual(MERGE.queue([qa, qb], [qb, qc], [qa, qb]), [qc, qb]);
+assert.deepStrictEqual(MERGE.queue([qa], [qa], []), []);
+assert.deepStrictEqual(MERGE.queue(undefined, [qa], [qb]), [qb, qa]);
+const used = (day, ...seen) => ({ day, seen, seenLong: [] });
+assert.deepStrictEqual(MERGE.usage(null, used("Tue Dec 08 2026", "x"), used("Tue Dec 08 2026", "y")), used("Tue Dec 08 2026", "y", "x"));
+assert.deepStrictEqual(MERGE.usage(null, used("Mon Dec 07 2026", "x"), used("Tue Dec 08 2026")), used("Tue Dec 08 2026"));
 const { goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
 const d = (day, h) => new Date(2026, 11, day, h); // 7 Dec 2026 is a Monday
 const work = [{ days: [1], start: "09:00", end: "18:00" }];

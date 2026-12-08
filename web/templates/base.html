@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if theme in ("light", "dark") %} data-saved-theme="{{ theme }}"{% endif %}>
 <head>
+{% if user %}<meta name="minclutter-user" content="{{ user }}">{% endif %}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MinClutter: {% block title %}{% endblock %}</title>
@@ -20,12 +21,21 @@
     {% for endpoint, label in [("index", "Home"), ("plan", "Plan"), ("goals", "Goals"), ("todos", "To-dos"), ("limits", "Limits"), ("queue", "Content")] %}
     <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
+    {% if user %}
+    <a href="{{ url_for('account') }}"{% if request.endpoint == "account" %} aria-current="page"{% endif %}>Account</a>
+    {% else %}
+    <a href="{{ url_for('auth.signin') }}">Sign in</a>
+    {% endif %}
     </div>
     <button type="button" id="theme">Theme</button>
   </nav>
 </header>
 {% block content %}{% endblock %}
 </main>
+{% if docs is defined %}
+<script type="application/json" id="store">{{ {"user": user, "docs": docs} | tojson }}</script>
+<script src="{{ url_for('static', filename='store.js') }}"></script>
+{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

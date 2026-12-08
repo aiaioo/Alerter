@@ -1,8 +1,7 @@
 // The Goals page: each goal's hours on a week that repeats until the goal is met.
-// Kept in this browser's localStorage. The slot rules are in goals-core.js.
+// Kept in the user's account (store.js). The slot rules are in goals-core.js.
 
 const $ = id => document.getElementById(id);
-const STORE = "minclutter-goals";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const HOUR = 56;
@@ -16,7 +15,7 @@ function element(tag, props = {}, ...children) {
 const button = (text, onclick, props = {}) => element("button", { type: "button", textContent: text, onclick, ...props });
 
 function load() {
-  try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; }
+  return store.get("goals") || [];
 }
 let goals = load();
 let current = goals.find(g => !g.met)?.id;
@@ -27,10 +26,13 @@ const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 
 const goalOf = id => goals.find(g => g.id === id);
 
 function save() {
-  localStorage.setItem(STORE, JSON.stringify(goals));
-  // Tells the extension, which enforces any limits on a goal's hours.
-  window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin);
+  keep();
   render();
+}
+
+// Saves, then tells the extension, which enforces any limits on a goal's hours.
+function keep() {
+  store.set("goals", goals).then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
 }
 
 function change(id, edit) {
@@ -246,7 +248,7 @@ function keepOrder(list) {
   const ids = [...list.children].map(node => node.dataset.id);
   const moved = ids.map(goalOf);
   goals = goals.map(g => ids.includes(g.id) ? moved.shift() : g);
-  localStorage.setItem(STORE, JSON.stringify(goals));
+  keep();
 }
 
 // The goal whose details are open.
@@ -297,5 +299,5 @@ $("new-goal").onsubmit = event => {
   save();
 };
 
-addEventListener("storage", event => { if (event.key === STORE) { goals = load(); render(); } });
+addEventListener("store", event => { if (event.detail === "goals") { goals = load(); render(); } });
 render();

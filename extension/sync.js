@@ -1,0 +1,104 @@
+// Keeps the extension's copy of the account's data in step with the server. The
+// copy is what the rest of the extension reads, so it works while offline.
+
+const SETTINGS = ["enabled", "allowAutoplay", "dailyLimit", "longLimit", "groups", "goalLimits", "topicLibrary"];
+const SYNCED = [...SETTINGS, "queue", "day", "seen", "seenLong"];
+
+// Equal as JSON, whatever order the keys are in: the database reorders them.
+function same(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(k => k in b && same(a[k], b[k]));
+}
+
+// Each merge takes what both sides last agreed on (or undefined), this
+// browser's copy and the server's, and returns what both should now hold.
+const MERGE = {
+  // Setting by setting: one changed here wins, otherwise the server's.
+  settings(base, local, server) {
+    const merged = { ...server };
+    for (const [key, value] of Object.entries(local)) {
+      if (!(key in merged) || (base && !same(value, base[key]))) merged[key] = value;
+    }
+    return merged;
+  },
+  // Pages added on either side are kept; pages removed on either side go.
+  queue(base = [], local, server = []) {
+    const index = items => new Map(items.map(item => [item.url, item]));
+    const [was, here, there] = [base, local, server].map(index);
+    return [...new Set([...here.keys(), ...there.keys()])]
+      .filter(url => !was.has(url) || (here.has(url) && there.has(url)))
+      .map(url => !there.has(url) || (here.has(url) && !same(here.get(url), was.get(url))) ? here.get(url) : there.get(url))
+      .sort((a, b) => b.added - a.added);
+  },
+  // The later day's counts; for the same day, every video seen on either side.
+  usage(base, local, server) {
+    if (!server?.day) return local;
+    if (!local.day || Date.parse(server.day) > Date.parse(local.day)) return server;
+    if (local.day !== server.day) return local;
+    const both = key => [...new Set([...(server[key] || []), ...(local[key] || [])])];
+    return { day: local.day, seen: both("seen"), seenLong: both("seenLong") };
+  },
+};
+
+// How each document is read from and written to the extension's storage.
+const pick = (state, keys) => Object.fromEntries(keys.filter(k => k in state).map(k => [k, state[k]]));
+const LOCAL = {
+  settings: { read: s => pick(s, SETTINGS), write: value => value },
+  queue: { read: s => s.queue || [], write: queue => ({ queue }) },
+  usage: { read: s => pick(s, ["day", "seen", "seenLong"]), write: value => value },
+};
+const empty = value => !Object.keys(value).length;
+
+async function request(account, path, options = {}) {
+  return fetch(account.base + path, { ...options, credentials: "omit", signal: AbortSignal.timeout(10000),
+    headers: { Authorization: `Bearer ${account.token}`, "Content-Type": "application/json" } });
+}
+
+async function syncNow(api, tries = 3) {
+  const { account } = await api.storage.local.get({ account: null });
+  if (!account?.token) return;
+  const response = await request(account, "/api/data");
+  // The token no longer works: signing in on the site gives a new one.
+  if (response.status === 401) return api.storage.local.set({ account: { ...account, token: null } });
+  if (!response.ok) throw new Error(`Sync failed: ${response.status}`);
+  const docs = await response.json();
+  let stale = false;
+  for (const [key, { read, write }] of Object.entries(LOCAL)) {
+    // Read just before writing, so that nothing changed meanwhile is lost.
+    const { synced = {}, ...state } = await api.storage.local.get(null);
+    const local = read(state);
+    const server = docs[key]?.value;
+    const merged = MERGE[key](synced[key], local, server);
+    if (!same(merged, local)) await api.storage.local.set(write(merged));
+    if (!same(merged, server) && !(server === undefined && empty(merged))) {
+      const saved = await request(account, `/api/data/${key}`,
+        { method: "PUT", body: JSON.stringify({ value: merged, version: docs[key]?.version || 0 }) });
+      if (saved.status === 409) {
+        stale = true;
+        continue;
+      }
+      if (!saved.ok) throw new Error(`Sync failed: ${saved.status}`);
+    }
+    await api.storage.local.set({ synced: { ...(await api.storage.local.get({ synced: {} })).synced, [key]: merged } });
+  }
+  // Goals are edited only on the site, so they are copied one way.
+  if (docs.goals) {
+    const goalHours = goalWindows(docs.goals.value);
+    const old = await api.storage.local.get({ goalHours: null });
+    if (!same(old.goalHours, goalHours)) await api.storage.local.set({ goalHours });
+  }
+  if (stale && tries > 1) return syncNow(api, tries - 1);
+}
+
+// Signs in to an account. Another account's data is cleared first, so that it
+// is not copied across; data from before any sign-in is kept and uploaded.
+async function linkAccount(api, { base, token, user }) {
+  const owner = `${base} ${user}`;
+  const { account } = await api.storage.local.get({ account: null });
+  if (account && account.owner !== owner) await api.storage.local.remove([...SYNCED, "goalHours", "synced"]);
+  await api.storage.local.set({ account: { base, token, owner } });
+}
+
+if (typeof module !== "undefined") module.exports = { same, MERGE };

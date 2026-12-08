@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% set signup = mode == "signup" %}
+{% set title = "Create account" if signup else "Sign in" %}
+{% block title %}{{ title }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block tagline %}Your plan, goals and limits, saved to your account.{% endblock %}
+{% block content %}
+<form method="post" class="card account">
+  {% if error %}<p class="late" role="alert">{{ error }}</p>{% endif %}
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <label>Email <input type="email" name="email" value="{{ email }}" autocomplete="username" maxlength="254" required></label>
+  <label>Password <input type="password" name="password" autocomplete="{{ 'new-password' if signup else 'current-password' }}"{% if signup %} minlength="8"{% endif %} required></label>
+  {% if signup %}<label>Password again <input type="password" name="confirm" autocomplete="new-password" required></label>{% endif %}
+  <button class="primary">{{ title }}</button>
+</form>
+<p>{% if signup %}Have an account? <a href="{{ url_for('auth.signin', next=next) }}">Sign in</a>
+{% else %}New here? <a href="{{ url_for('auth.signup', next=next) }}">Create an account</a>{% endif %}</p>
+{% endblock %}

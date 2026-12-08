@@ -486,3 +486,21 @@ custom window.
 - Detection only looks backward from "now," so a session in progress is
   only flagged once its most recent visit falls inside the alert's timing
   window.
+
+# MinClutter site and extension
+
+Accounts and everything saved in them are kept in PostgreSQL. The extension
+keeps a copy so that it can block while offline, and syncs it with the account
+once you open a MinClutter page while signed in.
+
+```bash
+cd web
+pip install -r requirements.txt
+createdb minclutter             # or set DATABASE_URL
+flask --app app init-db
+python3 app.py                  # http://localhost:8000
+```
+
+In production also set `SECRET_KEY` and `COOKIE_SECURE=1`. To reset a forgotten
+password: `flask --app app set-password you@example.com`. To test:
+`createdb minclutter_test && python3 test_app.py`.

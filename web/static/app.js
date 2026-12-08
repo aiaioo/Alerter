@@ -333,8 +333,7 @@ function addGoal(goal) {
 }
 
 function showGoals() {
-  let goals = [];
-  try { goals = (JSON.parse(localStorage.getItem("minclutter-goals")) || []).filter(g => !g.met); } catch {}
+  const goals = (store.get("goals") || []).filter(g => !g.met);
   $("goal-groups").replaceChildren();
   goals.forEach(addGoal);
   $("no-goals").hidden = goals.length > 0;
@@ -437,8 +436,8 @@ window.addEventListener("message", event => {
 });
 
 // Goals changed in another tab: redraw, so that met goals drop out.
-addEventListener("storage", event => {
-  if (event.key !== "minclutter-goals" || !loaded || !goalLimits) return;
+addEventListener("store", event => {
+  if (event.detail !== "goals" || !loaded || !goalLimits) return;
   goalLimits = readGoals();
   showGoals();
   showSuggestions();

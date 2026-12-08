@@ -1,9 +1,8 @@
-// The To-dos page: the Plan page's to-dos as cards. They share its storage, where
+// The To-dos page: the Plan page's to-dos as cards. They share its list, where
 // new ones are added at the end, so the cards show it back to front. Dragging a
 // card rewrites that order.
 
 const $ = id => document.getElementById(id);
-const STORE = "minclutter-plan";
 
 function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -12,7 +11,7 @@ function element(tag, props = {}, ...children) {
 }
 
 function load() {
-  try { return (JSON.parse(localStorage.getItem(STORE)) || []).map(t => upgrade(t, () => crypto.randomUUID())); } catch { return []; }
+  return (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
 }
 
 const shortDay = key => dateOf(key).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
@@ -45,7 +44,7 @@ function card(task) {
     const remove = element("button", { type: "button", className: "close", textContent: "✕", title: "Delete", ariaLabel: `Delete ${task.title}`, onclick: () => {
       const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
       const confirm = element("button", { type: "button", className: "danger", textContent: "Delete", onclick: () => {
-        localStorage.setItem(STORE, JSON.stringify(load().filter(t => t.id !== task.id)));
+        store.set("tasks", load().filter(t => t.id !== task.id));
         render();
       } });
       item.append(element("span", { className: "confirm", role: "alert" },
@@ -66,7 +65,7 @@ function keepOrder(list) {
   const ids = [...list.children].map(node => node.dataset.id).reverse();
   const moved = ids.map(id => tasks.find(t => t.id === id)).filter(Boolean);
   // The other list's tasks stay where they are.
-  localStorage.setItem(STORE, JSON.stringify(tasks.map(t => ids.includes(t.id) ? moved.shift() : t)));
+  store.set("tasks", tasks.map(t => ids.includes(t.id) ? moved.shift() : t));
 }
 
 function render() {
@@ -79,5 +78,5 @@ function render() {
   $("empty").hidden = tasks.length > 0;
 }
 
-addEventListener("storage", event => { if (event.key === STORE) render(); });
+addEventListener("store", event => { if (event.detail === "tasks") render(); });
 render();

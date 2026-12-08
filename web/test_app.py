@@ -1,0 +1,69 @@
+"""Run with a throwaway database: createdb minclutter_test && python3 test_app.py"""
+
+import os
+import re
+
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "dbname=minclutter_test")
+
+from app import app, db
+
+with app.app_context():
+    db().execute("DROP TABLE IF EXISTS documents, user_sessions, users")
+assert app.test_cli_runner().invoke(args=["init-db"]).exit_code == 0
+
+
+def csrf(client, path):
+    return re.search(r'name="csrf" value="(\w+)"', client.get(path).get_data(as_text=True))[1]
+
+
+def signed_up(email):
+    client = app.test_client()
+    form = {"email": email, "password": "long enough", "confirm": "long enough", "csrf": csrf(client, "/signup")}
+    assert client.post("/signup", data=form).status_code == 302
+    return client
+
+
+anonymous = app.test_client()
+assert anonymous.get("/plan/").location.startswith("/signin")
+assert anonymous.get("/api/data").status_code == 401
+assert anonymous.post("/signin", data={}).status_code == 400  # No form token.
+
+ann, bob = signed_up("ann@example.com"), signed_up("bob@example.com")
+put = lambda client, value, version, **kw: client.put("/api/data/tasks", json={"value": value, "version": version}, **kw)
+assert put(ann, ["</script>"], 0).json == {"version": 1}
+assert put(ann, ["two"], 1).json == {"version": 2}
+stale = put(ann, ["old"], 1)
+assert stale.status_code == 409 and stale.json == {"value": ["two"], "version": 2}
+assert put(ann, ["again"], 0).status_code == 409
+assert bob.get("/api/data").json == {}
+assert ann.put("/api/data/other", json={"value": 1, "version": 0}).status_code == 404
+assert ann.put("/api/data/tasks", data="x").status_code == 415
+
+put(bob, ["</script><b>"], 0)
+assert "</script><b>" not in bob.get("/plan/").get_data(as_text=True)
+
+token = ann.post("/api/token", json={}).json["token"]
+bearer = {"Authorization": f"Bearer {token}"}
+assert anonymous.get("/api/data", headers=bearer).json["tasks"]["value"] == ["two"]
+
+for path in ("/home/", "/plan/", "/goals/", "/todos/", "/limits/", "/queue/", "/account/"):
+    assert ann.get(path).status_code == 200, path
+
+result = app.test_cli_runner().invoke(args=["set-password", "ann@example.com"], input="another one\nanother one\n")
+assert result.exit_code == 0, result.output
+assert ann.get("/api/data").status_code == 401  # Signed out everywhere.
+assert anonymous.get("/api/data", headers=bearer).status_code == 401
+
+form = {"password": "long enough", "csrf": csrf(bob, "/account/")}
+assert bob.post("/account/", data=form).status_code == 302
+with app.app_context():
+    assert db().execute("SELECT count(*) FROM documents d JOIN users u ON u.id = d.user_id WHERE email = 'bob@example.com'").fetchone()[0] == 0
+# Emails are matched however they are typed, and signing out ends the session.
+eve = signed_up("  Eve@Example.COM ")
+cookie = eve.get_cookie("mc_session").value
+assert eve.post("/signout", data={"csrf": csrf(eve, "/account/")}).status_code == 302
+eve.set_cookie("mc_session", cookie)
+assert eve.get("/api/data").status_code == 401
+form = {"email": "EVE@example.com", "password": "long enough", "csrf": csrf(eve, "/signin?next=//evil.example")}
+assert eve.post("/signin?next=//evil.example", data=form).location == "/plan/"
+print("ok")

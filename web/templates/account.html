@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+{% block heading %}Account{% endblock %}
+{% block tagline %}Signed in as {{ email }}.{% endblock %}
+{% block content %}
+<form method="post" action="{{ url_for('auth.signout') }}" class="card account">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <button>Sign out</button>
+  <p class="muted">The browser extension stays signed in, so your limits stay in force.</p>
+</form>
+<form method="post" class="card account">
+  <h2>Delete account</h2>
+  <p>This permanently deletes your account and everything saved in it.</p>
+  {% if error %}<p class="late" role="alert">{{ error }}</p>{% endif %}
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+  <button class="danger">Delete account</button>
+</form>
+{% endblock %}

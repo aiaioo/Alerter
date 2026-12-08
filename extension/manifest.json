@@ -2,9 +2,9 @@
   "manifest_version": 3,
   "name": "MinClutter",
   "description": "Limits YouTube watching and blocks distracting sites during restricted hours.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "permissions": ["storage", "history", "declarativeNetRequest", "alarms"],
-  "background": { "service_worker": "background.js", "scripts": ["rules.js", "background.js"] },
+  "background": { "service_worker": "background.js", "scripts": ["rules.js", "sync.js", "background.js"] },
   "host_permissions": ["*://*/*"],
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": { "default_title": "MinClutter", "default_popup": "popup.html", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png" } },
@@ -27,7 +27,7 @@
     "gecko": {
       "id": "extension@minclutter.com",
       "strict_min_version": "142.0",
-      "data_collection_permissions": { "required": ["none"] }
+      "data_collection_permissions": { "required": ["browsingActivity"] }
     },
     "gecko_android": { "strict_min_version": "142.0" }
   }

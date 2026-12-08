@@ -1,6 +1,6 @@
 // Keeps the browser's blocking rules in step with the settings and the clock.
 // Chrome runs this as a service worker; Firefox loads rules.js from the manifest.
-if (typeof importScripts === "function") importScripts("rules.js");
+if (typeof importScripts === "function") importScripts("rules.js", "sync.js");
 const api = globalThis.browser || globalThis.chrome;
 
 async function update() {
@@ -22,7 +22,23 @@ api.tabs.onUpdated.addListener(async (tabId, change, tab) => {
   if (path) await api.tabs.update(tabId, { url: api.runtime.getURL(path) });
 });
 
+// One sync, or change of account, at a time.
+let syncing = Promise.resolve();
+const sync = (before = () => {}) => (syncing = syncing.then(before).then(() => syncNow(api)).catch(console.error));
+api.storage.onChanged.addListener(changes => {
+  if (SYNCED.some(key => changes[key])) sync();
+});
+api.alarms.onAlarm.addListener(() => sync());
+sync();
+
 api.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type === "sync" || msg?.type === "link") {
+    // The address comes from the browser, not from the page.
+    const base = new URL(sender.url).origin;
+    sync(msg.type === "link" ? () => linkAccount(api, { base, token: msg.token, user: msg.user }) : undefined)
+      .then(() => reply(true));
+    return true;
+  }
   if (msg?.type !== "history") return;
   const monthAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
   api.history.search({ text: "", startTime: monthAgo, maxResults: 5000 })

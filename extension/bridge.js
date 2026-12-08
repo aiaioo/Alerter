@@ -10,22 +10,27 @@ function recentHistory() {
 
 const onQueue = location.pathname.startsWith("/queue");
 
-// Copies the goals' hours from this site's storage into the extension. A site
-// that has never had a goal leaves the copy alone.
-async function copyGoals() {
-  const stored = localStorage.getItem("minclutter-goals");
-  if (stored === null || !api.runtime?.id) return;
-  try {
-    await api.storage.local.set({ goalHours: goalWindows(JSON.parse(stored)) });
-  } catch (error) {
-    console.error(error);
+// A signed-in page names its user. Nothing is sent to the page until the
+// extension's copy is that account's and up to date, so that old settings are
+// never shown and then saved over newer ones.
+const user = document.querySelector('meta[name="minclutter-user"]')?.content;
+let ready = false;
+
+async function connect() {
+  if (!user) return;
+  const { account } = await api.storage.local.get({ account: null });
+  // The page answers with a "link" message carrying a new token.
+  if (!account?.token || account.owner !== `${location.origin} ${user}`) {
+    window.postMessage({ from: "minclutter-link" }, location.origin);
+    return;
   }
+  await api.runtime.sendMessage({ type: "sync" });
+  ready = true;
+  send();
 }
-window.addEventListener("storage", event => { if (event.key === "minclutter-goals") copyGoals(); });
-copyGoals();
 
 async function send() {
-  if (!api.runtime?.id) return; // orphaned by an extension reload
+  if (!ready || !api.runtime?.id) return; // not synced, or orphaned by an extension reload
   if (onQueue) {
     const { queue } = await api.storage.local.get({ queue: [] });
     window.postMessage({ from: "minclutter-extension", queue }, location.origin);
@@ -42,7 +47,13 @@ window.addEventListener("message", async event => {
   if (event.source !== window || event.origin !== location.origin) return;
   const msg = event.data;
   if (!msg || msg.from !== "minclutter-page" || !api.runtime?.id) return;
-  if (msg.type === "goals") return copyGoals();
+  if (msg.type === "link") {
+    await api.runtime.sendMessage({ type: "link", token: msg.token, user: String(msg.user) });
+    ready = String(msg.user) === user;
+    return send();
+  }
+  if (msg.type === "goals") return api.runtime.sendMessage({ type: "sync" });
+  if (!ready) return;
   if (msg.type === "save") await api.storage.local.set(cleanSettings(msg.settings));
   if (msg.type === "toggle") await api.storage.local.set({ enabled: msg.enabled === true });
   if (msg.type === "autoplay") await api.storage.local.set({ allowAutoplay: msg.allow === true });
@@ -56,4 +67,4 @@ window.addEventListener("message", async event => {
 api.storage.onChanged.addListener(changes => {
   if (changes.enabled || changes.seen || changes.seenLong || changes.day || (onQueue && changes.queue)) send();
 });
-send();
+connect();

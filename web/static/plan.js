@@ -1,8 +1,7 @@
-// The Plan page: a to-do list beside a calendar. Everything is kept in this
-// browser's localStorage. Dates and repeats are worked out in plan-core.js.
+// The Plan page: a to-do list beside a calendar. Everything is kept in the
+// user's account (store.js). Dates and repeats are worked out in plan-core.js.
 
 const $ = id => document.getElementById(id);
-const STORE = "minclutter-plan";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const VIEWS = { three: "Three hours", quarter: "Quarter day", half: "Half day", day: "Day", week: "Week", month: "Month" };
 const SPANS = { three: 180, quarter: 360, half: 720 }; // Minutes shown by the part-day views.
@@ -25,7 +24,7 @@ const lengthName = m => m < 60 ? `${m} minutes` : `${Math.floor(m / 60)}${["", "
 const minutesNow = () => new Date().getHours() * 60 + new Date().getMinutes();
 
 let tasks = load();
-let view = localStorage.getItem(STORE + "-view") || "day";
+let view = store.get("prefs")?.view || "day";
 if (!VIEWS[view]) view = "day";
 let cursor = todayKey();
 let from = 0; // Where a part-day view starts, in minutes.
@@ -37,14 +36,14 @@ let previous = null;
 let scrollKey = "";
 
 function load() {
-  try { return (JSON.parse(localStorage.getItem(STORE)) || []).map(t => upgrade(t, newId)); } catch { return []; }
+  return (store.get("tasks") || []).map(t => upgrade(t, newId));
 }
 
 // Every change goes through here, so that every change can be undone.
 function commit(next, message) {
   previous = tasks;
   tasks = next;
-  localStorage.setItem(STORE, JSON.stringify(tasks));
+  store.set("tasks", tasks);
   $("message").textContent = message;
   $("status").hidden = false;
   clearTimeout(commit.timer);
@@ -302,7 +301,7 @@ function lanes(list) {
 // The hours the Goals page gives to unmet goals: a backdrop only, which clicks
 // and drops pass through. Past days have none.
 const unmetGoals = () => {
-  try { return (JSON.parse(localStorage.getItem("minclutter-goals")) || []).filter(g => !g.met); } catch { return []; }
+  return (store.get("goals") || []).filter(g => !g.met);
 };
 
 function goalHours(key, from, to) {
@@ -400,9 +399,9 @@ function monthGrid() {
 const weekStart = key => addDays(key, -((weekdayOf(key) + 6) % 7)); // Monday.
 
 function show(nextView, key = cursor) {
-  view = nextView;
   cursor = key;
-  localStorage.setItem(STORE + "-view", view);
+  if (view !== nextView) store.set("prefs", { ...store.get("prefs"), view: nextView });
+  view = nextView;
   render();
 }
 
@@ -644,7 +643,7 @@ $("next").onclick = () => step(1);
 $("today").onclick = () => { cursor = todayKey(); scrollKey = ""; openView(view); };
 $("undo").onclick = () => {
   tasks = previous;
-  localStorage.setItem(STORE, JSON.stringify(tasks));
+  store.set("tasks", tasks);
   $("status").hidden = true;
   render();
 };
@@ -664,8 +663,8 @@ addEventListener("keydown", event => {
   if (picked || selected) { picked = selected = null; render(); }
 });
 // Another tab changed the plan.
-addEventListener("storage", event => { if (event.key === "minclutter-goals") render(); });
-addEventListener("storage", event => { if (event.key === STORE) { tasks = load(); previous = null; $("status").hidden = true; render(); } });
+addEventListener("store", event => { if (event.detail === "goals") render(); });
+addEventListener("store", event => { if (event.detail === "tasks") { tasks = load(); previous = null; $("status").hidden = true; render(); } });
 // Move the "now" line along, but never in the middle of a drag.
 setInterval(() => { if (!picked && !resizing) render(); }, 60000);
 if (SPANS[view]) from = windowFor(SPANS[view], minutesNow());
