@@ -17,12 +17,12 @@
     <div id="picked" class="picked" role="status" hidden></div>
     <div id="grid"></div>
   </section>
-  <aside class="card" id="drawer" aria-label="To-do list">
-    <button type="button" id="close-drawer" aria-label="Hide to-do list">✕</button>
+  <aside class="card" id="drawer" aria-label="Event list">
+    <button type="button" id="close-drawer" aria-label="Hide event list">✕</button>
     <div id="focus" aria-live="polite" data-goals="{{ url_for('goals') }}"></div>
-    <h2>New to-do</h2>
+    <h2>New event</h2>
     <form id="add">
-      <textarea id="title" rows="3" aria-label="New to-do" placeholder="What do you need to do?" required></textarea>
+      <textarea id="title" rows="3" aria-label="New event" placeholder="What do you need to do?" required></textarea>
       <small>Enter creates it. Shift+Enter starts a new line.</small>
       <div class="actions">
         <select id="repeat" aria-label="How often"></select>
@@ -30,10 +30,10 @@
       </div>
     </form>
     <section id="todos">
-      <h2>To-dos</h2>
+      <h2>Events</h2>
       <div id="lists"></div>
-      <p class="muted" id="no-todos" hidden>No to-dos yet. Create your first one.</p>
-      <p class="muted" id="how">Pick a time on the calendar, then press <strong>&lt;&lt; Insert</strong>.<span class="wide-only"> Or drag a to-do onto the calendar.</span></p>
+      <p class="muted" id="no-todos" hidden>No events yet. Create your first one.</p>
+      <p class="muted" id="how">Pick a time on the calendar, then press <strong>&lt;&lt; Insert</strong>.<span class="wide-only"> Or drag an event onto the calendar.</span></p>
     </section>
   </aside>
 </div>
@@ -64,7 +64,7 @@
     </div>
   </form>
 </dialog>
-<button type="button" id="grip">‹ To-dos</button>
+<button type="button" id="grip">‹ Events</button>
 <div id="status" role="status" hidden><span id="message"></span> <button type="button" id="undo">Undo</button></div>
 {% endblock %}
 {% block scripts %}

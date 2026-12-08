@@ -1,4 +1,4 @@
-// The To-dos page: the Plan page's to-dos as cards. They share its list, where
+// The Events page: the Plan page's events as cards. They share its list, where
 // new ones are added at the end, so the cards show it back to front. Dragging a
 // card rewrites that order.
 
@@ -48,7 +48,7 @@ function card(task) {
         render();
       } });
       item.append(element("span", { className: "confirm", role: "alert" },
-        element("span", { textContent: "Delete this to-do and its scheduled times?" }), confirm, cancel));
+        element("span", { textContent: "Delete this event and its scheduled times?" }), confirm, cancel));
       remove.disabled = true;
       cancel.focus();
     } });

@@ -44,7 +44,8 @@ def signed_up(email):
 
 
 anonymous = app.test_client()
-assert anonymous.get("/todos/").location.startswith("/signin")
+assert anonymous.get("/todos/").location == "/events/"
+assert anonymous.get("/events/").location.startswith("/signin")
 for path in ("/home/", "/plan/"):
     welcome = anonymous.get(path).get_data(as_text=True)
     assert 'action="/signin"' in welcome and "Distraction manager" in welcome and 'class="areas"' in welcome
@@ -82,7 +83,7 @@ bearer = {"Authorization": f"Bearer {token}"}
 assert anonymous.get("/api/data", headers=bearer).json["tasks"]["value"] == ["two"]
 
 assert 'action="/signin"' not in ann.get("/home/").get_data(as_text=True)
-for path in ("/home/", "/plan/", "/goals/", "/todos/", "/limits/", "/queue/", "/account/"):
+for path in ("/home/", "/plan/", "/goals/", "/events/", "/limits/", "/queue/", "/account/"):
     assert ann.get(path).status_code == 200, path
 
 result = app.test_cli_runner().invoke(args=["set-password", "ann@example.com"], input="another one\nanother one\n")

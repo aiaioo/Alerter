@@ -1,4 +1,4 @@
-// Cards that can be dragged into any order, on the To-dos and Goals pages.
+// Cards that can be dragged into any order, on the Events and Goals pages.
 // "keepOrder" is called with the list once a card has moved within it.
 
 // Drags the card on a touchscreen, and moves it with the arrow keys.

@@ -103,9 +103,15 @@ def index():
     return page("index.html") if current_user_id() else render_template("index.html")
 
 
-@app.route("/todos/")
+@app.route("/events/")
 def todos():
     return page("todos.html")
+
+
+# Where the page was before to-dos were called events.
+@app.route("/todos/")
+def old_todos():
+    return redirect(url_for("todos"), 301)
 
 
 @app.route("/goals/")

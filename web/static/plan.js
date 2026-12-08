@@ -1,4 +1,4 @@
-// The Plan page: a to-do list beside a calendar. Everything is kept in the
+// The Plan page: an event list beside a calendar. Everything is kept in the
 // user's account (store.js). Dates and repeats are worked out in plan-core.js.
 
 const $ = id => document.getElementById(id);
@@ -18,7 +18,7 @@ const button = (textContent, onclick, props = {}) => element("button", { type: "
 const format = (key, options) => dateOf(key).toLocaleDateString(undefined, options);
 const todayKey = () => keyOf(new Date());
 const newId = () => crypto.randomUUID();
-// The first line, cut short, for messages about a long to-do.
+// The first line, cut short, for messages about a long event.
 const shortName = ({ title }) => { const line = title.split("\n")[0]; return line.length > 40 ? `${line.slice(0, 40)}…` : line; };
 const lengthName = m => m < 60 ? `${m} minutes` : `${Math.floor(m / 60)}${["", "¼", "½", "¾"][m % 60 / 15] ?? ""} hour${m === 60 ? "" : "s"}`;
 const minutesNow = () => new Date().getHours() * 60 + new Date().getMinutes();
@@ -54,7 +54,7 @@ const find = id => tasks.find(t => t.id === id);
 const replace = (task, message) => commit(tasks.map(t => t.id === task.id ? task : t), message);
 
 // "move" is { placeId, orig, onlyThis } to move something already on the
-// calendar, and null to add the to-do somewhere (else) on it.
+// calendar, and null to add the event somewhere (else) on it.
 function pickUp(id, move = null) {
   if (selected) {
     picked = { id, move };
@@ -67,7 +67,7 @@ function pickUp(id, move = null) {
 }
 
 // A click on an empty part of the calendar: put the picked thing there, or
-// remember the place for the next to-do chosen.
+// remember the place for the next event chosen.
 function choose(date, time) {
   if (picked) return place(date, time);
   selected = selected && selected.date === date && selected.time === time ? null : { date, time };
@@ -136,7 +136,7 @@ addEventListener("dragover", event => {
   if (!box || (page > 0 ? box.bottom > innerHeight : box.top < 0)) scrollBy(0, page);
 });
 
-// ---- To-do list ----
+// ---- Event list ----
 
 const shortDay = key => format(key, { weekday: "short", day: "numeric", month: "short" });
 
@@ -154,7 +154,7 @@ function describe(task) {
 
 function row(task) {
   const done = task.repeat === "once" && task.done;
-  // With a place selected, choosing the to-do fills it; otherwise it opens.
+  // With a place selected, choosing the event fills it; otherwise it opens.
   const name = button("", () => selected && !done ? pickUp(task.id) : openEditor(task.id), { className: "task" });
   name.append(element("span", { textContent: `${task.repeat === "once" ? "" : "↻ "}${task.title}` }),
     element("small", { textContent: describe(task), className: isOverdue(task, todayKey(), minutesNow()) ? "late" : "" }));
@@ -178,7 +178,7 @@ function row(task) {
   return done || narrow.matches ? item : draggable(item, task.id, null);
 }
 
-const lastShown = new Map(); // Where "Show next" got to for each to-do.
+const lastShown = new Map(); // Where "Show next" got to for each event.
 const chipKey = o => `${o.task.id} ${o.date} ${o.place.id} ${o.orig}`;
 
 // Turns the calendar to an occurrence, scrolls to it and flashes it.
@@ -353,7 +353,7 @@ function timeGrid(keys, from, to) {
         return timeOf(m + Math.max(0, Math.min(3, Math.floor(down * 4))) * 15);
       }));
     }
-    // Added first, so that to-dos are drawn over them.
+    // Added first, so that events are drawn over them.
     column.append(...goalHours(key, from, to));
     // Things that began before this window but run into it are drawn clipped.
     const timed = plan.filter(o => o.time && minutesOf(o.time) < to && minutesOf(o.time) + o.length > from);
@@ -457,7 +457,7 @@ function renderCalendar() {
   scrollKey = key;
 }
 
-// A small version of the cards on the Goals and To-dos pages, under a label.
+// A small version of the cards on the Goals and Events pages, under a label.
 function focusCard(label, letter, name, ...foot) {
   const picture = element("span", { className: "thumb", ariaHidden: "true" }, element("span", { className: "letter", textContent: letter }));
   return element("div", { className: "focus-card" }, element("strong", { textContent: label }),
@@ -481,7 +481,7 @@ function renderFocus() {
       card.style.setProperty("--c", g.colour);
       return card;
     }));
-  const parts = [goal, now && part("Now", now), next && part("Next task", next)].filter(Boolean);
+  const parts = [goal, now && part("Now", now), next && part("Next event", next)].filter(Boolean);
   $("focus").hidden = !parts.length;
   $("focus").replaceChildren(...parts);
 }
@@ -496,7 +496,7 @@ function renderPicked() {
   } else if (selected) {
     const { date, time } = selected;
     const when = `${format(date, { weekday: "short", day: "numeric", month: "short" })}${time ? ` at ${time}` : ""}`;
-    $("picked").replaceChildren(element("span", { textContent: `${when} selected. Choose a to-do.` }),
+    $("picked").replaceChildren(element("span", { textContent: `${when} selected. Choose an event.` }),
       element("span", { className: "actions" },
         button("Choose", () => openDrawer(true), { className: "narrow-only primary" }),
         button("New", () => openNew(date, time ?? null)),
@@ -513,7 +513,7 @@ function render() {
 
 // ---- Editor ----
 
-// The details say what a to-do is; where it is on the calendar is set there.
+// The details say what an event is; where it is on the calendar is set there.
 let editing = null; // { task, occurrence, at } where "at" is the place for a new one.
 
 function openNew(date, time) {
@@ -522,7 +522,7 @@ function openNew(date, time) {
   openEditor(null, null, { date, time });
 }
 
-// One of the places a to-do is on the calendar, in words.
+// One of the places an event is on the calendar, in words.
 function placeName(repeat, place) {
   const year = place.date.slice(0, 4) === todayKey().slice(0, 4) ? undefined : "numeric";
   const day = format(place.date, { weekday: "short", day: "numeric", month: "short", year });
@@ -574,7 +574,7 @@ function openEditor(id, occurrence = null, at = null) {
   $("e-skip").hidden = !occurrence || !repeats;
   $("e-remove").hidden = !occurrence;
   $("e-clear").hidden = Boolean(occurrence) || !task.places.length;
-  // A block on the calendar is only a link to the to-do: delete that from the list.
+  // A block on the calendar is only a link to the event: delete that from the list.
   $("e-delete").hidden = Boolean(at || occurrence);
   syncEditor();
   $("editor").showModal();
@@ -600,7 +600,7 @@ function save(event) {
   const { task, occurrence, at } = editing;
   const length = Number($("e-length").value);
   let next = { ...task, title, repeat, due, dueTime, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
-  // A new pattern or length applies everywhere the to-do already is.
+  // A new pattern or length applies everywhere the event already is.
   if (repeat !== task.repeat) {
     next.done = false;
     next.places = next.places.map(p => ({ ...p, moved: {}, done: {} }));
@@ -669,7 +669,7 @@ addEventListener("store", event => { if (event.detail === "tasks") { tasks = loa
 setInterval(() => { if (!picked && !resizing) render(); }, 60000);
 if (SPANS[view]) from = windowFor(SPANS[view], minutesNow());
 
-// On narrow screens the to-do list is pulled out from the right over the whole
+// On narrow screens the event list is pulled out from the right over the whole
 // screen: by its tab, or by swiping left from the edge. ✕ or a swipe right hides it.
 $("grip").onclick = () => openDrawer(true);
 $("close-drawer").onclick = () => openDrawer(false);
@@ -687,7 +687,7 @@ addEventListener("touchend", event => {
 }, { passive: true });
 narrow.addEventListener("change", () => { openDrawer(false); render(); });
 render();
-// A card on the To-dos page links here to open that to-do's details.
+// A card on the Events page links here to open that event's details.
 if (location.hash.startsWith("#todo=")) {
   const id = decodeURIComponent(location.hash.slice(6));
   history.replaceState(null, "", location.pathname);
