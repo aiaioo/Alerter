@@ -305,7 +305,11 @@ function timeGrid(keys, from, to) {
   const anytime = element("div", { className: "line anytime" }, element("span", { className: "hours", textContent: "Any time" }));
   const hours = element("div", { className: "hours" });
   const body = element("div", { className: "line" }, hours);
-  for (let m = from; m < to; m += 60) hours.append(element("span", { textContent: timeOf(m), style: `height:${HOUR}px` }));
+  // The day views mark off each three hours: 00–03, 03–06 and so on.
+  const endsBlock = m => keys.length === 1 && (m + 60) % 180 === 0;
+  for (let m = from; m < to; m += 60) {
+    hours.append(element("span", { textContent: timeOf(m), style: `height:${HOUR}px`, className: endsBlock(m) ? "boundary" : "" }));
+  }
   for (const key of keys) {
     const plan = dayPlan(tasks, key);
     const isToday = key === today ? " is-today" : "";
@@ -323,6 +327,7 @@ function timeGrid(keys, from, to) {
       const slot = button("", () => choose(key, time), { className: "slot", style: `height:${HOUR}px` });
       slot.ariaLabel = `${format(key, { dateStyle: "full" })} at ${time}`;
       slot.title = time;
+      if (endsBlock(m)) slot.classList.add("boundary");
       if (selected?.date === key && selected.time?.slice(0, 2) === time.slice(0, 2)) slot.classList.add("selected");
       // A drop lands on the quarter hour under the pointer.
       column.append(dropTarget(slot, key, event => {
