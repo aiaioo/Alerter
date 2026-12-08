@@ -77,6 +77,9 @@ def no_store(response):
     # Pages carry the user's data, which must not be left in a cache.
     if request.endpoint != "static":
         response.headers["Cache-Control"] = "no-store"
+    # A reset link must not be passed on to other sites.
+    if request.endpoint == "auth.reset_password":
+        response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 
@@ -195,11 +198,10 @@ def set_password(email, password):
     """Resets a forgotten password and signs the account out everywhere."""
     if not auth.PASSWORD_MIN_CHARS <= len(password) <= auth.PASSWORD_MAX_CHARS:
         raise click.ClickException(f"Use {auth.PASSWORD_MIN_CHARS} to {auth.PASSWORD_MAX_CHARS} characters.")
-    row = one("UPDATE users SET password_hash = %s WHERE lower(email) = %s RETURNING id",
-              auth.User.hash_password(password), auth.normalize_email(email))
+    row = one("SELECT id FROM users WHERE lower(email) = %s", auth.normalize_email(email))
     if not row:
         raise click.ClickException("No such account.")
-    db().execute("DELETE FROM user_sessions WHERE user_id = %s", (row[0],))
+    auth.set_password(row[0], password)
     click.echo("Password changed.")
 
 

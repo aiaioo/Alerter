@@ -8,7 +8,7 @@ os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "dbname=minclut
 from app import app, db
 
 with app.app_context():
-    db().execute("DROP TABLE IF EXISTS documents, user_sessions, users")
+    db().execute("DROP TABLE IF EXISTS documents, email_tokens, user_sessions, users")
 assert app.test_cli_runner().invoke(args=["init-db"]).exit_code == 0
 
 
@@ -66,4 +66,35 @@ eve.set_cookie("mc_session", cookie)
 assert eve.get("/api/data").status_code == 401
 form = {"email": "EVE@example.com", "password": "long enough", "csrf": csrf(eve, "/signin?next=//evil.example")}
 assert eve.post("/signin?next=//evil.example", data=form).location == "/plan/"
+# Forgotten password: a link by email that works once.
+import mailer
+
+sent = []
+mailer.send_email = lambda to, subject, text: sent.append((to, text))
+guest = app.test_client()
+
+
+def forgot(email):
+    forged = "http://evil.example"
+    page = guest.get("/forgot-password", base_url=forged).get_data(as_text=True)
+    form = {"email": email, "csrf": re.search(r'name="csrf" value="(\w+)"', page)[1]}
+    return guest.post("/forgot-password", data=form, base_url=forged)
+
+
+assert "/forgot-password" in guest.get("/signin").get_data(as_text=True)
+forgot("nobody@example.com")
+assert not sent
+for _ in range(4):
+    assert forgot("EVE@example.com").status_code == 200
+assert len(sent) == 3 and sent[0][0] == "eve@example.com"
+link = re.search(r"https://minclutter\.com(/reset-password/\S+)", sent[0][1])[1]  # Never the forged host.
+other = re.search(r"/reset-password/\S+", sent[1][1])[0]
+assert guest.get(link).status_code == 200 and guest.get(link).headers["Referrer-Policy"] == "no-referrer"
+form = {"password": "brand new one", "confirm": "different", "csrf": csrf(guest, link)}
+assert guest.post(link, data=form).status_code == 400
+assert guest.post(link, data={**form, "confirm": "brand new one"}).status_code == 200
+assert guest.get(link).status_code == 400 and guest.get(other).status_code == 400
+assert eve.get("/api/data").status_code == 401
+form = {"email": "eve@example.com", "password": "brand new one", "csrf": csrf(guest, "/signin")}
+assert guest.post("/signin", data=form).status_code == 302
 print("ok")

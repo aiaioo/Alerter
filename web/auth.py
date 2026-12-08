@@ -16,11 +16,14 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, current_app, redirect, render_template, request, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import mailer
 from db import db, one
 
 SESSION_COOKIE = "mc_session"
 SESSION_LIFETIME = timedelta(days=90)
 EXTENSION_LIFETIME = timedelta(days=365)
+RESET_TOKEN_LIFETIME = timedelta(hours=1)
+RESET_EMAILS_PER_HOUR = 3  # So the form can't be used to flood an inbox.
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 EMAIL_MAX_CHARS = 254
 PASSWORD_MIN_CHARS = 8
@@ -81,6 +84,22 @@ def create_session(user_id: int, lifetime: timedelta = SESSION_LIFETIME) -> str:
     return token
 
 
+def password_error(password: str, confirm: str) -> str:
+    if len(password) < PASSWORD_MIN_CHARS:
+        return f"Your password must be at least {PASSWORD_MIN_CHARS} characters long."
+    if len(password) > PASSWORD_MAX_CHARS:
+        return "That password is too long."
+    return "" if password == confirm else "The two passwords don't match."
+
+
+def set_password(user_id: int, password: str) -> None:
+    """Saves a new password, signs the account out everywhere (whoever knew the
+    old one included) and cancels any reset links."""
+    db().execute("UPDATE users SET password_hash = %s WHERE id = %s", (User.hash_password(password), user_id))
+    db().execute("DELETE FROM user_sessions WHERE user_id = %s", (user_id,))
+    db().execute("DELETE FROM email_tokens WHERE user_id = %s AND purpose = 'reset'", (user_id,))
+
+
 def current_user() -> User | None:
     """Who is signed in: by the extension's token, or else by the cookie."""
     header = request.headers.get("Authorization", "")
@@ -131,12 +150,9 @@ def signup():
     password = request.form.get("password") or ""
     if not EMAIL_RE.match(email) or len(email) > EMAIL_MAX_CHARS:
         return _render("signup", "Please enter a valid email address.", 400)
-    if len(password) < PASSWORD_MIN_CHARS:
-        return _render("signup", f"Your password must be at least {PASSWORD_MIN_CHARS} characters long.", 400)
-    if len(password) > PASSWORD_MAX_CHARS:
-        return _render("signup", "That password is too long.", 400)
-    if password != (request.form.get("confirm") or ""):
-        return _render("signup", "The two passwords don't match.", 400)
+    error = password_error(password, request.form.get("confirm") or "")
+    if error:
+        return _render("signup", error, 400)
     user = User.register(email, password)
     if user is None:
         return _render("signup", "An account with that email already exists. Sign in instead.", 409)
@@ -157,3 +173,55 @@ def signin():
 @bp.route("/signout", methods=["POST"])
 def signout():
     return end_session(url_for("auth.signin"))
+
+
+def _send_reset_email(email: str) -> None:
+    row = one("SELECT id, email FROM users WHERE lower(email) = %s", email)
+    if row is None:
+        return
+    db().execute("DELETE FROM email_tokens WHERE expires_at <= now()")
+    # Links last an hour, so those still here were all sent within it.
+    if one("SELECT count(*) FROM email_tokens WHERE user_id = %s AND purpose = 'reset'", row[0])[0] >= RESET_EMAILS_PER_HOUR:
+        return
+    token = secrets.token_urlsafe(32)
+    db().execute("INSERT INTO email_tokens (token_hash, user_id, purpose, expires_at) VALUES (%s, %s, 'reset', %s)",
+                 (_hash_token(token), row[0], datetime.now(timezone.utc) + RESET_TOKEN_LIFETIME))
+    link = mailer.base_url(request.host) + url_for("auth.reset_password", token=token)
+    mailer.send_email(row[1], f"Reset your {mailer.SITE_NAME} password",
+                      f"Someone asked to reset the password for your {mailer.SITE_NAME} account.\n\n"
+                      f"Choose a new password: {link}\n\n"
+                      "This link works once and expires in 1 hour. If you didn't ask for it, you can ignore "
+                      "this email: your password hasn't changed.\n")
+
+
+@bp.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "GET":
+        return render_template("forgot_password.html")
+    email = normalize_email(request.form.get("email"))
+    if not EMAIL_RE.match(email) or len(email) > EMAIL_MAX_CHARS:
+        return render_template("forgot_password.html", error="Please enter a valid email address."), 400
+    # The same answer whether or not there is an account.
+    _send_reset_email(email)
+    return render_template("forgot_password.html", sent=True)
+
+
+@bp.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    # Opening the link only looks at the token, so that a mail scanner fetching
+    # it doesn't use it up.
+    token_hash = _hash_token(token)
+    valid = "token_hash = %s AND purpose = 'reset' AND expires_at > now()"
+    if not one(f"SELECT 1 FROM email_tokens WHERE {valid}", token_hash):
+        return render_template("reset_password.html", invalid=True), 400
+    if request.method == "GET":
+        return render_template("reset_password.html")
+    password = request.form.get("password") or ""
+    error = password_error(password, request.form.get("confirm") or "")
+    if error:
+        return render_template("reset_password.html", error=error), 400
+    row = one(f"DELETE FROM email_tokens WHERE {valid} RETURNING user_id", token_hash)
+    if not row:
+        return render_template("reset_password.html", invalid=True), 400
+    set_password(row[0], password)
+    return render_template("reset_password.html", done=True)

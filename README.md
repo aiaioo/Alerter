@@ -508,6 +508,11 @@ To deploy the committed, pushed code: `python3 web/deploy.py` (see the notes at
 its top). In production `SECRET_KEY` and `COOKIE_SECURE=1` are set; the script
 does this.
 
+"Forgot your password?" emails a reset link through Postmark. Verify
+`minclutter.com` there, then add `POSTMARK_TOKEN=...` to
+`/etc/minclutter/minclutter.env` on the server and restart `minclutter`. Run
+locally without a token, the link is printed in the server's log.
+
 The server backs up the database every night at 02:30 IST, keeping 14, in
 `/var/backups/minclutter`. To restore one, as root on the server:
 `cd /tmp && runuser -u postgres -- pg_restore --clean --if-exists -d minclutter < FILE`. To reset a forgotten
