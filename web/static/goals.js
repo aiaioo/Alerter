@@ -28,6 +28,8 @@ const goalOf = id => goals.find(g => g.id === id);
 
 function save() {
   localStorage.setItem(STORE, JSON.stringify(goals));
+  // Tells the extension, which enforces any limits on a goal's hours.
+  window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin);
   render();
 }
 

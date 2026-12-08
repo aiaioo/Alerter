@@ -1,5 +1,7 @@
 // Shared logic: settings, schedule and the daily Shorts count.
 const DEFAULTS = { enabled: true, allowAutoplay: true, dailyLimit: 10, longLimit: null, groups: null,
+  // Goals' hours, copied from the Goals page, and each goal's own topics and sites.
+  goalHours: [], goalLimits: {},
   // Used before restrictions were grouped; read once to build the first group.
   windows: [], topics: [], sites: [] };
 
@@ -28,11 +30,30 @@ function groupsOf(state) {
     : [{ name: "Group 1", windows: state.windows || [], topics: state.topics || [], sites: state.sites || [] }];
 }
 
+// Goals that have restrictions work as extra groups during their own hours. One
+// with no hours or no restrictions has no effect.
+function goalGroups(state) {
+  return (state.goalHours || []).map(goal => ({ topics: [], sites: [], ...state.goalLimits?.[goal.id], windows: goal.windows }))
+    .filter(g => g.windows.length && (g.topics.length || g.sites.length));
+}
+
+const allGroups = state => [...groupsOf(state), ...goalGroups(state)];
+
+// The Goals page's goals ({id, name, met, slots in minutes}) as unmet goals
+// with time windows.
+function goalWindows(goals) {
+  const clock = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  return list(goals).filter(g => g && typeof g.id === "string" && !g.met).map(g => ({
+    id: g.id,
+    windows: list(g.slots).map(s => ({ days: [s.day], start: clock(s.start), end: clock(s.end) })),
+  }));
+}
+
 const inItsHours = (group, now) => (group.windows.length ? activeUntil(group.windows, now) : null);
 
 // When the restricted hours in progress end, across all groups, or null.
 function hoursUntil(state, now = new Date()) {
-  const ends = groupsOf(state).map(g => inItsHours(g, now)).filter(Boolean);
+  const ends = allGroups(state).map(g => inItsHours(g, now)).filter(Boolean);
   return ends.length ? new Date(Math.max(...ends)) : null;
 }
 
@@ -41,12 +62,16 @@ function shelvesHidden(state, now = new Date()) {
   return state.enabled && (!!hoursUntil(state, now) || groupsOf(state).every(g => !g.windows.length));
 }
 
-// Allowed topics in force: from groups in their hours, and groups with no hours.
-// A video matching any one of them is shown.
+// Allowed topics in force, as separate lists: one from the groups (those in their
+// hours, and those with none) and one from the goal whose hours these are.
 function activeTopics(state, now = new Date()) {
   if (!state.enabled) return [];
-  return groupsOf(state).filter(g => !g.windows.length || inItsHours(g, now)).flatMap(g => g.topics);
+  const from = groups => groups.filter(g => !g.windows.length || inItsHours(g, now)).flatMap(g => g.topics);
+  return [from(groupsOf(state)), from(goalGroups(state))].filter(topics => topics.length);
 }
+
+// A video is shown only if every list in force allows it.
+const allowed = (title, lists) => lists.every(topics => onTopic(title, topics));
 
 // Whether a Short may be played. Returns null if so, otherwise why not and when
 // that lifts. During restricted hours no Shorts are allowed; outside them (or
@@ -114,14 +139,14 @@ function topSites(history, count = 30) {
 // Sites to block right now: those of every group that is in its hours.
 function blockedSites(state, now = new Date()) {
   if (!state.enabled) return [];
-  return cleanDomains(groupsOf(state).filter(g => inItsHours(g, now)).flatMap(g => g.sites));
+  return cleanDomains(allGroups(state).filter(g => inItsHours(g, now)).flatMap(g => g.sites));
 }
 
 // One redirect rule per site, so the blocked page can name it. With the
 // extension's base address, the page is also told what was blocked (after "#").
 function blockingRules(state, now = new Date(), base = "") {
   return blockedSites(state, now).map((site, i) => {
-    const groups = groupsOf(state).filter(g => cleanDomains(g.sites).includes(site));
+    const groups = allGroups(state).filter(g => cleanDomains(g.sites).includes(site));
     const until = hoursUntil({ groups }, now).getTime();
     const path = `/blocked.html?reason=site&site=${site}&until=${until}`;
     return {
@@ -201,6 +226,11 @@ function cleanSettings(s) {
     longLimit: typeof long === "number" && long >= 0 ? Math.floor(long) : null,
     dailyLimit: limit >= 0 ? limit : DEFAULTS.dailyLimit,
     groups: groupsOf(s || {}).map(cleanGroup),
+    // Left out if not given, so that saving without it keeps what is stored.
+    ...(s?.goalLimits && { goalLimits: Object.fromEntries(Object.entries(s.goalLimits).map(([id, g]) => {
+      const { topics, sites, keptSites } = cleanGroup(g);
+      return [id, { topics, sites, keptSites }];
+    })) }),
   };
 }
 
@@ -233,4 +263,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { pagePreview, addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };

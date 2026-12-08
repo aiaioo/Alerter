@@ -10,7 +10,7 @@ function filterTopics(topics) {
   for (const card of document.querySelectorAll(CARDS)) {
     const title = card.querySelector(TITLE)?.textContent.trim();
     // A card whose title hasn't loaded yet is left alone until it has one.
-    card.classList.toggle("minclutter-offtopic", !!title && !onTopic(title, topics));
+    card.classList.toggle("minclutter-offtopic", !!title && !allowed(title, topics));
   }
 }
 

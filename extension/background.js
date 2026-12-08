@@ -31,7 +31,7 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
 });
 
 api.storage.onChanged.addListener(changes => {
-  if (changes.enabled || changes.groups) schedule();
+  if (changes.enabled || changes.groups || changes.goalHours || changes.goalLimits) schedule();
 });
 api.alarms.onAlarm.addListener(schedule);
 api.alarms.create("hours", { periodInMinutes: 1 });

@@ -8,6 +8,8 @@ let saving = false;
 let dailyLimit;
 let longLimit = null;
 let suggestions = [];
+// Includes the limits of goals not shown here, so that saving keeps them.
+let goalLimits;
 
 function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -203,12 +205,11 @@ function showName(card) {
   head.replaceChildren(element("div", { className: "row" }, name, edit, remove));
 }
 
-function addGroup(group) {
+function groupCard(group, kinds) {
   const card = $("group-template").content.firstElementChild.cloneNode(true);
   card.value_ = group.name;
   card.kept_ = [...(group.keptSites || [])];
-  showName(card);
-  for (const kind of Object.keys(KINDS)) {
+  for (const kind of kinds) {
     group[kind].forEach(value => addItem(kind, value, card.querySelector(`.${kind}`)));
     showAddForm(kind, card);
   }
@@ -221,16 +222,48 @@ function addGroup(group) {
     button.setAttribute("aria-expanded", open);
     button.textContent = open ? "Close" : "+ Add sites";
   };
+  return card;
+}
+
+function addGroup(group) {
+  const card = groupCard(group, Object.keys(KINDS));
+  showName(card);
   $("groups").append(card);
+}
+
+// A goal's card: its name and hours come from the Goals page, so only its topics
+// and sites are edited here.
+function addGoal(goal) {
+  const card = groupCard({ topics: [], sites: [], ...goalLimits[goal.id] }, ["topics", "sites"]);
+  card.goal_ = goal.id;
+  const time = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const hours = goal.slots.map(s => `${DAYS[s.day]} ${time(s.start)} to ${time(s.end)}`).join(", ");
+  card.querySelector(".group-head").append(element("h2", { textContent: goal.name }),
+    element("p", { className: "muted", textContent: hours || "No hours yet, so these limits don't apply." }));
+  card.querySelector(".hours-part").remove();
+  card.querySelector(".topics").previousElementSibling.textContent =
+    "During this goal's hours, only YouTube videos whose titles mention one of these are shown. If your groups also limit topics, a video must match both.";
+  card.querySelector(".sites").previousElementSibling.textContent = "Blocked during this goal's hours.";
+  $("goal-groups").append(card);
+}
+
+function showGoals() {
+  let goals = [];
+  try { goals = (JSON.parse(localStorage.getItem("minclutter-goals")) || []).filter(g => !g.met); } catch {}
+  goals.forEach(addGoal);
+  $("no-goals").hidden = goals.length > 0;
+  $("goal-limits").hidden = false;
 }
 
 const post = msg => window.postMessage({ from: "minclutter-page", ...msg }, location.origin);
 const values = list => [...list.children].map(item => item.value_);
-const readGroups = () => [...$("groups").children].map(card => ({
-  name: card.value_,
+const readCard = (card, kinds) => ({
   keptSites: card.kept_,
-  ...Object.fromEntries(Object.keys(KINDS).map(kind => [kind, values(card.querySelector(`.${kind}`))])),
-}));
+  ...Object.fromEntries(kinds.map(kind => [kind, values(card.querySelector(`.${kind}`))])),
+});
+const readGroups = () => [...$("groups").children].map(card => ({ name: card.value_, ...readCard(card, Object.keys(KINDS)) }));
+const readGoals = () => ({ ...goalLimits,
+  ...Object.fromEntries([...$("goal-groups").children].map(card => [card.goal_, readCard(card, ["topics", "sites"])])) });
 
 // Watched and remaining, using the budgets as last saved.
 function showUsage() {
@@ -244,7 +277,7 @@ function showUsage() {
 
 // Asks about each frequently visited site until the user has answered.
 function showSuggestions() {
-  for (const card of $("groups").children) {
+  for (const card of document.querySelectorAll(".group")) {
     const decided = [...values(card.querySelector(".sites")), ...card.kept_];
     const open = suggestions.filter(s => !decided.includes(s.domain)).slice(0, 8);
     card.querySelector(".suggested").replaceChildren(...open.map(({ domain, visits }) => {
@@ -268,7 +301,7 @@ function save() {
   saving = true;
   $("status").textContent = "Saving…";
   showSuggestions();
-  post({ type: "save", settings: { dailyLimit, longLimit, groups: readGroups() } });
+  post({ type: "save", settings: { dailyLimit, longLimit, groups: readGroups(), ...(goalLimits && { goalLimits: readGoals() }) } });
 }
 
 window.addEventListener("message", event => {
@@ -301,6 +334,10 @@ window.addEventListener("message", event => {
   $("long-limit").value = longLimit ?? "";
   msg.settings.groups.forEach(addGroup);
   suggestions = msg.suggestions || [];
+  // An extension that hasn't been reloaded can't hold goals' limits.
+  goalLimits = msg.settings.goalLimits;
+  if (goalLimits) showGoals();
+  else $("status").textContent = "Reload the MinClutter extension to set limits for your goals.";
   showSuggestions();
   showUsage();
   $("settings").hidden = false;

@@ -10,6 +10,20 @@ function recentHistory() {
 
 const onQueue = location.pathname.startsWith("/queue");
 
+// Copies the goals' hours from this site's storage into the extension. A site
+// that has never had a goal leaves the copy alone.
+async function copyGoals() {
+  const stored = localStorage.getItem("minclutter-goals");
+  if (stored === null || !api.runtime?.id) return;
+  try {
+    await api.storage.local.set({ goalHours: goalWindows(JSON.parse(stored)) });
+  } catch (error) {
+    console.error(error);
+  }
+}
+window.addEventListener("storage", event => { if (event.key === "minclutter-goals") copyGoals(); });
+copyGoals();
+
 async function send() {
   if (!api.runtime?.id) return; // orphaned by an extension reload
   if (onQueue) {
@@ -28,6 +42,7 @@ window.addEventListener("message", async event => {
   if (event.source !== window || event.origin !== location.origin) return;
   const msg = event.data;
   if (!msg || msg.from !== "minclutter-page" || !api.runtime?.id) return;
+  if (msg.type === "goals") return copyGoals();
   if (msg.type === "save") await api.storage.local.set(cleanSettings(msg.settings));
   if (msg.type === "toggle") await api.storage.local.set({ enabled: msg.enabled === true });
   if (msg.type === "autoplay") await api.storage.local.set({ allowAutoplay: msg.allow === true });

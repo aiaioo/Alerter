@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { pagePreview, addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
+const { goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
 const d = (day, h) => new Date(2026, 11, day, h); // 7 Dec 2026 is a Monday
 const work = [{ days: [1], start: "09:00", end: "18:00" }];
 const night = [{ days: [1], start: "22:00", end: "06:00" }];
@@ -79,7 +79,7 @@ const two = { enabled: true, dailyLimit: 1, groups: [
   { name: "Night", windows: night, topics: [], sites: ["b.com"] }] };
 assert.deepStrictEqual(blockedSites(two, d(7, 10)), ["a.com"]);
 assert.deepStrictEqual(blockedSites(two, d(7, 23)), ["b.com"]);
-assert.deepStrictEqual(activeTopics(two, d(7, 10)), ai);
+assert.deepStrictEqual(activeTopics(two, d(7, 10)), [ai]);
 assert.deepStrictEqual(activeTopics(two, d(7, 20)), []);
 assert.deepStrictEqual(hoursUntil(two, d(7, 23)), d(8, 6));
 assert(shelvesHidden(two, d(7, 10)) && !shelvesHidden(two, d(7, 20)));
@@ -102,4 +102,23 @@ assert.deepStrictEqual(
   pagePreview('<title>A &amp; B</title><meta content="/p.png?a=1&amp;b=2" property="og:image">', "https://a.com/x"),
   { image: "https://a.com/p.png?a=1&b=2", title: "A & B" });
 assert.strictEqual(pagePreview('<meta property="og:image" content="http://a.com/p.png">', "https://a.com").image, "");
+// A goal's limits add to the groups' during its hours, and only then.
+const goalHours = goalWindows([{ id: "g", slots: [{ day: 1, start: 600, end: 720 }] },
+  { id: "done", met: true, slots: [{ day: 1, start: 0, end: 1440 }] }]);
+assert.deepStrictEqual(goalHours, [{ id: "g", windows: [{ days: [1], start: "10:00", end: "12:00" }] }]);
+const spanish = [{ name: "Spanish", phrases: [] }];
+const withGoal = { ...two, goalHours, goalLimits: { g: { topics: spanish, sites: ["c.com"] } } };
+assert.deepStrictEqual(blockedSites(withGoal, d(7, 11)), ["a.com", "c.com"]);
+assert.deepStrictEqual(blockedSites(withGoal, d(7, 13)), ["a.com"]);
+assert.deepStrictEqual(activeTopics(withGoal, d(7, 11)), [ai, spanish]);
+assert(allowed("AI in Spanish", activeTopics(withGoal, d(7, 11))));
+assert(!allowed("What is AI?", activeTopics(withGoal, d(7, 11))));
+const goalOnly = { enabled: true, dailyLimit: 1, groups: [], goalHours, goalLimits: withGoal.goalLimits };
+assert.strictEqual(shortsBlock(goalOnly, [], "a", d(7, 11)).reason, "hours");
+assert.strictEqual(shortsBlock(goalOnly, [], "a", d(7, 13)), null);
+assert(shelvesHidden(goalOnly, d(7, 13))); // no group hours: still hidden all day
+assert.strictEqual(shortsBlock({ ...goalOnly, goalLimits: {} }, [], "a", d(7, 11)), null);
+assert(!("goalLimits" in cleanSettings({})));
+assert.deepStrictEqual(cleanSettings({ goalLimits: { g: { sites: ["https://www.c.com/x"] } } }).goalLimits,
+  { g: { topics: [], sites: ["c.com"], keptSites: [] } });
 console.log("all tests passed");

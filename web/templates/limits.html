@@ -30,6 +30,12 @@
 </div>
 <div id="restrictions" hidden>
   <div id="groups"></div>
+  <section id="goal-limits" hidden>
+    <h2>During your goals' hours</h2>
+    <p class="muted">A goal's limits apply during its hours, on top of your groups. A goal with any topic or site also bars YouTube Shorts and autoplay then. Change the hours on the <a href="{{ url_for('goals') }}">Goals page</a>.</p>
+    <p id="no-goals">You have no unmet goals yet.</p>
+    <div id="goal-groups"></div>
+  </section>
   <section class="card">
     <h2>New group</h2>
     <p class="muted">Each group has its own hours, topics and sites, for example one for work and one for bedtime.</p>
@@ -43,7 +49,7 @@
   <section class="card group">
     <div class="group-head"></div>
     <div class="parts">
-      <div>
+      <div class="hours-part">
         <h3>Restricted hours</h3>
         <p class="muted"><strong>YouTube Shorts are not allowed during restricted hours.</strong> Time slots can't overlap, within or across groups. An end time earlier than the start runs past midnight.</p>
         <ul class="items windows"></ul>
