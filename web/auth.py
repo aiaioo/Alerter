@@ -160,7 +160,7 @@ def _safe_next(raw: str | None) -> str:
     """Only ever a path on this site, never an address someone else supplied."""
     if raw and raw.startswith("/") and not raw.startswith("//") and "\\" not in raw and raw.isprintable():
         return raw
-    return url_for("plan")
+    return url_for("goals")
 
 
 def _render(mode: str, error: str = "", status: int = 200):

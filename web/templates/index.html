@@ -7,7 +7,7 @@
 <div class="home">
 <div>
 {% if not user %}
-{% with mode="signin", signup=false, title="Sign in", next=url_for("goals" if request.endpoint == "goals" else "plan") %}{% include "_auth_form.html" %}{% endwith %}
+{% with mode="signin", signup=false, title="Sign in", next=url_for("plan" if request.endpoint == "plan" else "goals") %}{% include "_auth_form.html" %}{% endwith %}
 {% endif %}
 <div class="areas">
   <a class="card tile" href="{{ url_for('goals') }}">

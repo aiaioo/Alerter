@@ -92,10 +92,10 @@ def page(template):
     return render_template(template, user=user, docs=docs, theme=docs.get("prefs", {}).get("value", {}).get("theme"))
 
 
-# Opening the app goes to the Plan page; Home has its own address.
+# Opening the app goes to the Goals page; Home has its own address.
 @app.route("/")
 def start():
-    return redirect(url_for("plan"))
+    return redirect(url_for("goals"))
 
 
 @app.route("/home/")

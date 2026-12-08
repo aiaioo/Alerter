@@ -44,6 +44,7 @@ def signed_up(email):
 
 
 anonymous = app.test_client()
+assert anonymous.get("/").location == "/goals/"
 assert anonymous.get("/todos/").location == "/events/"
 assert anonymous.get("/events/").location.startswith("/signin")
 for path in ("/home/", "/plan/", "/goals/"):
@@ -114,7 +115,7 @@ assert eve.post("/signout", data={"csrf": csrf(eve, "/account/")}).status_code =
 eve.set_cookie("mc_session", cookie)
 assert eve.get("/api/data").status_code == 401
 form = {"email": "EVE@example.com", "password": "long enough", "csrf": csrf(eve, "/signin?next=//evil.example")}
-assert eve.post("/signin?next=//evil.example", data=form).location == "/plan/"
+assert eve.post("/signin?next=//evil.example", data=form).location == "/goals/"
 # Forgotten password: a link by email that works once.
 import mailer
 
