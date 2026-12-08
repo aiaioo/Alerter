@@ -47,7 +47,7 @@ anonymous = app.test_client()
 assert anonymous.get("/todos/").location.startswith("/signin")
 for path in ("/home/", "/plan/"):
     welcome = anonymous.get(path).get_data(as_text=True)
-    assert 'action="/signin"' in welcome and "Distraction Blocker" in welcome and 'class="areas"' in welcome
+    assert 'action="/signin"' in welcome and "Distraction manager" in welcome and 'class="areas"' in welcome
 assert anonymous.get("/api/data").status_code == 401
 assert anonymous.post("/signin", data={}).status_code == 400  # No form token.
 
