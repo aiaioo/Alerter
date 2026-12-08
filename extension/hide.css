@@ -11,6 +11,12 @@ html.minclutter-on ytm-pivot-bar-item-renderer:has(.pivot-shorts) {
   display: none !important;
 }
 
+/* Hover previews, which would otherwise cover the thumbnail. */
+html.minclutter-nopreview ytd-video-preview,
+html.minclutter-nopreview ytd-moving-thumbnail-renderer {
+  display: none !important;
+}
+
 /* Videos outside the allowed topics. */
 .minclutter-offtopic {
   display: none !important;

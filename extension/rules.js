@@ -64,6 +64,12 @@ function shelvesHidden(state, now = new Date()) {
   return state.enabled && (!!hoursUntil(state, now) || groupsOf(state).every(g => !g.windows.length));
 }
 
+// Hover previews play a video without opening it, so they are off during
+// restricted hours, and whenever long videos have a daily budget to get around.
+function previewsOff(state, now = new Date()) {
+  return state.enabled && (state.longLimit !== null || shelvesHidden(state, now));
+}
+
 // Allowed topics in force, as separate lists: one from the groups (those in their
 // hours, and those with none) and one from the goal whose hours these are.
 function activeTopics(state, now = new Date()) {
@@ -321,4 +327,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic, words };

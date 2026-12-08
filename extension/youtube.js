@@ -1,5 +1,12 @@
 const api = globalThis.browser || globalThis.chrome;
 let busy = false;
+let noPreviews = false;
+
+// Any video outside the main and Shorts players is a preview or trailer. "play"
+// doesn't bubble, so it is caught on the way down.
+const isPreview = video => !video.closest("#movie_player, #shorts-player");
+const stopPreview = video => { if (noPreviews && isPreview(video)) video.pause(); };
+for (const type of ["play", "playing"]) document.addEventListener(type, event => stopPreview(event.target), true);
 
 const CARDS = "ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, " +
   "yt-lockup-view-model, ytm-rich-item-renderer, ytm-video-with-context-renderer, ytm-compact-video-renderer";
@@ -42,6 +49,9 @@ async function check() {
     const seen = state.day === today ? state.seen : [];
     const seenLong = state.day === today ? state.seenLong : [];
     document.documentElement.classList.toggle("minclutter-on", shelvesHidden(state));
+    noPreviews = previewsOff(state);
+    document.documentElement.classList.toggle("minclutter-nopreview", noPreviews);
+    document.querySelectorAll("video").forEach(stopPreview);
     filterTopics(activeTopics(state));
     await setAutoplay(autoplayOff(state));
 

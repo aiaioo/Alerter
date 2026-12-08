@@ -167,3 +167,14 @@ assert.deepStrictEqual(activeTopics({ ...shared, enabled: true, goalHours }, d(7
 const unused = cleanSettings({ topicLibrary: [{ id: "x", name: "Art", phrases: [] }], groups: [{ topics: ["gone"] }] });
 assert.deepStrictEqual([unused.groups[0].topics, unused.topicLibrary.length], [[], 1]);
 console.log("all tests passed");
+
+// Hover previews: off in restricted hours or under a long-video budget.
+{
+  const { previewsOff } = require("./rules.js");
+  const hours = { enabled: true, longLimit: null, groups: [{ windows: [{ days: [1], start: "09:00", end: "17:00" }], topics: [], sites: [] }] };
+  const monday = new Date(2026, 11, 7, 10), sunday = new Date(2026, 11, 6, 10);
+  assert(previewsOff(hours, monday));
+  assert(!previewsOff(hours, sunday));
+  assert(previewsOff({ ...hours, longLimit: 3 }, sunday));
+  assert(!previewsOff({ ...hours, enabled: false }, monday));
+}
