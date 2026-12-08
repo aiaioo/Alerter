@@ -10,13 +10,13 @@
 {% with mode="signin", signup=false, title="Sign in", next=url_for("plan") %}{% include "_auth_form.html" %}{% endwith %}
 {% endif %}
 <div class="areas">
-  <a class="card tile" href="{{ url_for('plan') }}">
-    <h2>Plan</h2>
-    <p class="muted">An event list and calendar side by side.</p>
-  </a>
   <a class="card tile" href="{{ url_for('goals') }}">
     <h2>Goals</h2>
     <p class="muted">Give each goal its hours of the week.</p>
+  </a>
+  <a class="card tile" href="{{ url_for('plan') }}">
+    <h2>Plan</h2>
+    <p class="muted">An event list and calendar side by side.</p>
   </a>
   <a class="card tile" href="{{ url_for('todos') }}">
     <h2>Events</h2>
