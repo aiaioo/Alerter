@@ -89,7 +89,7 @@ chmod 755 /usr/local/sbin/minclutter-backup
 echo "--- Service"
 cat > /etc/systemd/system/minclutter.service <<UNIT
 [Unit]
-Description=MinClutter web app
+Description=Goal Shepherd web app
 After=network.target postgresql.service
 Wants=postgresql.service
 
@@ -111,7 +111,7 @@ UNIT
 
 cat > /etc/systemd/system/minclutter-backup.service <<'UNIT'
 [Unit]
-Description=Back up the MinClutter database
+Description=Back up the Goal Shepherd database
 After=postgresql.service
 Wants=postgresql.service
 
@@ -121,7 +121,7 @@ ExecStart=/usr/local/sbin/minclutter-backup nightly 14
 UNIT
 cat > /etc/systemd/system/minclutter-backup.timer <<'UNIT'
 [Unit]
-Description=Back up the MinClutter database every night
+Description=Back up the Goal Shepherd database every night
 
 [Timer]
 OnCalendar=*-*-* 02:30:00 Asia/Kolkata

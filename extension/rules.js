@@ -148,7 +148,7 @@ function blockedSites(state, now = new Date()) {
   return cleanDomains(allGroups(state).filter(g => !g.allowOnly && inItsHours(g, now)).flatMap(g => g.sites));
 }
 
-// Reachable even when only listed sites are: MinClutter itself, to change this.
+// Reachable even when only listed sites are: Goal Shepherd itself, to change this.
 const ALWAYS = ["minclutter.com", "localhost", "127.0.0.1"];
 
 // One redirect rule per blocked site, so the blocked page can name it, then one

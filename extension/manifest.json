@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "MinClutter",
+  "name": "Goal Shepherd",
   "description": "Limits YouTube watching and blocks distracting sites during restricted hours.",
   "version": "1.1.0",
   "permissions": ["storage", "history", "declarativeNetRequest", "alarms"],
   "background": { "service_worker": "background.js", "scripts": ["rules.js", "sync.js", "background.js"] },
   "host_permissions": ["*://*/*"],
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
-  "action": { "default_title": "MinClutter", "default_popup": "popup.html", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png" } },
+  "action": { "default_title": "Goal Shepherd", "default_popup": "popup.html", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png" } },
   "content_scripts": [
     {
       "matches": ["*://*.youtube.com/*"],

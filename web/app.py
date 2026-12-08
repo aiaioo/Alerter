@@ -1,4 +1,4 @@
-"""MinClutter site. Accounts and everything they save are kept in PostgreSQL. The
+"""Goal Shepherd site. Accounts and everything they save are kept in PostgreSQL. The
 browser extension keeps a copy, so that it can block while offline.
 
 Set DATABASE_URL (default: the local "minclutter" database), then run

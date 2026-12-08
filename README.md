@@ -490,11 +490,11 @@ custom window.
   only flagged once its most recent visit falls inside the alert's timing
   window.
 
-# MinClutter site and extension
+# Goal Shepherd site and extension
 
 Accounts and everything saved in them are kept in PostgreSQL. The extension
 keeps a copy so that it can block while offline, and syncs it with the account
-once you open a MinClutter page while signed in.
+once you open a Goal Shepherd page while signed in.
 
 ```bash
 cd web

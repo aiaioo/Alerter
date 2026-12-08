@@ -14,7 +14,7 @@ import urllib.request
 log = logging.getLogger(__name__)
 
 POSTMARK_URL = "https://api.postmarkapp.com/email"
-SITE_NAME = "MinClutter"
+SITE_NAME = "Goal Shepherd"
 SENDER = "noreply@minclutter.com"
 
 

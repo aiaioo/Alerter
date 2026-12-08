@@ -19,7 +19,7 @@ box.addEventListener("change", async () => {
 });
 render();
 
-// Moving tabs into the queue. Pinned tabs, browser pages and MinClutter's own
+// Moving tabs into the queue. Pinned tabs, browser pages and Goal Shepherd's own
 // pages are left alone.
 const saveable = tab => /^https?:\/\//.test(tab.url || "") && !tab.pinned &&
   !/^https?:\/\/(localhost|(www\.)?minclutter\.com)([:/]|$)/.test(tab.url);

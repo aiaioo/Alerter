@@ -328,7 +328,7 @@ function addGoal(goal) {
     "During this goal's hours, only YouTube videos whose titles mention one of these are shown. If your groups also limit topics, a video must match both.";
   card.querySelector(".restrict-mode > p").textContent = "Blocked during this goal's hours.";
   card.querySelector(".allow-mode > p").textContent =
-    "During this goal's hours, these are the only sites you can visit, besides MinClutter. Include any sign-in sites they need. Nothing is blocked until you add one.";
+    "During this goal's hours, these are the only sites you can visit, besides Goal Shepherd. Include any sign-in sites they need. Nothing is blocked until you add one.";
   $("goal-groups").append(card);
 }
 
@@ -411,7 +411,7 @@ window.addEventListener("message", event => {
   if (loaded) return showUsage();
   // Saving from this page would lose settings held by an out-of-date extension.
   if (!msg.settings.groups || !msg.settings.topicLibrary) {
-    $("status").textContent = "Reload the MinClutter extension, then reload this page.";
+    $("status").textContent = "Reload the Goal Shepherd extension, then reload this page.";
     return;
   }
   loaded = true;
@@ -426,7 +426,7 @@ window.addEventListener("message", event => {
   // An extension that hasn't been reloaded can't hold goals' limits.
   goalLimits = msg.settings.goalLimits;
   if (goalLimits) showGoals();
-  else $("status").textContent = "Reload the MinClutter extension to set limits for your goals.";
+  else $("status").textContent = "Reload the Goal Shepherd extension to set limits for your goals.";
   showSuggestions();
   showTopics();
   showAddForm("topics", document);
