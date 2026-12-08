@@ -168,7 +168,8 @@ small { color: var(--muted); font-size: 0.8125rem; }
 /* The hours sit in a sunken well, like a Windows 3.1 window: shaded along the top
    and left, lit along the bottom and right, meeting at 45 degrees in the corners.
    The rows above have clear sides as wide, to keep the columns in line. */
-.scroll { --shade: #80848f; --lit: #d6d9e0; border: 5px solid; border-color: var(--shade) var(--lit) var(--lit) var(--shade); }
+.scroll { --shade: #80848f; --lit: #d6d9e0; border: 5px solid; border-color: var(--shade) var(--lit) var(--lit) var(--shade);
+  border-radius: 3px; }
 .head, .anytime { border-left: 5px solid transparent; padding-right: 5px; }
 /* Their last column runs on over that space, so they end flat. */
 .head > .col:last-child { margin-right: -5px; padding-right: 11px; }
