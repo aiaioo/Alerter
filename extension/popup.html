@@ -10,6 +10,7 @@
   input:checked::after { left: 27px; }
   button { width: 100%; font: inherit; padding: 6px; border-radius: 999px; cursor: pointer; }
   button.done { background: #1e7d46; border: 1px solid #1e7d46; color: #fff; cursor: default; }
+  .about { font-size: 12px; color: #666; border-top: 1px solid #ccc; padding-top: 8px; }
 </style>
 <label>Restrictions <input type="checkbox" id="enabled"></label>
 <p id="shorts"></p>
@@ -20,5 +21,10 @@
 <p id="saved" role="status"></p>
 <a href="https://goalshepherd.com/queue/" target="_blank">Content</a> ·
 <a href="https://goalshepherd.com/limits/" target="_blank">Limits</a>
+<p class="about">This extension can only be configured from your account in
+<a href="https://goalshepherd.com/" target="_blank">goalshepherd.com</a> (a site for reaching goals by setting goals,
+making plans for fulfilling them, stopping derailment and configuring reminders to nudge you along). The extension
+allows you to configure limitations on the viewing of distracting sites or content in the browser during restricted
+hours.</p>
 <script src="rules.js"></script>
 <script src="popup.js"></script>
