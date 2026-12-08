@@ -3,7 +3,7 @@
 {% set title = "Create account" if signup else "Sign in" %}
 {% block title %}{{ title }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
-{% block tagline %}Manage goals, plan your day, block distractions.{% endblock %}
+{% block tagline %}Plan ahead + block distractions = meet goals{% endblock %}
 {% block content %}
 <form method="post" class="card account">
   {% if error %}<p class="late" role="alert">{{ error }}</p>{% endif %}
