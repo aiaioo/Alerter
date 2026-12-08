@@ -130,27 +130,27 @@ a { color: var(--accent); overflow-wrap: anywhere; }
 #queue .name:hover { color: var(--accent); }
 
 /* ---- Plan page: to-do list beside the calendar. ---- */
-.planner { display: grid; grid-template-columns: 20rem minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 820px) { .planner { grid-template-columns: minmax(0, 1fr); } }
+.planner { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 16px; align-items: start; }
 .planner .card { padding: 18px; }
 #focus { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0 0 16px; padding: 14px 18px; border-left: 6px solid var(--accent); }
 select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
 #add { display: grid; gap: 8px; margin-top: 12px; }
 #add select { flex: 1; }
+#todos { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+#todos > p { margin-top: 18px; }
 #lists h3, #lists details { margin-top: 18px; }
 summary { cursor: pointer; font-weight: 600; }
 .todo { list-style: none; margin: 0; padding: 0; }
-/* Each to-do is one box, holding its tick (or repeat mark) and its name. */
-.todo li { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding-left: 12px; border: 1px solid var(--line); border-radius: 12px; }
-.todo input, .chip input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-.loop { flex: none; width: 18px; text-align: center; color: var(--muted); }
-button.task { flex: 1; min-width: 0; text-align: left; border: 0; border-radius: 8px; padding: 8px 4px; cursor: grab; overflow-wrap: anywhere; }
+/* Each to-do is one box: its name, then "<< Insert" along the bottom. */
+.todo li { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.todo li[draggable="true"] { cursor: grab; }
+button.task { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; padding: 8px 12px; overflow-wrap: anywhere; }
 .task span, .task small { display: block; }
 small { color: var(--muted); font-size: 0.8125rem; }
-/* A picked-up to-do fills the whole box. */
-.todo li:has([aria-pressed="true"]) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.todo li:has([aria-pressed="true"]) :is(small, .loop, .more) { color: inherit; }
-button.more { border: 0; padding: 4px 8px; }
+.task-actions { display: flex; justify-content: space-between; border-top: 1px solid var(--line); background: var(--inset); }
+.task-actions button { border: 0; border-radius: 0; padding: 5px 12px; font-size: 0.8125rem; color: var(--muted); }
+.task-actions button.insert { color: var(--accent); font-weight: 600; }
+.task-actions button.insert[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .done .task span, .chip.done .open span { text-decoration: line-through; }
 .done { opacity: .6; }
 .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
@@ -170,16 +170,23 @@ button.more { border: 0; padding: 4px 8px; }
 .anytime > .col { padding: 2px; }
 .times { position: relative; }
 button.slot { display: block; width: 100%; border: 0; border-radius: 0; padding: 0; color: var(--muted); }
-.times .slot { border-bottom: 1px dotted var(--line); }
-.times .slot:nth-child(even) { border-bottom-style: solid; }
+.times .slot { border-bottom: 1px solid var(--line); }
+.slot.selected, .cell.selected { background: color-mix(in srgb, var(--accent) 22%, transparent); outline: 2px solid var(--accent); outline-offset: -2px; }
 .slot:hover, .slot.over, .cell.over { background: var(--inset); }
 .placing .slot:hover, .slot.over, .cell.over, .placing .cell:hover { outline: 2px dashed var(--accent); outline-offset: -2px; }
 .is-today { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .now { position: absolute; left: 0; right: 0; border-top: 2px solid var(--danger); pointer-events: none; }
-.chip { display: flex; align-items: flex-start; gap: 4px; min-width: 0; overflow: hidden; margin-bottom: 2px; padding: 3px 5px;
+.chip { display: flex; align-items: flex-start; min-width: 0; overflow: hidden; margin-bottom: 2px; padding: 2px 5px;
   border: 1px solid var(--accent); border-radius: 8px; background: var(--card); font-size: 0.8125rem; line-height: 1.35; }
-.times .chip { position: absolute; margin: 0; }
-.chip input { width: 15px; height: 15px; margin-top: 1px; }
+.times .chip { position: absolute; margin: 0; padding: 0 5px; line-height: 13px; }
+.times .chip .open { padding-top: 1px; line-height: 13px; }
+/* The bars that are dragged to change the start or end. */
+/* Only the middle, so the rest of a short block can still be clicked and dragged. */
+.handle { position: absolute; left: calc(50% - 24px); width: 48px; height: 4px; cursor: ns-resize; touch-action: none; }
+.handle.top { top: 0; }
+.handle.bottom { bottom: 0; }
+.handle::after { content: ""; position: absolute; left: 50%; width: 24px; margin-left: -12px; top: 1px; border-top: 2px solid var(--accent); }
+@media (pointer: coarse) { .handle { height: 7px; } }
 button.open { flex: 1; min-width: 0; border: 0; border-radius: 0; padding: 0; text-align: left; overflow-wrap: anywhere; cursor: grab; }
 .open small { margin-left: 6px; }
 /* While placing, clicks pass through what is already there to the slot below. */
@@ -193,7 +200,10 @@ button.number { border: 0; padding: 0 8px; margin-bottom: 2px; font-weight: 600;
 dialog { width: min(28rem, calc(100% - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink); }
 dialog::backdrop { background: #0007; }
 #edit > label { display: grid; gap: 4px; margin-bottom: 12px; }
-#edit fieldset { margin: 0 0 4px; padding: 0; border: 0; }
+#edit fieldset#e-finish { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+#e-finish label { display: grid; gap: 4px; }
+#edit > label.switch { display: flex; font-size: var(--text); font-weight: 400; margin: 4px 0 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.task small.late { color: var(--warn); font-weight: 600; }
 #status button { margin-left: 8px; padding: 2px 14px; color: inherit; }
 /* A half-hour block has room for one line only. */
 .times button.open { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -212,3 +222,28 @@ dialog::backdrop { background: #0007; }
   #views { width: 100%; }
   #views button { padding: 8px 4px; }
 }
+
+/* Plan page on narrow screens: the to-do list is pulled out from the right and
+   covers the whole screen. */
+#grip, #close-drawer, .narrow-only { display: none; }
+@media (max-width: 820px) {
+  .planner { grid-template-columns: minmax(0, 1fr); }
+  .planner #drawer { position: fixed; z-index: 5; inset: 0; margin: 0; border: 0; border-radius: 0; overflow-y: auto;
+    padding-bottom: 96px; overscroll-behavior: contain; transform: translateX(100%); visibility: hidden;
+    transition: transform .2s, visibility .2s; }
+  .drawer-open .planner #drawer { transform: none; visibility: visible; }
+  .drawer-open { overflow: hidden; }
+  #close-drawer { display: block; float: right; }
+  #grip { display: block; position: fixed; z-index: 4; right: 0; bottom: 84px; border-radius: 999px 0 0 999px;
+    background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .picked .narrow-only { display: inline-block; }
+  .picked { flex-wrap: wrap; }
+  .wide-only { display: none; }
+}
+
+textarea { font: inherit; color: inherit; width: 100%; resize: vertical; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+/* Keep the line breaks typed into a to-do, showing at most six lines. */
+.task > span { white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+
+/* The block that "Show" has just jumped to. */
+.chip.flash { outline: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 30%, var(--card)); }

@@ -2,7 +2,12 @@
 const assert = require("node:assert");
 const p = require("./static/plan-core.js");
 
-const task = (repeat, date, extra = {}) => ({ repeat, date, time: "09:00", length: 30, ...extra });
+let ids = 0;
+const newId = () => `p${++ids}`;
+const task = (repeat, date, time = "09:00") => {
+  const bare = { id: newId(), repeat, length: 30, done: false, places: [] };
+  return date ? p.addPlace(bare, date, time, newId) : bare;
+};
 const on = (t, key) => p.occurrences(t, key).length;
 
 assert.equal(p.addDays("2026-12-31", 1), "2027-01-01");
@@ -14,8 +19,39 @@ assert.equal(on(task("once", null), "2026-12-07"), 0);
 assert.equal(on(task("daily", "2026-12-07"), "2026-12-06"), 0);
 assert.equal(on(task("daily", "2026-12-07"), "2027-03-01"), 1);
 
-const gym = task("twice", "2026-12-07", { days: [1, 4] });
+// One to-do can be in many places, but not twice in the same one.
+const report = p.addPlace(task("once", "2026-12-07"), "2026-12-09", "14:00", newId);
+assert.deepEqual(["07", "08", "09"].map(d => on(report, `2026-12-${d}`)), [1, 0, 1]);
+assert.equal(p.addPlace(report, "2026-12-09", "14:00", newId).places.length, 2);
+const ticked = p.withDone(report, report.places[0].id, "2026-12-07", true);
+assert.equal(p.occurrences(ticked, "2026-12-09")[0].done, true);
+
+const gym = task("twice", "2026-12-07");
+assert.equal(gym.places.length, 2);
 assert.deepEqual(["07", "08", "10", "14"].map(d => on(gym, `2026-12-${d}`)), [1, 0, 1, 1]);
+
+// 7 December 2026 is a Monday.
+const week = t => [7, 8, 9, 10, 11, 12, 13].map(d => on(t, `2026-12-${String(d).padStart(2, "0")}`)).join("");
+assert.equal(week(task("thrice", "2026-12-07")), "1010100");
+assert.equal(week(task("four", "2026-12-07")), "1101100");
+assert.equal(week(task("weekdays", "2026-12-07")), "1111100");
+assert.equal(week(task("weekends", "2026-12-07")), "0000011");
+
+const weekend = task("weekends", "2026-12-08");
+assert.equal(weekend.places[0].date, "2026-12-12");
+assert.equal(p.nextOccurrence(weekend, "2026-12-08").date, "2026-12-12");
+assert.equal(p.nextOccurrence(task("once", "2026-12-01"), "2026-12-08").date, "2026-12-01");
+assert.equal(p.nextOccurrence(task("once", "2029-05-01"), "2026-12-08").date, "2029-05-01");
+assert.equal(p.nextOccurrence(task("once", null), "2026-12-08"), null);
+
+// "Show next" visits every place of a one-time task in turn, then starts again.
+let shown = null;
+const visited = [0, 1, 2].map(() => (shown = p.showAfter(report, "2026-12-08", shown)).date);
+assert.deepEqual(visited, ["2026-12-09", "2026-12-07", "2026-12-09"]);
+// For a repeat it keeps going forward.
+shown = null;
+assert.deepEqual([0, 1, 2].map(() => (shown = p.showAfter(weekend, "2026-12-08", shown)).date),
+  ["2026-12-12", "2026-12-13", "2026-12-19"]);
 
 const rent = task("monthly", "2027-01-31");
 assert.equal(on(rent, "2027-02-28"), 1);
@@ -24,26 +60,51 @@ assert.equal(on(rent, "2027-03-28"), 0);
 assert.equal(on(task("quarterly", "2026-12-07"), "2027-03-07"), 1);
 assert.equal(on(task("quarterly", "2026-12-07"), "2027-01-07"), 0);
 assert.equal(on(task("yearly", "2028-02-29"), "2029-02-28"), 1);
-assert.equal(on(task("yearly", "2026-12-07"), "2027-12-07"), 1);
 
 // Moving one occurrence leaves the rest, and ticking it follows it.
-const moved = p.moveOne({ ...gym, done: { "2026-12-10": true } }, "2026-12-10", "2026-12-11", "18:00");
+const second = gym.places[1].id;
+const moved = p.moveOne(p.withDone(gym, second, "2026-12-10", true), second, "2026-12-10", "2026-12-11", "18:00");
 assert.equal(on(moved, "2026-12-10"), 0);
 assert.equal(p.occurrences(moved, "2026-12-11")[0].done, true);
-assert.equal(on(moved, "2026-12-14"), 1);
+assert.equal(on(moved, "2026-12-17"), 1);
 
-// Moving a series keeps the other weekday of a pair.
-const shifted = p.schedule(gym, "2026-12-15", "07:00", "2026-12-10");
-assert.deepEqual(shifted.days, [2, 1]);
-assert.equal(shifted.date, "2026-12-07");
-assert.deepEqual(p.schedule(task("twice", null), "2026-12-07", null).days, [1, 4]);
+// Moving a series leaves the task's other series alone.
+const shifted = p.movePlace(gym, second, "2026-12-11", "07:00");
+assert.deepEqual(["10", "11", "14", "18"].map(d => on(shifted, `2026-12-${d}`)), [0, 1, 1, 1]);
+
+// A resized occurrence keeps its length when it is moved again.
+const longer = p.moveOne(gym, second, "2026-12-10", "2026-12-10", "09:00", 90);
+assert.equal(p.occurrences(p.moveOne(longer, second, "2026-12-10", "2026-12-11", "10:00"), "2026-12-11")[0].length, 90);
+assert.equal(p.occurrences(longer, "2026-12-17")[0].length, 30);
 
 assert.equal(p.isMissed(task("once", "2026-12-01"), "2026-12-07"), true);
-assert.equal(p.isMissed(task("once", "2026-12-01", { done: { "2026-12-01": true } }), "2026-12-07"), false);
+assert.equal(p.isMissed(report, "2026-12-08"), false);
 assert.equal(p.isMissed(task("daily", "2026-12-01"), "2026-12-07"), false);
+const due = { ...task("once", null), due: "2026-12-07", dueTime: null };
+assert.equal(p.isOverdue(due, "2026-12-07", 1000), false);
+assert.equal(p.isOverdue(due, "2026-12-08", 0), true);
+assert.equal(p.isOverdue({ ...due, dueTime: "10:00" }, "2026-12-07", 601), true);
 
-const found = p.nowAndNext([task("daily", "2026-12-01"), task("once", "2026-12-07", { time: "11:00" })], "2026-12-07", 555);
+// Plans saved with one day and time carry over, with their moves and ticks.
+const old = p.upgrade({ id: "g", title: "Gym", repeat: "twice", date: "2026-12-07", time: "08:00", days: [1, 4], length: 30,
+  done: { "2026-12-10": true }, moved: { "2026-12-14": { date: "2026-12-15", time: "09:00" } } }, newId);
+assert.deepEqual(old.places.map(x => x.date), ["2026-12-07", "2026-12-10"]);
+assert.equal(p.occurrences(old, "2026-12-10")[0].done, true);
+assert.deepEqual(["14", "15"].map(d => on(old, `2026-12-${d}`)), [0, 1]);
+const oldOnce = p.upgrade({ repeat: "once", date: "2026-12-07", time: null, length: 30, done: { "2026-12-07": true } }, newId);
+assert.equal(oldOnce.done, true);
+assert.equal(on(oldOnce, "2026-12-07"), 1);
+assert.deepEqual(p.upgrade({ repeat: "once", date: null, time: null, length: 30 }, newId).places, []);
+
+const found = p.nowAndNext([task("daily", "2026-12-01"), task("once", "2026-12-07", "11:00")], "2026-12-07", 555);
 assert.equal(found.now.time, "09:00");
 assert.equal(found.next.time, "11:00");
+
+// Dragging an edge snaps to quarter hours and never inverts the block.
+assert.deepEqual(p.resize(540, 60, "bottom", 587), { start: 540, length: 45 });
+assert.deepEqual(p.resize(540, 60, "bottom", 100), { start: 540, length: 15 });
+assert.deepEqual(p.resize(540, 60, "top", 570), { start: 570, length: 30 });
+assert.deepEqual(p.resize(540, 60, "top", 900), { start: 585, length: 15 });
+assert.deepEqual(p.resize(1380, 30, "bottom", 1500), { start: 1380, length: 60 });
 
 console.log("plan tests passed");

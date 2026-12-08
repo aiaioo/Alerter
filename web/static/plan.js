@@ -5,7 +5,8 @@ const $ = id => document.getElementById(id);
 const STORE = "minclutter-plan";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const VIEWS = { half: "Half day", day: "Day", week: "Week", month: "Month" };
-const SLOT = 28; // Height in pixels of half an hour.
+const HOUR = 64; // Height in pixels of an hour.
+const narrow = matchMedia("(max-width: 820px)");
 
 function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -15,6 +16,10 @@ function element(tag, props = {}, ...children) {
 const button = (textContent, onclick, props = {}) => element("button", { type: "button", textContent, onclick, ...props });
 const format = (key, options) => dateOf(key).toLocaleDateString(undefined, options);
 const todayKey = () => keyOf(new Date());
+const newId = () => crypto.randomUUID();
+// The first line, cut short, for messages about a long to-do.
+const shortName = ({ title }) => { const line = title.split("\n")[0]; return line.length > 40 ? `${line.slice(0, 40)}…` : line; };
+const lengthName = m => m < 60 ? `${m} minutes` : `${Math.floor(m / 60)}${["", "¼", "½", "¾"][m % 60 / 15] ?? ""} hour${m === 60 ? "" : "s"}`;
 const minutesNow = () => new Date().getHours() * 60 + new Date().getMinutes();
 
 let tasks = load();
@@ -22,12 +27,14 @@ let view = localStorage.getItem(STORE + "-view") || "day";
 if (!VIEWS[view]) view = "day";
 let cursor = todayKey();
 let half = minutesNow() < 720 ? 0 : 1;
-let picked = null; // { id, orig, onlyThis } while something waits to be placed.
+let picked = null; // { id, move } while something waits to be placed; move is null for a new place.
+let selected = null; // { date, time } while a place waits for something.
+let resizing = false;
 let previous = null;
 let scrollKey = "";
 
 function load() {
-  try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; }
+  try { return (JSON.parse(localStorage.getItem(STORE)) || []).map(t => upgrade(t, newId)); } catch { return []; }
 }
 
 // Every change goes through here, so that every change can be undone.
@@ -44,16 +51,30 @@ function commit(next, message) {
 const find = id => tasks.find(t => t.id === id);
 const replace = (task, message) => commit(tasks.map(t => t.id === task.id ? task : t), message);
 
-function toggleDone(task, orig) {
-  const done = { ...task.done };
-  if (done[orig]) delete done[orig];
-  else done[orig] = true;
-  replace({ ...task, done }, done[orig] ? `Nice work: ${task.title} ✓` : `${task.title} is not done yet`);
+// "move" is { placeId, orig, onlyThis } to move something already on the
+// calendar, and null to add the to-do somewhere (else) on it.
+function pickUp(id, move = null) {
+  if (selected) {
+    picked = { id, move };
+    place(selected.date, selected.time);
+  } else {
+    picked = picked && picked.id === id && !picked.move && !move ? null : { id, move };
+    render();
+  }
+  openDrawer(false);
 }
 
-function pickUp(id, orig = null, onlyThis = false) {
-  picked = picked && picked.id === id && picked.orig === orig ? null : { id, orig, onlyThis };
+// A click on an empty part of the calendar: put the picked thing there, or
+// remember the place for the next to-do chosen.
+function choose(date, time) {
+  if (picked) return place(date, time);
+  selected = selected && selected.date === date && selected.time === time ? null : { date, time };
   render();
+}
+const isSelected = (date, time) => selected?.date === date && selected.time === time;
+
+function openDrawer(open) {
+  document.body.classList.toggle("drawer-open", open);
 }
 
 // Puts the picked or dragged thing on a day. A time of undefined (month view)
@@ -61,21 +82,27 @@ function pickUp(id, orig = null, onlyThis = false) {
 function place(date, time) {
   const task = picked && find(picked.id);
   if (!task) return;
-  const { orig, onlyThis } = picked;
-  const old = orig && occurrenceTime(task, orig);
-  const at = time === undefined ? old ?? task.time ?? null : time;
+  const { move } = picked;
+  const from = move && task.places.find(p => p.id === move.placeId);
+  const old = from && (from.moved[move.orig] ?? from).time;
+  const at = time === undefined ? old ?? null : time;
   picked = null;
-  const when = `${format(date, { weekday: "short", day: "numeric", month: "short" })}${at ? ` at ${at}` : ""}`;
-  if (orig && onlyThis) replace(moveOne(task, orig, date, at), `Moved this one to ${when}`);
-  else replace(schedule(task, date, at, orig), `${task.title}: ${when}`);
+  selected = null;
+  // A new weekend or weekday repeat may start later than the day clicked.
+  const lands = move ? date : firstDay(task.repeat, date);
+  const when = `${lands === date ? "" : "starts "}${shortDay(lands)}${at ? ` at ${at}` : ""}`;
+  if (!move) replace(addPlace(task, date, at, newId), `${shortName(task)}: ${when}`);
+  else if (move.onlyThis) replace(moveOne(task, from.id, move.orig, date, at), `Moved this one to ${when}`);
+  else replace(movePlace(task, from.id, date, at), `${shortName(task)}: ${when}`);
 }
-const occurrenceTime = (task, orig) => task.moved?.[orig] ? task.moved[orig].time : task.time;
+// How dragging or "Move" treats something already on the calendar.
+const moveOf = o => ({ placeId: o.place.id, orig: o.orig, onlyThis: o.task.repeat !== "once" });
 
 // Makes a node draggable and clickable as "this thing".
-function draggable(node, id, orig, onlyThis) {
+function draggable(node, id, move) {
   node.draggable = true;
   node.ondragstart = event => {
-    picked = { id, orig, onlyThis };
+    picked = { id, move };
     event.dataTransfer.setData("text/plain", find(id).title);
     // Redrawing here would remove the node mid-drag and cancel the drag.
   };
@@ -83,53 +110,103 @@ function draggable(node, id, orig, onlyThis) {
   return node;
 }
 
+// "time" may be a function of the event, for a drop part of the way down an hour.
 function dropTarget(node, date, time) {
   node.ondragover = event => { if (picked) { event.preventDefault(); node.classList.add("over"); } };
   node.ondragleave = () => node.classList.remove("over");
-  node.ondrop = event => { event.preventDefault(); place(date, time); };
+  node.ondrop = event => { event.preventDefault(); place(date, typeof time === "function" ? time(event) : time); };
   return node;
 }
 
+// While something is dragged near the top or bottom of the hours, or of the
+// window, scroll so that every time can be reached.
+addEventListener("dragover", event => {
+  if (!picked) return;
+  const speed = (y, top, bottom) => y < top + 48 ? -16 : y > bottom - 48 ? 16 : 0;
+  const hours = document.querySelector(".scroll");
+  const box = hours?.getBoundingClientRect();
+  if (box && event.clientX >= box.left && event.clientX <= box.right) {
+    // Only the part of the hours that is on screen counts.
+    hours.scrollTop += speed(event.clientY, Math.max(box.top, 0), Math.min(box.bottom, innerHeight));
+  }
+  // Scroll the page only while some of the hours are still off screen that way.
+  const page = speed(event.clientY, 0, innerHeight);
+  if (!box || (page > 0 ? box.bottom > innerHeight : box.top < 0)) scrollBy(0, page);
+});
+
 // ---- To-do list ----
 
+const shortDay = key => format(key, { weekday: "short", day: "numeric", month: "short" });
+
 function describe(task) {
-  if (task.repeat === "once") {
-    return task.date ? `${format(task.date, { day: "numeric", month: "short" })}${task.time ? ` ${task.time}` : ""}` : "";
+  const parts = task.repeat === "once" ? [] : [REPEATS[task.repeat]];
+  if (task.repeat === "once" && task.due) {
+    const late = isOverdue(task, todayKey(), minutesNow());
+    parts.push(`${late ? "Was due" : "Finish by"} ${shortDay(task.due)}${task.dueTime ? ` ${task.dueTime}` : ""}`);
   }
-  const days = task.date && ["weekly", "twice"].includes(task.repeat) ? ` · ${task.days.map(d => DAYS[d]).join(" & ")}` : "";
-  return `${REPEATS[task.repeat]}${days}${task.date && task.time ? ` · ${task.time}` : ""}${task.date ? "" : " · no day yet"}`;
+  const at = nextOccurrence(task, todayKey());
+  if (at) parts.push(`${at.date < todayKey() ? "Was on" : "On"} ${shortDay(at.date)}${at.time ? ` ${at.time}` : ""}`);
+  if (task.repeat === "once" && task.places.length > 1) parts.push(`${task.places.length} times`);
+  return parts.join(" · ");
 }
 
 function row(task) {
-  const once = task.repeat === "once";
-  const done = once && Object.keys(task.done || {}).length > 0;
-  const name = draggable(button("", () => pickUp(task.id), { className: "task" }), task.id, null, false);
-  name.append(element("span", { textContent: task.title }), element("small", { textContent: describe(task) }));
-  name.setAttribute("aria-pressed", picked?.id === task.id && !picked.orig);
-  const item = element("li", { className: done ? "done" : "" });
-  if (once) {
-    const box = element("input", { type: "checkbox", checked: done, ariaLabel: `Done: ${task.title}`,
-      onchange: () => toggleDone(task, Object.keys(task.done || {})[0] || task.date || todayKey()) });
-    item.append(box);
-  } else {
-    item.append(element("span", { className: "loop", textContent: "↻", ariaHidden: "true" }));
+  const done = task.repeat === "once" && task.done;
+  // With a place selected, choosing the to-do fills it; otherwise it opens.
+  const name = button("", () => selected && !done ? pickUp(task.id) : openEditor(task.id), { className: "task" });
+  name.append(element("span", { textContent: `${task.repeat === "once" ? "" : "↻ "}${task.title}` }),
+    element("small", { textContent: describe(task), className: isOverdue(task, todayKey(), minutesNow()) ? "late" : "" }));
+  const actions = element("div", { className: "task-actions" });
+  if (!done) {
+    const insert = button("<< Insert", () => pickUp(task.id), { className: "insert", ariaLabel: `Insert ${shortName(task)}` });
+    insert.setAttribute("aria-pressed", picked?.id === task.id && !picked.move);
+    actions.append(insert);
   }
-  item.append(name, button("⋯", () => openEditor(task.id), { className: "more", ariaLabel: `Edit ${task.title}` }));
-  return item;
+  if (task.places.length) {
+    const label = task.repeat === "once" && task.places.length === 1 ? "Show" : "Show next";
+    actions.append(button(label, () => {
+      const o = showAfter(task, todayKey(), lastShown.get(task.id));
+      if (!o) return;
+      lastShown.set(task.id, o);
+      reveal(o);
+    }, { ariaLabel: `${label}: ${shortName(task)}` }));
+  }
+  actions.append(button("Details", () => openEditor(task.id), { className: "details-button", ariaLabel: `Details of ${shortName(task)}` }));
+  const item = element("li", { className: done ? "done" : "" }, name, actions);
+  return done || narrow.matches ? item : draggable(item, task.id, null);
+}
+
+const lastShown = new Map(); // Where "Show next" got to for each to-do.
+const chipKey = o => `${o.task.id} ${o.date} ${o.place.id} ${o.orig}`;
+
+// Turns the calendar to an occurrence, scrolls to it and flashes it.
+function reveal(o) {
+  openDrawer(false);
+  if (o.time) half = minutesOf(o.time) < 720 ? 0 : 1;
+  show(view, o.date);
+  const node = $("grid").querySelector(`.chip[data-key="${chipKey(o)}"]`);
+  node?.classList.add("flash");
+  const hours = $("grid").querySelector(".scroll");
+  if (hours && node && hours.contains(node)) hours.scrollTop = node.offsetTop - hours.clientHeight / 2;
+  // Move the page as little as possible, so the button stays under the pointer.
+  (node ?? $("grid")).scrollIntoView({ block: "nearest" });
 }
 
 function renderLists() {
   const today = todayKey();
-  const done = t => t.repeat === "once" && Object.keys(t.done || {}).length > 0;
-  const open = tasks.filter(t => !done(t));
+  const done = t => t.repeat === "once" && t.done;
+  // Soonest to finish first; those with no date keep their order, after.
+  const open = tasks.filter(t => !done(t)).sort((a, b) =>
+    `${a.due || "9999"} ${a.dueTime || "24"}`.localeCompare(`${b.due || "9999"} ${b.dueTime || "24"}`));
+  const late = t => isMissed(t, today) || isOverdue(t, today, minutesNow());
   const groups = [
-    ["Needs a new time", open.filter(t => isMissed(t, today))],
-    ["Needs a time", open.filter(t => !t.date)],
-    ["Repeating", open.filter(t => t.date && t.repeat !== "once")],
+    ["Needs a new time", open.filter(late)],
+    ["Not on calendar", open.filter(t => !late(t) && !t.places.length)],
+    ["Repeating", open.filter(t => t.places.length && t.repeat !== "once")],
   ];
   const nodes = groups.filter(([, list]) => list.length)
     .flatMap(([title, list]) => [element("h3", { textContent: title }), element("ul", { className: "todo" }, ...list.map(row))]);
-  const folded = [["Planned", open.filter(t => t.date && t.repeat === "once" && !isMissed(t, today))], ["Done", tasks.filter(done)]];
+  const folded = [["Planned", open.filter(t => !late(t) && t.places.length && t.repeat === "once")], ["Done", tasks.filter(done)]];
   for (const [title, list] of folded) {
     if (!list.length) continue;
     const box = element("details", { open: renderLists.open?.has(title) },
@@ -137,8 +214,9 @@ function renderLists() {
     box.ontoggle = () => (renderLists.open ||= new Set())[box.open ? "add" : "delete"](title);
     nodes.push(box);
   }
-  if (!tasks.length) nodes.push(element("p", { textContent: "Nothing yet. Type one thing above and press Enter." }));
   $("lists").replaceChildren(...nodes);
+  $("no-todos").hidden = tasks.length > 0;
+  $("how").hidden = !tasks.length;
 }
 
 // ---- Calendar ----
@@ -146,13 +224,44 @@ function renderLists() {
 function chip(o) {
   const { task } = o;
   const open = draggable(button("", () => openEditor(task.id, o), { className: "open" }),
-    task.id, o.orig, task.repeat !== "once");
-  open.append(element("span", { textContent: `${task.repeat === "once" ? "" : "↻ "}${task.title}` }));
+    task.id, moveOf(o));
+  open.append(element("span", { textContent: `${o.done ? "✓ " : ""}${task.repeat === "once" ? "" : "↻ "}${shortName(task)}` }));
   if (o.time) open.append(element("small", { textContent: o.time }));
-  open.title = `${task.title}${o.time ? ` at ${o.time}` : ""}`;
-  const box = element("input", { type: "checkbox", checked: o.done, ariaLabel: `Done: ${task.title}`,
-    onchange: () => toggleDone(task, o.orig) });
-  return element("div", { className: `chip${o.done ? " done" : ""}` }, box, open);
+  open.title = `${task.title}${o.time ? ` at ${o.time}, ${o.length} minutes` : ""}`;
+  const node = element("div", { className: `chip${o.done ? " done" : ""}` }, open);
+  node.dataset.key = chipKey(o);
+  return node;
+}
+
+// A bar along the top or bottom of a block, dragged to change when it starts or ends.
+function handle(node, o, edge, from) {
+  const bar = element("div", { className: `handle ${edge}`, title: edge === "top" ? "Drag to change the start" : "Drag to change the end" });
+  bar.onpointerdown = event => {
+    event.preventDefault();
+    bar.setPointerCapture(event.pointerId);
+    resizing = true;
+    const column = node.parentElement;
+    const start = minutesOf(o.time);
+    let result = { start, length: o.length };
+    bar.onpointermove = move => {
+      const minutes = from + (move.clientY - column.getBoundingClientRect().top) / HOUR * 60;
+      result = resize(start, o.length, edge, minutes);
+      node.style.top = `${(result.start - from) / 60 * HOUR}px`;
+      node.style.height = `${result.length / 60 * HOUR - 1}px`;
+      node.querySelector("small").textContent = `${timeOf(result.start)} · ${result.length} min`;
+    };
+    bar.onpointerup = bar.onpointercancel = end => {
+      bar.onpointermove = bar.onpointerup = bar.onpointercancel = null;
+      resizing = false;
+      if (end.type === "pointercancel" || (result.start === start && result.length === o.length)) return render();
+      const { task } = o;
+      const time = timeOf(result.start);
+      const message = `${shortName(task)}: ${time}, ${result.length} minutes`;
+      if (task.repeat === "once") replace(changePlace(task, o.place.id, p => ({ ...p, time, length: result.length })), message);
+      else replace(moveOne(task, o.place.id, o.orig, o.date, time, result.length), `${message} (this one)`);
+    };
+  };
+  return bar;
 }
 
 // Things that overlap sit side by side: returns each with its lane and lane count.
@@ -161,7 +270,7 @@ function lanes(list) {
   let cluster = [], ends = [], until = 0;
   const close = () => { cluster.forEach(c => c.of = ends.length); cluster = []; ends = []; };
   for (const o of list) {
-    const start = minutesOf(o.time), end = start + Math.max(o.task.length, 30);
+    const start = minutesOf(o.time), end = start + o.length;
     if (start >= until) close();
     let lane = ends.findIndex(e => e <= start);
     if (lane < 0) lane = ends.length;
@@ -181,7 +290,7 @@ function timeGrid(keys, from, to) {
   const anytime = element("div", { className: "line anytime" }, element("span", { className: "hours", textContent: "Any time" }));
   const hours = element("div", { className: "hours" });
   const body = element("div", { className: "line" }, hours);
-  for (let m = from; m < to; m += 60) hours.append(element("span", { textContent: timeOf(m), style: `height:${SLOT * 2}px` }));
+  for (let m = from; m < to; m += 60) hours.append(element("span", { textContent: timeOf(m), style: `height:${HOUR}px` }));
   for (const key of keys) {
     const plan = dayPlan(tasks, key);
     const isToday = key === today ? " is-today" : "";
@@ -189,29 +298,37 @@ function timeGrid(keys, from, to) {
 
     const top = dropTarget(element("div", { className: "col" }), key, null);
     top.append(...plan.filter(o => !o.time).map(chip));
-    top.append(button("+", () => picked ? place(key, null) : openNew(key, null),
-      { className: "slot", ariaLabel: `Any time on ${format(key, { dateStyle: "full" })}` }));
+    top.append(button("+", () => choose(key, null), { className: `slot${isSelected(key, null) ? " selected" : ""}`,
+      ariaLabel: `Any time on ${format(key, { dateStyle: "full" })}` }));
     anytime.append(top);
 
     const column = element("div", { className: "col times" + isToday });
-    for (let m = from; m < to; m += 30) {
+    for (let m = from; m < to; m += 60) {
       const time = timeOf(m);
-      const slot = button("", () => picked ? place(key, time) : openNew(key, time), { className: "slot", style: `height:${SLOT}px` });
+      const slot = button("", () => choose(key, time), { className: "slot", style: `height:${HOUR}px` });
       slot.ariaLabel = `${format(key, { dateStyle: "full" })} at ${time}`;
       slot.title = time;
-      column.append(dropTarget(slot, key, time));
+      if (selected?.date === key && selected.time?.slice(0, 2) === time.slice(0, 2)) slot.classList.add("selected");
+      // A drop lands on the quarter hour under the pointer.
+      column.append(dropTarget(slot, key, event => {
+        const down = (event.clientY - slot.getBoundingClientRect().top) / HOUR;
+        return timeOf(m + Math.max(0, Math.min(3, Math.floor(down * 4))) * 15);
+      }));
     }
     // Things that began before this half but run into it are drawn clipped.
-    const timed = plan.filter(o => o.time && minutesOf(o.time) < to && minutesOf(o.time) + o.task.length > from);
+    const timed = plan.filter(o => o.time && minutesOf(o.time) < to && minutesOf(o.time) + o.length > from);
     for (const { o, start, end, lane, of } of lanes(timed)) {
       const node = chip(o);
       const top = Math.max(start, from), bottom = Math.min(end, to);
-      node.style.cssText = `top:${(top - from) / 30 * SLOT}px;height:${(bottom - top) / 30 * SLOT - 2}px;` +
+      node.style.cssText = `top:${(top - from) / 60 * HOUR}px;height:${(bottom - top) / 60 * HOUR - 1}px;` +
         `left:${lane / of * 100}%;width:${100 / of}%`;
+      // A clipped edge isn't the real one, so it has no bar.
+      if (start >= from) node.append(handle(node, o, "top", from));
+      if (end <= to) node.append(handle(node, o, "bottom", from));
       column.append(node);
     }
     if (isToday && minutesNow() >= from && minutesNow() < to) {
-      column.append(element("div", { className: "now", style: `top:${(minutesNow() - from) / 30 * SLOT}px` }));
+      column.append(element("div", { className: "now", style: `top:${(minutesNow() - from) / 60 * HOUR}px` }));
     }
     body.append(column);
   }
@@ -229,10 +346,11 @@ function monthGrid() {
     const cell = dropTarget(element("div", { className: "cell" }), key, undefined);
     if (key.slice(0, 7) !== cursor.slice(0, 7)) cell.classList.add("outside");
     if (key === todayKey()) cell.classList.add("is-today");
+    if (isSelected(key, undefined)) cell.classList.add("selected");
     const number = button(String(dateOf(key).getDate()), () => picked ? place(key, undefined) : show("day", key),
       { className: "number", ariaLabel: format(key, { dateStyle: "full" }) });
     cell.append(number, ...dayPlan(tasks, key).map(chip));
-    cell.onclick = event => { if (event.target === cell) picked ? place(key, undefined) : show("day", key); };
+    cell.onclick = event => { if (event.target === cell) choose(key, undefined); };
     grid.append(cell);
   }
   return grid;
@@ -278,25 +396,35 @@ function renderCalendar() {
   // Keep the scroll position across redraws; start a new view at the useful part.
   const key = `${view}${view === "half" ? half : ""}`;
   const next = $("grid").querySelector(".scroll");
-  if (next) next.scrollTop = key === scrollKey ? scrolled : { day: 14, week: 14, half0: 12, half1: 0 }[key] * SLOT;
+  if (next) next.scrollTop = key === scrollKey ? scrolled : { day: 7, week: 7, half0: 6, half1: 0 }[key] * HOUR;
   scrollKey = key;
 }
 
 function renderFocus() {
   const { now, next } = nowAndNext(tasks, todayKey(), minutesNow());
   const part = (label, o) => element("span", {}, element("strong", { textContent: `${label}: ` }),
-    `${o.task.title} (${o.time}) `, button("Done ✓", () => toggleDone(o.task, o.orig)));
+    `${shortName(o.task)} (${o.time}) `, button("Done ✓", () => replace(withDone(o.task, o.place.id, o.orig, true), `Nice work: ${shortName(o.task)} ✓`)));
   const parts = [now && part("Now", now), next && part(now ? "Then" : "Next", next)].filter(Boolean);
-  $("focus").replaceChildren(...(parts.length ? parts : ["Nothing timed for the rest of today. Pick one small thing from your list."]));
+  $("focus").hidden = !parts.length;
+  $("focus").replaceChildren(...parts);
 }
 
 function renderPicked() {
   const task = picked && find(picked.id);
-  $("picked").hidden = !task;
+  $("picked").hidden = !task && !selected;
   document.body.classList.toggle("placing", Boolean(task));
-  if (!task) return;
-  $("picked").replaceChildren(element("span", { textContent: `Now click a time for “${task.title}”.` }),
-    button("Cancel", () => { picked = null; render(); }));
+  if (task) {
+    $("picked").replaceChildren(element("span", { textContent: `Now click a time for “${shortName(task)}”.` }),
+      button("Cancel", () => { picked = null; render(); }));
+  } else if (selected) {
+    const { date, time } = selected;
+    const when = `${format(date, { weekday: "short", day: "numeric", month: "short" })}${time ? ` at ${time}` : ""}`;
+    $("picked").replaceChildren(element("span", { textContent: `${when} selected. Choose a to-do.` }),
+      element("span", { className: "actions" },
+        button("Choose", () => openDrawer(true), { className: "narrow-only primary" }),
+        button("New", () => openNew(date, time ?? null)),
+        button("Cancel", () => { selected = null; render(); })));
+  }
 }
 
 function render() {
@@ -308,63 +436,73 @@ function render() {
 
 // ---- Editor ----
 
-let editing = null; // { task, occurrence, isNew }
+// The details say what a to-do is; where it is on the calendar is set there.
+let editing = null; // { task, occurrence, at } where "at" is the place for a new one.
 
 function openNew(date, time) {
-  openEditor(null, null, { id: crypto.randomUUID(), title: "", repeat: "once", date, time, length: 30 });
+  selected = null;
+  render();
+  openEditor(null, null, { date, time });
 }
 
-function openEditor(id, occurrence = null, fresh = null) {
-  const task = fresh || find(id);
-  editing = { task, occurrence, isNew: Boolean(fresh) };
+function openEditor(id, occurrence = null, at = null) {
+  const task = at ? { id: newId(), title: "", repeat: "once", length: 30, due: null, dueTime: null, done: false, places: [] } : find(id);
+  editing = { task, occurrence, at };
   const repeats = task.repeat !== "once";
   $("e-title").value = task.title;
   $("e-repeat").value = task.repeat;
-  // For a repeat opened from the list, the day shown is when it starts.
-  $("e-date").value = (occurrence && !repeats ? occurrence.date : task.date) || "";
-  $("e-time").value = (occurrence && !repeats ? occurrence.time : task.time) || "";
+  $("e-due").value = task.due || "";
+  $("e-due-time").value = task.dueTime || "";
+  const lengths = Array.from({ length: 16 }, (_, i) => (i + 1) * 15);
+  if (!lengths.includes(task.length)) lengths.push(task.length);
+  $("e-length").replaceChildren(...lengths.map(value => element("option", { value, textContent: lengthName(value) })));
   $("e-length").value = task.length;
-  for (const box of $("e-days").querySelectorAll("input")) box.checked = Boolean(task.days?.includes(Number(box.value)));
+  // A repeat is ticked off one occurrence at a time, so only offer it for one.
+  $("e-done-line").hidden = Boolean(at) || (repeats && !occurrence);
+  $("e-done").checked = occurrence ? occurrence.done : task.done;
+  editing.done = $("e-done").checked;
   $("e-warning").hidden = true;
-  $("e-done").hidden = !occurrence;
-  $("e-done").textContent = occurrence?.done ? "Not done" : "Done ✓";
   $("e-move").hidden = !occurrence;
   $("e-move").textContent = repeats ? "Move just this one" : "Move";
+  $("e-move-all").hidden = !occurrence || !repeats;
   $("e-skip").hidden = !occurrence || !repeats;
-  $("e-clear").hidden = fresh !== null || !task.date;
-  $("e-delete").hidden = fresh !== null;
-  $("e-delete").textContent = repeats ? "Delete all repeats" : "Delete";
+  $("e-remove").hidden = !occurrence;
+  $("e-clear").hidden = Boolean(occurrence) || !task.places.length;
+  // A block on the calendar is only a link to the to-do: delete that from the list.
+  $("e-delete").hidden = Boolean(at || occurrence);
   syncEditor();
   $("editor").showModal();
 }
 
+// Finishing by a date only makes sense for something done once.
 function syncEditor() {
-  const repeat = $("e-repeat").value;
-  $("e-days").hidden = repeat !== "weekly" && repeat !== "twice";
-  $("e-date-label").textContent = repeat === "once" ? "Day" : repeat === "yearly" ? "Date (birthday, anniversary)" : "Starting";
+  $("e-finish").hidden = $("e-repeat").value !== "once";
 }
 
 function save(event) {
+  const title = $("e-title").value.trim();
   const repeat = $("e-repeat").value;
-  const date = $("e-date").value || null;
-  const time = $("e-time").value || null;
-  let days = [...$("e-days").querySelectorAll(":checked")].map(box => Number(box.value));
-  const want = repeat === "twice" ? 2 : 1;
-  if (date && (repeat === "weekly" || repeat === "twice")) {
-    if (!days.length) days = defaultDays(repeat, date);
-    if (days.length !== want) {
-      event.preventDefault();
-      $("e-warning").textContent = `Pick ${want === 2 ? "two days" : "one day"}.`;
-      $("e-warning").hidden = false;
-      return;
-    }
+  const due = repeat === "once" && $("e-due").value || null;
+  const dueTime = repeat === "once" && $("e-due-time").value || null;
+  const problem = !title ? "Write what it is." : dueTime && !due ? "Pick the day to finish by, or clear the time." : "";
+  if (problem) {
+    event.preventDefault();
+    $("e-warning").textContent = problem;
+    $("e-warning").hidden = false;
+    return;
   }
-  const { task, isNew } = editing;
-  const next = { ...task, title: $("e-title").value.trim(), repeat, date, time, days, length: Number($("e-length").value) };
-  // A changed pattern makes earlier one-off moves meaningless.
-  if (repeat !== task.repeat || date !== task.date || time !== task.time || String(days) !== String(task.days)) next.moved = {};
-  if (isNew) commit([...tasks, next], `Added ${next.title}`);
-  else replace(next, `Saved ${next.title}`);
+  const { task, occurrence, at } = editing;
+  const length = Number($("e-length").value);
+  let next = { ...task, title, repeat, due, dueTime, length };
+  // A new pattern or length applies everywhere the to-do already is.
+  if (repeat !== task.repeat) {
+    next.done = false;
+    next.places = task.places.map(p => ({ ...p, moved: {}, done: {} }));
+  }
+  if (length !== task.length) next.places = next.places.map(p => ({ ...p, length, moved: {} }));
+  if ($("e-done").checked !== editing.done) next = withDone(next, occurrence?.place.id, occurrence?.orig, $("e-done").checked);
+  if (at) commit([...tasks, addPlace(next, at.date, at.time ?? null, newId)], `Added ${shortName(next)}`);
+  else replace(next, `Saved ${shortName(next)}`);
 }
 
 function closeThen(action) {
@@ -376,19 +514,24 @@ function closeThen(action) {
 for (const select of [$("repeat"), $("e-repeat")]) {
   select.append(...Object.entries(REPEATS).map(([value, textContent]) => element("option", { value, textContent })));
 }
-$("e-length").append(...[[15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"], [90, "1½ hours"], [120, "2 hours"], [180, "3 hours"], [240, "4 hours"]]
-  .map(([value, textContent]) => element("option", { value, textContent })));
-$("e-days").append(...[1, 2, 3, 4, 5, 6, 0].map(d =>
-  element("label", { className: "day" }, element("input", { type: "checkbox", value: d }), DAYS[d])));
 $("views").append(...Object.entries(VIEWS).map(([value, textContent]) => button(textContent, () => show(value), { value })));
 
 $("add").onsubmit = event => {
   event.preventDefault();
   const title = $("title").value.trim();
-  const task = { id: crypto.randomUUID(), title, repeat: $("repeat").value, date: null, time: null, length: 30 };
+  if (!title) return;
+  const task = { id: newId(), title, repeat: $("repeat").value, length: 30, due: null, dueTime: null, done: false, places: [] };
   $("add").reset();
-  commit([...tasks, task], `Added ${title}`);
+  commit([...tasks, task], `Added ${shortName(task)}`);
 };
+// Enter saves; Shift+Enter starts a new line.
+for (const [area, form] of [[$("title"), $("add")], [$("e-title"), $("edit")]]) {
+  area.onkeydown = event => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    form.requestSubmit(form === $("edit") ? $("e-save") : undefined);
+  };
+}
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 $("today").onclick = () => { half = minutesNow() < 720 ? 0 : 1; scrollKey = ""; show(view, todayKey()); };
@@ -401,18 +544,39 @@ $("undo").onclick = () => {
 $("e-repeat").onchange = syncEditor;
 $("edit").onsubmit = save;
 $("e-close").onclick = () => $("editor").close();
-$("e-done").onclick = closeThen(({ task, occurrence }) => toggleDone(task, occurrence.orig));
-$("e-move").onclick = closeThen(({ task, occurrence }) => pickUp(task.id, occurrence.orig, task.repeat !== "once"));
+$("e-move").onclick = closeThen(({ task, occurrence }) => pickUp(task.id, moveOf(occurrence)));
+$("e-move-all").onclick = closeThen(({ task, occurrence }) => pickUp(task.id, { ...moveOf(occurrence), onlyThis: false }));
 $("e-skip").onclick = closeThen(({ task, occurrence }) =>
-  replace(moveOne(task, occurrence.orig, null, null), `Skipped ${task.title} this time`));
-$("e-clear").onclick = closeThen(({ task }) =>
-  replace({ ...task, date: null, time: null, moved: {} }, `${task.title} is back on your list`));
-$("e-delete").onclick = closeThen(({ task }) => commit(tasks.filter(t => t.id !== task.id), `Deleted ${task.title}`));
+  replace(moveOne(task, occurrence.place.id, occurrence.orig, null, null), `Skipped ${shortName(task)} this time`));
+$("e-remove").onclick = closeThen(({ task, occurrence }) =>
+  replace({ ...task, places: task.places.filter(p => p.id !== occurrence.place.id) }, `Took ${shortName(task)} off the calendar`));
+$("e-clear").onclick = closeThen(({ task }) => replace({ ...task, places: [] }, `${shortName(task)} is back on your list`));
+$("e-delete").onclick = closeThen(({ task }) => commit(tasks.filter(t => t.id !== task.id), `Deleted ${shortName(task)}`));
 addEventListener("keydown", event => {
-  if (event.key === "Escape" && picked && !$("editor").open) { picked = null; render(); }
+  if (event.key !== "Escape" || $("editor").open) return;
+  openDrawer(false);
+  if (picked || selected) { picked = selected = null; render(); }
 });
 // Another tab changed the plan.
 addEventListener("storage", event => { if (event.key === STORE) { tasks = load(); previous = null; $("status").hidden = true; render(); } });
 // Move the "now" line along, but never in the middle of a drag.
-setInterval(() => { if (!picked) render(); }, 60000);
+setInterval(() => { if (!picked && !resizing) render(); }, 60000);
+
+// On narrow screens the to-do list is pulled out from the right over the whole
+// screen: by its tab, or by swiping left from the edge. ✕ or a swipe right hides it.
+$("grip").onclick = () => openDrawer(true);
+$("close-drawer").onclick = () => openDrawer(false);
+let swipe = null;
+addEventListener("touchstart", event => {
+  const { clientX: x, clientY: y } = event.touches[0];
+  const open = document.body.classList.contains("drawer-open");
+  swipe = narrow.matches && event.touches.length === 1 && (open || x >= innerWidth - 24) ? { x, y, open } : null;
+}, { passive: true });
+addEventListener("touchend", event => {
+  if (!swipe) return;
+  const dx = event.changedTouches[0].clientX - swipe.x, dy = event.changedTouches[0].clientY - swipe.y;
+  if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.5) openDrawer(dx < 0);
+  swipe = null;
+}, { passive: true });
+narrow.addEventListener("change", () => { openDrawer(false); render(); });
 render();

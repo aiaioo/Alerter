@@ -2,9 +2,13 @@
 // both local. No page access here, so test_plan.js can run it under Node.
 
 const REPEATS = {
-  once: "Just once", daily: "Every day", weekly: "Every week", twice: "Twice a week",
+  once: "Just once", daily: "Every day", weekdays: "Monday to Friday", weekends: "Weekends",
+  weekly: "Every week", twice: "Twice a week", thrice: "Thrice a week", four: "Four times a week",
   monthly: "Every month", quarterly: "Every 3 months", yearly: "Every year",
 };
+
+// Several times a week is that many weekly places, first set these days apart.
+const SPREAD = { twice: [0, 3], thrice: [0, 2, 4], four: [0, 1, 3, 4] };
 
 const pad = n => String(n).padStart(2, "0");
 const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -24,66 +28,156 @@ function addMonths(key, n) {
   return keyOf(to);
 }
 
-// Whether the task's pattern lands on this day, ignoring moved occurrences.
-function fallsOn(task, key) {
-  if (!task.date || key < task.date) return false;
-  if (task.repeat === "once") return key === task.date;
-  if (task.repeat === "daily") return true;
-  if (task.repeat === "weekly" || task.repeat === "twice") return task.days.includes(weekdayOf(key));
-  const a = dateOf(task.date), b = dateOf(key);
+// A task is { id, title, repeat, length, due, dueTime, done, places }. Each of
+// its places on the calendar is { id, date, time, length, moved, done }; for a
+// repeating task a place is the start of one series.
+const placeAt = (task, date, time, id) => ({ id, date, time, length: task.length, moved: {}, done: {} });
+
+// Whether the place's pattern lands on this day, ignoring moved occurrences.
+function fallsOn(repeat, place, key) {
+  if (key < place.date) return false;
+  if (repeat === "once") return key === place.date;
+  if (repeat === "daily") return true;
+  if (repeat === "weekdays") return weekdayOf(key) % 6 !== 0;
+  if (repeat === "weekends") return weekdayOf(key) % 6 === 0;
+  if (repeat === "weekly" || repeat in SPREAD) return weekdayOf(key) === weekdayOf(place.date);
+  const a = dateOf(place.date), b = dateOf(key);
   const months = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
-  const every = { monthly: 1, quarterly: 3, yearly: 12 }[task.repeat];
-  return months % every === 0 && addMonths(task.date, months) === key;
+  const every = { monthly: 1, quarterly: 3, yearly: 12 }[repeat];
+  return months % every === 0 && addMonths(place.date, months) === key;
 }
 
 // What the task puts on a day. "orig" names the occurrence even after it moves.
 function occurrences(task, key) {
-  const moved = task.moved || {};
-  const found = fallsOn(task, key) && !moved[key] ? [{ orig: key, time: task.time }] : [];
-  for (const [orig, to] of Object.entries(moved)) if (to.date === key) found.push({ orig, time: to.time });
-  return found.map(o => ({ ...o, task, date: key, done: Boolean((task.done || {})[o.orig]) }));
+  return task.places.flatMap(place => {
+    const found = fallsOn(task.repeat, place, key) && !place.moved[key]
+      ? [{ orig: key, time: place.time, length: place.length }] : [];
+    for (const [orig, to] of Object.entries(place.moved)) {
+      if (to.date === key) found.push({ orig, time: to.time, length: to.length ?? place.length });
+    }
+    // A one-time task is done as a whole; a repeat, one occurrence at a time.
+    const done = orig => task.repeat === "once" ? Boolean(task.done) : Boolean(place.done[orig]);
+    return found.map(o => ({ ...o, task, place, date: key, done: done(o.orig) }));
+  });
 }
 
 // Timed things in order, after the ones with no time.
 const dayPlan = (tasks, key) => tasks.flatMap(t => occurrences(t, key))
   .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
 
-// The weekdays a weekly or twice-weekly task uses when first put on a day.
-function defaultDays(repeat, key) {
-  const day = weekdayOf(key);
-  return repeat === "twice" ? [day, (day + 3) % 7] : [day];
+// Where to look for a task: its first occurrence from today on, or failing that
+// the latest day it was put.
+function nextOccurrence(task, today) {
+  if (!task.places.length) return null;
+  for (let i = 0, key = today; i <= 366; i++, key = addDays(key, 1)) {
+    const [found] = dayPlan([task], key);
+    if (found) return found;
+  }
+  // Further off than a year, or all in the past.
+  const dates = task.places.map(p => p.date).sort();
+  return dayPlan([task], dates.find(d => d > today) ?? dates[dates.length - 1])[0] ?? null;
 }
 
-// Puts a task (or its whole series) on a day. A time of null means "any time".
-// "from" is the occurrence being dragged, so the other weekday of a pair stays.
-function schedule(task, key, time, from) {
-  const next = { ...task, date: key, time, moved: {} };
-  if (task.repeat === "weekly") next.days = [weekdayOf(key)];
-  if (task.repeat === "twice") {
-    const old = from && task.days.includes(weekdayOf(from)) ? weekdayOf(from) : task.days?.[0];
-    const other = (task.days || []).find(d => d !== old);
-    next.days = other === undefined || other === weekdayOf(key) ? defaultDays("twice", key) : [weekdayOf(key), other];
+const sameOccurrence = (a, b) => a.date === b.date && a.place.id === b.place.id && a.orig === b.orig;
+
+// The occurrence to show after "last". A one-time task goes round all its places;
+// a repeat carries on into the future.
+function showAfter(task, today, last) {
+  if (!last) return nextOccurrence(task, today);
+  if (task.repeat === "once") {
+    const all = [...new Set(task.places.map(p => p.date))].sort().flatMap(d => dayPlan([task], d));
+    const i = all.findIndex(o => sameOccurrence(o, last));
+    return i < 0 ? nextOccurrence(task, today) : all[(i + 1) % all.length];
   }
-  // Moving a series must not make its other weekday skip the days before "key".
-  if (task.date && task.date < key && ["daily", "weekly", "twice"].includes(task.repeat)) next.date = task.date;
+  const sameDay = dayPlan([task], last.date);
+  const i = sameDay.findIndex(o => sameOccurrence(o, last));
+  if (i >= 0 && i + 1 < sameDay.length) return sameDay[i + 1];
+  return nextOccurrence(task, addDays(last.date, 1));
+}
+
+// The first day from "date" on which a series started then would show: weekend
+// and weekday repeats skip the others.
+function firstDay(repeat, date) {
+  while (!fallsOn(repeat, { date }, date)) date = addDays(date, 1);
+  return date;
+}
+
+// Adds the task to the calendar, keeping the places it already has. Something
+// new that happens several times a week starts with that many places.
+function addPlace(task, date, time, newId) {
+  date = firstDay(task.repeat, date);
+  if (task.places.some(p => p.date === date && p.time === time)) return task;
+  const dates = ((!task.places.length && SPREAD[task.repeat]) || [0]).map(n => addDays(date, n));
+  return { ...task, places: [...task.places, ...dates.map(d => placeAt(task, d, time, newId()))] };
+}
+
+const changePlace = (task, id, change) => ({ ...task, places: task.places.map(p => p.id === id ? change(p) : p) });
+
+// Moves a whole series (or a one-time place) to a new day and time.
+const movePlace = (task, id, date, time) => changePlace(task, id, p => ({ ...p, date, time, moved: {} }));
+
+// Moves just one occurrence of a series. A date of null skips it.
+const moveOne = (task, id, orig, date, time, length) => changePlace(task, id, p =>
+  ({ ...p, moved: { ...p.moved, [orig]: { date, time, length: length ?? p.moved[orig]?.length } } }));
+
+function withDone(task, id, orig, value) {
+  if (task.repeat === "once") return { ...task, done: value };
+  return changePlace(task, id, p => {
+    const done = { ...p.done };
+    if (value) done[orig] = true;
+    else delete done[orig];
+    return { ...p, done };
+  });
+}
+
+// Brings a task saved with a single day and time up to date.
+function upgrade(task, newId) {
+  if (task.places) return task;
+  const { date, time, days, moved = {}, done = {}, ...rest } = task;
+  const next = { ...rest, due: null, dueTime: null, done: task.repeat === "once" && Object.keys(done).length > 0, places: [] };
+  if (!date) return next;
+  const paired = task.repeat === "weekly" || task.repeat === "twice";
+  const weekdays = paired && days?.length ? days : [null];
+  next.places = weekdays.map((day, i) => {
+    const start = day === null ? date : addDays(date, (day - weekdayOf(date) + 7) % 7);
+    // Moves and ticks go with the weekday they belonged to.
+    const mine = object => Object.fromEntries(Object.entries(object).filter(([orig]) =>
+      day === null || weekdayOf(orig) === day || (i === 0 && !days.includes(weekdayOf(orig)))));
+    return { id: newId(), date: start, time, length: task.length, moved: mine(moved), done: task.repeat === "once" ? {} : mine(done) };
+  });
   return next;
 }
 
-const moveOne = (task, orig, date, time) => ({ ...task, moved: { ...task.moved, [orig]: { date, time } } });
+// Where a block ends up when one of its edges is dragged to "minutes". It snaps
+// to quarter hours, lasts at least one, and stays within the day.
+function resize(start, length, edge, minutes) {
+  const at = Math.round(minutes / 15) * 15;
+  const end = start + length;
+  if (edge === "top") {
+    const from = Math.max(0, Math.min(at, end - 15));
+    return { start: from, length: end - from };
+  }
+  return { start, length: Math.max(15, Math.min(at, 1440) - start) };
+}
 
-// One-time tasks whose day went by without being ticked off.
-const isMissed = (task, today) => task.repeat === "once" && Boolean(task.date) && task.date < today &&
-  !Object.keys(task.done || {}).length;
+// One-time tasks whose every place has gone by without being ticked off.
+const isMissed = (task, today) => task.repeat === "once" && !task.done && task.places.length > 0 &&
+  task.places.every(p => p.date < today);
+
+// Whether the time to finish by has passed. With no time, the whole day counts.
+const isOverdue = (task, today, minutes) => task.repeat === "once" && !task.done && Boolean(task.due) &&
+  (task.due < today || (task.due === today && Boolean(task.dueTime) && minutesOf(task.dueTime) < minutes));
 
 // What to look at now: whatever is under way, else the next timed thing today.
 function nowAndNext(tasks, today, minutes) {
   const timed = dayPlan(tasks, today).filter(o => o.time && !o.done);
   return {
-    now: timed.find(o => minutesOf(o.time) <= minutes && minutes < minutesOf(o.time) + o.task.length),
+    now: timed.find(o => minutesOf(o.time) <= minutes && minutes < minutesOf(o.time) + o.length),
     next: timed.find(o => minutesOf(o.time) > minutes),
   };
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { addDays, addMonths, fallsOn, occurrences, dayPlan, schedule, moveOne, isMissed, nowAndNext };
+  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade,
+    resize, isMissed, isOverdue, nowAndNext };
 }

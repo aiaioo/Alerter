@@ -5,18 +5,6 @@
 {% block content %}
 <p id="focus" class="card" aria-live="polite"></p>
 <div class="planner">
-  <aside class="card">
-    <h2>To do</h2>
-    <form id="add">
-      <input id="title" aria-label="New to-do" placeholder="What do you need to do?" required pattern=".*\S.*" autocomplete="off">
-      <div class="actions">
-        <select id="repeat" aria-label="How often"></select>
-        <button class="primary">Add</button>
-      </div>
-    </form>
-    <p class="muted">Drag one onto the calendar, or click it and then click a time.</p>
-    <div id="lists"></div>
-  </aside>
   <section class="card calendar">
     <div class="toolbar">
       <div class="menu" id="views" role="group" aria-label="Calendar view"></div>
@@ -30,27 +18,50 @@
     <div id="picked" class="picked" role="status" hidden></div>
     <div id="grid"></div>
   </section>
+  <aside class="card" id="drawer" aria-label="To-do list">
+    <button type="button" id="close-drawer" aria-label="Hide to-do list">✕</button>
+    <h2>New to-do</h2>
+    <form id="add">
+      <textarea id="title" rows="3" aria-label="New to-do" placeholder="What do you need to do?" required></textarea>
+      <small>Enter creates it. Shift+Enter starts a new line.</small>
+      <div class="actions">
+        <select id="repeat" aria-label="How often"></select>
+        <button class="primary">Create</button>
+      </div>
+    </form>
+    <section id="todos">
+      <h2>To-dos</h2>
+      <div id="lists"></div>
+      <p class="muted" id="no-todos" hidden>No to-dos yet. Create your first one.</p>
+      <p class="muted" id="how">Pick a time on the calendar, then press <strong>&lt;&lt; Insert</strong>.<span class="wide-only"> Or drag a to-do onto the calendar.</span></p>
+    </section>
+  </aside>
 </div>
 <dialog id="editor">
   <form method="dialog" id="edit">
-    <label>What <input id="e-title" required pattern=".*\S.*"></label>
+    <label>What <textarea id="e-title" rows="4" required></textarea></label>
     <label>How often <select id="e-repeat"></select></label>
-    <fieldset id="e-days"><legend>Which days</legend></fieldset>
-    <label><span id="e-date-label">Day</span> <input id="e-date" type="date"></label>
-    <label>Time (blank for any time) <input id="e-time" type="time" step="1800"></label>
     <label>How long <select id="e-length"></select></label>
+    <fieldset id="e-finish">
+      <legend>Finish by</legend>
+      <label>Day <input id="e-due" type="date"></label>
+      <label>Time (optional) <input id="e-due-time" type="time"></label>
+    </fieldset>
+    <label class="switch" id="e-done-line">Done <input type="checkbox" role="switch" id="e-done"></label>
     <p id="e-warning" class="warnings" role="alert" hidden></p>
     <div class="actions">
       <button class="primary" id="e-save">Save</button>
-      <button type="button" id="e-done">Done ✓</button>
       <button type="button" id="e-move">Move</button>
+      <button type="button" id="e-move-all">Move all repeats</button>
       <button type="button" id="e-skip">Skip this one</button>
+      <button type="button" id="e-remove">Take off calendar</button>
       <button type="button" id="e-clear">Take off calendar</button>
       <button type="button" id="e-delete">Delete</button>
       <button type="button" id="e-close">Cancel</button>
     </div>
   </form>
 </dialog>
+<button type="button" id="grip">‹ To-dos</button>
 <div id="status" role="status" hidden><span id="message"></span> <button type="button" id="undo">Undo</button></div>
 {% endblock %}
 {% block scripts %}
