@@ -504,6 +504,8 @@ flask --app app init-db
 python3 app.py                  # http://localhost:8000
 ```
 
-In production also set `SECRET_KEY` and `COOKIE_SECURE=1`. To reset a forgotten
+To deploy the committed, pushed code: `python3 web/deploy.py` (see the notes at
+its top). In production `SECRET_KEY` and `COOKIE_SECURE=1` are set; the script
+does this. To reset a forgotten
 password: `flask --app app set-password you@example.com`. To test:
 `createdb minclutter_test && python3 test_app.py`.

@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Deploys the committed, pushed code in web/ to the server.
+
+    python3 web/deploy.py
+
+Run from your laptop. It needs the `minclutter` host in ~/.ssh/config (or set
+MINCLUTTER_HOST), as a user with passwordless sudo, and a server where nginx, its
+certificate, PostgreSQL and python3-venv are already installed.
+
+It refuses unless the working tree is clean and HEAD is pushed, copies exactly
+the committed files, then on the server: installs the Python packages, creates
+the database and settings file if missing, backs up the database, creates any
+new tables, limits how fast passwords can be tried, restarts the service and
+checks that it can reach the database. It is safe to run again.
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HOST = os.environ.get("MINCLUTTER_HOST", "minclutter")
+APP_DIR = "/opt/minclutter"
+REPO = Path(__file__).resolve().parent.parent
+
+# The server's half, run there as root.
+REMOTE = r"""
+set -euo pipefail
+export LC_ALL=C.UTF-8
+APP_DIR=@APP_DIR@
+ENV_FILE=/etc/minclutter/minclutter.env
+BACKUP_DIR=/var/backups/minclutter
+
+id minclutter >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin minclutter
+chown -R -h root:root "$APP_DIR/web"
+chmod -R a+rX "$APP_DIR/web"
+
+echo "--- Python packages"
+[ -x "$APP_DIR/.venv/bin/pip" ] || python3 -m venv "$APP_DIR/.venv"
+"$APP_DIR/.venv/bin/pip" install --quiet -r "$APP_DIR/web/requirements.txt"
+
+echo "--- Database"
+if [ -z "$(pg_lsclusters -h)" ]; then
+  pg_createcluster "$(ls /usr/lib/postgresql | sort -V | tail -n 1)" main
+fi
+systemctl start postgresql
+as_postgres() { (cd /tmp && runuser -u postgres -- "$@"); }
+for _ in $(seq 1 20); do as_postgres pg_isready -q && break; sleep 1; done
+# The role has the service account's name, so it needs no password.
+[ "$(as_postgres psql -Atc "SELECT 1 FROM pg_roles WHERE rolname = 'minclutter'")" = 1 ] \
+  || as_postgres createuser minclutter
+[ "$(as_postgres psql -Atc "SELECT 1 FROM pg_database WHERE datname = 'minclutter'")" = 1 ] \
+  || as_postgres createdb --owner=minclutter minclutter
+
+if [ ! -f "$ENV_FILE" ]; then
+  install -d -m 700 /etc/minclutter
+  (umask 077; printf 'DATABASE_URL=postgresql:///minclutter\nSECRET_KEY=%s\nCOOKIE_SECURE=1\n' \
+    "$(python3 -c 'import secrets; print(secrets.token_hex(32))')" > "$ENV_FILE")
+  echo "created $ENV_FILE"
+fi
+
+install -d -m 700 "$BACKUP_DIR"
+backup="$BACKUP_DIR/minclutter-$(date +%Y%m%d-%H%M%S).dump"
+(umask 077; as_postgres pg_dump -Fc minclutter > "$backup.part")
+mv "$backup.part" "$backup"
+echo "backed up the database to $backup"
+ls -1t "$BACKUP_DIR"/*.dump | tail -n +11 | xargs -r rm -f   # keep the newest 10
+
+(set -a; . "$ENV_FILE"; set +a; cd "$APP_DIR/web" \
+  && PYTHONDONTWRITEBYTECODE=1 runuser -u minclutter -- "$APP_DIR/.venv/bin/flask" --app app init-db)
+
+echo "--- Service"
+cat > /etc/systemd/system/minclutter.service <<UNIT
+[Unit]
+Description=MinClutter web app
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=minclutter
+WorkingDirectory=$APP_DIR/web
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=$ENV_FILE
+ExecStart=$APP_DIR/.venv/bin/gunicorn --bind 127.0.0.1:8000 --workers 2 --worker-tmp-dir /dev/shm app:app
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+# Ten password attempts a minute from one address. Other requests have an empty
+# key, which nginx does not limit. The site's own file is left to Certbot.
+limits=/etc/nginx/conf.d/minclutter-limits.conf
+cat > "$limits" <<'NGINX'
+map "$request_method $uri" $minclutter_password_try {
+    default "";
+    "~^POST /(signin|signup|account/)$" $binary_remote_addr;
+}
+limit_req_zone $minclutter_password_try zone=minclutter_passwords:1m rate=10r/m;
+limit_req zone=minclutter_passwords burst=5 nodelay;
+limit_req_status 429;
+client_max_body_size 2m;
+NGINX
+nginx -t -q || { rm -f "$limits"; echo "FAILED: nginx rejected the limits." >&2; exit 1; }
+systemctl reload nginx
+
+systemctl daemon-reload
+systemctl enable --quiet minclutter
+systemctl restart minclutter
+# A made-up token makes the app look it up, so 401 means the database answers.
+for _ in $(seq 1 20); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer check' http://127.0.0.1:8000/api/data || true)
+  [ "$code" = 401 ] && { echo "OK: minclutter is answering."; exit 0; }
+  sleep 1
+done
+echo "FAILED: minclutter isn't answering (last HTTP code: $code). Recent log:" >&2
+journalctl -u minclutter -n 30 --no-pager >&2
+exit 1
+""".replace("@APP_DIR@", APP_DIR)
+
+
+def run(*command, **kwargs):
+    return subprocess.run(command, check=True, **kwargs)
+
+
+def git(*args):
+    return run("git", "-C", str(REPO), *args, capture_output=True, text=True).stdout.strip()
+
+
+def main():
+    if len(sys.argv) > 1:
+        sys.exit(__doc__)
+    if git("status", "--porcelain", "--untracked-files=no"):
+        sys.exit("Uncommitted changes -- commit them first.")
+    git("fetch", "--quiet", "origin", "main")
+    if git("rev-list", "origin/main..HEAD"):
+        sys.exit("HEAD isn't pushed to origin/main -- push first.")
+
+    with tempfile.TemporaryDirectory() as stage:
+        archive = run("git", "-C", str(REPO), "archive", "HEAD:web", capture_output=True).stdout
+        run("tar", "-x", "-C", stage, input=archive)
+        # The folder itself arrives with these permissions.
+        os.chmod(stage, 0o755)
+        print(f"==> Copying {git('rev-parse', '--short', 'HEAD')} to {HOST}:{APP_DIR}/web")
+        run("ssh", HOST, f"sudo mkdir -p {APP_DIR}/web")
+        run("rsync", "-rlptz", "--delete", "--exclude=/instance", "--exclude=__pycache__",
+            "--rsync-path=sudo rsync", "-e", "ssh", f"{stage}/", f"{HOST}:{APP_DIR}/web/")
+
+    print("==> Running the server's steps")
+    run("ssh", HOST, "sudo bash -s", input=REMOTE, text=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        sys.exit(f"{error.cmd[0]} failed (exit {error.returncode}). {error.stderr or ''}")
