@@ -1,0 +1,46 @@
+// The week's time slots for goals. A goal is { id, name, met, slots } and a slot
+// { day, start, end }: day 0 is Sunday, times are minutes after midnight. No two
+// slots of unmet goals overlap. No page access, so test_goals.js can run it.
+
+const STEP = 15;
+const snap = minutes => Math.max(0, Math.min(1440, Math.round(minutes / STEP) * STEP));
+const clashes = (a, b) => a.day === b.day && a.start < b.end && b.start < a.end;
+
+// Every slot in use, with its goal. A met goal gives its hours back.
+const taken = goals => goals.filter(g => !g.met).flatMap(goal => goal.slots.map(slot => ({ ...slot, goal, slot })));
+
+// The free stretch of a day around a time, or null if that time is in use.
+function gapAround(used, day, at) {
+  let from = 0, to = 1440;
+  for (const s of used.filter(s => s.day === day)) {
+    if (s.end <= at) from = Math.max(from, s.end);
+    else if (s.start > at) to = Math.min(to, s.start);
+    else return null;
+  }
+  return { from, to };
+}
+
+// The slot made by dragging from one time to another: it stops where the next
+// one begins. Null if the drag began on a slot in use.
+function drawn(used, day, anchor, at) {
+  const first = Math.max(0, Math.min(1440 - STEP, Math.floor(anchor / STEP) * STEP));
+  const gap = gapAround(used, day, first);
+  if (!gap) return null;
+  const start = Math.max(gap.from, Math.min(first, snap(at)));
+  const end = Math.min(gap.to, Math.max(first + STEP, snap(at)));
+  return { day, start, end };
+}
+
+// Adds a slot to a goal's own, joining it to any it touches.
+function join(slots, slot) {
+  const touching = slots.filter(s => s.day === slot.day && s.start <= slot.end && slot.start <= s.end);
+  const all = [slot, ...touching];
+  const joined = { day: slot.day, start: Math.min(...all.map(s => s.start)), end: Math.max(...all.map(s => s.end)) };
+  return [...slots.filter(s => !touching.includes(s)), joined].sort((a, b) => a.day - b.day || a.start - b.start);
+}
+
+// A met goal taken up again keeps only the hours nobody else has since taken.
+const reopened = (goals, goal) => ({ ...goal, met: false,
+  slots: goal.slots.filter(slot => !taken(goals).some(other => other.goal.id !== goal.id && clashes(slot, other))) });
+
+if (typeof module !== "undefined") module.exports = { snap, clashes, taken, gapAround, drawn, join, reopened };

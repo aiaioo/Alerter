@@ -1,16 +1,34 @@
 {% extends "base.html" %}
-{% block title %}To-dos{% endblock %}
-{% block heading %}To-dos{% endblock %}
-{% block tagline %}Newest first. Drag the cards into any order you like.{% endblock %}
+{% block title %}Goals{% endblock %}
+{% block heading %}Goals{% endblock %}
+{% block tagline %}Give each goal its hours of the week, until it is met.{% endblock %}
 {% block content %}
-<p id="empty" hidden>No to-dos yet. <a href="{{ url_for('plan') }}">Create your first one on the Plan page.</a></p>
-<ul class="items cards" id="goals" data-plan="{{ url_for('plan') }}"></ul>
-<section id="finished" hidden>
-  <h2>Done</h2>
-  <ul class="items cards" id="done"></ul>
-</section>
+<div class="week">
+  <section class="card">
+    <h2>Your week</h2>
+    <p class="muted" id="how" aria-live="polite"></p>
+    <div id="week"></div>
+  </section>
+  <aside class="card" aria-label="Goals">
+    <h2>New goal</h2>
+    <form id="new-goal" class="actions">
+      <input id="goal-name" aria-label="New goal" placeholder="Your goal" required pattern=".*\S.*">
+      <button class="primary">Create</button>
+    </form>
+    <ul class="items" id="goal-list"></ul>
+    <details id="exact" hidden>
+      <summary>Add hours by typing them</summary>
+      <form id="slot-form" class="editor">
+        <label>Day <select id="slot-day"></select></label>
+        <p><label>From <input type="time" id="slot-start" step="900" required></label>
+          <label>to <input type="time" id="slot-end" step="900" required></label></p>
+        <button class="primary">Add</button>
+      </form>
+    </details>
+  </aside>
+</div>
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='plan-core.js') }}"></script>
+<script src="{{ url_for('static', filename='goals-core.js') }}"></script>
 <script src="{{ url_for('static', filename='goals.js') }}"></script>
 {% endblock %}

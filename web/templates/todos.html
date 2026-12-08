@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}To-dos{% endblock %}
+{% block heading %}To-dos{% endblock %}
+{% block tagline %}Newest first. Drag the cards into any order you like.{% endblock %}
+{% block content %}
+<p id="empty" hidden>No to-dos yet. <a href="{{ url_for('plan') }}">Create your first one on the Plan page.</a></p>
+<ul class="items cards" id="open" data-plan="{{ url_for('plan') }}"></ul>
+<section id="finished" hidden>
+  <h2>Done</h2>
+  <ul class="items cards" id="done"></ul>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='plan-core.js') }}"></script>
+<script src="{{ url_for('static', filename='todos.js') }}"></script>
+{% endblock %}

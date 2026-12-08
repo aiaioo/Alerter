@@ -1,5 +1,5 @@
 """MinClutter site. Limits and the queue live in the browser extension, and the
-plan in the page's local storage, so the server only serves pages and stores
+plan and goals in the page's local storage, so the server only serves pages and stores
 nothing."""
 
 from flask import Flask, render_template
@@ -10,6 +10,11 @@ app = Flask(__name__)
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/todos/")
+def todos():
+    return render_template("todos.html")
 
 
 @app.route("/goals/")

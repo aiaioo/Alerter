@@ -282,7 +282,7 @@ textarea { font: inherit; color: inherit; width: 100%; resize: vertical; backgro
 #e-time-list li.gone span { text-decoration: line-through; color: var(--muted); }
 
 /* To-do cards keep the line breaks typed into them. */
-#goals .name, #done .name { white-space: pre-line; }
+#open .name, #done .name { white-space: pre-line; }
 .cards .late { color: var(--warn); font-weight: 600; }
 #finished { margin-top: 32px; }
 #finished h2 { margin-bottom: 12px; }
@@ -290,9 +290,9 @@ textarea { font: inherit; color: inherit; width: 100%; resize: vertical; backgro
 /* Five tabs on the smallest phones. */
 @media (max-width: 400px) { header .menu a { font-size: 0.8125rem; padding: 10px 2px; } }
 
-/* Goal cards can be dragged into any order. */
-#goals > .item, #done > .item { position: relative; cursor: grab; user-select: none; -webkit-user-select: none; }
-#goals > .item.dragging, #done > .item.dragging { cursor: grabbing; opacity: .6; border: 2px dashed var(--accent); }
+/* To-do cards can be dragged into any order. */
+#open > .item, #done > .item { position: relative; cursor: grab; user-select: none; -webkit-user-select: none; }
+#open > .item.dragging, #done > .item.dragging { cursor: grabbing; opacity: .6; border: 2px dashed var(--accent); }
 /* Two flat rows of dots at the top left, above the picture. The button is a bit
    bigger than the dots, so that a finger can still catch it. */
 button.grip { display: grid; place-items: center; width: 32px; height: 18px; padding: 0;
@@ -322,3 +322,25 @@ button.close:hover { color: var(--danger); }
 .menu a { white-space: nowrap; }
 /* Keep the times clear of the bevel. */
 .timegrid .hours { padding-left: 4px; }
+
+/* The Goals page: a week of hours beside the goals that fill them. */
+.week { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 16px; align-items: start; }
+@media (max-width: 820px) { .week { grid-template-columns: minmax(0, 1fr); } .week aside { order: -1; } }
+#week .head span { padding: 6px; text-align: center; font-weight: 600; }
+#week .times { user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.block { position: absolute; left: 1px; right: 3px; overflow: hidden; padding: 0 4px; border: 1px solid var(--c); border-left-width: 4px;
+  border-radius: 6px; background: color-mix(in srgb, var(--c) 22%, var(--card)); font-size: 0.8125rem; line-height: 13px;
+  cursor: grab; touch-action: none; }
+.block.other { opacity: .45; cursor: pointer; touch-action: auto; }
+.block span, .block small { display: block; overflow-wrap: anywhere; }
+.block button { position: absolute; top: 0; right: 0; padding: 0 4px; border: 0; line-height: 15px; }
+.block .handle::after { border-color: var(--c); }
+.goal { border-left: 4px solid var(--c); }
+.goal.current { background: color-mix(in srgb, var(--c) 12%, var(--card)); }
+.goal button.pick { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; text-align: left; overflow-wrap: anywhere; }
+.goal button.pick > * { display: block; }
+.goal .actions { margin-top: 8px; }
+.goal .actions button { padding: 4px 12px; font-size: 0.8125rem; }
+#new-goal { margin-top: 8px; }
+#new-goal input { flex: 1; min-width: 0; }
+#slot-form select, #slot-form input { margin: 4px 0; }
