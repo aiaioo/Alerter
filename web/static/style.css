@@ -222,7 +222,7 @@ dialog::backdrop { background: #0007; }
   header .menu { grid-area: 2 / 1 / auto / -1; }
   .menu > * { flex: 1; text-align: center; white-space: nowrap; }
   header .menu a { padding: 10px 4px; }
-  #views { width: 100%; }
+  #views { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
   #views button { padding: 8px 4px; }
 }
 
@@ -254,3 +254,6 @@ textarea { font: inherit; color: inherit; width: 100%; resize: vertical; backgro
 /* Closes the details without saving, from the top right corner. */
 #e-close { float: right; width: 32px; height: 32px; padding: 0; margin: -12px -12px 0 8px; border: 0; color: var(--muted); }
 #e-close + label { clear: both; }
+
+/* Six views: wrap onto a second row where they don't fit. */
+#views { flex-wrap: wrap; border-radius: 22px; }

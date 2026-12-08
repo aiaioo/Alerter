@@ -109,4 +109,11 @@ assert.deepEqual(p.resize(540, 60, "top", 570), { start: 570, length: 30 });
 assert.deepEqual(p.resize(540, 60, "top", 900), { start: 585, length: 15 });
 assert.deepEqual(p.resize(1380, 30, "bottom", 1500), { start: 1380, length: 60 });
 
+assert.equal(p.windowFor(180, 14 * 60 + 20), 14 * 60);
+assert.equal(p.windowFor(180, 23 * 60), 21 * 60);
+assert.equal(p.windowFor(360, 14 * 60), 12 * 60);
+assert.deepEqual(p.stepWindow(360, 1080, 1), { start: 0, days: 1 });
+assert.deepEqual(p.stepWindow(180, 0, -1), { start: 1260, days: -1 });
+assert.deepEqual(p.stepWindow(180, 1200, 1), { start: 1260, days: 0 });
+
 console.log("plan tests passed");

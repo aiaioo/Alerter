@@ -4,8 +4,9 @@
 const $ = id => document.getElementById(id);
 const STORE = "minclutter-plan";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const VIEWS = { half: "Half day", day: "Day", week: "Week", month: "Month" };
-const HOUR = 64; // Height in pixels of an hour.
+const VIEWS = { three: "Three hours", quarter: "Quarter day", half: "Half day", day: "Day", week: "Week", month: "Month" };
+const SPANS = { three: 180, quarter: 360, half: 720 }; // Minutes shown by the part-day views.
+let HOUR = 64; // Height in pixels of an hour: taller when fewer are shown.
 const GUTTER = 14; // Left free beside the cards, to pick a time that is already taken.
 const narrow = matchMedia("(max-width: 820px)");
 
@@ -27,7 +28,8 @@ let tasks = load();
 let view = localStorage.getItem(STORE + "-view") || "day";
 if (!VIEWS[view]) view = "day";
 let cursor = todayKey();
-let half = minutesNow() < 720 ? 0 : 1;
+let from = 0; // Where a part-day view starts, in minutes.
+let following = true; // Whether "Three hours" moves along with the clock.
 let picked = null; // { id, move } while something waits to be placed; move is null for a new place.
 let selected = null; // { date, time } while a place waits for something.
 let resizing = false;
@@ -183,7 +185,9 @@ const chipKey = o => `${o.task.id} ${o.date} ${o.place.id} ${o.orig}`;
 // Turns the calendar to an occurrence, scrolls to it and flashes it.
 function reveal(o) {
   openDrawer(false);
-  if (o.time) half = minutesOf(o.time) < 720 ? 0 : 1;
+  following = false;
+  const size = SPANS[view];
+  if (size && o.time) from = windowFor(size, minutesOf(o.time));
   show(view, o.date);
   const node = $("grid").querySelector(`.chip[data-key="${chipKey(o)}"]`);
   node?.classList.add("flash");
@@ -326,7 +330,7 @@ function timeGrid(keys, from, to) {
         return timeOf(m + Math.max(0, Math.min(3, Math.floor(down * 4))) * 15);
       }));
     }
-    // Things that began before this half but run into it are drawn clipped.
+    // Things that began before this window but run into it are drawn clipped.
     const timed = plan.filter(o => o.time && minutesOf(o.time) < to && minutesOf(o.time) + o.length > from);
     for (const { o, start, end, lane, of } of lanes(timed)) {
       const node = chip(o);
@@ -376,13 +380,23 @@ function show(nextView, key = cursor) {
   render();
 }
 
+// Opens a view; a part-day view of today starts at the present time.
+function openView(nextView) {
+  const size = SPANS[nextView];
+  following = cursor === todayKey();
+  if (size) from = windowFor(size, following ? minutesNow() : from);
+  show(nextView);
+}
+
 function step(direction) {
+  following = false;
   if (view === "month") cursor = addMonths(cursor, direction);
   else if (view === "week") cursor = addDays(cursor, 7 * direction);
   else if (view === "day") cursor = addDays(cursor, direction);
   else {
-    if (half === (direction > 0 ? 1 : 0)) cursor = addDays(cursor, direction);
-    half = 1 - half;
+    const next = stepWindow(SPANS[view], from, direction);
+    from = next.start;
+    cursor = addDays(cursor, next.days);
   }
   render();
 }
@@ -390,9 +404,14 @@ function step(direction) {
 function renderCalendar() {
   for (const node of $("views").children) node.toggleAttribute("aria-current", node.value === view);
   const full = { weekday: "long", day: "numeric", month: "long" };
+  const size = SPANS[view];
+  if (view === "three" && following) {
+    cursor = todayKey();
+    from = windowFor(size, minutesNow());
+  }
+  HOUR = { three: 128, quarter: 80 }[view] ?? 64;
   const monday = weekStart(cursor);
-  $("range").textContent = {
-    half: () => `${format(cursor, full)}, ${half ? "afternoon and evening" : "night and morning"}`,
+  $("range").textContent = size ? `${format(cursor, full)}, ${timeOf(from)} to ${timeOf(from + size)}` : {
     day: () => format(cursor, full),
     week: () => `${format(monday, { day: "numeric", month: "short" })} to ${format(addDays(monday, 6), { day: "numeric", month: "short", year: "numeric" })}`,
     month: () => format(cursor, { month: "long", year: "numeric" }),
@@ -403,11 +422,13 @@ function renderCalendar() {
   $("grid").replaceChildren(view === "month" ? monthGrid()
     : view === "week" ? timeGrid([0, 1, 2, 3, 4, 5, 6].map(i => addDays(monday, i)), 0, 1440)
     : view === "day" ? timeGrid([cursor], 0, 1440)
-    : timeGrid([cursor], half * 720, half * 720 + 720));
+    : timeGrid([cursor], from, from + size));
   // Keep the scroll position across redraws; start a new view at the useful part.
-  const key = `${view}${view === "half" ? half : ""}`;
+  const key = `${view} ${size ? from : ""}`;
   const next = $("grid").querySelector(".scroll");
-  if (next) next.scrollTop = key === scrollKey ? scrolled : { day: 7, week: 7, half0: 6, half1: 0 }[key] * HOUR;
+  // Skip the small hours.
+  const skip = view === "day" || view === "week" ? 7 : view === "half" && from === 0 ? 6 : 0;
+  if (next) next.scrollTop = key === scrollKey ? scrolled : skip * HOUR;
   scrollKey = key;
 }
 
@@ -523,7 +544,7 @@ function closeThen(action) {
 for (const select of [$("repeat"), $("e-repeat")]) {
   select.append(...Object.entries(REPEATS).map(([value, textContent]) => element("option", { value, textContent })));
 }
-$("views").append(...Object.entries(VIEWS).map(([value, textContent]) => button(textContent, () => show(value), { value })));
+$("views").append(...Object.entries(VIEWS).map(([value, textContent]) => button(textContent, () => openView(value), { value })));
 
 $("add").onsubmit = event => {
   event.preventDefault();
@@ -543,7 +564,7 @@ for (const [area, form] of [[$("title"), $("add")], [$("e-title"), $("edit")]]) 
 }
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
-$("today").onclick = () => { half = minutesNow() < 720 ? 0 : 1; scrollKey = ""; show(view, todayKey()); };
+$("today").onclick = () => { cursor = todayKey(); scrollKey = ""; openView(view); };
 $("undo").onclick = () => {
   tasks = previous;
   localStorage.setItem(STORE, JSON.stringify(tasks));
@@ -569,6 +590,7 @@ addEventListener("keydown", event => {
 addEventListener("storage", event => { if (event.key === STORE) { tasks = load(); previous = null; $("status").hidden = true; render(); } });
 // Move the "now" line along, but never in the middle of a drag.
 setInterval(() => { if (!picked && !resizing) render(); }, 60000);
+if (SPANS[view]) from = windowFor(SPANS[view], minutesNow());
 
 // On narrow screens the to-do list is pulled out from the right over the whole
 // screen: by its tab, or by swiping left from the edge. ✕ or a swipe right hides it.

@@ -170,6 +170,18 @@ const isMissed = (task, today) => task.repeat === "once" && !task.done && task.p
 const isOverdue = (task, today, minutes) => task.repeat === "once" && !task.done && Boolean(task.due) &&
   (task.due < today || (task.due === today && Boolean(task.dueTime) && minutesOf(task.dueTime) < minutes));
 
+// The start of the window of "size" minutes to show for a time of day. Three
+// hours begin at the current hour; longer windows split the day evenly.
+const windowFor = (size, minutes) => size === 180
+  ? Math.min(Math.floor(minutes / 60) * 60, 1440 - size)
+  : Math.floor(minutes / size) * size;
+
+// The window before or after, as { start, days } where "days" is -1, 0 or 1.
+function stepWindow(size, start, direction) {
+  if (direction > 0) return start >= 1440 - size ? { start: 0, days: 1 } : { start: Math.min(start + size, 1440 - size), days: 0 };
+  return start <= 0 ? { start: 1440 - size, days: -1 } : { start: Math.max(start - size, 0), days: 0 };
+}
+
 // What to look at now: whatever is under way, else the next timed thing today.
 function nowAndNext(tasks, today, minutes) {
   const timed = dayPlan(tasks, today).filter(o => o.time && !o.done);
@@ -181,5 +193,5 @@ function nowAndNext(tasks, today, minutes) {
 
 if (typeof module !== "undefined") {
   module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade,
-    resize, isMissed, isOverdue, nowAndNext };
+    resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }
