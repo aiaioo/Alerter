@@ -10,6 +10,8 @@ let longLimit = null;
 let suggestions = [];
 // Includes the limits of goals not shown here, so that saving keeps them.
 let goalLimits;
+// Every topic by id. Groups and goals list ids, so an edit shows in all of them.
+const topics = new Map();
 // False for an extension that hasn't been reloaded, which would drop allowed sites.
 let allowLists = false;
 const GOAL_KINDS = ["topics", "sites", "allowed"];
@@ -86,15 +88,31 @@ const KINDS = {
       '<p><label>Topic <input class="name" placeholder="AI" required pattern=".*\\S.*"></label></p>' +
       '<p><label>Keyphrases, separated by commas <input class="phrases" placeholder="artificial intelligence, LLM"></label></p>' +
       '<ul class="warnings" aria-live="polite"></ul>',
-    fill(form, t) {
+    // A saved item holds a topic's id; the add form starts from a blank topic.
+    fill(form, value) {
+      const t = topics.get(value) || value;
       form.querySelector(".name").value = t.name;
       form.querySelector(".phrases").value = t.phrases.join(", ");
     },
-    read: form => ({ name: form.querySelector(".name").value.trim(), phrases: splitPhrases(form.querySelector(".phrases").value) }),
-    describe: t => [element("strong", { textContent: t.name }),
-      element("span", { className: "muted", textContent: t.phrases.join(", ") || "No extra keyphrases" }),
-      element("ul", { className: "warnings" }, ...warningItems([t.name, ...t.phrases].filter(Boolean)))],
-    label: t => t.name,
+    read(form) {
+      const input = form.querySelector(".name");
+      const name = input.value.trim();
+      const taken = [...topics].some(([id, t]) => id !== form.item_?.value_ && t.name.toLowerCase() === name.toLowerCase());
+      input.setCustomValidity(taken ? "You already have a topic with this name." : "");
+      return { name, phrases: splitPhrases(form.querySelector(".phrases").value) };
+    },
+    // Stores the topic and returns its id, which is what the item holds.
+    commit(data, id = crypto.randomUUID()) {
+      topics.set(id, data);
+      return id;
+    },
+    describe(id) {
+      const t = topics.get(id);
+      return [element("strong", { textContent: t.name }),
+        element("span", { className: "muted", textContent: t.phrases.join(", ") || "No extra keyphrases" }),
+        element("ul", { className: "warnings" }, ...warningItems([t.name, ...t.phrases]))];
+    },
+    label: id => topics.get(id).name,
   },
 };
 
@@ -159,6 +177,8 @@ function addItem(kind, value, list) {
   const item = element("li", { className: "item" });
   item.value_ = value;
 
+  item.view_ = view;
+
   function view() {
     const details = element("span", { className: "details" }, ...KINDS[kind].describe(item.value_));
     const edit = element("button", { type: "button", textContent: "Edit", onclick: change });
@@ -168,7 +188,7 @@ function addItem(kind, value, list) {
 
   function change() {
     const form = editor(kind, item.value_, "Done", data => {
-      item.value_ = data;
+      item.value_ = KINDS[kind].commit?.(data, item.value_) ?? data;
       view();
       save();
     }, item);
@@ -178,7 +198,11 @@ function addItem(kind, value, list) {
 
   function confirmRemove() {
     view();
-    const [strip, cancel] = confirmation(`"${KINDS[kind].label(item.value_)}"`, () => {
+    // Removing from the topic library deletes the topic from every group and goal.
+    const everywhere = list.id === "library";
+    const label = `"${KINDS[kind].label(item.value_)}"${everywhere ? " from every group and goal" : ""}`;
+    const [strip, cancel] = confirmation(label, () => {
+      if (everywhere) deleteTopic(item.value_);
       item.remove();
       save();
     }, view);
@@ -192,11 +216,38 @@ function addItem(kind, value, list) {
 
 function showAddForm(kind, card) {
   const form = editor(kind, KINDS[kind].blank, "Add", data => {
-    addItem(kind, data, card.querySelector(`.${kind}`));
+    const value = KINDS[kind].commit?.(data) ?? data;
+    // The library lists every topic by itself.
+    if (card !== document) addItem(kind, value, card.querySelector(`.${kind}`));
     showAddForm(kind, card);
     save();
   });
-  card.querySelector(`.add-${kind}`).replaceChildren(form);
+  card.querySelector(kind === "topics" && card === document ? ".add-library" : `.add-${kind}`).replaceChildren(form);
+}
+
+function deleteTopic(id) {
+  for (const item of document.querySelectorAll(".topics > li")) if (item.value_ === id) item.remove();
+  topics.delete(id);
+}
+
+// Brings the library and every card up to date with the topics. Items being
+// edited are left as they are.
+function showTopics() {
+  const listed = values($("library"));
+  for (const id of topics.keys()) if (!listed.includes(id)) addItem("topics", id, $("library"));
+  for (const item of document.querySelectorAll(".topics > li, #library > li")) {
+    if (!item.querySelector("form, .confirm")) item.view_();
+  }
+  for (const card of document.querySelectorAll(".group")) {
+    const list = card.querySelector(".topics");
+    const unused = [...topics].filter(([id]) => !values(list).includes(id));
+    card.querySelector(".existing-topics").hidden = !unused.length;
+    card.querySelector(".choices").replaceChildren(...unused.map(([id, t]) =>
+      element("button", { type: "button", textContent: `+ ${t.name}`, onclick: () => {
+        addItem("topics", id, list);
+        save();
+      } })));
+  }
 }
 
 // The group's name, with Edit and Remove.
@@ -337,7 +388,8 @@ function save() {
   saving = true;
   $("status").textContent = "Saving…";
   showSuggestions();
-  post({ type: "save", settings: { dailyLimit, longLimit, groups: readGroups(), ...(goalLimits && { goalLimits: readGoals() }) } });
+  showTopics();
+  post({ type: "save", settings: { dailyLimit, longLimit, topicLibrary: [...topics].map(([id, t]) => ({ id, ...t })), groups: readGroups(), ...(goalLimits && { goalLimits: readGoals() }) } });
 }
 
 window.addEventListener("message", event => {
@@ -359,7 +411,7 @@ window.addEventListener("message", event => {
   usage = msg.usage;
   if (loaded) return showUsage();
   // Saving from this page would lose settings held by an out-of-date extension.
-  if (!msg.settings.groups) {
+  if (!msg.settings.groups || !msg.settings.topicLibrary) {
     $("status").textContent = "Reload the MinClutter extension, then reload this page.";
     return;
   }
@@ -369,6 +421,7 @@ window.addEventListener("message", event => {
   $("limit").value = dailyLimit;
   longLimit = msg.settings.longLimit ?? null;
   $("long-limit").value = longLimit ?? "";
+  for (const { id, ...topic } of msg.settings.topicLibrary) topics.set(id, topic);
   msg.settings.groups.forEach(addGroup);
   suggestions = msg.suggestions || [];
   // An extension that hasn't been reloaded can't hold goals' limits.
@@ -376,6 +429,8 @@ window.addEventListener("message", event => {
   if (goalLimits) showGoals();
   else $("status").textContent = "Reload the MinClutter extension to set limits for your goals.";
   showSuggestions();
+  showTopics();
+  showAddForm("topics", document);
   showUsage();
   $("settings").hidden = false;
   $("restrictions").hidden = false;
@@ -387,6 +442,7 @@ addEventListener("storage", event => {
   goalLimits = readGoals();
   showGoals();
   showSuggestions();
+  showTopics();
 });
 
 $("enabled").onchange = () => post({ type: "toggle", enabled: $("enabled").checked });

@@ -44,6 +44,12 @@
       <button class="primary">Add group</button>
     </form>
   </section>
+  <section class="card">
+    <h2>Your topics</h2>
+    <p class="muted">Topics are shared: editing one changes it in every group and goal that uses it.</p>
+    <ul class="items" id="library"></ul>
+    <div class="add-library"></div>
+  </section>
 </div>
 <template id="group-template">
   <section class="card group">
@@ -60,6 +66,11 @@
         <p class="muted">During this group's hours (or all the time, if it has none), YouTube videos whose titles mention none of the allowed topics are hidden. The topic name counts as a keyphrase.</p>
         <ul class="items topics"></ul>
         <p class="no-topics"><strong>No topics added, so all topics are allowed.</strong></p>
+        <div class="existing-topics" hidden>
+          <p class="muted">Add one of your topics:</p>
+          <div class="actions choices"></div>
+        </div>
+        <p class="muted">Or create a new one. You can then add it to any group or goal.</p>
         <div class="add-topics"></div>
       </div>
       <div>

@@ -9,7 +9,7 @@ assert.strictEqual(activeUntil(work, d(8, 10)), null);
 assert.deepStrictEqual(activeUntil(night, d(8, 2)), d(8, 6));
 assert.strictEqual(activeUntil(night, d(7, 2)), null);
 assert.deepStrictEqual(activeUntil([], d(7, 10)), d(8, 0));
-assert.deepStrictEqual(cleanSettings({ dailyLimit: -1, windows: [{ days: [1], start: "x", end: "y" }] }), { longLimit: null, dailyLimit: 10, groups: [{ name: "Group 1", windows: [], topics: [], sites: [], keptSites: [], allowOnly: false, allowed: [] }] });
+assert.deepStrictEqual(cleanSettings({ dailyLimit: -1, windows: [{ days: [1], start: "x", end: "y" }] }), { longLimit: null, dailyLimit: 10, groups: [{ name: "Group 1", windows: [], topics: [], sites: [], keptSites: [], allowOnly: false, allowed: [] }], topicLibrary: [] });
 const ai = [{ name: "AI", phrases: ["artificial intelligence"] }];
 assert(onTopic("What is AI?", ai));
 assert(onTopic("Artificial-Intelligence explained", ai));
@@ -71,7 +71,7 @@ assert.strictEqual(blockedPath("https://a.com/", sites, d(7, 20)), null);
 assert.strictEqual(blockedPath("chrome://extensions", sites, d(7, 10)), null);
 // Settings saved before grouping become the first group.
 const migrated = cleanSettings({ windows: work, topics: ai, sites: ["a.com"] }).groups;
-assert.deepStrictEqual(migrated, [{ name: "Group 1", windows: work, topics: ai, sites: ["a.com"], keptSites: [], allowOnly: false, allowed: [] }]);
+assert.deepStrictEqual(migrated, [{ name: "Group 1", windows: work, topics: ["topic-ai"], sites: ["a.com"], keptSites: [], allowOnly: false, allowed: [] }]);
 assert.deepStrictEqual(cleanSettings({ groups: [], sites: ["a.com"] }).groups, []);
 // Each group blocks its own sites in its own hours.
 const two = { enabled: true, dailyLimit: 1, groups: [
@@ -137,4 +137,15 @@ assert.strictEqual(blockedPath("https://a.com/", both, d(7, 11)), null);
 assert(blockedPath("https://b.com/", both, d(7, 11)) && blockedPath("https://youtube.com/", both, d(7, 11)));
 assert(blockedPath("https://a.com/", { ...both, groups: [...both.groups, { name: "N", windows: work, topics: [], sites: ["a.com"] }] }, d(7, 11)));
 assert.deepStrictEqual(cleanSettings({ groups: [{ allowOnly: true, allowed: ["https://m.youtube.com/x", "minclutter.com"] }] }).groups[0].allowed, ["m.youtube.com"]);
+// Topics are shared objects: same-named ones merge, and groups and goals hold ids.
+const shared = cleanSettings({ groups: [{ topics: ai }, { topics: [{ name: "ai", phrases: ["LLM"] }] }],
+  goalLimits: { g: { topics: ai } } });
+assert.deepStrictEqual(shared.topicLibrary, [{ id: "topic-ai", name: "AI", phrases: ["artificial intelligence", "LLM"] }]);
+assert.deepStrictEqual([...shared.groups, shared.goalLimits.g].map(g => g.topics), [["topic-ai"], ["topic-ai"], ["topic-ai"]]);
+assert.deepStrictEqual(cleanSettings(shared), shared);
+assert.deepStrictEqual(activeTopics({ ...shared, enabled: true, goalHours }, d(7, 11)), [
+  [shared.topicLibrary[0], shared.topicLibrary[0]], [shared.topicLibrary[0]]]);
+// A deleted topic's id is dropped; one that no group uses is kept.
+const unused = cleanSettings({ topicLibrary: [{ id: "x", name: "Art", phrases: [] }], groups: [{ topics: ["gone"] }] });
+assert.deepStrictEqual([unused.groups[0].topics, unused.topicLibrary.length], [[], 1]);
 console.log("all tests passed");

@@ -2,6 +2,8 @@
 const DEFAULTS = { enabled: true, allowAutoplay: true, dailyLimit: 10, longLimit: null, groups: null,
   // Goals' hours, copied from the Goals page, and each goal's own topics and sites.
   goalHours: [], goalLimits: {},
+  // Topics ({id, name, phrases}), shared: groups and goals list their ids.
+  topicLibrary: [],
   // Used before restrictions were grouped; read once to build the first group.
   windows: [], topics: [], sites: [] };
 
@@ -66,7 +68,9 @@ function shelvesHidden(state, now = new Date()) {
 // hours, and those with none) and one from the goal whose hours these are.
 function activeTopics(state, now = new Date()) {
   if (!state.enabled) return [];
-  const from = groups => groups.filter(g => !g.windows.length || inItsHours(g, now)).flatMap(g => g.topics);
+  // Settings saved before topics were shared hold the topics themselves.
+  const find = t => (typeof t === "string" ? list(state.topicLibrary).find(shared => shared.id === t) : t);
+  const from = groups => groups.filter(g => !g.windows.length || inItsHours(g, now)).flatMap(g => g.topics).map(find).filter(Boolean);
   return [from(groupsOf(state)), from(goalGroups(state))].filter(topics => topics.length);
 }
 
@@ -184,16 +188,47 @@ function blockedPath(url, state, now = new Date()) {
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const list = value => (Array.isArray(value) ? value : []);
 
-function cleanGroup(g) {
+function cleanTopic(t) {
+  if (!t || typeof t.name !== "string" || !Array.isArray(t.phrases)) return null;
+  const phrases = t.phrases.filter(p => typeof p === "string" && words(p)).map(p => p.trim());
+  const name = t.name.trim() || phrases[0];
+  return name ? { name, phrases } : null;
+}
+
+// Collects topics into one library. share() turns what a group holds (an id, or
+// a topic saved before they were shared) into an id, or null if it is no good.
+// Topics with the same name become one, with all their keyphrases.
+function topicShelf(saved) {
+  const topics = new Map();
+  for (const t of list(saved)) {
+    const topic = cleanTopic(t);
+    if (topic && typeof t.id === "string") topics.set(t.id, { id: t.id, ...topic });
+  }
+  function share(t) {
+    if (typeof t === "string") return topics.has(t) ? t : null;
+    const topic = cleanTopic(t);
+    if (!topic) return null;
+    const name = topic.name.toLowerCase();
+    const same = [...topics.values()].find(other => other.name.toLowerCase() === name);
+    if (same) {
+      same.phrases = [...new Set([...same.phrases, ...topic.phrases])];
+      return same.id;
+    }
+    let id = `topic-${name}`;
+    while (topics.has(id)) id += "+";
+    topics.set(id, { id, ...topic });
+    return id;
+  }
+  return { share, all: () => [...topics.values()] };
+}
+
+function cleanGroup(g, share) {
   return {
     name: (typeof g?.name === "string" && g.name.trim()) || "Group",
     windows: list(g?.windows)
       .filter(w => w && Array.isArray(w.days) && TIME.test(w.start) && TIME.test(w.end))
       .map(w => ({ days: w.days.filter(d => [0, 1, 2, 3, 4, 5, 6].includes(d)), start: w.start, end: w.end })),
-    topics: list(g?.topics)
-      .filter(t => t && typeof t.name === "string" && Array.isArray(t.phrases))
-      .map(t => ({ name: t.name.trim(), phrases: t.phrases.filter(p => typeof p === "string" && words(p)).map(p => p.trim()) }))
-      .filter(t => t.name || t.phrases.length),
+    topics: [...new Set(list(g?.topics).map(share).filter(Boolean))],
     sites: cleanDomains(g?.sites),
     // When on, only the allowed sites can be visited and "sites" is set aside.
     allowOnly: g?.allowOnly === true,
@@ -237,17 +272,20 @@ function pagePreview(html, url) {
 function cleanSettings(s) {
   const limit = Math.floor(Number(s && s.dailyLimit));
   const long = s && s.longLimit;
-  return {
+  const shelf = topicShelf(s?.topicLibrary);
+  const settings = {
     // null means long videos are not limited.
     longLimit: typeof long === "number" && long >= 0 ? Math.floor(long) : null,
     dailyLimit: limit >= 0 ? limit : DEFAULTS.dailyLimit,
-    groups: groupsOf(s || {}).map(cleanGroup),
+    groups: groupsOf(s || {}).map(g => cleanGroup(g, shelf.share)),
     // Left out if not given, so that saving without it keeps what is stored.
     ...(s?.goalLimits && { goalLimits: Object.fromEntries(Object.entries(s.goalLimits).map(([id, g]) => {
-      const { name, windows, ...limits } = cleanGroup(g);
+      const { name, windows, ...limits } = cleanGroup(g, shelf.share);
       return [id, limits];
     })) }),
   };
+  // Read last, once every group and goal has added its topics.
+  return { ...settings, topicLibrary: shelf.all() };
 }
 
 // Lower-cased words separated by single spaces, so punctuation doesn't matter.
