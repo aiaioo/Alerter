@@ -30,7 +30,10 @@ h2, .switch { font-size: var(--heading); font-weight: 600; }
 p { margin: 6px 0 0; }
 .muted { color: var(--muted); }
 input, button { font: inherit; color: inherit; }
-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 28px; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 28px; }
+/* The menu moves below rather than squeeze the title and tagline. */
+header > div:first-child { flex: 1 1 22rem; }
+header > nav { margin-left: auto; }
 
 .card {
   background: var(--card); border: 1px solid var(--line); border-radius: 18px;
