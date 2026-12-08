@@ -482,9 +482,40 @@ function openNew(date, time) {
   openEditor(null, null, { date, time });
 }
 
+// One of the places a to-do is on the calendar, in words.
+function placeName(repeat, place) {
+  const year = place.date.slice(0, 4) === todayKey().slice(0, 4) ? undefined : "numeric";
+  const day = format(place.date, { weekday: "short", day: "numeric", month: "short", year });
+  const time = place.time ? ` at ${place.time}` : ", any time";
+  if (repeat === "once") return `${day}${time}`;
+  const weekly = repeat === "weekly" || ["twice", "thrice", "four", "five", "six"].includes(repeat);
+  return `${weekly ? `${format(place.date, { weekday: "long" })}s` : REPEATS[repeat]}${time}, from ${day}`;
+}
+
+// The scheduled times, each of which can be marked for removal when saved.
+function listTimes() {
+  const { task, removing } = editing;
+  const places = [...task.places].sort((a, b) => `${a.date} ${a.time || ""}`.localeCompare(`${b.date} ${b.time || ""}`));
+  $("e-times").hidden = !places.length;
+  $("e-times").querySelector("summary").textContent = `Scheduled times (${places.length - removing.size})`;
+  $("e-time-list").replaceChildren(...places.map(place => {
+    const name = placeName(task.repeat, place);
+    const gone = removing.has(place.id);
+    const toggle = button(gone ? "Keep" : "Remove", () => {
+      removing[gone ? "delete" : "add"](place.id);
+      listTimes();
+      $("e-time-list").querySelector(`[data-id="${place.id}"]`).focus();
+    }, { ariaLabel: `${gone ? "Keep" : "Remove"} ${name}` });
+    toggle.dataset.id = place.id;
+    return element("li", { className: gone ? "gone" : "" }, element("span", { textContent: name }), toggle);
+  }));
+}
+
 function openEditor(id, occurrence = null, at = null) {
   const task = at ? { id: newId(), title: "", repeat: "once", length: 30, due: null, dueTime: null, done: false, places: [] } : find(id);
-  editing = { task, occurrence, at };
+  editing = { task, occurrence, at, removing: new Set() };
+  $("e-times").open = false;
+  listTimes();
   const repeats = task.repeat !== "once";
   $("e-title").value = task.title;
   $("e-repeat").value = task.repeat;
@@ -528,11 +559,11 @@ function save(event) {
   }
   const { task, occurrence, at } = editing;
   const length = Number($("e-length").value);
-  let next = { ...task, title, repeat, due, dueTime, length };
+  let next = { ...task, title, repeat, due, dueTime, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
   // A new pattern or length applies everywhere the to-do already is.
   if (repeat !== task.repeat) {
     next.done = false;
-    next.places = task.places.map(p => ({ ...p, moved: {}, done: {} }));
+    next.places = next.places.map(p => ({ ...p, moved: {}, done: {} }));
   }
   if (length !== task.length) next.places = next.places.map(p => ({ ...p, length, moved: {} }));
   if ($("e-done").checked !== editing.done) next = withDone(next, occurrence?.place.id, occurrence?.orig, $("e-done").checked);

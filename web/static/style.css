@@ -260,3 +260,10 @@ textarea { font: inherit; color: inherit; width: 100%; resize: vertical; backgro
 
 /* The line closing each three hours, in the day and part-day views. */
 .times .slot.boundary, .hours span.boundary { border-bottom: 2px solid var(--muted); }
+
+/* Scheduled times in the to-do details. */
+#e-times { margin-bottom: 16px; }
+#e-time-list { max-height: 14rem; overflow-y: auto; }
+#e-time-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+#e-time-list button { flex: none; padding: 2px 12px; font-size: 0.8125rem; }
+#e-time-list li.gone span { text-decoration: line-through; color: var(--muted); }
