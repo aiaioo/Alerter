@@ -3,9 +3,9 @@
   --title: 2rem;
   --heading: 1.25rem;
   --text: 0.9375rem;
-  --bg: #f5f4f1; --card: #fff; --inset: #f7f6f3; --ink: #1d1d1f; --muted: #62626a;
-  --line: #e3e1dc; --accent: #3f5bd9; --on-accent: #fff; --warn: #8f5200; --warn-bg: #fff3df;
-  --knob-track: #b9b7b1; --danger: #b3261e; --danger-bg: #fdeceb;
+  --bg: #f4f5f7; --card: #fff; --inset: #f7f8fa; --ink: #1d1d1f; --muted: #62626a;
+  --line: #e0e2e8; --accent: #3f5bd9; --on-accent: #fff; --warn: #8f5200; --warn-bg: #fff3df;
+  --knob-track: #b4b8c2; --danger: #b3261e; --danger-bg: #fdeceb;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -276,3 +276,9 @@ textarea { font: inherit; color: inherit; width: 100%; resize: vertical; backgro
 #done .name { text-decoration: line-through; }
 /* Five tabs on the smallest phones. */
 @media (max-width: 400px) { header .menu a { font-size: 0.8125rem; padding: 10px 2px; } }
+
+/* Goal cards can be dragged into any order. */
+#goals > .item, #done > .item { position: relative; cursor: grab; user-select: none; -webkit-user-select: none; }
+#goals > .item.dragging, #done > .item.dragging { cursor: grabbing; opacity: .6; border: 2px dashed var(--accent); }
+button.grip { position: absolute; z-index: 1; top: 18px; right: 18px; width: 36px; height: 36px; padding: 0;
+  background: var(--card); color: var(--muted); cursor: grab; touch-action: none; }
