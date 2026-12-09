@@ -12,6 +12,14 @@ if (params.get("reason") === "only") {
   document.getElementById("lead").textContent = "Restricted hours end in";
   document.getElementById("back").hidden = true;
 }
+if (params.get("reason") === "morning") {
+  document.getElementById("heading").textContent = "Get ready for work first";
+  document.getElementById("lead").textContent = "Other sites open again when you are ready, or in";
+  const back = document.getElementById("back");
+  back.textContent = "Go to Waker Shepherd";
+  back.href = "https://goalshepherd.com/shepherd/";
+  (globalThis.browser || globalThis.chrome).storage.local.get("account").then(({ account }) => { if (account?.base) back.href = `${account.base}/shepherd/`; }).catch(() => {});
+}
 if (params.get("reason") === "long") {
   document.getElementById("heading").textContent = "Your long video budget is used up";
 }

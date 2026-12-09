@@ -27,6 +27,15 @@ weekly = {**meeting, "repeat": "weekly"}
 assert "g 0 warn" not in ids(s.alarms_for("2026-12-21", routine, [goal], [weekly]))
 assert s._falls_on("monthly", {"date": "2026-01-31"}, "2026-02-28")
 
+# A Saturday is a holiday: its own wake time and steps (the default 07:00, three steps).
+sat = s.alarms_for("2026-12-19", {"enabled": True}, [], [])
+assert [(x["id"], x["at"]) for x in sat if x["id"] in ("wake", "stage0", "stage1", "stage2", "stage3")] == \
+    [("wake", 420), ("stage0", 420), ("stage1", 430), ("stage2", 450)], sat
+mon = s.alarms_for("2026-12-14", {"enabled": True}, [], [])
+assert [x["at"] for x in mon[:2]] == [330, 330] and mon[0]["repeat"] is True
+assert s.alarms_for("2026-12-14", {}, [], []) != []  # on unless switched off
+assert [x["at"] for x in s.alarms_for("2026-12-16", {"offDays": [3]}, [], [])[:1]] == [420]
+
 # Each alarm sounds once, within a few minutes of its time.
 with tempfile.TemporaryDirectory() as d:
     f = Path(d) / "state.json"

@@ -9,10 +9,12 @@
   input:checked { background: #c00; }
   input:checked::after { left: 27px; }
   button { width: 100%; font: inherit; padding: 6px; border-radius: 999px; cursor: pointer; }
+  button.stop { background: #c00; border: 1px solid #c00; color: #fff; font-weight: 700; }
   button.done { background: #1e7d46; border: 1px solid #1e7d46; color: #fff; cursor: default; }
   .about { font-size: 12px; color: #666; border-top: 1px solid #ccc; padding-top: 8px; }
 </style>
 <label>Restrictions <input type="checkbox" id="enabled"></label>
+<p id="ringing" hidden><button id="stop-alarm" class="stop">Turn off alarm</button></p>
 <label>Sound alarms <input type="checkbox" id="alarms"></label>
 <p id="shorts"></p>
 <p id="long"></p>

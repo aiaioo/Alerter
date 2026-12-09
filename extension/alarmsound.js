@@ -2,6 +2,9 @@
 // open: the day's alarms are those instructions.js saved. Each sounds once, up
 // to a few minutes after its time. Needs the "alarmsInBrowser" setting (on unless
 // switched off in the popup), which alerter.py reads from the instructions file.
+// No notifications are sent. An alarm set to repeat sounds again every 30 seconds,
+// for 10 minutes at most, until "Turn off alarm" is pressed in the popup; the
+// icon shows "!" meanwhile.
 
 const ALARM_GRACE = 3; // minutes
 const ALARM_STATE_DAYS = 2;
@@ -16,9 +19,10 @@ function alarmsDue(instructions, sounded, now = new Date()) {
   return { due, sounded: kept };
 }
 
-async function playInBrowser(api, alarm) {
-  api.notifications?.create(`alarm-${alarm.date}-${alarm.id}`, { type: "basic", iconUrl: api.runtime.getURL("icons/icon128.png"),
-    title: "Goal Shepherd", message: alarm.text, requireInteraction: true });
+// Whether a repeating alarm that began at "started" (ms) should sound again.
+const ringsAgain = (started, now = Date.now()) => now - started < REPEAT.cap * 1000;
+
+async function makeSound(api, alarm) {
   if (typeof document !== "undefined") return playSound(alarm.sound, alarm.text); // Firefox: the background page plays it
   if (alarm.sound === "voice" && api.tts) return api.tts.speak(alarm.text);
   if (!api.offscreen) return;
@@ -26,6 +30,48 @@ async function playInBrowser(api, alarm) {
     await api.offscreen.createDocument({ url: "offscreen.html", reasons: ["AUDIO_PLAYBACK"], justification: "Sounds the alarms you set up" });
   }
   await api.runtime.sendMessage({ type: "play-alarm", sound: alarm.sound, text: alarm.text });
+}
+
+async function startRinging(api, alarm) {
+  await api.storage.local.set({ ringing: { ...alarm, started: Date.now() } });
+  api.alarms.create("ring", { delayInMinutes: REPEAT.every / 60, periodInMinutes: REPEAT.every / 60 });
+  api.action.setBadgeText({ text: "!" });
+  api.action.setBadgeBackgroundColor?.({ color: "#c00" });
+}
+
+async function stopRinging(api) {
+  await api.storage.local.remove("ringing");
+  api.alarms.clear("ring");
+  api.action.setBadgeText({ text: "" });
+  if (typeof document === "undefined") api.tts?.stop();
+  else globalThis.speechSynthesis?.cancel();
+}
+
+// On each tick of the "ring" alarm: sounds the alarm again, or ends it.
+async function ringAgain(api) {
+  const { ringing } = await api.storage.local.get("ringing");
+  if (!ringing) return stopRinging(api);
+  if (!ringsAgain(ringing.started)) return stopRinging(api);
+  await makeSound(api, ringing).catch(console.error);
+}
+
+// Opens, or brings forward, the site's Shepherd page, which shows the morning's clock.
+async function showShepherd(api) {
+  const { account = null } = await api.storage.local.get("account");
+  if (!account?.base) return;
+  const [open] = await api.tabs.query({ url: `${account.base}/shepherd/*` });
+  if (open) {
+    await api.tabs.update(open.id, { active: true });
+    await api.windows?.update(open.windowId, { focused: true });
+  } else {
+    await api.tabs.create({ url: `${account.base}/shepherd/` });
+  }
+}
+
+async function playInBrowser(api, alarm) {
+  await makeSound(api, alarm);
+  await showShepherd(api).catch(console.error);
+  if (alarm.repeat) await startRinging(api, alarm);
 }
 
 async function soundDueAlarms(api, now = new Date()) {
@@ -39,4 +85,4 @@ async function soundDueAlarms(api, now = new Date()) {
   for (const alarm of due) await playInBrowser(api, alarm).catch(console.error);
 }
 
-if (typeof module !== "undefined") module.exports = { alarmsDue };
+if (typeof module !== "undefined") module.exports = { alarmsDue, ringsAgain };

@@ -1,7 +1,8 @@
 // Sounds the alarms of the daily routine (routine-core.js) while any page of the
 // site is open, and offers playAlarm for trying a sound out. Each alarm also shows
-// on the page and, if allowed, as a notification, since browsers allow sound only
-// after the page has been used. With several tabs open, only one sounds it.
+// on the page, since browsers allow sound only after the page has been used. One set
+// to repeat sounds again every 30 seconds, for 10 minutes at most, until it is turned
+// off. With several tabs open, only one sounds an alarm.
 (() => {
   let audio;
   // The first click or key on any page unlocks sound for later alarms.
@@ -45,17 +46,20 @@
 
   // A banner on the page that stays until it is dismissed, so that an alarm is seen
   // even if the browser would not play its sound.
-  function banner(text) {
+  // "stop" is given for an alarm that repeats, which the button turns off.
+  function banner(text, stop) {
     let box = document.getElementById("alarm-banner");
     if (!box) {
       box = Object.assign(document.createElement("div"), { id: "alarm-banner", role: "alert" });
       document.body.append(box);
     }
     const line = Object.assign(document.createElement("p"), { textContent: text });
-    const close = Object.assign(document.createElement("button"), { type: "button", textContent: "Dismiss" });
-    close.onclick = () => { line.remove(); window.speechSynthesis?.cancel(); };
+    const close = Object.assign(document.createElement("button"), { type: "button", textContent: stop ? "Turn off alarm" : "Dismiss" });
+    close.onclick = () => { stop?.(); line.remove(); window.speechSynthesis?.cancel(); };
     line.append(close);
     box.append(line);
+    // Gone by itself once it has stopped repeating.
+    return () => line.remove();
   }
 
   // Of several tabs, the first to claim an alarm sounds it.
@@ -70,14 +74,30 @@
     } catch { return true; }
   }
 
-  window.askForNotifications = () => { if (window.Notification?.permission === "default") Notification.requestPermission(); };
+  // An alarm that repeats keeps its state in this tab's session, so that it carries
+  // on when the tab moves to another page of the site.
+  function startRinging(alarm, started) {
+    sessionStorage.setItem("ringing", JSON.stringify({ alarm, started }));
+    let timer;
+    const stop = () => { clearInterval(timer); sessionStorage.removeItem("ringing"); };
+    const gone = banner(alarm.text, stop);
+    timer = setInterval(() => {
+      if (Date.now() - started >= REPEAT.cap * 1000) { stop(); gone(); return; }
+      window.playAlarm(alarm.sound, alarm.text);
+    }, REPEAT.every * 1000);
+  }
+  try {
+    const { alarm, started } = JSON.parse(sessionStorage.getItem("ringing") || "null") || {};
+    if (alarm && Date.now() - started < REPEAT.cap * 1000) startRinging(alarm, started);
+    else sessionStorage.removeItem("ringing");
+  } catch { sessionStorage.removeItem("ringing"); }
 
   // The alarms that have sounded today, so that each sounds once.
   const sounded = new Set();
   function check() {
     const saved = store.get("routine");
     // The extension, if there is one, sounds them.
-    if (!saved?.enabled || document.documentElement.dataset.alarmsBy === "extension") return;
+    if (!routineOf(saved).enabled || document.documentElement.dataset.alarmsBy === "extension") return;
     const now = new Date(), key = keyOf(now);
     const minutes = now.getHours() * 60 + now.getMinutes();
     const tasks = (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
@@ -88,8 +108,11 @@
       sounded.add(id);
       if (!claim(id)) continue;
       window.playAlarm(alarm.sound, alarm.text);
-      banner(alarm.text);
-      if (window.Notification?.permission === "granted") new Notification("Goal Shepherd", { body: alarm.text, tag: id });
+      if (alarm.repeat) startRinging(alarm, Date.now());
+      else banner(alarm.text);
+      // The Shepherd page shows the morning's clock and steps; an alarm that is
+      // repeating carries on there (see the resume below).
+      if (location.pathname !== "/shepherd/") location.href = "/shepherd/";
     }
   }
   setInterval(check, 15000);

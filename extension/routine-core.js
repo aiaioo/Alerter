@@ -1,7 +1,13 @@
 // The daily routine behind the alarms: waking, getting ready, bed, and warnings
 // before a goal's hours. A routine is { enabled, wake, bed, wakeSound, bedSound,
-// warnSound, warnMinutes, stages: [{ name, minutes, sound, say }] }, times "HH:MM".
-// "say" is what the stage speaks; without it, the name and the minutes.
+// warnSound, warnMinutes, stages: [{ name, minutes, sound, say }], offDays, off,
+// lockUntilReady }, times "HH:MM". The wake time and stages are for working days;
+// "off" holds the same for holidays, which are the weekdays in "offDays" (0 is
+// Sunday). With lockUntilReady, a browser extension allows only this site from
+// waking until the stages are over or "I'm ready" is pressed, on working days.
+// "say" is what the stage speaks; without it, the name and the minutes. An alarm
+// can also be set to repeat until it is turned off (wakeRepeat, bedRepeat, warnRepeat
+// and a stage's "repeat"); the wake-up one does unless switched off.
 // No page access, so test_routine.js can run it under Node. It uses the
 // date helpers and dayPlan of plan-core.js, which the page loads first.
 
@@ -12,8 +18,18 @@ const typeOf = goal => GOAL_TYPES.includes(goal.type) ? goal.type : "Work";
 const SOUNDS = [["voice", "Spoken voice"], ["chime", "Chime"], ["bell", "Bell"], ["alarm", "Alarm clock"], ["none", "Silent"]];
 
 const DEFAULT_ROUTINE = {
-  // The morning routine alerter.py has always run: up at 5:30, then a stage every 15 minutes.
-  enabled: false, wake: "05:30", bed: "22:30", wakeSound: "voice", bedSound: "chime", warnSound: "voice", warnMinutes: 10,
+  // On unless switched off. The working-day morning is the one alerter.py has always
+  // run: up at 5:30, then a stage every 15 minutes.
+  enabled: true, offDays: [0, 6], lockUntilReady: false,
+  off: {
+    wake: "07:00", wakeSound: "voice", wakeRepeat: true,
+    stages: [
+      { name: "Brush your teeth", minutes: 10, sound: "voice", say: "Good morning. Brush your teeth." },
+      { name: "Bathe", minutes: 20, sound: "voice", say: "Time to bathe." },
+      { name: "Breakfast", minutes: 30, sound: "voice", say: "Time for a relaxed breakfast." },
+    ],
+  },
+  wake: "05:30", wakeRepeat: true, bed: "22:30", wakeSound: "voice", bedSound: "chime", warnSound: "voice", warnMinutes: 10,
   stages: [
     { name: "Brush your teeth", minutes: 15, sound: "voice", say: "It's time to go to work. Brush your teeth." },
     { name: "Breakfast", minutes: 15, sound: "voice", say: "Stop brushing your teeth now. Time for breakfast! Put the water on to heat for your bath." },
@@ -24,16 +40,57 @@ const DEFAULT_ROUTINE = {
 };
 
 // The saved routine with anything missing filled in.
-const routineOf = saved => ({ ...DEFAULT_ROUTINE, ...(saved || {}), stages: (saved?.stages || DEFAULT_ROUTINE.stages).map(s => ({ ...s })) });
+const copyStages = stages => stages.map(s => ({ ...s }));
+const routineOf = saved => ({
+  ...DEFAULT_ROUTINE, ...(saved || {}),
+  offDays: [...(saved?.offDays || DEFAULT_ROUTINE.offDays)],
+  stages: copyStages(saved?.stages || DEFAULT_ROUTINE.stages),
+  off: { ...DEFAULT_ROUTINE.off, ...(saved?.off || {}), stages: copyStages(saved?.off?.stages || DEFAULT_ROUTINE.off.stages) },
+});
+
+// The morning for a weekday (0 is Sunday): its wake time, sound and stages, and
+// whether it is a working day or a holiday.
+function profileOn(routine, weekday) {
+  const off = routine.offDays.includes(weekday);
+  const { wake, wakeSound, wakeRepeat, stages } = off ? routine.off : routine;
+  return { kind: off ? "off" : "work", wake, wakeSound, wakeRepeat, stages };
+}
+
+// When each step of a morning starts and ends, in minutes, and when it is over.
+function stageTimes(routine, weekday) {
+  const { wake, stages, kind } = profileOn(routine, weekday);
+  let at = timeMinutes(wake);
+  const steps = stages.map(stage => ({ ...stage, start: at, end: at += Number(stage.minutes) || 0 }));
+  return { kind, wake: timeMinutes(wake), steps, ready: at };
+}
+
+// Where the morning is at a time of day, given in seconds after midnight: before
+// waking ("wait" seconds to go), in a step (its index, and "left" seconds), or over.
+function morningState(routine, weekday, seconds) {
+  const { wake, steps, ready } = stageTimes(routine, weekday);
+  if (seconds < wake * 60) return { phase: "before", wait: wake * 60 - seconds };
+  const index = steps.findIndex(step => seconds < step.end * 60);
+  return index < 0 ? { phase: "after", ready } : { phase: "step", index, left: steps[index].end * 60 - seconds };
+}
+
+// The stretch of a working day when only this site is allowed, or null.
+function lockWindow(routine, weekday) {
+  if (!routine.enabled || !routine.lockUntilReady) return null;
+  const { kind, wake, ready } = stageTimes(routine, weekday);
+  return kind === "work" ? { from: wake, until: ready } : null;
+}
 
 const timeMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+// A repeating alarm sounds again this often, for this long at most (seconds).
+const REPEAT = { every: 30, cap: 600 };
 
 // A time as it is spoken: "5:30".
 const spokenTime = time => `${Number(time.slice(0, 2)) % 12 || 12}:${time.slice(3, 5)}`;
 const stageText = stage => stage.say || `${stage.name}. ${stage.minutes} minutes.`;
 
 // The minutes spent getting ready, from waking.
-const readyMinutes = routine => routine.stages.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+const readyMinutes = profile => profile.stages.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
 
 // Whether an event is a meeting: it has a link, a way of meeting or guests, or says so.
 const isMeeting = task => !!(task.link || task.how || task.people?.length || /\bmeeting\b/i.test(task.title || ""));
@@ -52,34 +109,39 @@ const travelOf = goal => ({ before: Number(goal.travelBefore) || 0, after: Numbe
 function alarmsFor(key, routine, goals, tasks) {
   if (!routine?.enabled) return [];
   const list = [];
-  const add = (id, at, text, sound) => { if (at >= 0 && at < 1440 && sound !== "none") list.push({ id, at, text, sound }); };
-  const wake = timeMinutes(routine.wake);
-  add("wake", wake, `It's ${spokenTime(routine.wake)}. Wake up!`, routine.wakeSound);
+  const add = (id, at, text, sound, repeat) => { if (at >= 0 && at < 1440 && sound !== "none") list.push({ id, at, text, sound, repeat: !!repeat }); };
+  const day = weekdayOf(key);
+  const morning = profileOn(routine, day);
+  const wake = timeMinutes(morning.wake);
+  add("wake", wake, `It's ${spokenTime(morning.wake)}. Wake up!`, morning.wakeSound, morning.wakeRepeat);
   let at = wake;
-  routine.stages.forEach((stage, i) => {
-    add(`stage${i}`, at, stageText(stage), stage.sound);
+  morning.stages.forEach((stage, i) => {
+    add(`stage${i}`, at, stageText(stage), stage.sound, stage.repeat);
     at += Number(stage.minutes) || 0;
   });
-  add("bed", timeMinutes(routine.bed), "Time to go to bed", routine.bedSound);
-  const day = weekdayOf(key);
+  add("bed", timeMinutes(routine.bed), "Time to go to bed", routine.bedSound, routine.bedRepeat);
   const warn = Number(routine.warnMinutes) || 0;
   for (const goal of goals.filter(g => !g.met && !g.inactive)) {
     const { before } = travelOf(goal);
     goal.slots.filter(s => s.day === day).forEach((s, i) => {
       const id = `${goal.id} ${i}`;
-      if (warn) add(`${id} warn`, s.start - before - warn, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warn} minutes`, routine.warnSound);
-      if (before) add(`${id} leave`, s.start - before, `Leave now for ${goal.name}. Travel takes ${before} minutes.`, routine.warnSound);
-      add(`${id} start`, s.start, `Time to start ${goal.name}`, routine.warnSound);
+      if (warn) add(`${id} warn`, s.start - before - warn, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warn} minutes`, routine.warnSound, routine.warnRepeat);
+      if (before) add(`${id} leave`, s.start - before, `Leave now for ${goal.name}. Travel takes ${before} minutes.`, routine.warnSound, routine.warnRepeat);
+      add(`${id} start`, s.start, `Time to start ${goal.name}`, routine.warnSound, routine.warnRepeat);
     });
   }
   const busy = meetingTimes(tasks, key);
   return list.filter(a => !busy.some(m => a.at >= m.start && a.at < m.end)).sort((a, b) => a.at - b.at);
 }
 
-// The lines the calendars draw across each day, or none until a routine is saved.
-const routineLines = saved => saved ? [
-  { at: timeMinutes(routineOf(saved).wake), kind: "wake", label: `Wake ${routineOf(saved).wake}` },
-  { at: timeMinutes(routineOf(saved).bed), kind: "bed", label: `Bed ${routineOf(saved).bed}` },
-] : [];
+// The lines the calendars draw across a weekday, or none until a routine is saved.
+function routineLines(saved, weekday) {
+  if (!saved) return [];
+  const routine = routineOf(saved), { wake } = profileOn(routine, weekday);
+  return [
+    { at: timeMinutes(wake), kind: "wake", label: `Wake ${wake}` },
+    { at: timeMinutes(routine.bed), kind: "bed", label: `Bed ${routine.bed}` },
+  ];
+}
 
-if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, SOUNDS, DEFAULT_ROUTINE, routineOf, stageText, spokenTime, timeMinutes, readyMinutes, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };
+if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, SOUNDS, DEFAULT_ROUTINE, routineOf, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, REPEAT, timeMinutes, readyMinutes, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };

@@ -128,6 +128,11 @@ def goals():
     return page("goals.html") if current_user_id() else render_template("index.html")
 
 
+@app.route("/shepherd/")
+def shepherd():
+    return page("shepherd.html")
+
+
 @app.route("/limits/")
 def limits():
     return page("limits.html")

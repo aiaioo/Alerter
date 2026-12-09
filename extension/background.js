@@ -1,6 +1,6 @@
 // Keeps the browser's blocking rules in step with the settings and the clock.
 // Chrome runs this as a service worker; Firefox loads rules.js from the manifest.
-if (typeof importScripts === "function") importScripts("rules.js", "plan-core.js", "routine-core.js", "instructions.js", "alarmsound.js", "sync.js");
+if (typeof importScripts === "function") importScripts("rules.js", "plan-core.js", "routine-core.js", "instructions.js", "morninglock.js", "alarmsound.js", "sync.js");
 const api = globalThis.browser || globalThis.chrome;
 
 async function update() {
@@ -166,7 +166,7 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
 });
 
 api.storage.onChanged.addListener(changes => {
-  if (changes.enabled || changes.groups || changes.goalHours || changes.goalLimits || changes.breaks) schedule();
+  if (changes.enabled || changes.groups || changes.goalHours || changes.goalLimits || changes.breaks || changes.morningLock) schedule();
   if (changes.breaks) watchBreak();
 });
 
@@ -187,7 +187,27 @@ watchBreak();
 api.alarms.onAlarm.addListener(schedule);
 api.alarms.create("hours", { periodInMinutes: 1 });
 // Alarms of the daily routine sound from here, once a minute.
-api.alarms.onAlarm.addListener(({ name }) => { if (name === "hours") soundDueAlarms(api).catch(console.error); });
+// The morning lock turns on and off with the clock, and with "I'm ready". When it
+// turns on, tabs already open on other sites are sent to the blocked page too.
+async function updateLock() {
+  if (!(await refreshLock(api))) return;
+  await schedule();
+  const state = await api.storage.local.get(DEFAULTS);
+  if (!state.morningLock) return;
+  for (const tab of await api.tabs.query({})) {
+    const path = tab.url && blockedPath(tab.url, state);
+    if (path) await api.tabs.update(tab.id, { url: api.runtime.getURL(path) }).catch(() => {});
+  }
+}
+api.storage.onChanged.addListener(changes => { if (changes.instructions || changes.readyAt || changes.account) updateLock().catch(console.error); });
+updateLock().catch(console.error);
+
+api.alarms.onAlarm.addListener(({ name }) => {
+  if (name === "hours") { updateLock().catch(console.error); soundDueAlarms(api).catch(console.error); }
+  if (name === "ring") ringAgain(api).catch(console.error);
+});
+// "Turn off alarm" in the popup removes "ringing"; the sounds and the icon follow.
+api.storage.onChanged.addListener(changes => { if (changes.ringing && !changes.ringing.newValue) stopRinging(api); });
 soundDueAlarms(api).catch(console.error);
 api.storage.onChanged.addListener(changes => { if (changes.alarmsInBrowser) sync(); });
 schedule();

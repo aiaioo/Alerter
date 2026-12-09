@@ -33,4 +33,30 @@ assert.equal(r.alarmsFor("2026-12-14", routine, [goal], [{ ...meeting, title: "B
 
 assert.deepEqual(r.routineLines(null), []);
 assert.deepEqual(r.routineLines({ wake: "07:00", bed: "23:30" }).map(l => l.at), [420, 1410]);
+
+// Holidays have their own wake time and steps; working days use the routine's own.
+{
+  const mine = r.routineOf({ wake: "05:30", off: { wake: "08:00", stages: [{ name: "Laze", minutes: 30, sound: "voice" }] } });
+  assert.equal(mine.enabled, true); // on unless switched off
+  assert.deepEqual(mine.offDays, [0, 6]);
+  assert.equal(r.profileOn(mine, 1).kind, "work");
+  assert.equal(r.profileOn(mine, 6).wake, "08:00");
+  // 2026-12-19 is a Saturday, 2026-12-14 a Monday.
+  const sat = r.alarmsFor("2026-12-19", mine, [], []).map(a => [a.id, a.at]);
+  assert.deepEqual(sat.slice(0, 2), [["wake", 480], ["stage0", 480]]);
+  assert.equal(r.alarmsFor("2026-12-14", mine, [], []).find(a => a.id === "wake").at, 330);
+  assert.equal(r.routineOf({ offDays: [3] }).offDays.length, 1); // Wednesday off
+  assert.equal(r.alarmsFor("2026-12-16", r.routineOf({ offDays: [3] }), [], []).find(a => a.id === "wake").at, 420);
+  assert.deepEqual(r.routineLines({}, 6).map(l => l.at), [420, 1350]);
+  assert.deepEqual(r.routineLines({}, 1).map(l => l.at), [330, 1350]);
+  // The morning's clock: before waking, in a step, and over.
+  assert.deepEqual(r.morningState(mine, 1, 5 * 3600), { phase: "before", wait: 1800 });
+  assert.deepEqual(r.morningState(mine, 1, 5.5 * 3600 + 60), { phase: "step", index: 0, left: 840 });
+  assert.equal(r.morningState(mine, 1, 6 * 3600 + 5 * 60).index, 2);
+  assert.equal(r.morningState(mine, 1, 12 * 3600).phase, "after");
+  // The lock is for working days, from waking until the steps are over, and only if chosen.
+  assert.equal(r.lockWindow(mine, 1), null);
+  assert.deepEqual(r.lockWindow({ ...mine, lockUntilReady: true }, 1), { from: 330, until: 405 });
+  assert.equal(r.lockWindow({ ...mine, lockUntilReady: true }, 6), null);
+}
 console.log("routine tests passed");

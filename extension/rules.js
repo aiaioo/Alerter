@@ -13,7 +13,9 @@ const DEFAULTS = { enabled: true, allowAutoplay: true,
   // Topics ({id, name, phrases}), shared: groups and goals list their ids.
   topicLibrary: [],
   // Used before restrictions were grouped; read once to build the first group.
-  windows: [], topics: [], sites: [] };
+  windows: [], topics: [], sites: [],
+  // While on, only the site's own pages open: { until (ms), hosts }. See morninglock.js.
+  morningLock: null };
 
 const BREAK_MINUTES = 5;
 const BREAKS_PER_DAY = 6;
@@ -494,6 +496,11 @@ const ALWAYS = ["goalshepherd.com", "goalshepherd.in", "minclutter.com", "localh
 // per group in its hours that allows only listed sites. A page must get past all
 // of them. A group with nothing listed yet blocks nothing. With the extension's
 // base address, the page is also told what was blocked (after "#").
+// While the morning lock is on, every page but the site's own: { until, hosts }, else null.
+const lockOn = (state, now) => state.morningLock && state.morningLock.until > now.getTime() ? state.morningLock : null;
+const lockPath = lock => `/blocked.html?reason=morning&until=${lock.until}`;
+const lockHosts = lock => [...ALWAYS, ...(lock.hosts || [])];
+
 function blockingRules(state, now = new Date(), base = "") {
   const rule = (id, query, groups, condition) => {
     const path = `/blocked.html?${query}&until=${hoursUntil({ groups }, now).getTime()}`;
@@ -512,18 +519,26 @@ function blockingRules(state, now = new Date(), base = "") {
     : [];
   const rules = [...sites, ...only.map((g, i) => rule(sites.length + i + 1, "reason=only", [g],
     { excludedRequestDomains: [...cleanDomains(g.allowed, true), ...ALWAYS] }))];
-  if (!rules.length) return rules;
+  // Above every other rule, including those that let a goal's own pages through.
+  const lock = lockOn(state, now);
+  const locking = lock ? [{ id: 9000, priority: 3,
+    action: { type: "redirect", redirect: base ? { regexSubstitution: `${base}${lockPath(lock).slice(1)}#\\0` } : { extensionPath: lockPath(lock) } },
+    condition: { excludedRequestDomains: lockHosts(lock), resourceTypes: ["main_frame"], regexFilter: "^https?://.*" } }] : [];
+  if (!rules.length) return locking;
   const passes = passConditions(state).map((condition, i) => ({
     id: rules.length + i + 1, priority: 2, action: { type: "allow" }, condition: { ...condition, resourceTypes: ["main_frame"] },
   }));
-  return [...rules, ...passes];
+  return [...rules, ...passes, ...locking];
 }
 
 // The blocked page to show instead of this address, or null if it is allowed.
 function blockedPath(url, state, now = new Date()) {
-  if (!/^https?:/.test(url) || excepted(state, url)) return null;
+  if (!/^https?:/.test(url)) return null;
   const host = new URL(url).hostname;
   const within = site => host === site || host.endsWith(`.${site}`);
+  const lock = lockOn(state, now);
+  if (lock && !lockHosts(lock).some(within)) return `${lockPath(lock)}#${url}`;
+  if (excepted(state, url)) return null;
   const rule = blockingRules(state, now).filter(r => r.action.type === "redirect").find(({ condition }) =>
     condition.requestDomains ? condition.requestDomains.some(within) : !condition.excludedRequestDomains.some(within));
   return rule ? `${rule.action.redirect.extensionPath}#${url}` : null;

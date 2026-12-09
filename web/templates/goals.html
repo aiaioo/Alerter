@@ -21,7 +21,6 @@
       <ul class="items cards" id="done-list"></ul>
     </section>
   </aside>
-  <section class="card" id="routine"></section>
 </div>
 <div id="goal-page" hidden>
   <p><a href="#">← All goals</a></p>
@@ -40,6 +39,7 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='goals-core.js') }}"></script>
+<script src="{{ url_for('static', filename='switch.js') }}"></script>
 <script src="{{ url_for('static', filename='cards.js') }}"></script>
 <script src="{{ url_for('static', filename='goals.js') }}"></script>
 {% endblock %}

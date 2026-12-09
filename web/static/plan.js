@@ -345,8 +345,8 @@ function travelHours(key, from, to) {
 }
 
 // Lines across the day at the wake-up and bed times.
-function lifeLines(from, to) {
-  return routineLines(store.get("routine")).filter(l => l.at >= from && l.at <= to).map(l => {
+function lifeLines(key, from, to) {
+  return routineLines(store.get("routine"), weekdayOf(key)).filter(l => l.at >= from && l.at <= to).map(l => {
     const node = element("div", { className: `life-line ${l.kind}`, title: l.label }, element("span", { textContent: l.label }));
     node.style.top = `${(l.at - from) / 60 * HOUR}px`;
     return node;
@@ -390,7 +390,7 @@ function timeGrid(keys, from, to) {
       }));
     }
     // Added first, so that events are drawn over them.
-    column.append(...goalHours(key, from, to), ...travelHours(key, from, to), ...lifeLines(from, to));
+    column.append(...goalHours(key, from, to), ...travelHours(key, from, to), ...lifeLines(key, from, to));
     // Things that began before this window but run into it are drawn clipped.
     const timed = plan.filter(o => o.time && minutesOf(o.time) < to && minutesOf(o.time) + o.length > from);
     for (const { o, start, end, lane, of } of lanes(timed)) {

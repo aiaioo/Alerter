@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Waker Shepherd{% endblock %}
+{% block heading %}Waker Shepherd{% endblock %}
+{% block tagline %}Wakes you up and walks you through getting ready.{% endblock %}
+{% block content %}
+<section class="card shepherd" aria-live="off">
+  <p class="muted" id="s-kind"></p>
+  <p class="clock" id="s-clock" aria-label="Time now"></p>
+  <p class="muted" id="s-date"></p>
+  <h2 id="s-status" role="status" aria-live="polite"></h2>
+  <p class="big-count" id="s-count"></p>
+  <ol class="steps" id="s-steps"></ol>
+  <p class="muted" id="s-next"></p>
+  <p class="muted" id="s-lock" hidden></p>
+  <div class="actions"><button type="button" id="s-ready" class="primary">I'm ready for work</button></div>
+</section>
+<section class="card" id="routine"></section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='switch.js') }}"></script>
+<script src="{{ url_for('static', filename='routine.js') }}"></script>
+<script src="{{ url_for('static', filename='shepherd.js') }}"></script>
+{% endblock %}

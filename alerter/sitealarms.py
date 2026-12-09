@@ -1,4 +1,4 @@
-"""Alarms configured on the website (the Goals page's daily routine): waking,
+"""Alarms configured on the website (the Waker Shepherd page's daily routine): waking,
 getting ready, bed time, and warnings before a goal's hours, never during a
 meeting. The logic mirrors web/static/routine-core.js and the recurrence rules
 of web/static/plan-core.js, so keep them in step.
@@ -45,7 +45,13 @@ DEFAULT_STAGES = [
     {"name": "Dress and pack", "minutes": 15, "sound": "voice", "say": "Time to get dressed and pack your bag for work."},
     {"name": "Leave", "minutes": 15, "sound": "voice", "say": "Time to leave the house and go to work!"},
 ]
-DEFAULTS = {"enabled": False, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "chime",
+# The same for a holiday, one of the weekdays in offDays (0 is Sunday).
+DEFAULT_OFF = {"wake": "07:00", "wakeSound": "voice", "wakeRepeat": True, "stages": [
+    {"name": "Brush your teeth", "minutes": 10, "sound": "voice", "say": "Good morning. Brush your teeth."},
+    {"name": "Bathe", "minutes": 20, "sound": "voice", "say": "Time to bathe."},
+    {"name": "Breakfast", "minutes": 30, "sound": "voice", "say": "Time for a relaxed breakfast."},
+]}
+DEFAULTS = {"enabled": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "chime",
             "warnSound": "voice", "warnMinutes": 10}
 
 
@@ -160,21 +166,25 @@ def alarms_for(key, routine, goals, tasks):
     routine = {**DEFAULTS, **(routine or {})}
     if not routine["enabled"]:
         return []
-    stages = routine.get("stages") or DEFAULT_STAGES
+    day = _js_weekday(key)
+    # A holiday has its own wake time and steps; a working day uses the routine's own.
+    morning = {**DEFAULT_OFF, **(routine.get("off") or {})} if day in routine["offDays"] else routine
+    stages = morning.get("stages") or DEFAULT_STAGES
     alarms = []
 
-    def add(id, at, text, sound):
+    def add(id, at, text, sound, repeat=False):
         if 0 <= at < 1440 and sound != "none":
-            alarms.append({"id": id, "at": at, "text": text, "sound": sound})
+            alarms.append({"id": id, "at": at, "text": text, "sound": sound, "repeat": bool(repeat)})
 
-    wake = _minutes(routine["wake"])
-    add("wake", wake, f"It's {int(routine['wake'][:2]) % 12 or 12}:{routine['wake'][3:5]}. Wake up!", routine["wakeSound"])
+    wake = _minutes(morning["wake"])
+    add("wake", wake, f"It's {int(morning['wake'][:2]) % 12 or 12}:{morning['wake'][3:5]}. Wake up!",
+        morning["wakeSound"], morning.get("wakeRepeat"))
     at = wake
     for i, stage in enumerate(stages):
-        add(f"stage{i}", at, stage.get("say") or f"{stage['name']}. {stage['minutes']} minutes.", stage.get("sound", "voice"))
+        add(f"stage{i}", at, stage.get("say") or f"{stage['name']}. {stage['minutes']} minutes.", stage.get("sound", "voice"), stage.get("repeat"))
         at += int(stage.get("minutes") or 0)
-    add("bed", _minutes(routine["bed"]), "Time to go to bed", routine["bedSound"])
-    day, warn = _js_weekday(key), int(routine["warnMinutes"] or 0)
+    add("bed", _minutes(routine["bed"]), "Time to go to bed", routine["bedSound"], routine.get("bedRepeat"))
+    warn = int(routine["warnMinutes"] or 0)
     for goal in goals or []:
         if goal.get("met") or goal.get("inactive"):
             continue
@@ -184,10 +194,10 @@ def alarms_for(key, routine, goals, tasks):
             name = goal["name"]
             if warn:
                 add(f"{id} warn", slot["start"] - before - warn,
-                    f"{name} {'needs you to leave' if before else 'starts'} in {warn} minutes", routine["warnSound"])
+                    f"{name} {'needs you to leave' if before else 'starts'} in {warn} minutes", routine["warnSound"], routine.get("warnRepeat"))
             if before:
-                add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"])
-            add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"])
+                add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"], routine.get("warnRepeat"))
+            add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"], routine.get("warnRepeat"))
     busy = meeting_times(tasks or [], key)
     return sorted((a for a in alarms if not any(s <= a["at"] < e for s, e in busy)), key=lambda a: a["at"])
 

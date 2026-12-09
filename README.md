@@ -32,11 +32,14 @@ browsing history and alerts you to these patterns:
   to get there on time.
 
 - **Website alarms** — the browser extension writes the alarms set on the
-  website's Goals page (wake and bed times, getting-ready stages, warnings and
+  website's Waker Shepherd page (wake and bed times, getting-ready stages, warnings and
   travel before goal hours; none during a meeting) to
   `~/Downloads/Alerter/instructions.json`. The extension sounds them itself
-  (a notification, plus speech or a tone), unless you switch "Sound alarms" off
-  in its popup; only then does `alerter.py` sound them. They
+  (speech or a tone; no notifications), unless you switch "Sound alarms" off
+  in its popup; only then does `alerter.py` sound them. An alarm set to repeat
+  (the wake-up one is by default) sounds again every 30 seconds, for 10 minutes
+  at most, until you press "Turn off alarm" in the extension's popup or on the
+  page's banner. `alerter.py` sounds every alarm once. They
   replace the fixed wake-up routine. Set `ALERTER_FOLDER` to use another folder
   (if the browser saves downloads elsewhere). The file covers today and
   tomorrow and is rewritten when the alarms change. Without it, `alerter.py`

@@ -53,6 +53,8 @@ window.addEventListener("message", async event => {
     return send();
   }
   if (msg.type === "goals") return api.runtime.sendMessage({ type: "sync" });
+  // "I'm ready for work" on the Shepherd page ends the morning lock for the day.
+  if (msg.type === "ready") return api.storage.local.set({ readyAt: Date.now() });
   if (!ready) return;
   if (msg.type === "save") await api.storage.local.set(cleanSettings(msg.settings));
   if (msg.type === "toggle") await api.storage.local.set({ enabled: msg.enabled === true });

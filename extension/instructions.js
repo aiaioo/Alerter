@@ -8,14 +8,18 @@ const INSTRUCTIONS_FILE = "Alerter/instructions.json";
 
 // What the file says, for the days from today, or null if no alarms are set up.
 function alarmInstructions(docs, now = new Date()) {
-  const saved = docs.routine?.value;
-  if (!saved?.enabled) return null;
-  const routine = routineOf(saved);
+  const routine = routineOf(docs.routine?.value);
+  if (!routine.enabled) return null;
   const goals = docs.goals?.value || [];
   const tasks = (docs.tasks?.value || []).map(t => upgrade(t, () => crypto.randomUUID()));
   const today = keyOf(now), tomorrow = addDays(today, 1);
   const alarms = [today, tomorrow].flatMap(date => alarmsFor(date, routine, goals, tasks).map(a => ({ date, ...a })));
-  return { version: 1, through: tomorrow, alarms };
+  // When only the site is allowed, on each of those days that has such a stretch.
+  const locks = [today, tomorrow].flatMap(date => {
+    const window = lockWindow(routine, weekdayOf(date));
+    return window ? [{ date, from: window.from, until: window.until }] : [];
+  });
+  return { version: 1, through: tomorrow, alarms, locks };
 }
 
 // Saves the file, unless it is already as it should be. A download that

@@ -47,7 +47,7 @@ const KINDS = {
   windows: {
     blank: { days: [1, 2, 3, 4, 5], start: "09:00", end: "18:00" },
     fields: () =>
-      "<p>" + DAYS.map((d, i) => `<label class="day"><input type="checkbox" value="${i}">${d}</label>`).join("") + "</p>" +
+      "<div class=\"holiday-days\">" + DAYS.map((d, i) => `<label class="switch small"><span>${d}</span><input type="checkbox" role="switch" value="${i}"></label>`).join("") + "</div>" +
       '<p>From <input type="time" class="start" required> to <input type="time" class="end" required></p>',
     fill(form, w) {
       form.querySelectorAll("[type=checkbox]").forEach(c => (c.checked = w.days.includes(Number(c.value))));

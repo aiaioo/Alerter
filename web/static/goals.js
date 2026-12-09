@@ -199,7 +199,7 @@ function weekGrid() {
     const column = element("div", { className: "col times" });
     column.dataset.day = day;
     for (let h = 0; h < 24; h++) column.append(element("div", { className: "slot", style: `height:${HOUR}px` }));
-    column.append(...routineLines(store.get("routine")).map(line => lineNode(line, 1)));
+    column.append(...routineLines(store.get("routine"), day).map(line => lineNode(line, 1)));
     column.append(...beside(used.filter(s => s.day === day)).map(block));
     column.onpointerdown = event => startDrawing(event, column, day);
     body.append(column);
@@ -303,18 +303,18 @@ function linksSection(goal, kind) {
 // Ticks mark which other goals are this one's sub-goals.
 function subgoalsPanel(goal) {
   const rows = subgoalChoices(goals, goal).map(other => {
-    const box = element("input", { type: "checkbox", checked: !!goal.subgoals?.includes(other.id) });
-    box.onchange = () => {
-      if (box.checked) change(goal.id, g => ({ ...g, subgoals: [...(g.subgoals || []), other.id] }));
+    const row = switchBox(other.name, goal.subgoals?.includes(other.id), (on, box) => {
+      if (on) change(goal.id, g => ({ ...g, subgoals: [...(g.subgoals || []), other.id] }));
       else {
         goals = detach(goals, goal.id, other.id);
         save();
       }
       // Redrawing replaced the box, so put the keyboard back on its successor.
       document.querySelector(`[data-subgoal="${goal.id} ${other.id}"]`)?.focus();
-    };
-    box.dataset.subgoal = `${goal.id} ${other.id}`;
-    return element("li", {}, element("label", {}, box, element("span", { textContent: other.name })));
+    }, { small: false });
+    row.querySelector("input").dataset.subgoal = `${goal.id} ${other.id}`;
+    row.className = "switch small";
+    return element("li", {}, row);
   });
   return element("ul", { className: "items hour-list subgoal-list" },
     ...(rows.length ? rows : [element("li", { className: "muted", textContent: "No other goals to add" })]));
@@ -368,14 +368,13 @@ function typeSelect(goal) {
 // Whether the goal needs travel before and after its hours, and how long each takes.
 function travelForm(goal) {
   const rows = [["before", "Travel before", "travelBefore"], ["after", "Travel after", "travelAfter"]].map(([, label, key]) => {
-    const on = element("input", { type: "checkbox", checked: !!goal[key] });
     const minutes = element("input", { type: "number", min: 1, max: 600, step: 1, value: goal[key] || 30, hidden: !goal[key], ariaLabel: `${label}, minutes` });
-    on.onchange = () => {
-      minutes.hidden = !on.checked;
-      change(goal.id, g => ({ ...g, [key]: on.checked ? Number(minutes.value) || 30 : null }));
-    };
+    const on = switchBox(label, goal[key], checked => {
+      minutes.hidden = !checked;
+      change(goal.id, g => ({ ...g, [key]: checked ? Number(minutes.value) || 30 : null }));
+    });
     minutes.onchange = () => change(goal.id, g => ({ ...g, [key]: Math.max(1, Number(minutes.value) || 30) }));
-    return element("label", {}, element("span", {}, on, ` ${label}`), element("span", {}, minutes, minutes.hidden ? "" : " minutes"));
+    return element("div", { className: "travel-row" }, on, element("span", {}, minutes, minutes.hidden ? "" : " minutes"));
   });
   return element("div", { className: "slot-form" },
     element("p", { className: "muted", textContent: "If the goal's hours are somewhere you have to travel to, the alarm warns you earlier to leave in time." }), ...rows);
@@ -487,61 +486,6 @@ $("detail-form").onsubmit = event => {
 };
 addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
 
-// ---- Daily routine ----
-
-let routine = routineOf(store.get("routine"));
-function saveRoutine(render = false) {
-  store.set("routine", routine);
-  if (render) drawRoutine();
-  else $("week").replaceChildren(weekGrid());
-}
-
-// A choice of sound, with a button to hear it.
-function soundSelect(label, value, text, set) {
-  const select = element("select", { ariaLabel: label }, ...SOUNDS.map(([v, name]) => new Option(name, v, false, v === value)));
-  select.onchange = () => set(select.value);
-  const hear = button("Hear", () => playAlarm(select.value, text), { ariaLabel: `Hear ${label}` });
-  return element("span", { className: "sound" }, select, hear);
-}
-
-function timeInput(label, value, set) {
-  const input = element("input", { type: "time", value, required: true, ariaLabel: label });
-  input.onchange = () => { if (input.value) set(input.value); };
-  return input;
-}
-
-function drawRoutine() {
-  routine = routineOf(store.get("routine") ?? routine);
-  const row = (label, ...parts) => element("div", { className: "routine-row" }, element("span", { textContent: label }), ...parts);
-  const on = element("input", { type: "checkbox", checked: routine.enabled });
-  on.onchange = () => { routine.enabled = on.checked; if (on.checked) askForNotifications(); saveRoutine(true); };
-  const stages = routine.stages.map((stage, i) => {
-    const name = element("input", { value: stage.name, required: true, ariaLabel: `Stage ${i + 1} name` });
-    name.onchange = () => { routine.stages[i].name = name.value.trim() || stage.name; saveRoutine(true); };
-    const minutes = element("input", { type: "number", min: 1, max: 240, value: stage.minutes, ariaLabel: `Stage ${i + 1} minutes` });
-    minutes.onchange = () => { routine.stages[i].minutes = Math.max(1, Number(minutes.value) || 1); saveRoutine(true); };
-    const say = element("input", { value: stage.say || "", placeholder: "What to say (optional)", ariaLabel: `What ${stage.name} says` });
-    say.onchange = () => { routine.stages[i].say = say.value.trim() || undefined; saveRoutine(true); };
-    return element("li", { className: "stage" }, name, minutes, " min",
-      soundSelect(`sound for ${stage.name}`, stage.sound, stageText(stage), v => { routine.stages[i].sound = v; saveRoutine(); }), say,
-      button("✕", () => { routine.stages.splice(i, 1); saveRoutine(true); }, { title: "Remove", ariaLabel: `Remove ${stage.name}` }));
-  });
-  const addStage = button("Add a stage", () => { routine.stages.push({ name: "New stage", minutes: 10, sound: "voice" }); saveRoutine(true); });
-  const warn = element("input", { type: "number", min: 0, max: 180, value: routine.warnMinutes, ariaLabel: "Minutes of warning before a goal" });
-  warn.onchange = () => { routine.warnMinutes = Math.max(0, Number(warn.value) || 0); saveRoutine(); };
-  $("routine").replaceChildren(
-    element("h2", { textContent: "Daily routine" }),
-    element("p", { className: "muted", textContent: "Wake and bed times are drawn as lines on the calendars. Alarms sound while any page of this site is open, and never during a meeting." }),
-    element("label", { className: "routine-row" }, element("span", {}, on, " Sound alarms")),
-    row("Wake up", timeInput("Wake up time", routine.wake, v => { routine.wake = v; saveRoutine(true); }),
-      soundSelect("wake-up sound", routine.wakeSound, `It's ${spokenTime(routine.wake)}. Wake up!`, v => { routine.wakeSound = v; saveRoutine(); })),
-    element("h3", { textContent: `Getting ready: ${readyMinutes(routine)} minutes after waking` }),
-    element("ul", { className: "items stages" }, ...stages), addStage,
-    row("Go to bed", timeInput("Bed time", routine.bed, v => { routine.bed = v; saveRoutine(true); }),
-      soundSelect("bed-time sound", routine.bedSound, "Time to go to bed", v => { routine.bedSound = v; saveRoutine(); })),
-    row("Warn before a goal", element("span", {}, warn, " min"), soundSelect("warning sound", routine.warnSound, "Your goal starts in 10 minutes", v => { routine.warnSound = v; saveRoutine(); })));
-}
-
 // How far down the week is scrolled, kept while a goal's page hides it.
 let weekTop = 8 * HOUR;
 
@@ -574,9 +518,9 @@ $("new-goal").onsubmit = event => {
 
 addEventListener("store", event => {
   if (event.detail === "goals") { goals = load(); render(); }
-  if (event.detail === "routine") { drawRoutine(); $("week").replaceChildren(weekGrid()); }
+  // The wake and bed lines come from the routine, which is edited on the Shepherd page.
+  if (event.detail === "routine") $("week").replaceChildren(weekGrid());
 });
-drawRoutine();
 render();
 // Goals already active when tracking began are counted from the first visit.
 if (goals.some(g => track(g, dayKey(new Date())) !== g)) save();

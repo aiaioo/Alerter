@@ -409,7 +409,9 @@ for (const text of ["Diwali All day, Holidays, December 12, 2026", "Diwali, All 
   const meeting = { id: "m", title: "Meeting", repeat: "once", length: 60, done: false,
     places: [{ id: "p", date: "2026-12-14", time: "09:00", length: 60, moved: {}, done: {} }] };
   const now = new Date(2026, 11, 14, 5, 0); // a Monday
-  assert.strictEqual(alarmInstructions({ goals: doc([goal]) }, now), null);
+  assert.strictEqual(alarmInstructions({ routine: doc({ enabled: false }) }, now), null);
+  assert.strictEqual(alarmInstructions({}, now).alarms[0].id, "wake"); // on unless switched off
+  assert.deepStrictEqual(alarmInstructions({}, now).locks, []); // the lock is off unless chosen
   const routine = { enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10, stages: [{ name: "Wash", minutes: 15, sound: "voice" }] };
   const out = alarmInstructions({ routine: doc(routine), goals: doc([goal]), tasks: doc([meeting]) }, now);
   assert.strictEqual(out.through, "2026-12-15");
@@ -427,3 +429,35 @@ console.log("extension instruction tests passed");
   assert.deepStrictEqual(Object.keys(alarmsDue(instructions, { "2026-12-01|x": "old" }, new Date(2026, 11, 14, 6, 41)).sounded), ["2026-12-14|a"]);
 }
 console.log("alarm sound tests passed");
+{
+  const { ringsAgain } = require("./alarmsound.js");
+  assert(ringsAgain(1000, 1000 + 599000));
+  assert(!ringsAgain(1000, 1000 + 600000)); // the 10-minute cap
+  const out = require("./routine-core.js").alarmsFor("2026-12-14", require("./routine-core.js").routineOf({ enabled: true }), [], []);
+  assert.strictEqual(out.find(a => a.id === "wake").repeat, true); // the wake-up repeats by default
+  assert.strictEqual(out.find(a => a.id === "bed").repeat, false);
+}
+console.log("ring tests passed");
+{
+  const { lockNow } = require("./morninglock.js");
+  const instructions = { locks: [{ date: "2026-12-14", from: 330, until: 405 }] };
+  const at = (h, m) => new Date(2026, 11, 14, h, m);
+  assert.strictEqual(lockNow(instructions, null, ["x.com"], at(5, 29)), null); // before waking
+  const on = lockNow(instructions, null, ["x.com"], at(5, 30));
+  assert.strictEqual(on.until, at(6, 45).getTime());
+  assert.deepStrictEqual(on.hosts, ["x.com"]);
+  assert.strictEqual(lockNow(instructions, null, [], at(6, 45)), null); // steps over
+  assert.strictEqual(lockNow(instructions, at(6, 0).getTime(), [], at(6, 10)), null); // "I'm ready" pressed
+  assert(lockNow(instructions, new Date(2026, 11, 13, 6).getTime(), [], at(6, 10))); // yesterday's doesn't count
+  // The lock blocks every other page, whatever else is allowed, and keeps the site open.
+  const { blockingRules, blockedPath } = require("./rules.js");
+  const state = { enabled: false, morningLock: on };
+  const rules = blockingRules(state, at(6, 0));
+  assert.strictEqual(rules.length, 1);
+  assert.strictEqual(rules[0].priority, 3);
+  assert(rules[0].condition.excludedRequestDomains.includes("x.com"));
+  assert(blockedPath("https://news.example.com/a", state, at(6, 0)).startsWith("/blocked.html?reason=morning"));
+  assert.strictEqual(blockedPath("https://x.com/shepherd/", state, at(6, 0)), null);
+  assert.strictEqual(blockedPath("https://news.example.com/a", state, at(7, 0)), null); // after it ends
+}
+console.log("lock tests passed");

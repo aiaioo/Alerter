@@ -14,6 +14,13 @@ async function render() {
     : "";
 }
 
+// A repeating alarm that is ringing is turned off here.
+const ringingBox = document.getElementById("ringing");
+const showRinging = async () => { ringingBox.hidden = !(await api.storage.local.get("ringing")).ringing; };
+showRinging();
+api.storage.onChanged.addListener(changes => { if (changes.ringing) showRinging(); });
+document.getElementById("stop-alarm").onclick = () => api.storage.local.remove("ringing");
+
 const alarmBox = document.getElementById("alarms");
 api.storage.local.get({ alarmsInBrowser: true }).then(s => { alarmBox.checked = s.alarmsInBrowser; });
 alarmBox.addEventListener("change", () => api.storage.local.set({ alarmsInBrowser: alarmBox.checked }));
