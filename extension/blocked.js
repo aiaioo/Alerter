@@ -69,3 +69,12 @@ later.onclick = async () => {
   await api.storage.local.set({ queue: addToQueue(queue, [{ url: blocked, title }]) });
   showSaved();
 };
+
+// Every time this page opens, something that would have interrupted was stopped.
+(async () => {
+  const { saves } = await api.storage.local.get({ saves: [] });
+  let site = params.get("site") || "";
+  try { site = new URL(blocked).hostname.replace(/^(www|m)\./, ""); } catch {}
+  const next = addSave(saves, { reason: params.get("reason") || "", site });
+  if (next) await api.storage.local.set({ saves: next });
+})();

@@ -9,6 +9,21 @@
   <button>Sign out</button>
   <p class="muted">The browser extension stays signed in, so your limits stay in force.</p>
 </form>
+<section class="card account" id="wandering" hidden>
+  <h2>Wandering mind score</h2>
+  <p class="muted">Each time the extension stopped you from going somewhere you'd limited, it was counted as one interruption saved. Fewer saves in a day means a calmer mind.</p>
+  <p id="saves-today"></p>
+  <h3>By month, for two years</h3>
+  <ul class="items" id="saves-months"></ul>
+  <h3>The last 30 days</h3>
+  <ul class="items" id="saves-log"></ul>
+  <h2>Breaks taken</h2>
+  <p id="breaks-today"></p>
+  <h3>By month, for two years</h3>
+  <ul class="items" id="breaks-months"></ul>
+  <h3>The last 30 days</h3>
+  <ul class="items" id="breaks-log"></ul>
+</section>
 <form method="post" action="{{ url_for('change_password') }}" class="card account">
   <h2>Change password</h2>
   {% if password_error %}<p class="late" role="alert">{{ password_error }}</p>{% endif %}
@@ -33,6 +48,69 @@
 {% endblock %}
 {% block scripts %}
 <script>
+  // Saves by day, in this browser's time, for the last 30 days, newest first.
+  (() => {
+    const WHY = { site: "blocked site", only: "not on allowed list", hours: "restricted hours", long: "video budget used up" };
+    // Saves from before sources were kept are bare times.
+    // One document for each month, this one and the 23 before it.
+    const months = Array.from({ length: 24 }, (_, i) => {
+      const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - i);
+      return d.toISOString().slice(0, 7);
+    });
+    const saves = months.flatMap(month => store.get(`saves-${month}`) || []).map(s => typeof s === "number" ? { time: s, reason: "", site: "" } : s);
+    const now = Date.now();
+    const days = new Map();
+    for (const save of saves.sort((a, b) => b.time - a.time)) {
+      if (now - save.time > 30 * 24 * 60 * 60 * 1000) continue;
+      const day = new Date(save.time).toDateString();
+      const time = new Date(save.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      const source = [save.site, WHY[save.reason]].filter(Boolean).join(", ");
+      days.set(day, [...(days.get(day) || []), source ? `${time} ${source}` : time]);
+    }
+    const today = days.get(new Date().toDateString())?.length || 0;
+    document.getElementById("saves-today").textContent = `${today} interruption${today === 1 ? "" : "s"} saved today.`;
+    document.getElementById("saves-log").replaceChildren(...[...days].map(([day, entries]) => {
+      const item = document.createElement("li");
+      item.className = "item";
+      item.textContent = `${day.slice(0, -5)}: ${entries.length}`;
+      const list = document.createElement("ul");
+      for (const entry of entries) list.append(Object.assign(document.createElement("li"), { textContent: entry }));
+      item.append(list);
+      return item;
+    }));
+    // The two years by month, in this browser's time, newest first.
+    const perMonth = new Map();
+    for (const save of saves) {
+      const date = new Date(save.time);
+      const month = date.toLocaleDateString([], { month: "long", year: "numeric" });
+      const entry = perMonth.get(month) || { total: 0, days: new Set() };
+      entry.total++;
+      entry.days.add(date.toDateString());
+      perMonth.set(month, entry);
+    }
+    document.getElementById("saves-months").replaceChildren(...[...perMonth].map(([month, { total, days }]) =>
+      Object.assign(document.createElement("li"), { className: "item",
+        textContent: `${month}: ${total} saved, ${(total / days.size).toFixed(1)} a day on the ${days.size} days there were any` })));
+    // The 5-minute breaks, the same way: when each one started.
+    const breaks = (store.get("breaks") || []).sort((a, b) => b - a);
+    const breakDays = new Map();
+    const breakMonths = new Map();
+    for (const start of breaks) {
+      const date = new Date(start);
+      const month = date.toLocaleDateString([], { month: "long", year: "numeric" });
+      breakMonths.set(month, (breakMonths.get(month) || 0) + 1);
+      if (now - start > 30 * 24 * 60 * 60 * 1000) continue;
+      const day = date.toDateString();
+      breakDays.set(day, [...(breakDays.get(day) || []), date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })]);
+    }
+    const breaksToday = breakDays.get(new Date().toDateString())?.length || 0;
+    document.getElementById("breaks-today").textContent = `${breaksToday} of 6 breaks taken today.`;
+    const line = text => Object.assign(document.createElement("li"), { className: "item", textContent: text });
+    document.getElementById("breaks-months").replaceChildren(...[...breakMonths].map(([month, n]) => line(`${month}: ${n}`)));
+    document.getElementById("breaks-log").replaceChildren(...[...breakDays].map(([day, times]) =>
+      line(`${day.slice(0, -5)}: ${times.length} (${times.reverse().join(", ")})`)));
+    document.getElementById("wandering").hidden = false;
+  })();
   // A last chance to turn back.
   document.querySelector("button.danger").form.onsubmit = () => confirm("Delete your account for good? This can't be undone.");
 </script>

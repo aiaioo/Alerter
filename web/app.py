@@ -6,6 +6,7 @@ Set DATABASE_URL (default: the local "minclutter" database), then run
 COOKIE_SECURE=1."""
 
 import os
+import re
 import secrets
 from pathlib import Path
 
@@ -52,9 +53,17 @@ def current_user_id():
     return user and user.id
 
 
-def documents(user):
+# Interruptions saved, a document for each month ("saves-2026-12"), so that only
+# the months that changed need sending.
+SAVES = re.compile(r"saves-\d{4}-(0[1-9]|1[0-2])")
+
+
+def documents(user, saves=None):
+    """The user's documents. The months of saves are left out unless asked for:
+    saves="versions" gives their versions alone, "all" gives them whole."""
     rows = db().execute("SELECT key, value, version FROM documents WHERE user_id = %s", (user,))
-    return {key: {"value": value, "version": version} for key, value, version in rows}
+    return {key: {"value": None if saves == "versions" and SAVES.fullmatch(key) else value, "version": version}
+            for key, value, version in rows if saves or not SAVES.fullmatch(key)}
 
 
 def csrf_token():
@@ -146,7 +155,7 @@ def terms():
 
 
 def account_page(user, status=200, **context):
-    return render_template("account.html", user=user.id, email=user.email, password_captcha=auth.new_captcha(),
+    return render_template("account.html", user=user.id, docs=documents(user.id, "all"), email=user.email, password_captcha=auth.new_captcha(),
                            delete_captcha=auth.new_captcha(), **context), status
 
 
@@ -208,7 +217,16 @@ def new_token():
 
 @app.route("/api/data")
 def read_all():
-    return jsonify(documents(api_user()))
+    return jsonify(documents(api_user(), request.args.get("saves")))
+
+
+@app.route("/api/data/<key>")
+def read_one(key):
+    user = api_user()
+    if key not in KEYS and not SAVES.fullmatch(key):
+        abort(404)
+    doc = documents(user, "all").get(key)
+    return jsonify(doc) if doc else abort(404)
 
 
 @app.route("/api/data/<key>", methods=["PUT"])
@@ -216,7 +234,7 @@ def write(key):
     """Saves {value, version}, where version is the one the change was made to (0
     for a new document). If it has since moved on, answers 409 with the latest."""
     user = api_user()
-    if key not in KEYS:
+    if key not in KEYS and not SAVES.fullmatch(key):
         abort(404)
     body = request.get_json()
     if not isinstance(body, dict) or body.get("value") is None or type(body.get("version")) is not int:
@@ -230,7 +248,7 @@ def write(key):
                   "WHERE user_id = %s AND key = %s AND version = %s RETURNING version", value, user, key, version)
     if row:
         return jsonify(version=row[0])
-    return jsonify(documents(user).get(key, {"value": None, "version": 0})), 409
+    return jsonify(documents(user, "all").get(key, {"value": None, "version": 0})), 409
 
 
 @app.cli.command("init-db")

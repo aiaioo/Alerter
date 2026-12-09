@@ -84,6 +84,17 @@ token = ann.post("/api/token", json={}).json["token"]
 bearer = {"Authorization": f"Bearer {token}"}
 assert anonymous.get("/api/data", headers=bearer).json["tasks"]["value"] == ["two"]
 
+# Saves are a document a month, left out unless asked for.
+month = lambda m, value, version: ann.put(f"/api/data/saves-{m}", json={"value": value, "version": version})
+assert month("2026-12", [{"time": 1}], 0).json == {"version": 1}
+assert month("2026-13", [], 0).status_code == 404
+assert "saves-2026-12" not in ann.get("/api/data").json
+assert ann.get("/api/data?saves=versions").json["saves-2026-12"] == {"value": None, "version": 1}
+assert ann.get("/api/data/saves-2026-12").json == {"value": [{"time": 1}], "version": 1}
+assert ann.get("/api/data/saves-2026-11").status_code == 404
+assert month("2026-12", [], 0).json == {"value": [{"time": 1}], "version": 1}
+assert b"saves-2026-12" not in ann.get("/plan/").data and b"saves-2026-12" in ann.get("/account/").data
+
 assert 'action="/signin"' not in ann.get("/home/").get_data(as_text=True)
 for path in ("/home/", "/plan/", "/goals/", "/events/", "/limits/", "/queue/", "/account/"):
     assert ann.get(path).status_code == 200, path

@@ -4,6 +4,8 @@ const DEFAULTS = { enabled: true, allowAutoplay: true, dailyLimit: 10, longLimit
   goalHours: [], goalLimits: {},
   // When each break from restrictions started.
   breaks: [],
+  // When each interruption was stopped by a blocked page, for the last two years.
+  saves: [],
   // Topics ({id, name, phrases}), shared: groups and goals list their ids.
   topicLibrary: [],
   // Used before restrictions were grouped; read once to build the first group.
@@ -23,6 +25,21 @@ function breakUntil(state, now = new Date()) {
 function startBreak(breaks, now = new Date()) {
   const today = breaks.filter(start => new Date(start).toDateString() === now.toDateString());
   return breakUntil({ breaks }, now) || today.length >= BREAKS_PER_DAY ? null : [...breaks, now.getTime()];
+}
+
+const SAVE_DAYS = 730;
+// A page reloaded or redirected twice in a moment is one interruption.
+const SAVE_GAP_MS = 5000;
+
+// When a save happened. Saves from before sources were kept are bare times.
+const saveTime = save => (typeof save === "number" ? save : save.time);
+
+// The saves with one at this moment added ({time, reason, site}: why it was
+// stopped, and the site's hostname), or null if the last was just now.
+function addSave(saves, source = {}, now = Date.now()) {
+  if (saves.some(save => Math.abs(now - saveTime(save)) < SAVE_GAP_MS)) return null;
+  const { reason = "", site = "" } = source;
+  return [...saves, { time: now, reason, site }].filter(save => saveTime(save) > now - SAVE_DAYS * 24 * 60 * 60 * 1000);
 }
 
 // Whether limits apply at this moment: switched on, and not on a break.
@@ -432,4 +449,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };

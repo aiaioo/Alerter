@@ -2,7 +2,7 @@
 // copy is what the rest of the extension reads, so it works while offline.
 
 const SETTINGS = ["enabled", "allowAutoplay", "dailyLimit", "longLimit", "groups", "goalLimits", "topicLibrary"];
-const SYNCED = [...SETTINGS, "queue", "day", "seen", "seenLong", "breaks"];
+const SYNCED = [...SETTINGS, "queue", "day", "seen", "seenLong", "breaks", "saves"];
 
 // Equal as JSON, whatever order the keys are in: the database reorders them.
 function same(a, b) {
@@ -32,10 +32,22 @@ const MERGE = {
       .map(url => !there.has(url) || (here.has(url) && !same(here.get(url), was.get(url))) ? here.get(url) : there.get(url))
       .sort((a, b) => b.added - a.added);
   },
-  // Every break taken on either side, for the last 30 days.
+  // Every break taken on either side, for the last two years.
   breaks(base, local, server = []) {
     const all = [...new Set([...server, ...local])].sort((a, b) => a - b);
-    return all.filter(start => start > all[all.length - 1] - 30 * 24 * 60 * 60 * 1000);
+    return all.filter(start => start > all[all.length - 1] - 730 * 24 * 60 * 60 * 1000);
+  },
+  // Every save recorded on either side, for the last two years.
+  // A save that has a source replaces the same time's bare one.
+  saves(base, local, server = []) {
+    // Not rules.js's saveTime, which this file may be loaded beside or without.
+    const saveTime = save => (typeof save === "number" ? save : save.time);
+    const byTime = new Map();
+    for (const save of [...server, ...local]) {
+      if (typeof save === "object" || !byTime.has(saveTime(save))) byTime.set(saveTime(save), save);
+    }
+    const all = [...byTime.values()].sort((a, b) => saveTime(a) - saveTime(b));
+    return all.filter(save => saveTime(save) > saveTime(all[all.length - 1]) - 730 * 24 * 60 * 60 * 1000);
   },
   // The later day's counts; for the same day, every video seen on either side.
   usage(base, local, server) {
@@ -57,6 +69,49 @@ const LOCAL = {
 };
 const empty = value => !Object.keys(value).length;
 
+// Saves go up a month at a time, and only the months that have changed. The
+// month is in UTC, so that every device files a save under the same one.
+const monthOf = save => new Date(typeof save === "number" ? save : save.time).toISOString().slice(0, 7);
+
+async function syncSaves(api, account, docs) {
+  const { synced = {}, saves = [] } = await api.storage.local.get(["synced", "saves"]);
+  const known = synced.savesByMonth || {};
+  const months = new Set([...Object.keys(docs).filter(k => k.startsWith("saves-")).map(k => k.slice(6)), ...saves.map(monthOf)]);
+  let stale = false;
+  for (const month of months) {
+    const key = `saves-${month}`;
+    const seen = known[month] || { version: 0, count: 0 };
+    // Read just before writing, so that nothing recorded meanwhile is lost.
+    const here = (await api.storage.local.get({ saves: [] })).saves.filter(s => monthOf(s) === month);
+    const behind = (docs[key]?.version || 0) !== seen.version;
+    if (!behind && here.length === seen.count) continue; // nothing new either way
+    let server = [], version = seen.version;
+    if (behind) {
+      const response = await request(account, `/api/data/${key}`);
+      if (!response.ok) throw new Error(`Sync failed: ${response.status}`);
+      ({ value: server, version } = await response.json());
+    }
+    const merged = MERGE.saves(undefined, here, server);
+    // Merged months replace this month's saves; the rest are kept as they are.
+    if (!same(merged, here)) {
+      const latest = (await api.storage.local.get({ saves: [] })).saves;
+      await api.storage.local.set({ saves: MERGE.saves(undefined, [...latest, ...merged], []) });
+    }
+    if (!same(merged, server)) {
+      const saved = await request(account, `/api/data/${key}`, { method: "PUT", body: JSON.stringify({ value: merged, version }) });
+      if (saved.status === 409) {
+        stale = true;
+        continue;
+      }
+      if (!saved.ok) throw new Error(`Sync failed: ${saved.status}`);
+      version = (await saved.json()).version;
+    }
+    const all = (await api.storage.local.get({ synced: {} })).synced;
+    await api.storage.local.set({ synced: { ...all, savesByMonth: { ...(all.savesByMonth || {}), [month]: { version, count: merged.length } } } });
+  }
+  return stale;
+}
+
 async function request(account, path, options = {}) {
   return fetch(account.base + path, { ...options, credentials: "omit", signal: AbortSignal.timeout(10000),
     headers: { Authorization: `Bearer ${account.token}`, "Content-Type": "application/json" } });
@@ -65,7 +120,7 @@ async function request(account, path, options = {}) {
 async function syncNow(api, tries = 3) {
   const { account } = await api.storage.local.get({ account: null });
   if (!account?.token) return;
-  const response = await request(account, "/api/data");
+  const response = await request(account, "/api/data?saves=versions");
   // The token no longer works: signing in on the site gives a new one.
   if (response.status === 401) return api.storage.local.set({ account: { ...account, token: null } });
   if (!response.ok) throw new Error(`Sync failed: ${response.status}`);
@@ -95,6 +150,7 @@ async function syncNow(api, tries = 3) {
     const old = await api.storage.local.get({ goalHours: null });
     if (!same(old.goalHours, goalHours)) await api.storage.local.set({ goalHours });
   }
+  if (await syncSaves(api, account, docs)) stale = true;
   if (stale && tries > 1) return syncNow(api, tries - 1);
 }
 
@@ -107,4 +163,4 @@ async function linkAccount(api, { base, token, user }) {
   await api.storage.local.set({ account: { base, token, owner } });
 }
 
-if (typeof module !== "undefined") module.exports = { same, MERGE };
+if (typeof module !== "undefined") module.exports = { same, MERGE, syncSaves };

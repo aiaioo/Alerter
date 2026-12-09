@@ -89,7 +89,7 @@ assert.deepStrictEqual(MERGE.queue(undefined, [qa], [qb]), [qb, qa]);
 const used = (day, ...seen) => ({ day, seen, seenLong: [] });
 assert.deepStrictEqual(MERGE.usage(null, used("Tue Dec 08 2026", "x"), used("Tue Dec 08 2026", "y")), used("Tue Dec 08 2026", "y", "x"));
 assert.deepStrictEqual(MERGE.usage(null, used("Mon Dec 07 2026", "x"), used("Tue Dec 08 2026")), used("Tue Dec 08 2026"));
-const { goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
+const { addSave, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, activeUntil, cleanSettings, onTopic } = require("./rules.js");
 const d = (day, h) => new Date(2026, 11, day, h); // 7 Dec 2026 is a Monday
 const work = [{ days: [1], start: "09:00", end: "18:00" }];
 const night = [{ days: [1], start: "22:00", end: "06:00" }];
@@ -261,3 +261,55 @@ console.log("all tests passed");
   assert(videoBlocked({ ...state, longLimit: 1 }, false, "c"));
   assert(!videoBlocked({ ...state, enabled: false }, true, "c"));
 }
+
+const DAY = 24 * 60 * 60 * 1000;
+const src = { reason: "site", site: "x.com" };
+assert.deepStrictEqual(addSave([], src, 1e12), [{ time: 1e12, ...src }]);
+assert.deepStrictEqual(addSave([], {}, 1e12), [{ time: 1e12, reason: "", site: "" }]);
+assert.strictEqual(addSave([1e12], src, 1e12 + 1000), null);
+assert.strictEqual(addSave([{ time: 1e12, ...src }], src, 1e12 + 1000), null);
+assert.deepStrictEqual(addSave([1e12 - 731 * DAY, 1e12 - 10000], src, 1e12), [1e12 - 10000, { time: 1e12, ...src }]);
+const sv = (time, site = "a.com") => ({ time, reason: "site", site });
+assert.deepStrictEqual(MERGE.saves(undefined, [3, sv(5)], [1, sv(3)]), [1, sv(3), sv(5)]);
+assert.deepStrictEqual(MERGE.saves(undefined, [1, sv(800 * DAY)], []), [sv(800 * DAY)]);
+
+// Saves go up by month, and only the months that changed.
+(async () => {
+  const { syncSaves } = require("./sync.js");
+  const stored = { saves: [{ time: Date.UTC(2026, 10, 5), reason: "site", site: "a.com" }, { time: Date.UTC(2026, 11, 2), reason: "", site: "" }] };
+  const api = { storage: { local: {
+    get: async keys => (typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys))
+      .reduce((o, k) => ({ ...o, [k]: stored[k] ?? (keys[k] ?? undefined) }), {}),
+    set: async values => Object.assign(stored, values) } } };
+  const server = {};
+  const calls = [];
+  globalThis.fetch = async (url, { method = "GET", body } = {}) => {
+    const key = url.split("/api/data/")[1];
+    calls.push(`${method} ${key}`);
+    if (method === "PUT") {
+      const { value, version } = JSON.parse(body);
+      if ((server[key]?.version || 0) !== version) return { status: 409, ok: false };
+      server[key] = { value, version: version + 1 };
+      return { ok: true, status: 200, json: async () => ({ version: version + 1 }) };
+    }
+    return { ok: true, status: 200, json: async () => server[key] };
+  };
+  const account = { base: "http://x", token: "t" };
+  const versions = () => Object.fromEntries(Object.entries(server).map(([k, d]) => [k, { value: null, version: d.version }]));
+  await syncSaves(api, account, versions());
+  assert.deepStrictEqual(calls.sort(), ["PUT saves-2026-11", "PUT saves-2026-12"]);
+  calls.length = 0;
+  await syncSaves(api, account, versions());
+  assert.deepStrictEqual(calls, []); // nothing changed: nothing sent
+  stored.saves.push({ time: Date.UTC(2026, 11, 3), reason: "only", site: "b.com" });
+  await syncSaves(api, account, versions());
+  assert.deepStrictEqual(calls, ["PUT saves-2026-12"]); // only the month that changed
+  // Another device's save in November comes down; December is not fetched.
+  calls.length = 0;
+  server["saves-2026-11"] = { value: [...server["saves-2026-11"].value, { time: Date.UTC(2026, 10, 9), reason: "", site: "" }], version: 2 };
+  await syncSaves(api, account, versions());
+  assert.deepStrictEqual(calls, ["GET saves-2026-11"]);
+  assert.strictEqual(stored.saves.length, 4);
+})().then(() => console.log("saves sync passed"));
+assert.deepStrictEqual(MERGE.breaks(undefined, [1, 400 * DAY], [2]), [1, 2, 400 * DAY]);
+assert.deepStrictEqual(MERGE.breaks(undefined, [1, 800 * DAY], []), [800 * DAY]);
