@@ -78,6 +78,30 @@
       "This needs the Goal Shepherd extension, version 1.9 or later, in this browser. Install or update it, then reload this page.";
   }, 3000);
 
+  // Shows a list of lines six at a time, newest first, with buttons to page through.
+  function paginate(id, lines, size = 6) {
+    const list = document.getElementById(id);
+    const pages = Math.max(1, Math.ceil(lines.length / size));
+    let page = 0;
+    const nav = document.createElement("div");
+    nav.className = "pager actions";
+    const label = document.createElement("span");
+    label.className = "muted";
+    const move = (text, step) => Object.assign(document.createElement("button"), { type: "button", textContent: text,
+      onclick: () => { page += step; show(); } });
+    const [newer, older] = [move("‹ Newer", -1), move("Older ›", 1)];
+    nav.append(newer, label, older);
+    function show() {
+      list.replaceChildren(...lines.slice(page * size, (page + 1) * size).map(text =>
+        Object.assign(document.createElement("li"), { className: "item", textContent: text })));
+      [newer.disabled, older.disabled] = [page === 0, page === pages - 1];
+      label.textContent = `${page + 1} of ${pages}`;
+    }
+    show();
+    // One page needs no buttons.
+    if (pages > 1) list.after(nav);
+  }
+
   // Saves by day, in this browser's time, for the last 30 days, newest first.
   (() => {
     const WHY = { site: "blocked site", only: "not on allowed list", hours: "restricted hours", long: "video budget used up" };
@@ -118,9 +142,8 @@
       entry.days.add(date.toDateString());
       perMonth.set(month, entry);
     }
-    document.getElementById("saves-months").replaceChildren(...[...perMonth].map(([month, { total, days }]) =>
-      Object.assign(document.createElement("li"), { className: "item",
-        textContent: `${month}: ${total} saved, ${(total / days.size).toFixed(1)} a day on the ${days.size} days there were any` })));
+    paginate("saves-months", [...perMonth].map(([month, { total, days }]) =>
+      `${month}: ${total} saved, ${(total / days.size).toFixed(1)} a day on the ${days.size} days there were any`));
     // The 5-minute breaks, the same way: when each one started.
     const breaks = (store.get("breaks") || []).sort((a, b) => b - a);
     const breakDays = new Map();
@@ -136,7 +159,7 @@
     const breaksToday = breakDays.get(new Date().toDateString())?.length || 0;
     document.getElementById("breaks-today").textContent = `${breaksToday} of 6 breaks taken today.`;
     const line = text => Object.assign(document.createElement("li"), { className: "item", textContent: text });
-    document.getElementById("breaks-months").replaceChildren(...[...breakMonths].map(([month, n]) => line(`${month}: ${n}`)));
+    paginate("breaks-months", [...breakMonths].map(([month, n]) => `${month}: ${n}`));
     document.getElementById("breaks-log").replaceChildren(...[...breakDays].map(([day, times]) =>
       line(`${day.slice(0, -5)}: ${times.length} (${times.reverse().join(", ")})`)));
     document.getElementById("wandering").hidden = false;
