@@ -448,3 +448,9 @@ footer { margin-top: 64px; text-align: center; }
 .festivals details { margin-top: 12px; }
 .festivals summary { cursor: pointer; font-weight: 600; }
 #people-dates { margin: 24px 0; }
+
+/* The festivals and the birthdays and anniversaries fold away under their headings. */
+#festivals > summary, #people-dates > summary { cursor: pointer; list-style-position: outside; }
+#festivals > summary h2, #people-dates > summary h2 { display: inline; }
+#add-occasion { margin: 32px 0 16px; padding: 20px; }
+#add-occasion h3 { margin-top: 0; }

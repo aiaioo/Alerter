@@ -132,10 +132,12 @@ function deleteOccasion(record) {
 function renderPeople() {
   const today = keyOf(new Date());
   const records = updateOccasions(store, load());
-  const lists = ["birthday", "anniversary"].map(kind => [kind, records.filter(r => r.kind === kind)
+  // Wedding anniversaries and death anniversaries are listed apart.
+  const sorts = { Birthdays: r => r.kind === "birthday", "Wedding anniversaries": r => r.kind === "anniversary" && r.what !== "death", "Death anniversaries": r => r.what === "death" };
+  const lists = Object.entries(sorts).map(([title, is]) => [title, records.filter(is)
     .sort((a, b) => nextOccasionDay(a, today).localeCompare(nextOccasionDay(b, today)) || a.name.localeCompare(b.name))]).filter(([, list]) => list.length);
   $("people-lists").replaceChildren(...(lists.length ? lists : [element("p", { className: "muted", textContent: "None yet." })]).map(entry => !Array.isArray(entry) ? entry :
-    element("section", {}, element("h3", { textContent: `${OCCASIONS[entry[0]]} (${entry[1].length})` }),
+    element("section", {}, element("h3", { textContent: `${entry[0]} (${entry[1].length})` }),
       element("ul", { className: "items cards" }, ...entry[1].map(r => occasionCard(r, today))))));
 }
 
