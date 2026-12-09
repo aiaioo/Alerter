@@ -366,7 +366,6 @@ button.close:hover { color: var(--danger); }
 #new-goal { margin-top: 8px; max-width: 28rem; }
 #new-goal input { flex: 1; min-width: 0; }
 .goal details { cursor: auto; }
-#week .block.paused { opacity: .4; }
 .state-band { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .state-band button { flex: 1; min-width: 0; padding: 4px 2px; border: 0; border-radius: 0; font-size: 0.8125rem; color: var(--muted); }
 .state-band button + button { border-left: 1px solid var(--line); }

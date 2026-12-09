@@ -29,4 +29,10 @@ assert.deepEqual(g.reopened(goals, old).slots, [slot(2, 600, 660)]);
   assert.strictEqual(resourceLabel(webAddress(" github.com ")), "All of github.com");
   assert.strictEqual(resourceLabel(webAddress("github")), "");
 }
+{
+  const idle = { id: "i", met: false, inactive: true, slots: [slot(1, 600, 660), slot(2, 600, 660)] };
+  const others = [idle, { id: "b", met: false, slots: [slot(1, 630, 690)] }];
+  assert.equal(g.taken(others).length, 1);
+  assert.deepEqual(g.reopened(others, idle), { ...idle, inactive: false, slots: [slot(2, 600, 660)] });
+}
 console.log("goal tests passed");

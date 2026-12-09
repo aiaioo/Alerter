@@ -67,6 +67,12 @@ function place(node, slot) {
   node.classList.toggle("short", slot.end - slot.start <= 30);
 }
 
+// Giving a goal hours puts it to use, so it becomes active.
+const addHours = (id, slot) => change(id, g => {
+  const goal = reopened(goals, g);
+  return { ...goal, slots: join(goal.slots, slot) };
+});
+
 // A mouse drags out a new slot; a tap makes an hour, so that swiping still scrolls.
 function startDrawing(event, column, day) {
   const goal = goalOf(current);
@@ -77,7 +83,7 @@ function startDrawing(event, column, day) {
     follow(() => {}, ok => {
       const from = Math.floor(anchor / 60) * 60;
       const slot = ok && drawn(used, day, anchor, from + 60);
-      if (slot) change(goal.id, g => ({ ...g, slots: join(g.slots, slot) }));
+      if (slot) addHours(goal.id, slot);
     });
     return;
   }
@@ -94,7 +100,7 @@ function startDrawing(event, column, day) {
   follow(e => {
     slot = drawn(used, day, anchor, minutesAt(column, e.clientY));
     show();
-  }, ok => ok ? change(goal.id, g => ({ ...g, slots: join(g.slots, slot) })) : render());
+  }, ok => ok ? addHours(goal.id, slot) : render());
 }
 
 // Moves a slot, even to another day, or drags one of its edges. It never goes
@@ -131,8 +137,7 @@ function startMoving(event, node, goal, old, edge) {
 function block({ goal, slot }) {
   const mine = goal.id === current;
   const times = `${clock(slot.start)} to ${clock(slot.end)}`;
-  const node = element("div", { className: `block${mine ? "" : " other"}${goal.inactive ? " paused" : ""}`,
-    title: `${goal.name}${goal.inactive ? " (inactive)" : ""}, ${times}` },
+  const node = element("div", { className: mine ? "block" : "block other", title: `${goal.name}, ${times}` },
     element("span", { textContent: goal.name }), element("small", { textContent: times }));
   node.style.setProperty("--c", goal.colour);
   place(node, slot);
@@ -208,7 +213,7 @@ function addForm(goal) {
       : clash ? `These hours overlap “${clash.goal.name}”.` : "");
     if (!end.reportValidity()) return;
     current = goal.id;
-    change(goal.id, g => ({ ...g, slots: join(g.slots, slot) }));
+    addHours(goal.id, slot);
   };
   return form;
 }
@@ -241,7 +246,7 @@ function linksPanel(goal, { key, noun, type, placeholder }) {
     input.setCustomValidity(resourceLabel(url) ? "" : "Enter a web address. On YouTube, link to a video or playlist.");
     if (!input.reportValidity()) return;
     // Adding a link puts the goal to use, so it becomes active.
-    change(goal.id, g => ({ ...g, inactive: false, [key]: [...new Set([...(g[key] || []), url])] }));
+    change(goal.id, g => ({ ...reopened(goals, g), [key]: [...new Set([...(g[key] || []), url])] }));
   };
   return [element("p", { className: "muted", textContent: "While this goal is active, allowed at any time and not counted in your daily limits. Adding one makes the goal active. A website also allows the pages under it." }),
     element("ul", { className: "items hour-list" }, ...rows), form];
@@ -261,11 +266,11 @@ function linksSection(goal, kind) {
 const STATES = [["inactive", "Inactive"], ["active", "Active"], ["completed", "Completed"]];
 const stateOf = goal => goal.met ? "completed" : goal.inactive ? "inactive" : "active";
 
-// A completed goal gives its hours back.
+// An inactive or completed goal gives its hours back.
 function setState(id, state) {
   if (state !== "completed") current = id;
-  change(id, g => state === "completed" ? { ...g, met: true, inactive: false }
-    : { ...(g.met ? reopened(goals, g) : g), inactive: state === "inactive" });
+  change(id, g => state === "active" ? reopened(goals, g)
+    : { ...g, met: state === "completed", inactive: state === "inactive" });
 }
 
 // Shows which state a goal is in; pressing another part switches to it.

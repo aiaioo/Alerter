@@ -1,13 +1,15 @@
 // The week's time slots for goals. A goal is { id, name, met, slots } and a slot
 // { day, start, end }: day 0 is Sunday, times are minutes after midnight. No two
-// slots of unmet goals overlap. No page access, so test_goals.js can run it.
+// slots of active goals (neither met nor inactive) overlap. No page access, so test_goals.js can run it.
 
 const STEP = 15;
 const snap = minutes => Math.max(0, Math.min(1440, Math.round(minutes / STEP) * STEP));
 const clashes = (a, b) => a.day === b.day && a.start < b.end && b.start < a.end;
 
-// Every slot in use, with its goal. A met goal gives its hours back.
-const taken = goals => goals.filter(g => !g.met).flatMap(goal => goal.slots.map(slot => ({ ...slot, goal, slot })));
+const isActive = goal => !goal.met && !goal.inactive;
+
+// Every slot in use, with its goal. A met or inactive goal gives its hours back.
+const taken = goals => goals.filter(isActive).flatMap(goal => goal.slots.map(slot => ({ ...slot, goal, slot })));
 
 // The free stretch of a day around a time, or null if that time is in use.
 function gapAround(used, day, at) {
@@ -39,8 +41,8 @@ function join(slots, slot) {
   return [...slots.filter(s => !touching.includes(s)), joined].sort((a, b) => a.day - b.day || a.start - b.start);
 }
 
-// A met goal taken up again keeps only the hours nobody else has since taken.
-const reopened = (goals, goal) => ({ ...goal, met: false,
+// A met or inactive goal made active keeps only the hours nobody else has since taken.
+const reopened = (goals, goal) => isActive(goal) ? goal : ({ ...goal, met: false, inactive: false,
   slots: goal.slots.filter(slot => !taken(goals).some(other => other.goal.id !== goal.id && clashes(slot, other))) });
 
 // A typed address with "https://" added if it was left out.
