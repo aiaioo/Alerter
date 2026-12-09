@@ -1,5 +1,31 @@
 const assert = require("assert");
 {
+  const { goalWindows } = require("./rules.js");
+  assert.deepStrictEqual(goalWindows([{ id: "g", slots: [], work: ["https://w.com"] }])[0].videos, ["https://w.com"]);
+}
+{
+  const { goalWindows } = require("./rules.js");
+  assert.deepStrictEqual(goalWindows([{ id: "i", inactive: true, slots: [], videos: ["https://v.com"], work: ["https://w.com"] }]), []);
+}
+// Websites and PDFs: they get past blocked sites and allowed-only lists.
+{
+  const { excepted, goalWindows, blockedPath, blockingRules } = require("./rules.js");
+  const goalHours = goalWindows([{ id: "g", slots: [], videos: ["https://docs.a.com/", "https://b.com/book/", "https://c.com/f.pdf", "https://d.com/view?id=1&utm_source=x"] }]);
+  const now = new Date(2026, 11, 7, 12);
+  const windows = [{ days: [1], start: "09:00", end: "18:00" }];
+  const state = { enabled: true, breaks: [], goalHours, groups: [{ windows, topics: [], sites: ["a.com", "b.com", "c.com", "d.com"] }] };
+  const passes = blockingRules(state, now).filter(r => r.action.type === "allow");
+  // How the browser reads these filters.
+  const passed = url => passes.some(({ condition: { urlFilter } }) => new RegExp("^" + urlFilter.slice(1)
+    .replace(/[.?+*()[\]{}$|\\]/g, "\\$&").replace(/\^/g, "([^\\w.%-]|$)")).test(url));
+  for (const url of ["https://docs.a.com/x/y", "http://www.b.com/book", "https://b.com/book/2", "https://c.com/f.pdf?page=2", "https://d.com/view?id=1&p=2"]) {
+    assert(excepted(state, url) && passed(url) && blockedPath(url, state, now) === null, url);
+  }
+  for (const url of ["https://a.com/", "https://b.com/bookshop", "https://c.com/g.pdf", "https://d.com/view?id=12", "https://evil.com/?u=https://c.com/f.pdf"]) {
+    assert(!excepted(state, url) && !passed(url), url);
+  }
+}
+{
   const { videoKeys, excepted, goalWindows, blockedPath, blockingRules } = require("./rules.js");
   const link = "https://www.youtube.com/watch?v=7UJ4CFRGd-U&list=PL221E2BBF13BECF6C";
   assert.deepStrictEqual(videoKeys(link), ["v:7UJ4CFRGd-U", "list:PL221E2BBF13BECF6C"]);

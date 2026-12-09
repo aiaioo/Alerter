@@ -17,7 +17,7 @@
     </form>
     <ul class="items cards" id="goal-list"></ul>
     <section id="finished" hidden>
-      <h2>Done</h2>
+      <h2>Completed</h2>
       <ul class="items cards" id="done-list"></ul>
     </section>
   </aside>
@@ -29,7 +29,13 @@
   </form>
   <h3>Hours each week</h3>
   <div id="d-hours"></div>
-  <label class="switch">Goal has been met <input type="checkbox" role="switch" id="d-done"></label>
+  <label class="state">State
+    <select id="d-state">
+      <option value="active">Active</option>
+      <option value="inactive">Inactive</option>
+      <option value="completed">Completed</option>
+    </select>
+  </label>
   <div class="actions"><button class="primary" form="detail-form">Save</button></div>
 </dialog>
 {% endblock %}

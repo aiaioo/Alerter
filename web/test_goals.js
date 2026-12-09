@@ -20,8 +20,13 @@ assert.equal(g.taken(goals).length, 1);
 assert.deepEqual(g.reopened(goals, old).slots, [slot(2, 600, 660)]);
 
 {
-  const { videoLabel } = require("./static/goals-core.js");
-  assert.strictEqual(videoLabel("https://www.youtube.com/watch?v=abc&list=PLx"), "Video abc and playlist PLx");
-  assert.strictEqual(videoLabel("https://example.com/"), "");
+  const { webAddress, resourceLabel } = require("./static/goals-core.js");
+  assert.strictEqual(resourceLabel("https://www.youtube.com/watch?v=abc&list=PLx"), "Video abc and playlist PLx");
+  assert.strictEqual(resourceLabel("https://www.example.com/"), "All of example.com");
+  assert.strictEqual(resourceLabel("https://a.com/x/My%20Book.pdf"), "PDF My Book.pdf on a.com");
+  assert.strictEqual(resourceLabel("https://www.youtube.com/@someone"), "");
+  assert.strictEqual(resourceLabel("file:///tmp/a.pdf"), "");
+  assert.strictEqual(resourceLabel(webAddress(" github.com ")), "All of github.com");
+  assert.strictEqual(resourceLabel(webAddress("github")), "");
 }
 console.log("goal tests passed");

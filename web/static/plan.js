@@ -294,15 +294,15 @@ function lanes(list) {
   return placed;
 }
 
-// The hours the Goals page gives to unmet goals: a backdrop only, which clicks
+// The hours the Goals page gives to active goals: a backdrop only, which clicks
 // and drops pass through. Past days have none.
-const unmetGoals = () => {
-  return (store.get("goals") || []).filter(g => !g.met);
+const activeGoals = () => {
+  return (store.get("goals") || []).filter(g => !g.met && !g.inactive);
 };
 
 function goalHours(key, from, to) {
   if (key < todayKey()) return [];
-  return unmetGoals().flatMap(goal => goal.slots
+  return activeGoals().flatMap(goal => goal.slots
     .filter(s => s.day === weekdayOf(key) && s.start < to && s.end > from)
     .map(s => {
       const top = Math.max(s.start, from), bottom = Math.min(s.end, to);
@@ -468,7 +468,7 @@ function renderFocus() {
     button("Done ✓", () => replace(withDone(o.task, o.place.id, o.orig, true), `Nice work: ${shortName(o.task)} ✓`)));
   // The goal whose hours these are; goals never overlap, so there is one at most.
   const day = weekdayOf(todayKey()), minutes = minutesNow();
-  const [goal] = unmetGoals().flatMap(g => g.slots
+  const [goal] = activeGoals().flatMap(g => g.slots
     .filter(s => s.day === day && s.start <= minutes && minutes < s.end)
     .map(s => {
       const card = focusCard("Goal now", [...g.name][0].toUpperCase(),

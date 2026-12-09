@@ -322,7 +322,8 @@ function addGoal(goal) {
   const time = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   const hours = goal.slots.map(s => `${DAYS[s.day]} ${time(s.start)} to ${time(s.end)}`).join(", ");
   card.querySelector(".group-head").append(element("h2", { textContent: goal.name }),
-    element("p", { className: "muted", textContent: hours || "No hours yet, so these limits don't apply." }));
+    element("p", { className: "muted", textContent: goal.inactive ? "Inactive, so these limits don't apply."
+      : hours || "No hours yet, so these limits don't apply." }));
   card.querySelector(".hours-part").remove();
   card.querySelector(".topics").previousElementSibling.textContent =
     "During this goal's hours, only YouTube videos whose titles mention one of these are shown, and only Facebook, Instagram and X posts whose text does. If your groups also limit topics, a video must match both.";

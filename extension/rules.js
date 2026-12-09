@@ -62,13 +62,14 @@ function goalGroups(state) {
 
 const allGroups = state => [...groupsOf(state), ...goalGroups(state)];
 
-// The Goals page's goals ({id, name, met, slots in minutes}) as unmet goals
-// with time windows.
+// The Goals page's goals ({id, name, met, inactive, slots in minutes}) as active
+// goals (neither inactive nor completed) with time windows.
 function goalWindows(goals) {
   const clock = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  return list(goals).filter(g => g && typeof g.id === "string" && !g.met).map(g => ({
+  return list(goals).filter(g => g && typeof g.id === "string" && !g.met && !g.inactive).map(g => ({
     id: g.id,
-    ...(list(g.videos).length && { videos: g.videos }),
+    // Work websites are let through exactly as learning resources are.
+    ...((list(g.videos).length || list(g.work).length) && { videos: [...list(g.videos), ...list(g.work)] }),
     windows: list(g.slots).map(s => ({ days: [s.day], start: clock(s.start), end: clock(s.end) })),
   }));
 }
@@ -89,12 +90,54 @@ function videoKeys(url) {
     ...(id.test(playlist || "") && !playlist.startsWith("RD") ? [`list:${playlist}`] : [])];
 }
 
-// The videos and playlists that unmet goals are learnt from. No limit applies to them.
-const learning = state => new Set((state.goalHours || []).flatMap(g => list(g.videos)).flatMap(videoKeys));
+// A learning resource other than a YouTube one: a website, page or PDF. Null for
+// anything else, including YouTube, where only videos and playlists can be listed.
+function pageOf(url) {
+  let address;
+  try { address = new URL(url); } catch { return null; }
+  const host = address.hostname.replace(/^www\./, "");
+  if (!/^https?:$/.test(address.protocol) || /^(m\.)?youtube\.com$|^youtu\.be$/.test(host)) return null;
+  for (const name of [...address.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$)/.test(name)) address.searchParams.delete(name);
+  const query = address.searchParams.toString() && address.search;
+  return { host: address.port ? `${host}:${address.port}` : host, path: address.pathname, query };
+}
+
+// A resource covers its own address and those under it, so a bare domain covers
+// the whole site. One with a query (?id=1) covers only that page.
+function covers(resource, page) {
+  if (resource.host !== page.host) return false;
+  if (resource.query) return page.path === resource.path && `${page.query}&`.startsWith(`${resource.query}&`);
+  const base = resource.path.replace(/\/$/, "");
+  return page.path === base || page.path.startsWith(`${base}/`);
+}
+
+// What active goals are learnt from ("videos" also holds websites and PDFs, as it
+// began with videos only). No limit applies to any of it.
+const resources = state => (state.goalHours || []).flatMap(g => list(g.videos));
+const learning = state => new Set(resources(state).flatMap(videoKeys));
 
 function excepted(state, url) {
   const keys = learning(state);
-  return videoKeys(url).some(key => keys.has(key));
+  if (videoKeys(url).some(key => keys.has(key))) return true;
+  const page = pageOf(url);
+  return !!page && resources(state).map(pageOf).some(resource => resource && covers(resource, page));
+}
+
+// The conditions that let learning resources past the blocking rules.
+function passConditions(state) {
+  const videos = [...learning(state)].map(key => {
+    const [kind, id] = key.split(":");
+    return { regexFilter: kind === "list" ? `^https://(www\\.|m\\.)?youtube\\.com/.*[?&]list=${id}([&#]|$)`
+      : `^https://((www\\.|m\\.)?youtube\\.com/(watch\\?(.*&)?v=|shorts/)|youtu\\.be/)${id}([?&#/]|$)` };
+  });
+  const pages = resources(state).map(pageOf).filter(Boolean).flatMap(({ host, path, query }) => {
+    // "^" stands for "/", "?", "&" or the end of the address.
+    const base = path.replace(/\/$/, "");
+    const rest = query ? `${path}${query}^` : base ? `${base}^` : "/";
+    return ["https://", "https://www.", "http://", "http://www."]
+      .map(start => ({ urlFilter: `|${start}${host}${rest}`, isUrlFilterCaseSensitive: true }));
+  });
+  return [...videos, ...pages];
 }
 
 const inItsHours = (group, now) => (group.windows.length ? activeUntil(group.windows, now) : null);
@@ -240,13 +283,10 @@ function blockingRules(state, now = new Date(), base = "") {
     : [];
   const rules = [...sites, ...only.map((g, i) => rule(sites.length + i + 1, "reason=only", [g],
     { excludedRequestDomains: [...cleanDomains(g.allowed, true), ...ALWAYS] }))];
-  if (!only.length) return rules;
-  const passes = [...learning(state)].map((key, i) => {
-    const [kind, id] = key.split(":");
-    const regexFilter = kind === "list" ? `^https://(www\\.|m\\.)?youtube\\.com/.*[?&]list=${id}([&#]|$)`
-      : `^https://((www\\.|m\\.)?youtube\\.com/(watch\\?(.*&)?v=|shorts/)|youtu\\.be/)${id}([?&#/]|$)`;
-    return { id: rules.length + i + 1, priority: 2, action: { type: "allow" }, condition: { regexFilter, resourceTypes: ["main_frame"] } };
-  });
+  if (!rules.length) return rules;
+  const passes = passConditions(state).map((condition, i) => ({
+    id: rules.length + i + 1, priority: 2, action: { type: "allow" }, condition: { ...condition, resourceTypes: ["main_frame"] },
+  }));
   return [...rules, ...passes];
 }
 

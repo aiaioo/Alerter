@@ -131,7 +131,8 @@ function startMoving(event, node, goal, old, edge) {
 function block({ goal, slot }) {
   const mine = goal.id === current;
   const times = `${clock(slot.start)} to ${clock(slot.end)}`;
-  const node = element("div", { className: mine ? "block" : "block other", title: `${goal.name}, ${times}` },
+  const node = element("div", { className: `block${mine ? "" : " other"}${goal.inactive ? " paused" : ""}`,
+    title: `${goal.name}${goal.inactive ? " (inactive)" : ""}, ${times}` },
     element("span", { textContent: goal.name }), element("small", { textContent: times }));
   node.style.setProperty("--c", goal.colour);
   place(node, slot);
@@ -218,34 +219,41 @@ function hoursSection(goal) {
   return section;
 }
 
-// YouTube videos and playlists used to learn for this goal, which no limit applies to.
-function videosPanel(goal) {
-  const videos = goal.videos || [];
-  const rows = videos.map(url => element("li", {},
-    element("a", { href: url, textContent: videoLabel(url), target: "_blank", rel: "noopener noreferrer" }),
-    button("✕", () => change(goal.id, g => ({ ...g, videos: g.videos.filter(v => v !== url) })),
-      { title: "Remove", ariaLabel: `Remove ${videoLabel(url)} from ${goal.name}` })));
-  const input = element("input", { type: "url", required: true, placeholder: "YouTube video or playlist link", ariaLabel: `Learning video for ${goal.name}` });
+// The links a goal lets past every limit. Learning resources are saved as
+// "videos", which is all they once were.
+const LINKS = [
+  { key: "videos", title: "Learning resources", noun: "Learning resource", type: "url", placeholder: "Video, playlist, website or PDF link" },
+  { key: "work", title: "Websites needed for work", noun: "Work website", type: "text", placeholder: "Website, such as github.com" },
+];
+
+function linksPanel(goal, { key, noun, type, placeholder }) {
+  const links = goal[key] || [];
+  const rows = links.map(url => element("li", {},
+    element("a", { href: url, textContent: resourceLabel(url), target: "_blank", rel: "noopener noreferrer" }),
+    button("✕", () => change(goal.id, g => ({ ...g, [key]: g[key].filter(v => v !== url) })),
+      { title: "Remove", ariaLabel: `Remove ${resourceLabel(url)} from ${goal.name}` })));
+  const input = element("input", { type, required: true, placeholder, ariaLabel: `${noun} for ${goal.name}` });
   const form = element("form", { className: "slot-form" }, input, element("button", { className: "primary", textContent: "Add" }));
   form.oninput = () => input.setCustomValidity("");
   form.onsubmit = event => {
     event.preventDefault();
-    const url = input.value.trim();
-    input.setCustomValidity(videoLabel(url) ? "" : "Paste a link to a YouTube video or playlist.");
+    const url = webAddress(input.value);
+    input.setCustomValidity(resourceLabel(url) ? "" : "Enter a web address. On YouTube, link to a video or playlist.");
     if (!input.reportValidity()) return;
-    change(goal.id, g => ({ ...g, videos: [...new Set([...(g.videos || []), url])] }));
+    change(goal.id, g => ({ ...g, [key]: [...new Set([...(g[key] || []), url])] }));
   };
-  return [element("p", { className: "muted", textContent: "Allowed at any time, and not counted in your daily limits." }),
+  return [element("p", { className: "muted", textContent: "While this goal is active, allowed at any time and not counted in your daily limits. A website also allows the pages under it." }),
     element("ul", { className: "items hour-list" }, ...rows), form];
 }
 
-// The goals whose learning videos are expanded.
-const showingVideos = new Set();
+// The link sections that are expanded.
+const showingLinks = new Set();
 
-function videosSection(goal) {
-  const section = element("details", { open: showingVideos.has(goal.id) },
-    element("summary", { textContent: "Learning videos" }), ...videosPanel(goal));
-  section.ontoggle = () => showingVideos[section.open ? "add" : "delete"](goal.id);
+function linksSection(goal, kind) {
+  const id = `${goal.id} ${kind.key}`;
+  const section = element("details", { open: showingLinks.has(id) },
+    element("summary", { textContent: kind.title }), ...linksPanel(goal, kind));
+  section.ontoggle = () => showingLinks[section.open ? "add" : "delete"](id);
   return section;
 }
 
@@ -260,12 +268,12 @@ function card(goal) {
     element("span", { className: "letter", textContent: goal.met ? "✓" : [...goal.name][0].toUpperCase() }));
   const name = button(goal.name, () => { if (!goal.met) pick(goal.id); }, { className: "name" });
   if (!goal.met) name.setAttribute("aria-pressed", goal.id === current);
-  const meta = element("span", { className: "muted", textContent: goal.met ? "Done" : total(goal) });
+  const meta = element("span", { className: "muted", textContent: goal.met ? "Completed" : goal.inactive ? `Inactive · ${total(goal)}` : total(goal) });
   const details = button("Details", () => openDetails(goal.id), { className: "more" });
   const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
   item.append(picture, name, element("div", { className: "row" }, meta, details),
     element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove));
-  if (!goal.met) item.append(hoursSection(goal), videosSection(goal));
+  if (!goal.met) item.append(hoursSection(goal), ...LINKS.map(kind => linksSection(goal, kind)));
   if (doomed === goal.id) {
     item.append(element("span", { className: "confirm", role: "alert" }, element("span", { textContent: "Delete this goal and its hours?" }),
       button("Delete", () => { goals = goals.filter(g => g !== goal); save(); }, { className: "danger" }),
@@ -287,7 +295,7 @@ let shown;
 
 function showHours() {
   const goal = goalOf(shown);
-  $("d-done").checked = goal.met;
+  $("d-state").value = goal.met ? "completed" : goal.inactive ? "inactive" : "active";
   $("d-hours").replaceChildren(...hoursPanel(goal));
 }
 
@@ -298,10 +306,12 @@ function openDetails(id) {
   $("details").showModal();
 }
 
-// The switch takes effect at once: a done goal gives its hours back.
-$("d-done").onchange = () => {
-  if (!$("d-done").checked) current = shown;
-  change(shown, g => $("d-done").checked ? { ...g, met: true } : reopened(goals, g));
+// A change of state takes effect at once: a completed goal gives its hours back.
+$("d-state").onchange = () => {
+  const state = $("d-state").value;
+  if (state !== "completed") current = shown;
+  change(shown, g => state === "completed" ? { ...g, met: true, inactive: false }
+    : { ...(g.met ? reopened(goals, g) : g), inactive: state === "inactive" });
 };
 $("e-close").onclick = () => $("details").close();
 $("detail-form").onsubmit = () => change(shown, g => ({ ...g, name: $("d-name").value.trim() }));

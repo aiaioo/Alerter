@@ -35,7 +35,7 @@ function videoId(video) {
 
 function stop(video) {
   // A live camera stream is a call, not something to watch: leave it alone.
-  if (!state || video.tagName !== "VIDEO" || video.srcObject) return;
+  if (!state || excepted(state, location.href) || video.tagName !== "VIDEO" || video.srcObject) return;
   // A hidden post must not go on playing out of sight.
   if (video.closest(`.${OFFTOPIC}`)) return video.pause();
   const id = videoId(video);
@@ -69,11 +69,13 @@ async function check() {
     const today = new Date().toDateString();
     if (stored.day !== today) Object.assign(stored, { day: today, seen: [], seenLong: [] });
     state = stored;
-    filterTopics(activeTopics(state));
+    // A goal's learning resources are neither limited nor counted.
+    const learning = excepted(state, location.href);
+    filterTopics(learning ? [] : activeTopics(state));
     let counted = false;
     for (const video of document.querySelectorAll("video")) {
       stop(video);
-      if (restricting(state) && count(video)) counted = true;
+      if (!learning && restricting(state) && count(video)) counted = true;
     }
     if (counted) await api.storage.local.set({ day: today, seen: state.seen, seenLong: state.seenLong });
   } catch (error) {

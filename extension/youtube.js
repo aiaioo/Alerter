@@ -59,7 +59,7 @@ async function check() {
     const short = location.pathname.match(/^\/shorts\/([^/]+)/)?.[1];
     const long = location.pathname === "/watch" ? new URLSearchParams(location.search).get("v") : null;
     const id = short || long;
-    // A goal's learning videos are neither limited nor counted.
+    // A goal's learning resources are neither limited nor counted.
     if (!id || excepted(state, location.href)) return;
     const watched = short ? seen : seenLong;
     const block = (short ? shortsBlock : longBlock)(state, watched, id);

@@ -43,13 +43,25 @@ function join(slots, slot) {
 const reopened = (goals, goal) => ({ ...goal, met: false,
   slots: goal.slots.filter(slot => !taken(goals).some(other => other.goal.id !== goal.id && clashes(slot, other))) });
 
-// What a link allows, in words, or "" if it isn't a YouTube video or playlist.
-// The extension reads links the same way (videoKeys in rules.js).
-function videoLabel(link) {
+// A typed address with "https://" added if it was left out.
+const webAddress = text => (text.includes("://") ? text.trim() : `https://${text.trim()}`);
+
+// What a link allows, in words, or "" if it can't be a learning resource. On
+// YouTube that takes a video or playlist; elsewhere any website, page or PDF.
+// The extension reads links the same way (videoKeys and pageOf in rules.js).
+function resourceLabel(link) {
   let url;
   try { url = new URL(link); } catch { return ""; }
-  const host = url.hostname.replace(/^(www|m)\./, "");
-  if (!/^https?:$/.test(url.protocol) || (host !== "youtube.com" && host !== "youtu.be")) return "";
+  // A single word is more likely a slip than a website.
+  if (!/^https?:$/.test(url.protocol) || !url.hostname.includes(".")) return "";
+  const plain = url.hostname.replace(/^www\./, "");
+  const host = plain.replace(/^m\./, "");
+  if (host !== "youtube.com" && host !== "youtu.be") {
+    let path = url.pathname.replace(/\/$/, "");
+    try { path = decodeURIComponent(path); } catch {}
+    if (/\.pdf$/i.test(path)) return `PDF ${path.split("/").pop()} on ${plain}`;
+    return path || url.search ? `${plain}${path}${url.search}` : `All of ${plain}`;
+  }
   const video = host === "youtu.be" ? url.pathname.slice(1)
     : url.pathname === "/watch" ? url.searchParams.get("v") : url.pathname.match(/^\/shorts\/([^/]+)/)?.[1];
   const playlist = url.searchParams.get("list");
@@ -60,4 +72,4 @@ function videoLabel(link) {
   return text && text[0].toUpperCase() + text.slice(1);
 }
 
-if (typeof module !== "undefined") module.exports = { videoLabel, snap, clashes, taken, gapAround, drawn, join, reopened };
+if (typeof module !== "undefined") module.exports = { webAddress, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened };
