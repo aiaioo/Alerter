@@ -167,7 +167,7 @@ function importEvents(tasks, events, imported, newId, today) {
   const firstOf = new Map();
   const kept = tasks.filter(t => {
     if (!t.gcal || !t.gcalSeen) return true;
-    // Copied from a draft with no name: not a real event.
+    // Copied from a draft with no name, or one read wrongly: not a real event.
     if (untitled(t.gcalSeen.title) && untouched(t)) return removed++, false;
     const sig = sameAs(t.gcalSeen.title, t.gcalSeen.date, t.gcalSeen.time);
     if (!firstOf.has(sig)) return firstOf.set(sig, t.gcal) && true;
@@ -269,8 +269,10 @@ function fillMeeting(task, details) {
   return Object.keys(add).length ? { ...base, ...add } : base;
 }
 
-// Google's name for a draft or empty event.
-const untitled = title => /^\(no title\)$/i.test(String(title).trim());
+// Google's name for a draft or empty event, or one that was read wrongly.
+const untitled = title => /^\(no title\)$/i.test(String(title).trim()) ||
+  // A name that is really the page's parts run together, with a time range in it: "2:30pmCall2:30pm to 3:45pm".
+  /\d\s*[ap]m\s+to\s+(?:\d{1,2}\s+\w+\s+\d{4}\s+at\s+)?\d{1,2}(?::\d{2})?\s*[ap]m\s*$/i.test(String(title).trim());
 
 // An event's name without "All day", which Google puts beside the name of one that
 // lasts the day, and without the spaces and commas left around it.

@@ -63,6 +63,16 @@ function clockMinutes(hour, minute, meridiem) {
 // stands in for a date that names none.
 function parseChip(text, year) {
   const clean = String(text).replace(/\s+/g, " ").trim();
+  // An event that crosses midnight, with its parts run together: "11:30pmName27 December 2026 at 11:30pm to 28 December 2026 at 12:30am".
+  const D = `(\\d{1,2})\\s+(${MONTHS.join("|")})(?:\\s+(\\d{4}))?`;
+  const across = clean.match(new RegExp(`^${CLOCK}\\s*(.+?)\\s*${D}\\s+at\\s+${CLOCK}\\s+to\\s+${D}\\s+at\\s+${CLOCK}$`, "i"));
+  if (across && across[3]) {
+    const [, h1, m1, mer1, title, d1, mo1, y1, h2, m2, mer2, d2, mo2, y2, h3, m3, mer3] = across;
+    const iso = (d, mo, y) => `${y || year}-${String(MONTHS.indexOf(mo.toLowerCase()) + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const start = clockMinutes(h1, m1, mer1);
+    const minutes = (Date.parse(`${iso(d2, mo2, y2 || y1)}T00:00:00Z`) - Date.parse(`${iso(d1, mo1, y1)}T00:00:00Z`)) / 60000 + clockMinutes(h3, m3, mer3) - start;
+    return title && minutes > 0 ? { title: title.trim(), date: iso(d1, mo1, y1), time: `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`, length: minutes } : null;
+  }
   const day = clean.match(new RegExp(`(?:\\b(\\d{1,2})\\s+(${MONTHS.join("|")})|\\b(${MONTHS.join("|")})\\s+(\\d{1,2}))(?:,?\\s+(\\d{4}))?`, "i"));
   if (!day) return null;
   const month = MONTHS.indexOf((day[2] || day[3]).toLowerCase()) + 1;

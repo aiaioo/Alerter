@@ -160,6 +160,7 @@ assert.equal(got.tasks[1].places[0].time, null);
 }
 // A draft with no name is not copied, and one copied before is taken off if never edited.
 {
+  assert.equal(p.importEvents([], { "w@2026-12-20": gev("11:30pmPat Example27 December 2026 at 11:30pm to 28 December 2026 at 12:30am", "2026-12-20", "") }, [], newId, "2026-12-07").tasks.length, 0);
   const draft = p.importEvents([], { "n@2026-12-10": gev("(No title)", "2026-12-10", "") }, [], newId, "2026-12-07");
   assert.equal(draft.tasks.length, 0);
   const old = { ...got.tasks[0], title: "(No title)", gcal: "n@2026-12-10", gcalSeen: { ...got.tasks[0].gcalSeen, title: "(No title)" } };
