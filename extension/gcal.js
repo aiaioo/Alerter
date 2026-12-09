@@ -33,8 +33,12 @@
   // An event's own page: files what it says under the events with that ID.
   let lastDetails = "";
   async function readEventPage() {
-    // The page is drawn once its title box has the event's title.
-    if (!document.querySelector('input[aria-label*="title" i]')?.value) return;
+    // The page is drawn once its title box has the event's title. An event one may not
+    // edit has no box: its page is drawn once it shows the title as text.
+    const { gcal: known } = await api.storage.local.get({ gcal: {} });
+    const text = document.body?.innerText || "";
+    const titles = Object.values(known).filter(e => decodeURIComponent(e.eid || "") === opened).map(e => e.title);
+    if (!document.querySelector('input[aria-label*="title" i]')?.value && !titles.some(t => t && text.includes(t))) return;
     const details = readDetails(document);
     const same = JSON.stringify(details) === lastDetails;
     lastDetails = JSON.stringify(details);
