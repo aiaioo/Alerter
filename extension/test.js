@@ -315,7 +315,7 @@ assert.deepStrictEqual(MERGE.breaks(undefined, [1, 400 * DAY], [2]), [1, 2, 400 
 assert.deepStrictEqual(MERGE.breaks(undefined, [1, 800 * DAY], []), [800 * DAY]);
 
 // Google Calendar events.
-const { parseChip, pruneGcal } = require("./rules.js");
+const { parseChip, pruneGcal, calendarWeekUrls } = require("./rules.js");
 assert.deepStrictEqual(parseChip("10am to 11:30am, Team standup, Work, No location, December 9, 2026", "2025"), { title: "Team standup", date: "2026-12-09", time: "10:00", length: 90 });
 assert.deepStrictEqual(parseChip("9 – 10:30pm, Dinner, Home, 9 December", "2026"), { title: "Dinner", date: "2026-12-09", time: "21:00", length: 90 });
 assert.strictEqual(parseChip("11 – 1pm, Lunch, December 9", "2026").time, "11:00");
@@ -325,3 +325,7 @@ assert.strictEqual(parseChip("10am to 11am, December 9", "2026"), null); // no t
 const ev = (title, seen, date = "2026-12-09") => ({ title, date, time: "10:00", length: 30, seen });
 assert.deepStrictEqual(MERGE.gcal(null, { a: ev("new", 2), b: ev("b", 1) }, { a: ev("old", 1), c: ev("c", 1) }), { a: ev("new", 2), b: ev("b", 1), c: ev("c", 1) });
 assert.deepStrictEqual(Object.keys(pruneGcal({ old: ev("x", 1, "2026-12-01"), now: ev("y", 1) }, Date.UTC(2026, 11, 9))), ["now"]);
+assert.deepStrictEqual(calendarWeekUrls("https://calendar.google.com/calendar/u/1/r/month/2026/12", new Date(2026, 11, 30), 90).slice(0, 2),
+  ["https://calendar.google.com/calendar/u/1/r/week/2026/12/30", "https://calendar.google.com/calendar/u/1/r/week/2027/1/6"]);
+assert.strictEqual(calendarWeekUrls("https://calendar.google.com/calendar/r", new Date(2026, 11, 9), 90).length, 13);
+assert(calendarWeekUrls("https://calendar.google.com/calendar/r", new Date(2026, 11, 9))[0].includes("/calendar/r/week/2026/12/9"));

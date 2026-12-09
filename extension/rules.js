@@ -88,6 +88,17 @@ function pruneGcal(events, now = Date.now()) {
     .sort(([, a], [, b]) => b.seen - a.seen).slice(0, 1000));
 }
 
+// The addresses of the weeks of a Google Calendar to read to see "days" days
+// ahead of "now", one a week from this one on, for the account that "tabUrl" is open on.
+function calendarWeekUrls(tabUrl, now = new Date(), days = 90) {
+  const { origin, pathname } = new URL(tabUrl);
+  const prefix = pathname.match(/^\/calendar\/u\/\d+/)?.[0] || "/calendar";
+  return Array.from({ length: Math.ceil(days / 7) }, (_, i) => {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7 * i, 12);
+    return `${origin}${prefix}/r/week/${day.getFullYear()}/${day.getMonth() + 1}/${day.getDate()}`;
+  });
+}
+
 // Whether limits apply at this moment: switched on, and not on a break.
 const restricting = (state, now = new Date()) => state.enabled && !breakUntil(state, now);
 
@@ -495,4 +506,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };

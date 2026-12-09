@@ -19,12 +19,18 @@
     return found;
   }
 
+  let shown = 0;
+
   async function check() {
     // Reloading or removing the extension orphans this copy of the script: stop it.
     if (!api.runtime?.id) return clearInterval(timer);
-    if (document.visibilityState !== "visible") return;
+    // Background tabs are read too: the extension opens them to see further ahead.
     const found = scan();
-    if (!Object.keys(found).length) return;
+    const count = Object.keys(found).length;
+    // The same events twice running means the page has finished drawing.
+    if (count && count === shown) api.runtime.sendMessage({ type: "gcal-read" }).catch(() => {});
+    shown = count;
+    if (!count) return;
     const { gcal } = await api.storage.local.get({ gcal: {} });
     const now = Date.now();
     const next = { ...gcal };
@@ -41,6 +47,8 @@
   }
 
   if (typeof module !== "undefined") return;
-  const timer = setInterval(check, 3000);
+  const timer = setInterval(check, 2000);
+  // Tells the extension a calendar is open, so that it can look further ahead.
+  api.runtime.sendMessage({ type: "gcal-open" }).catch(() => {});
   check();
 })();

@@ -31,7 +31,56 @@ api.storage.onChanged.addListener(changes => {
 api.alarms.onAlarm.addListener(() => sync());
 sync();
 
+// Looks ahead on Google Calendar. When a calendar page is open, each coming week
+// is opened in a tab in the background, read by gcal.js and closed again. The
+// next 4 weeks are read every 2 hours; the full 90 days only once a week, since
+// that opens 13 tabs. A calendar page opening, and a timer, both ask for a look.
+// The tab already open is not moved.
+const NEAR = { days: 28, every: 2 * 60 * 60 * 1000 };
+const FAR = { days: 90, every: 7 * 24 * 60 * 60 * 1000 };
+const SCAN_TIMEOUT = 8000;
+const scanned = new Map(); // tab ID to the function that ends its wait
+let lookingAhead = false;
+
+async function scanWeek(url) {
+  const tab = await api.tabs.create({ url, active: false });
+  // gcal.js says when the page's events have been read; an empty week never does.
+  await new Promise(done => {
+    scanned.set(tab.id, done);
+    setTimeout(done, SCAN_TIMEOUT);
+  });
+  scanned.delete(tab.id);
+  await api.tabs.remove(tab.id).catch(() => {});
+}
+
+async function lookAhead() {
+  if (lookingAhead) return;
+  const open = await api.tabs.query({ url: "https://calendar.google.com/*" });
+  if (!open.length) return;
+  const { gcalNear, gcalFar } = await api.storage.local.get({ gcalNear: 0, gcalFar: 0 });
+  const now = Date.now();
+  // The far look includes the near one, so it counts as both.
+  const far = now - gcalFar >= FAR.every;
+  if (!far && now - gcalNear < NEAR.every) return;
+  lookingAhead = true;
+  try {
+    await api.storage.local.set(far ? { gcalNear: now, gcalFar: now } : { gcalNear: now });
+    // One pass for each account that has a calendar open.
+    const weeks = new Set(open.flatMap(tab => calendarWeekUrls(tab.url, new Date(), (far ? FAR : NEAR).days)));
+    for (const url of weeks) await scanWeek(url);
+  } finally {
+    lookingAhead = false;
+  }
+}
+
+// Checked every minute, as well as when a calendar page loads, since the tab may
+// stay open for days. It does nothing until a look is due.
+api.alarms.onAlarm.addListener(() => lookAhead().catch(console.error));
+
 api.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type === "gcal-open") lookAhead().catch(console.error);
+  if (msg?.type === "gcal-read") scanned.get(sender.tab?.id)?.();
+  if (msg?.type === "gcal-open" || msg?.type === "gcal-read") return;
   if (msg?.type === "sync" || msg?.type === "link") {
     // The address comes from the browser, not from the page.
     const base = new URL(sender.url).origin;
