@@ -17,7 +17,7 @@ function load() {
   return (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
 }
 
-const shortDay = key => dateOf(key).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+const shortDay = key => dateOf(key).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
 function summary(task, today, minutes) {
   const parts = task.repeat === "once" ? [] : [REPEATS[task.repeat]];
