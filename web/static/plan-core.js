@@ -500,6 +500,21 @@ function nextOccasionDay(record, today) {
 
 // Brings the saved list up to date from the events Google Calendar has shown and the tasks
 // on the calendar, and gives it. Saved only if something was added.
+// A copied event that is a plain name on the day of a saved birthday or anniversary of that name is
+// another year of it, such as a repeat that Google still lists under the name it had before it was
+// renamed. It is given the same kind. Others are left as they are.
+function classifyByOccasions(tasks, records) {
+  let changed = false;
+  const next = tasks.map(t => {
+    if (t.origin !== "google" || t.kind !== undefined || kindOf(t)) return t;
+    const name = cleanTitle(t.title).toLowerCase();
+    const record = records.find(r => r.name.toLowerCase() === name && t.places.some(p => Number(p.date.slice(5, 7)) === r.month && Number(p.date.slice(8, 10)) === r.day));
+    if (!record) return t;
+    changed = true;
+    return { ...t, kind: record.kind };
+  });
+  return changed ? next : tasks;
+}
 function updateOccasions(store, tasks) {
   const found = [...Object.values(store.get("gcal") || {}).map(e => ({ title: cleanTitle(e.title || ""), date: e.date })),
     ...tasks.flatMap(t => t.places.map(p => ({ title: t.title, date: p.date, kind: t.kind || undefined })))];
@@ -570,6 +585,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, nextOccasionDay, tasksOfOccasion,
+  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }

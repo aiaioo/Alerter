@@ -135,7 +135,7 @@ addEventListener("dragover", event => {
 
 // ---- Event list ----
 
-const shortDay = key => format(key, { weekday: "short", day: "numeric", month: "short" });
+const shortDay = key => format(key, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
 function describe(task) {
   const parts = task.repeat === "once" ? [] : [REPEATS[task.repeat]];
@@ -777,10 +777,11 @@ addEventListener("keydown", event => {
 // Another tab changed the plan.
 // Copies new events from Google Calendar pages the extension has seen.
 function importCalendar() {
-  updateOccasions(store, tasks);
-  const { tasks: next, imported, count, removed, deleted } = importEvents(tasks, store.get("gcal") || {},
+  const classified = classifyByOccasions(tasks, updateOccasions(store, tasks));
+  const { tasks: next, imported, count, removed, deleted } = importEvents(classified, store.get("gcal") || {},
     store.get("prefs")?.gcalImported || [], newId, todayKey());
   if (next === tasks) return;
+  if (next === classified) return commit(next, "Marked an event as a birthday or anniversary that is already saved as one");
   store.set("prefs", { ...store.get("prefs"), gcalImported: imported });
   const plural = n => `${n} event${n === 1 ? "" : "s"}`;
   commit(next, [count && `Copied ${plural(count)} from Google Calendar`, removed && `removed ${plural(removed)} that were repeats or had no name`, deleted && `removed ${plural(deleted)} deleted from Google Calendar`]

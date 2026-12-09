@@ -318,6 +318,15 @@ assert.equal(p.cleanTitle("Finish task: report"), "Finish task: report");
   const classed = made.tasks.map(t => ({ ...t, kind: "birthday" }));
   assert.equal(p.importEvents(classed, two, made.imported, newId, "2026-12-09").tasks.length, classed.length);
 }
+// A plain event with the name and day of a saved birthday is another year of it.
+{
+  const rec = [{ id: "birthday|pat from the class|01-23", kind: "birthday", name: "Pat from the class", month: 1, day: 23 }];
+  const mk = (title, date, extra = {}) => ({ id: title + date, title, repeat: "once", origin: "google", places: [{ id: "p", date, time: null, length: 60, moved: {}, done: {} }], ...extra });
+  const out = p.classifyByOccasions([mk("Pat from the class", "2028-01-23"), mk("Pat from the class", "2028-02-23"), mk("Other", "2028-01-23"), mk("Pat from the class", "2028-01-23", { origin: undefined })], rec);
+  assert.deepEqual(out.map(t => t.kind), ["birthday", undefined, undefined, undefined]);
+  const none = [mk("Other", "2028-01-23")];
+  assert.equal(p.classifyByOccasions(none, rec), none);
+}
 // A draft with no name is not copied, and one copied before is taken off if never edited.
 {
   assert.equal(p.importEvents([], { "w@2026-12-20": gev("11:30pmPat Example27 December 2026 at 11:30pm to 28 December 2026 at 12:30am", "2026-12-20", "") }, [], newId, "2026-12-07").tasks.length, 0);
