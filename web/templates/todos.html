@@ -4,7 +4,7 @@
 {% block tagline %}An event can be a to-do, a task, a meeting or a happening.<br>The nearest in time come first.{% endblock %}
 {% block content %}
 <p id="empty" hidden>No events yet. <a href="{{ url_for('plan') }}">Create your first one on the Plan page.</a></p>
-<ul class="items cards" id="open" data-plan="{{ url_for('plan') }}"></ul>
+<div id="open" data-plan="{{ url_for('plan') }}"></div>
 <section id="festivals" class="festivals" hidden>
   <h2>Festivals</h2>
   <p class="muted">Festivals and holidays copied from Google Calendar. Their dates change every year, so they are listed by date and not kept as yearly dates like birthdays.</p>

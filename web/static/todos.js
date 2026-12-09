@@ -164,15 +164,35 @@ $("add-occasion").onsubmit = event => {
   renderPeople();
 };
 
+// The lists that are open; the others are folded away. Only the time limited events are open at first.
+const unfolded = new Set(["Time limited events"]);
+
 function render() {
   const everything = load().reverse();
   renderFestivals(everything);
   renderPeople();
   const tasks = everything.filter(t => !kindOf(t));
   const finished = tasks.filter(t => t.repeat === "once" && t.done);
-  const open = byProximity(tasks.filter(t => !finished.includes(t)), keyOf(new Date()));
+  const today = keyOf(new Date()), minutes = new Date().getHours() * 60 + new Date().getMinutes();
+  const open = tasks.filter(t => !finished.includes(t));
+  const late = t => isMissed(t, today) || isOverdue(t, today, minutes);
+  const once = open.filter(t => !late(t) && t.places.length && t.repeat === "once");
+  // The same lists, in the same order, as on the Plan page. Those marked true fold away.
+  const sections = [
+    ["Needs a new time", open.filter(late), false],
+    ["Not on calendar", open.filter(t => !late(t) && !t.places.length), false],
+    ["Time limited events", once.filter(t => t.places.some(p => p.time)), true],
+    ["All day events", once.filter(t => !t.places.some(p => p.time)), true],
+    ["Repeating", open.filter(t => t.places.length && t.repeat !== "once"), true],
+  ];
   // Nearest first, so there is no putting them in an order of one's own.
-  $("open").replaceChildren(...open.map(t => card(t, false)));
+  $("open").replaceChildren(...sections.filter(([, list]) => list.length).flatMap(([title, list, folds]) => {
+    const cards = element("ul", { className: "items cards" }, ...byProximity(list, today).map(t => card(t, false)));
+    if (!folds) return [element("h3", { textContent: title }), cards];
+    const box = element("details", { open: unfolded.has(title) }, element("summary", { textContent: `${title} (${list.length})` }), cards);
+    box.ontoggle = () => unfolded[box.open ? "add" : "delete"](title);
+    return [box];
+  }));
   $("done").replaceChildren(...finished.map(t => card(t)));
   $("finished").hidden = !finished.length;
   $("empty").hidden = everything.length > 0;
