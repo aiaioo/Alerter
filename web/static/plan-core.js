@@ -185,7 +185,15 @@ function importEvents(tasks, events, imported, newId, today) {
     const time = e.time || null;
     const sig = sameAs(title, e.date, time);
     // The same event under another key, already copied: this one is a duplicate.
-    if (firstOf.has(sig) && firstOf.get(sig) !== key) continue;
+    if (firstOf.has(sig) && firstOf.get(sig) !== key) {
+      // Google may list one event twice, with the fuller details on one: the copied task takes those.
+      const owner = next.find(t => t.gcal === firstOf.get(sig));
+      if (owner && richness(e.details) > richness(owner.details)) {
+        const better = fillMeeting({ ...owner, details: e.details }, e.details);
+        next = next.map(t => t === owner ? better : t);
+      }
+      continue;
+    }
     firstOf.set(sig, key);
     const length = Math.max(15, Math.min(Math.round(e.length / 15) * 15, 480, time ? 1440 - minutesOf(time) : 480));
     const details = e.details || null;
@@ -224,20 +232,38 @@ const MEETING_KINDS = [["zoom.us", "Zoom"], ["meet.google.com", "Google Meet"], 
 // The fields as far as the details Google gave can fill them.
 function meetingFields(details) {
   const d = details || {};
-  const link = (d.links || [])[0] || "";
+  const link = (d.links || []).find(l => !junkLink(l)) || "";
   let how = "";
   try {
     const host = new URL(link).hostname;
     how = (MEETING_KINDS.find(([h]) => host === h || host.endsWith(`.${h}`)) || [])[1] || "";
   } catch { /* no link */ }
-  return { where: d.location || "", how, link, people: (d.guests || []).map(g => ({ name: g.name || "", email: g.email })) };
+  return { where: d.location || "", how, link, people: (d.guests || []).map(g => ({ name: cleanName(g.name, g.email), email: g.email })) };
 }
 
-// The task with its empty fields filled from the details; the same task if nothing is.
+// How much a set of details says: its links, guests and place.
+const richness = d => (d?.links?.length || 0) + (d?.guests?.length || 0) + (d?.location ? 1 : 0);
+
+// A Google Meet link that is one of Google's own pages, not a meeting ("/abc-defg-hij" is one).
+const junkLink = link => /^https:\/\/meet\.google\.com\//.test(link || "") && !/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}(?:[?#]|$)/.test(link);
+
+// A guest's name without the "*" and "Organiser" Google writes after it, and with no name if it is just the address.
+const cleanName = (name, email) => {
+  const n = String(name || "").replace(/\s*\*\s*(?:organi[sz]er|optional)?\s*$/i, "").replace(/\s*organi[sz]er\s*$/i, "").trim();
+  return n.toLowerCase().startsWith(String(email).toLowerCase()) ? "" : n;
+};
+
+// The task with its empty fields filled from the details, and a stray link and names tidied;
+// the same task if nothing changes.
 function fillMeeting(task, details) {
   const empty = v => !v || (Array.isArray(v) && !v.length);
-  const add = Object.fromEntries(Object.entries(meetingFields(details)).filter(([k, v]) => empty(task[k]) && !empty(v)));
-  return Object.keys(add).length ? { ...task, ...add } : task;
+  let base = task;
+  if (junkLink(base.link)) base = { ...base, link: "", how: base.how === "Google Meet" ? "" : base.how };
+  if (base.people?.some(g => cleanName(g.name, g.email) !== g.name)) {
+    base = { ...base, people: base.people.map(g => ({ ...g, name: cleanName(g.name, g.email) })) };
+  }
+  const add = Object.fromEntries(Object.entries(meetingFields(details)).filter(([k, v]) => empty(base[k]) && !empty(v)));
+  return Object.keys(add).length ? { ...base, ...add } : base;
 }
 
 // People as one line of text, "Name <email>, email", and back.

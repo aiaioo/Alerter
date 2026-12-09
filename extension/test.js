@@ -343,6 +343,9 @@ assert(calendarWeekUrls("https://calendar.google.com/calendar/r", new Date(2026,
   assert.deepStrictEqual(videoLinksIn(`<a href="${zoom.replace("?", "?a=1&amp;")}">Join</a> "x":"https:\\/\\/meet.google.com\\/abc-defg-hij" https://zoom.us/`),
     [zoom.replace("?", "?a=1&"), "https://meet.google.com/abc-defg-hij"]);
   assert(!hasDetails(cleanDetails({ links: ["https://meet.google.com/calendarsettings"] })));
+assert.deepStrictEqual(cleanDetails({ links: ["https://meet.google.com/abc-defg-hij?authuser=0&hs=1", "https://meet.google.com/abc-defg-hij"] }).links, ["https://meet.google.com/abc-defg-hij"]);
+assert.deepStrictEqual(cleanDetails({ guests: [{ email: "a@x.com", name: "a@x.com *Organiser" }, { email: "b@x.com", name: "Bo Lee *" }, { email: "c@x.com", name: "Cy" }] }).guests,
+  [{ email: "a@x.com", name: "" }, { email: "b@x.com", name: "Bo Lee" }, { email: "c@x.com", name: "Cy" }]);
 assert(hasDetails(cleanDetails({ links: ["https://meet.google.com/abc-defg-hij"] })));
 assert(hasDetails(cleanDetails({ links: [unwrapLink(`https://www.google.com/url?q=${encodeURIComponent(zoom)}`)] })));
 }

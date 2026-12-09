@@ -117,9 +117,12 @@ function cleanDetails(raw = {}) {
       if (hostname === "meet.google.com" && !/^\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(pathname)) return false;
       return protocol === "https:" && VIDEO_HOST.test(hostname);
     } catch { return false; }
-  }).slice(0, 3);
+  // A Meet link's tracking parameters are dropped, so that it is not listed twice.
+  }).map(link => link.startsWith("https://meet.google.com/") ? link.split(/[?#]/)[0] : link).filter((link, i, all) => all.indexOf(link) === i).slice(0, 3);
   const emails = new Set();
-  const guests = (raw.guests || []).map(g => ({ email: text(g.email, 100).toLowerCase(), name: text(g.name, 80) }))
+  const guests = (raw.guests || []).map(g => ({ email: text(g.email, 100).toLowerCase(), name: text(g.name, 80).replace(/\s*\*\s*(?:organi[sz]er|optional)?\s*$/i, "").replace(/\s*organi[sz]er\s*$/i, "") }))
+    // A name that is just the address says nothing more.
+    .map(g => ({ ...g, name: g.name.toLowerCase().startsWith(g.email) ? "" : g.name }))
     .filter(g => g.email.includes("@") && !emails.has(g.email) && emails.add(g.email)).slice(0, 20);
   return { location: text(raw.location, 200), description: text(raw.description, 800), guests, links };
 }

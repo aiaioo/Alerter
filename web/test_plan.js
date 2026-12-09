@@ -139,6 +139,24 @@ assert.equal(got.tasks[1].places[0].time, null);
   assert.equal(p.fillMeeting(mine, det).how, "Phone");
   assert.equal(p.fillMeeting(m, det), m);
 }
+// Google lists an event twice, the fuller copy second: the task takes its details, and
+// a stray link and "*" names are tidied.
+{
+  const poor = { description: "d", location: "", links: [], guests: [] };
+  const rich = { description: "d", location: "", links: ["https://meet.google.com/abc-defg-hij"], guests: [{ name: "a@x.com *Organiser", email: "a@x.com" }] };
+  const first = p.importEvents([], { "a@2026-12-11": { ...gev("Chat", "2026-12-11"), details: poor } }, [], newId, "2026-12-07");
+  const stale = { ...first.tasks[0], link: "https://meet.google.com/calendarsettings", how: "Google Meet" };
+  const both = { "a@2026-12-11": { ...gev("Chat", "2026-12-11"), details: poor }, "b@2026-12-11": { ...gev("Chat", "2026-12-11"), details: rich } };
+  const merged = p.importEvents([stale], both, first.imported, newId, "2026-12-07").tasks;
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].link, "https://meet.google.com/abc-defg-hij");
+  assert.equal(merged[0].how, "Google Meet");
+  assert.deepEqual(merged[0].people, [{ name: "", email: "a@x.com" }]);
+  const again = p.importEvents(merged, both, first.imported, newId, "2026-12-07").tasks;
+  assert.equal(again, merged);
+  const old = { ...first.tasks[0], people: [{ name: "a@x.com *", email: "a@x.com" }] };
+  assert.deepEqual(p.fillMeeting(old, null).people, [{ name: "", email: "a@x.com" }]);
+}
 // A draft with no name is not copied, and one copied before is taken off if never edited.
 {
   const draft = p.importEvents([], { "n@2026-12-10": gev("(No title)", "2026-12-10", "") }, [], newId, "2026-12-07");
