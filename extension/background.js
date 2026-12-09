@@ -47,8 +47,24 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
 });
 
 api.storage.onChanged.addListener(changes => {
-  if (changes.enabled || changes.groups || changes.goalHours || changes.goalLimits) schedule();
+  if (changes.enabled || changes.groups || changes.goalHours || changes.goalLimits || changes.breaks) schedule();
+  if (changes.breaks) watchBreak();
 });
+
+// Brings restrictions back as a break ends, including on tabs opened during it.
+async function watchBreak() {
+  const end = breakUntil(await api.storage.local.get(DEFAULTS));
+  if (end) api.alarms.create("break", { when: end.getTime() });
+}
+api.alarms.onAlarm.addListener(async ({ name }) => {
+  if (name !== "break") return;
+  const state = await api.storage.local.get(DEFAULTS);
+  for (const tab of await api.tabs.query({})) {
+    const path = tab.url && blockedPath(tab.url, state);
+    if (path) await api.tabs.update(tab.id, { url: api.runtime.getURL(path) });
+  }
+});
+watchBreak();
 api.alarms.onAlarm.addListener(schedule);
 api.alarms.create("hours", { periodInMinutes: 1 });
 schedule();

@@ -65,7 +65,7 @@ async function check() {
       location.replace(`${api.runtime.getURL("blocked.html")}?reason=${block.reason}&until=${block.until.getTime()}#${location.href}`);
       return;
     }
-    if (watched.includes(id)) return;
+    if (watched.includes(id) || breakUntil(state)) return;
     watched.push(id);
     await api.storage.local.set({ day: today, seen, seenLong });
   } catch (error) {

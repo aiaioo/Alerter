@@ -2,10 +2,31 @@
 const DEFAULTS = { enabled: true, allowAutoplay: true, dailyLimit: 10, longLimit: null, groups: null,
   // Goals' hours, copied from the Goals page, and each goal's own topics and sites.
   goalHours: [], goalLimits: {},
+  // When each break from restrictions started.
+  breaks: [],
   // Topics ({id, name, phrases}), shared: groups and goals list their ids.
   topicLibrary: [],
   // Used before restrictions were grouped; read once to build the first group.
   windows: [], topics: [], sites: [] };
+
+const BREAK_MINUTES = 5;
+const BREAKS_PER_DAY = 6;
+
+// When the break in progress ends, or null.
+function breakUntil(state, now = new Date()) {
+  const end = Math.max(0, ...(state.breaks || [])) + BREAK_MINUTES * 60000;
+  return end > now.getTime() ? new Date(end) : null;
+}
+
+// The breaks with one starting now added, or null if one is running or today's
+// are used up.
+function startBreak(breaks, now = new Date()) {
+  const today = breaks.filter(start => new Date(start).toDateString() === now.toDateString());
+  return breakUntil({ breaks }, now) || today.length >= BREAKS_PER_DAY ? null : [...breaks, now.getTime()];
+}
+
+// Whether limits apply at this moment: switched on, and not on a break.
+const restricting = (state, now = new Date()) => state.enabled && !breakUntil(state, now);
 
 // A window is {days: [0-6, Sunday = 0], start: "HH:MM", end: "HH:MM"}.
 // end <= start means it runs past midnight. Returns the Date the active
@@ -61,19 +82,19 @@ function hoursUntil(state, now = new Date()) {
 
 // Shorts shelves are hidden during restricted hours, or always if none are set.
 function shelvesHidden(state, now = new Date()) {
-  return state.enabled && (!!hoursUntil(state, now) || groupsOf(state).every(g => !g.windows.length));
+  return restricting(state, now) && (!!hoursUntil(state, now) || groupsOf(state).every(g => !g.windows.length));
 }
 
 // Hover previews play a video without opening it, so they are off during
 // restricted hours, and whenever long videos have a daily budget to get around.
 function previewsOff(state, now = new Date()) {
-  return state.enabled && (state.longLimit !== null || shelvesHidden(state, now));
+  return restricting(state, now) && (state.longLimit !== null || shelvesHidden(state, now));
 }
 
 // Allowed topics in force, as separate lists: one from the groups (those in their
 // hours, and those with none) and one from the goal whose hours these are.
 function activeTopics(state, now = new Date()) {
-  if (!state.enabled) return [];
+  if (!restricting(state, now)) return [];
   // Settings saved before topics were shared hold the topics themselves.
   const find = t => (typeof t === "string" ? list(state.topicLibrary).find(shared => shared.id === t) : t);
   const from = groups => groups.filter(g => !g.windows.length || inItsHours(g, now)).flatMap(g => g.topics).map(find).filter(Boolean);
@@ -87,7 +108,7 @@ const allowed = (title, lists) => lists.every(topics => onTopic(title, topics));
 // that lifts. During restricted hours no Shorts are allowed; outside them (or
 // all day, if no hours are set) the daily budget applies.
 function shortsBlock(state, seen, id, now = new Date()) {
-  if (!state.enabled) return null;
+  if (!restricting(state, now)) return null;
   const until = hoursUntil(state, now);
   if (until) return { reason: "hours", until };
   if (seen.includes(id) || seen.length < state.dailyLimit) return null;
@@ -97,7 +118,7 @@ function shortsBlock(state, seen, id, now = new Date()) {
 // Long (regular, non-Short) videos have their own daily budget, which applies
 // at any hour while restrictions are on.
 function longBlock(state, seen, id, now = new Date()) {
-  if (!state.enabled || state.longLimit === null || seen.includes(id) || seen.length < state.longLimit) return null;
+  if (!restricting(state, now) || state.longLimit === null || seen.includes(id) || seen.length < state.longLimit) return null;
   return { reason: "long", until: at(now, 1, "00:00") };
 }
 
@@ -107,7 +128,7 @@ const isShort = (seconds, reel) => reel || seconds <= 180;
 // Whether a video off YouTube must not play: any during restricted hours,
 // otherwise one that its daily budget has no room for.
 function videoBlocked(state, short, id, now = new Date()) {
-  if (!state.enabled) return false;
+  if (!restricting(state, now)) return false;
   if (hoursUntil(state, now)) return true;
   return !!(short ? shortsBlock(state, state.seen, id, now) : longBlock(state, state.seenLong, id, now));
 }
@@ -120,7 +141,7 @@ function tally(watched, limit) {
 // Autoplay is always off during restricted hours. At other times it is off only
 // if the user has disallowed it.
 function autoplayOff(state, now = new Date()) {
-  if (!state.enabled) return false;
+  if (!restricting(state, now)) return false;
   return !state.allowAutoplay || !!hoursUntil(state, now);
 }
 
@@ -161,7 +182,7 @@ function topSites(history, count = 30) {
 
 // Sites to block right now: those of every group that is in its hours.
 function blockedSites(state, now = new Date()) {
-  if (!state.enabled) return [];
+  if (!restricting(state, now)) return [];
   return cleanDomains(allGroups(state).filter(g => !g.allowOnly && inItsHours(g, now)).flatMap(g => g.sites));
 }
 
@@ -189,7 +210,7 @@ function blockingRules(state, now = new Date(), base = "") {
     const groups = allGroups(state).filter(g => !g.allowOnly && cleanDomains(g.sites).includes(site));
     return rule(i + 1, `reason=site&site=${site}`, groups, { requestDomains: [site] });
   });
-  const only = state.enabled
+  const only = restricting(state, now)
     ? allGroups(state).filter(g => g.allowOnly && inItsHours(g, now) && cleanDomains(g.allowed, true).length)
     : [];
   return [...sites, ...only.map((g, i) => rule(sites.length + i + 1, "reason=only", [g],
@@ -338,4 +359,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };

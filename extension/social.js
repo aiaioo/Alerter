@@ -73,7 +73,7 @@ async function check() {
     let counted = false;
     for (const video of document.querySelectorAll("video")) {
       stop(video);
-      if (state.enabled && count(video)) counted = true;
+      if (restricting(state) && count(video)) counted = true;
     }
     if (counted) await api.storage.local.set({ day: today, seen: state.seen, seenLong: state.seenLong });
   } catch (error) {

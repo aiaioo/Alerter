@@ -2,7 +2,7 @@
 // copy is what the rest of the extension reads, so it works while offline.
 
 const SETTINGS = ["enabled", "allowAutoplay", "dailyLimit", "longLimit", "groups", "goalLimits", "topicLibrary"];
-const SYNCED = [...SETTINGS, "queue", "day", "seen", "seenLong"];
+const SYNCED = [...SETTINGS, "queue", "day", "seen", "seenLong", "breaks"];
 
 // Equal as JSON, whatever order the keys are in: the database reorders them.
 function same(a, b) {
@@ -32,6 +32,11 @@ const MERGE = {
       .map(url => !there.has(url) || (here.has(url) && !same(here.get(url), was.get(url))) ? here.get(url) : there.get(url))
       .sort((a, b) => b.added - a.added);
   },
+  // Every break taken on either side, for the last 30 days.
+  breaks(base, local, server = []) {
+    const all = [...new Set([...server, ...local])].sort((a, b) => a - b);
+    return all.filter(start => start > all[all.length - 1] - 30 * 24 * 60 * 60 * 1000);
+  },
   // The later day's counts; for the same day, every video seen on either side.
   usage(base, local, server) {
     if (!server?.day) return local;
@@ -48,6 +53,7 @@ const LOCAL = {
   settings: { read: s => pick(s, SETTINGS), write: value => value },
   queue: { read: s => s.queue || [], write: queue => ({ queue }) },
   usage: { read: s => pick(s, ["day", "seen", "seenLong"]), write: value => value },
+  breaks: { read: s => s.breaks || [], write: breaks => ({ breaks }) },
 };
 const empty = value => !Object.keys(value).length;
 

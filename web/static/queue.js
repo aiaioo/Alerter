@@ -29,11 +29,13 @@ function thumbnail(url, image) {
   return box;
 }
 
-function card({ url, title, added, image }) {
+function card({ url, title, added, image, done }) {
   const date = new Date(added).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const link = element("a", { className: "name", href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" });
   const meta = element("span", { className: "muted", textContent: `${new URL(url).hostname.replace(/^www\./, "")} · ${date}` });
-  const item = element("li", { className: "item" });
+  const item = element("li", { className: done ? "item done" : "item" });
+  const word = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com)$/.test(new URL(url).hostname) ? "watched" : "read";
+  if (done) meta.textContent += ` · ✓ ${word[0].toUpperCase()}${word.slice(1)}`;
   const show = () => {
     const remove = element("button", { type: "button", className: "icon", title: "Remove", ariaLabel: `Remove ${title}`, onclick: () => {
       const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
@@ -45,8 +47,10 @@ function card({ url, title, added, image }) {
       cancel.focus();
     } });
     remove.innerHTML = TRASH;
+    const mark = element("button", { type: "button", textContent: done ? `Not ${word}` : `Mark ${word}`,
+      onclick: () => post({ type: "done", url, done: !done }) });
     item.replaceChildren(thumbnail(url, image), link,
-      element("div", { className: "row" }, element("span", { className: "details" }, meta), remove));
+      element("div", { className: "row" }, element("span", { className: "details" }, meta), mark, remove));
   };
   show();
   return item;

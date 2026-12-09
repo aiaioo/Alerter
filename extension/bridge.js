@@ -40,7 +40,7 @@ async function send() {
   const today = s.day === new Date().toDateString();
   const usage = { shorts: today ? s.seen.length : 0, long: today ? s.seenLong.length : 0 };
   const suggestions = topSites((await recentHistory()) || []);
-  window.postMessage({ from: "minclutter-extension", enabled: s.enabled, allowAutoplay: s.allowAutoplay, usage, suggestions, allowLists: true, settings: cleanSettings(s) }, location.origin);
+  window.postMessage({ from: "minclutter-extension", enabled: s.enabled, allowAutoplay: s.allowAutoplay, usage, suggestions, breaks: s.breaks, allowLists: true, settings: cleanSettings(s) }, location.origin);
 }
 
 window.addEventListener("message", async event => {
@@ -57,14 +57,24 @@ window.addEventListener("message", async event => {
   if (msg.type === "save") await api.storage.local.set(cleanSettings(msg.settings));
   if (msg.type === "toggle") await api.storage.local.set({ enabled: msg.enabled === true });
   if (msg.type === "autoplay") await api.storage.local.set({ allowAutoplay: msg.allow === true });
+  if (msg.type === "break") {
+    const { breaks } = await api.storage.local.get({ breaks: [] });
+    const next = startBreak(breaks);
+    if (next) await api.storage.local.set({ breaks: next });
+  }
   if (msg.type === "unqueue") {
     const { queue } = await api.storage.local.get({ queue: [] });
     await api.storage.local.set({ queue: queue.filter(item => item.url !== msg.url) });
+  }
+  if (msg.type === "done") {
+    const { queue } = await api.storage.local.get({ queue: [] });
+    await api.storage.local.set({ queue: queue.map(item => item.url === msg.url
+      ? { ...item, done: msg.done ? Date.now() : null } : item) });
   }
   send();
 });
 // Keeps the page's switch and counts up to date.
 api.storage.onChanged.addListener(changes => {
-  if (changes.enabled || changes.seen || changes.seenLong || changes.day || (onQueue && changes.queue)) send();
+  if (changes.enabled || changes.seen || changes.seenLong || changes.day || changes.breaks || (onQueue && changes.queue)) send();
 });
 connect();

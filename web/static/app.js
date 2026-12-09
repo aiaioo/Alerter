@@ -361,6 +361,38 @@ function showUsage() {
   $("today").hidden = false;
 }
 
+// The break button, its countdown and the last week's breaks, newest day first.
+// The limits match the extension's, which enforces them.
+let breaks;
+function showBreaks() {
+  // An extension that hasn't been reloaded can't take breaks.
+  if (!breaks) return;
+  const now = Date.now();
+  const left = Math.ceil((Math.max(0, ...breaks) + 5 * 60000 - now) / 1000);
+  const days = new Map();
+  for (const start of [...breaks].sort((a, b) => b - a)) {
+    if (now - start > 7 * 24 * 60 * 60 * 1000) continue;
+    const day = new Date(start).toDateString();
+    days.set(day, [...(days.get(day) || []), new Date(start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })]);
+  }
+  const today = days.get(new Date().toDateString())?.length || 0;
+  $("take-break").disabled = left > 0 || today >= 6 || !$("enabled").checked;
+  $("break-timer").hidden = left <= 0;
+  $("break-left").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  $("break-count").textContent = `${today} of 6 breaks taken today.`;
+  const log = [...days].map(([day, times]) => element("li", { className: "item",
+    textContent: `${day.slice(0, -5)}: ${times.length} (${times.reverse().join(", ")})` }));
+  // Redrawn only when it changes, as this runs every second.
+  const text = log.map(item => item.textContent).join();
+  if ($("break-log").dataset.shown !== text) {
+    $("break-log").replaceChildren(...log);
+    $("break-log").dataset.shown = text;
+  }
+  $("breaks").hidden = false;
+}
+setInterval(showBreaks, 1000);
+$("take-break").onclick = () => post({ type: "break" });
+
 // Asks about each frequently visited site until the user has answered.
 function showSuggestions() {
   for (const card of document.querySelectorAll(".group")) {
@@ -408,6 +440,8 @@ window.addEventListener("message", event => {
     $("autoplay-card").hidden = false;
   }
   usage = msg.usage;
+  breaks = msg.breaks;
+  showBreaks();
   if (loaded) return showUsage();
   // Saving from this page would lose settings held by an out-of-date extension.
   if (!msg.settings.groups || !msg.settings.topicLibrary) {

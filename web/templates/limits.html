@@ -8,6 +8,14 @@
   <label class="switch">Restrictions <input type="checkbox" role="switch" id="enabled"></label>
   <p class="muted">Switch off to drop all limits for now.</p>
 </div>
+<div class="card" id="breaks" hidden>
+  <h2>Breaks</h2>
+  <button type="button" class="primary" id="take-break">Take a 5 minute break from restrictions</button>
+  <p id="break-timer" role="timer" hidden>Restrictions resume in <strong id="break-left"></strong></p>
+  <p class="muted" id="break-count"></p>
+  <ul class="items" id="break-log"></ul>
+  <p class="muted">All limits are paused during a break, and videos watched then don't count against your daily budgets.</p>
+</div>
 <div id="settings" class="columns" hidden>
   <section class="card" id="autoplay-card" hidden>
     <label class="switch">YouTube autoplay outside restricted hours <input type="checkbox" role="switch" id="autoplay"></label>

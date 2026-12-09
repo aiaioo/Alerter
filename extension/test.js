@@ -1,5 +1,32 @@
 const assert = require("assert");
 {
+  const { breakUntil, startBreak, blockedSites, longBlock, shortsBlock, videoBlocked } = require("./rules.js");
+  const now = new Date(2026, 11, 7, 12);
+  const ago = minutes => now.getTime() - minutes * 60000;
+  assert.deepStrictEqual(startBreak([], now), [now.getTime()]);
+  assert.strictEqual(startBreak([ago(4)], now), null);
+  assert.strictEqual(startBreak([60, 50, 40, 30, 20, 10].map(ago), now), null);
+  assert(startBreak([60, 50, 40, 30, 20, 10].map(ago), new Date(2026, 11, 8, 12)));
+  assert.strictEqual(breakUntil({ breaks: [ago(5)] }, now), null);
+  const state = { enabled: true, longLimit: 0, breaks: [], groups: [{ windows: [], sites: [], topics: [] }] };
+  assert(longBlock(state, [], "x", now));
+  assert.strictEqual(longBlock({ ...state, breaks: [ago(1)] }, [], "x", now), null);
+  const spent = { ...state, dailyLimit: 0, seen: [], seenLong: [] };
+  assert(shortsBlock(spent, [], "x", now) && videoBlocked(spent, true, "x", now) && videoBlocked(spent, false, "x", now));
+  const resting = { ...spent, breaks: [ago(1)] };
+  assert.strictEqual(shortsBlock(resting, [], "x", now), null);
+  assert(!videoBlocked(resting, true, "x", now) && !videoBlocked(resting, false, "x", now));
+  const hours = { ...state, groups: [{ windows: [{ days: [1], start: "09:00", end: "18:00" }], sites: ["a.com"], topics: [] }] };
+  assert.deepStrictEqual(blockedSites(hours, now), ["a.com"]);
+  assert.deepStrictEqual(blockedSites({ ...hours, breaks: [ago(1)] }, now), []);
+}
+{
+  const { pageKey } = require("./finished.js");
+  assert.strictEqual(pageKey("https://www.youtube.com/watch?v=abc&t=9s"), pageKey("https://youtu.be/abc"));
+  assert.strictEqual(pageKey("https://www.a.com/post/?utm_source=x#end"), pageKey("https://a.com/post"));
+  assert.notStrictEqual(pageKey("https://a.com/?p=1"), pageKey("https://a.com/?p=2"));
+}
+{
   const { siteOf, cleanDomain } = require("./rules.js");
   for (const origin of ["https://goalshepherd.com", "https://www.goalshepherd.in", "https://minclutter.com"])
     assert.strictEqual(siteOf(origin), "https://minclutter.com");
