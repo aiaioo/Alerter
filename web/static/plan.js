@@ -62,8 +62,9 @@ function pickUp(id, move = null) {
   } else {
     picked = picked && picked.id === id && !picked.move && !move ? null : { id, move };
     render();
+    // The calendar may be off screen, above the list.
+    if (picked) $("picked").scrollIntoView({ block: "nearest" });
   }
-  openDrawer(false);
 }
 
 // A click on an empty part of the calendar: put the picked thing there, or
@@ -74,10 +75,6 @@ function choose(date, time) {
   render();
 }
 const isSelected = (date, time) => selected?.date === date && selected.time === time;
-
-function openDrawer(open) {
-  document.body.classList.toggle("drawer-open", open);
-}
 
 // Puts the picked or dragged thing on a day. A time of undefined (month view)
 // keeps whatever time it already had.
@@ -160,7 +157,7 @@ function row(task) {
     element("small", { textContent: describe(task), className: isOverdue(task, todayKey(), minutesNow()) ? "late" : "" }));
   const actions = element("div", { className: "task-actions" });
   if (!done) {
-    const insert = button("<< Insert", () => pickUp(task.id), { className: "insert", ariaLabel: `Insert ${shortName(task)}` });
+    const insert = button("Insert", () => pickUp(task.id), { className: "insert", ariaLabel: `Insert ${shortName(task)}` });
     insert.setAttribute("aria-pressed", picked?.id === task.id && !picked.move);
     actions.append(insert);
   }
@@ -183,7 +180,6 @@ const chipKey = o => `${o.task.id} ${o.date} ${o.place.id} ${o.orig}`;
 
 // Turns the calendar to an occurrence, scrolls to it and flashes it.
 function reveal(o) {
-  openDrawer(false);
   following = false;
   const size = SPANS[view];
   if (size && o.time) from = windowFor(size, minutesOf(o.time));
@@ -498,7 +494,7 @@ function renderPicked() {
     const when = `${format(date, { weekday: "short", day: "numeric", month: "short" })}${time ? ` at ${time}` : ""}`;
     $("picked").replaceChildren(element("span", { textContent: `${when} selected. Choose an event.` }),
       element("span", { className: "actions" },
-        button("Choose", () => openDrawer(true), { className: "narrow-only primary" }),
+        button("Choose", () => $("todos").scrollIntoView(), { className: "narrow-only primary" }),
         button("New", () => openNew(date, time ?? null)),
         button("Cancel", () => { selected = null; render(); })));
   }
@@ -659,7 +655,6 @@ $("e-clear").onclick = closeThen(({ task }) => replace({ ...task, places: [] }, 
 $("e-delete").onclick = closeThen(({ task }) => commit(tasks.filter(t => t.id !== task.id), `Deleted ${shortName(task)}`));
 addEventListener("keydown", event => {
   if (event.key !== "Escape" || $("editor").open) return;
-  openDrawer(false);
   if (picked || selected) { picked = selected = null; render(); }
 });
 // Another tab changed the plan.
@@ -669,23 +664,7 @@ addEventListener("store", event => { if (event.detail === "tasks") { tasks = loa
 setInterval(() => { if (!picked && !resizing) render(); }, 60000);
 if (SPANS[view]) from = windowFor(SPANS[view], minutesNow());
 
-// On narrow screens the event list is pulled out from the right over the whole
-// screen: by its tab, or by swiping left from the edge. ✕ or a swipe right hides it.
-$("grip").onclick = () => openDrawer(true);
-$("close-drawer").onclick = () => openDrawer(false);
-let swipe = null;
-addEventListener("touchstart", event => {
-  const { clientX: x, clientY: y } = event.touches[0];
-  const open = document.body.classList.contains("drawer-open");
-  swipe = narrow.matches && event.touches.length === 1 && (open || x >= innerWidth - 24) ? { x, y, open } : null;
-}, { passive: true });
-addEventListener("touchend", event => {
-  if (!swipe) return;
-  const dx = event.changedTouches[0].clientX - swipe.x, dy = event.changedTouches[0].clientY - swipe.y;
-  if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.5) openDrawer(dx < 0);
-  swipe = null;
-}, { passive: true });
-narrow.addEventListener("change", () => { openDrawer(false); render(); });
+narrow.addEventListener("change", render);
 render();
 // A card on the Events page links here to open that event's details.
 if (location.hash.startsWith("#todo=")) {
