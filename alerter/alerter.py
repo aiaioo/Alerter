@@ -747,6 +747,20 @@ class WakeUpStage:
     message: str  # may reference {wake_time}
 
 
+def _morning_stages(steps=None):
+    """Wake-up stages from steps like those on the site: dicts with name, minutes
+    and optional say. Each begins when the one before it ends, ending at leave_time."""
+    steps = steps or sitealarms.DEFAULT_STAGES
+    total = sum(int(step["minutes"]) for step in steps)
+    stages = [WakeUpStage("wake", timedelta(minutes=total), timedelta(minutes=5), False, "It's {wake_time}. Wake up!")]
+    start = 0
+    for i, step in enumerate(steps):
+        message = step.get("say") or f"{step['name']}. {step['minutes']} minutes."
+        stages.append(WakeUpStage(f"step{i}", timedelta(minutes=total - start), timedelta(minutes=5), i == len(steps) - 1, message))
+        start += int(step["minutes"])
+    return tuple(stages)
+
+
 class WakeUpAlert(Alert):
     """f) Walks you through a fixed morning routine -- wake, brush, eat
     breakfast while water heats, bathe/shave, dress and pack, then leave --
@@ -765,38 +779,12 @@ class WakeUpAlert(Alert):
     # state file doesn't grow forever across a long-running periodic script.
     STATE_RETENTION = timedelta(days=2)
 
-    # Offsets are spaced 15 minutes apart working backward from leave_time,
-    # mirroring the get-ready checklist: wake (75 min out) -> stop brushing,
-    # start breakfast while the bath water heats (60) -> finish breakfast,
-    # start bathing/shaving (45) -> dress and pack (30) -> walk out the door
-    # (15, and centered rather than a hard cutoff, since "leave now" is
-    # worth saying a little early or a little late too).
-    DEFAULT_STAGES = (
-        WakeUpStage(
-            "wake", timedelta(minutes=75), timedelta(minutes=5), False,
-            "It's {wake_time}. Wake up!"
-            "It's time to go to work."
-            "Brush your teeth.",
-        ),
-        WakeUpStage(
-            "brush_breakfast", timedelta(minutes=60), timedelta(minutes=5), False,
-            "Stop brushing your teeth now. Time for breakfast! Put the "
-            "water on to heat for your bath.",
-        ),
-        WakeUpStage(
-            "finish_breakfast_bathe", timedelta(minutes=45), timedelta(minutes=5), False,
-            "Finish your breakfast now. The water should be hot by now -- "
-            "time to bathe and shave.",
-        ),
-        WakeUpStage(
-            "dress_pack", timedelta(minutes=30), timedelta(minutes=5), False,
-            "Time to get dressed and pack your bag for work.",
-        ),
-        WakeUpStage(
-            "leave", timedelta(minutes=15), timedelta(minutes=5), True,
-            "Time to leave the house and go to work!",
-        ),
-    )
+    # The stages are the default morning of the Goal Shepherd site's Waker Shepherd,
+    # worded the same (see sitealarms.py): a wake-up, then one stage for each step, timed
+    # backward from leave_time so that the last step begins at leave_time minus its length
+    # (with the defaults, 15-minute steps from 5:30 to a 6:30 "leave", centered rather than
+    # a hard cutoff, since "leave now" is worth saying a little early or late too).
+    DEFAULT_STAGES = _morning_stages()
 
     def __init__(self, arrival_time: time = time(8, 0), commute: timedelta = timedelta(minutes=75),
                  stages=None, state_file=None, base_dir=None):
@@ -843,7 +831,7 @@ class WakeUpAlert(Alert):
                 continue
             key = f"{today}|{stage.label}"
             if key not in state:
-                matches.append(stage.message.format(wake_time=wake_time_str))
+                matches.append(stage.message.replace("{wake_time}", wake_time_str))
                 newly_alerted[key] = now.isoformat()
 
         if newly_alerted:

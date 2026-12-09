@@ -56,4 +56,9 @@ with tempfile.TemporaryDirectory() as d:
     assert s.from_file(datetime(2026, 12, 14, 7), path) == []  # the browser sounds them
     path.write_text("not json")
     assert s.from_file(datetime(2026, 12, 14, 7), path) is None
+# The old WakeUpAlert says what the site's default morning says, at the same times.
+import alerter
+stages = alerter.WakeUpAlert.DEFAULT_STAGES
+assert [st.message for st in stages[1:]] == [x["say"] for x in s.DEFAULT_STAGES]
+assert stages[0].offset.total_seconds() == 75 * 60 and stages[-1].centered
 print("site alarm tests passed")

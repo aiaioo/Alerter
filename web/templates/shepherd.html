@@ -1,8 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Waker Shepherd{% endblock %}
-{% block heading %}Waker Shepherd{% endblock %}
-{% block tagline %}Wakes you up and walks you through getting ready.{% endblock %}
+{% block title %}Shepherd{% endblock %}
+{% block heading %}Shepherd{% endblock %}
+{% block tagline %}Shepherds that look after your day.{% endblock %}
 {% block content %}
+{# Each shepherd is an agent of its own, with its own cards. More will follow the Waker Shepherd. #}
+<div class="agent" id="waker-shepherd">
+<h2 class="agent-name">Waker Shepherd</h2>
+<p class="muted">Wakes you up and walks you through getting ready.</p>
 <section class="card shepherd" aria-live="off">
   <p class="muted" id="s-kind"></p>
   <p class="clock" id="s-clock" aria-label="Time now"></p>
@@ -15,6 +19,7 @@
   <div class="actions"><button type="button" id="s-ready" class="primary">I'm ready for work</button></div>
 </section>
 <section class="card" id="routine"></section>
+</div>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='switch.js') }}"></script>

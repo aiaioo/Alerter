@@ -1,4 +1,4 @@
-// The daily routine on the Waker Shepherd page: when to wake (on working days and on
+// The Waker Shepherd's daily routine, on the Shepherd page: when to wake (on working days and on
 // holidays), the steps of getting ready, bed time and warnings before a goal, each
 // with a sound. Kept in the user's account (store.js) as "routine"; its rules are
 // in routine-core.js. Edits are a draft until "Save routine" is pressed.

@@ -1,4 +1,4 @@
-"""Alarms configured on the website (the Waker Shepherd page's daily routine): waking,
+"""Alarms configured on the website (the Waker Shepherd's daily routine): waking,
 getting ready, bed time, and warnings before a goal's hours, never during a
 meeting. The logic mirrors web/static/routine-core.js and the recurrence rules
 of web/static/plan-core.js, so keep them in step.

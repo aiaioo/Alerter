@@ -32,7 +32,7 @@ browsing history and alerts you to these patterns:
   to get there on time.
 
 - **Website alarms** — the browser extension writes the alarms set on the
-  website's Waker Shepherd page (wake and bed times, getting-ready stages, warnings and
+  website's Shepherd page, from the Waker Shepherd (wake and bed times, getting-ready stages, warnings and
   travel before goal hours; none during a meeting) to
   `~/Downloads/Alerter/instructions.json`. The extension sounds them itself
   (speech or a tone; no notifications), unless you switch "Sound alarms" off
@@ -308,8 +308,11 @@ like any other visit.
 
 ### `WakeUpAlert`
 
-Walks you through a fixed morning routine on weekdays (Monday–Friday), timed
-backward from a work arrival time and commute duration:
+Walks you through a morning routine on weekdays (Monday–Friday), timed
+backward from a work arrival time and commute duration. Its steps and wording
+are the Goal Shepherd site's default morning for working days (see
+`sitealarms.py`), so the two say the same thing; once a site routine is found
+(see "Website alarms") that routine is used instead of this one.
 
 ```python
 from datetime import time, timedelta
@@ -320,16 +323,17 @@ manager.add_alert(WakeUpAlert(arrival_time=time(8, 0), commute=timedelta(minutes
 ```
 
 With the defaults above (8:00 AM arrival, 75-minute commute), `leave_time`
-works out to 6:45 AM, and five stages fire in 5-minute (10-minute for the
-last one) windows spaced 15 minutes apart counting back from it:
+works out to 6:45 AM, and six stages fire in 5-minute windows (the last
+centered on its time), one for waking and one for each 15-minute step:
 
-| Stage | Window | Message |
+| Stage | Time | Message |
 |---|---|---|
-| Wake | 5:30–5:35 | "Wake up! Wake up! It's 5:30. ... Brush your teeth." |
-| Brush / start breakfast | 5:45–5:50 | Stop brushing, eat breakfast, put the bath water on to heat |
-| Finish breakfast / bathe | 6:00–6:05 | Finish breakfast, water should be hot — bathe and shave |
-| Dress and pack | 6:15–6:20 | Get dressed and pack your bag |
-| Leave | 6:25–6:35 (6:30 ± 5) | Leave the house and go to work |
+| Wake | 5:30 | "It's 5:30. Wake up!" |
+| Brush your teeth | 5:30 | "It's time to go to work. Brush your teeth." |
+| Breakfast | 5:45 | Stop brushing, eat breakfast, put the bath water on to heat |
+| Bathe and shave | 6:00 | Finish breakfast, water should be hot — bathe and shave |
+| Dress and pack | 6:15 | Get dressed and pack your bag |
+| Leave | 6:30 (± 5) | Leave the house and go to work |
 
 Change `arrival_time`/`commute` to retarget the whole schedule at a
 different office or arrival time — every stage shifts with `leave_time`

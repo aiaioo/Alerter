@@ -498,7 +498,7 @@ footer { margin-top: 64px; text-align: center; }
 #routine .state-band { margin: 12px 0; }
 .stage .switch { margin: 0; }
 
-/* The Waker Shepherd page. */
+/* The Shepherd page, and its first shepherd, the Waker Shepherd. */
 .shepherd { text-align: center; }
 .shepherd .clock { margin: 8px 0 0; font-size: clamp(3rem, 14vw, 7rem); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .shepherd .big-count { margin: 0 0 16px; font-size: clamp(1.75rem, 7vw, 3rem); font-variant-numeric: tabular-nums; color: var(--accent); }
@@ -508,3 +508,5 @@ footer { margin-top: 64px; text-align: center; }
 .shepherd .step.done { color: var(--muted); text-decoration: line-through; }
 .shepherd .step.now { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); font-size: 1.125rem; }
 .shepherd .actions { justify-content: center; }
+.agent-name { margin: 8px 0 0; }
+.agent > .card { margin-top: 16px; }
