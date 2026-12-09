@@ -69,15 +69,28 @@ function parseChip(text, year) {
   const date = `${day[5] || year}-${String(month).padStart(2, "0")}-${String(day[1] || day[4]).padStart(2, "0")}`;
   const range = clean.match(new RegExp(`^${CLOCK}\\s*(?:to|–|-)\\s*${CLOCK}(?:,|\\s|$)`, "i"));
   let rest = clean, time = "", length = 60;
-  if (range && (range[3] || range[6])) {
-    let end = clockMinutes(range[4], range[5], range[6]);
-    let start = clockMinutes(range[1], range[2], range[3] || range[6]);
+  const setTime = r => {
+    let end = clockMinutes(r[4], r[5], r[6]);
+    let start = clockMinutes(r[1], r[2], r[3] || r[6]);
     // "11 – 1pm" starts in the morning.
-    if (!range[3] && start >= end && start >= 12 * 60) start -= 12 * 60;
+    if (!r[3] && start >= end && start >= 12 * 60) start -= 12 * 60;
     if (end <= start) end += 24 * 60;
     time = `${String(Math.floor(start / 60) % 24).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`;
     length = end - start;
+  };
+  if (range && (range[3] || range[6])) {
+    setTime(range);
     rest = clean.slice(range[0].length).replace(/^[,\s]+/, "");
+  } else {
+    // Text with no commas, as when the page's pieces are joined with nothing between
+    // them: "2:30pmTitle2:30pm to 3:45pm". The times are on the name's ends.
+    const [first, ...others] = clean.split(", ");
+    const tail = first.match(new RegExp(`${CLOCK}\\s*(?:to|–|-)\\s*${CLOCK}$`, "i"));
+    if (tail && tail.index > 0 && tail[6]) {
+      setTime(tail);
+      const head = first.slice(0, tail.index).replace(/^\d{1,2}(?::\d{2})?\s*[ap]m(?=\D)/i, "");
+      rest = [head, ...others].join(", ");
+    }
   }
   // "All day" is Google's note on an event that lasts the day, not part of its name.
   const title = rest.replace(/^all[\s-]?day[\s,:–-]+/i, "").split(", ")[0].replace(/[\s,(–-]*\ball[\s-]?day\)?[\s,.]*$/i, "").replace(/(?<=[a-z'’.)])All day$/, "").trim();

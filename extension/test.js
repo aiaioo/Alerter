@@ -319,6 +319,8 @@ const { parseChip, pruneGcal, calendarWeekUrls, cleanDetails, hasDetails, needsD
 assert.deepStrictEqual(parseChip("10am to 11:30am, Team standup, Work, No location, December 9, 2026", "2025"), { title: "Team standup", date: "2026-12-09", time: "10:00", length: 90 });
 assert.deepStrictEqual(parseChip("9 – 10:30pm, Dinner, Home, 9 December", "2026"), { title: "Dinner", date: "2026-12-09", time: "21:00", length: 90 });
 assert.strictEqual(parseChip("11 – 1pm, Lunch, December 9", "2026").time, "11:00");
+assert.deepStrictEqual(parseChip("2:30pmTechnical Phone Interview - Senior Staff AI Scientist – Business Intelligence - Cohan Sujay Carlos2:30pm to 3:45pm, December 11, 2026", "2026"),
+  { title: "Technical Phone Interview - Senior Staff AI Scientist – Business Intelligence - Cohan Sujay Carlos", date: "2026-12-11", time: "14:30", length: 75 }); // joined with nothing between
 assert.strictEqual(parseChip("Sreeram's birthdayAll day, December 10, 2026", "2026").title, "Sreeram's birthday"); // no space between
 assert.deepStrictEqual(parseChip("Birthday, All day, December 10", "2026"), { title: "Birthday", date: "2026-12-10", time: "", length: 60 });
 assert.strictEqual(parseChip("Lunch, 12pm", "2026"), null); // no day: not guessed
