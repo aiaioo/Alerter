@@ -247,7 +247,8 @@ function importEvents(tasks, events, imported, newId, today) {
   // Birthdays, anniversaries and festivals are listed apart, so they are left alone.
   const family = new Map();
   for (const [key, e] of Object.entries(events)) {
-    const id = seriesOf(e.eid);
+    // An entry saved before the event ID was kept as its own field still has it in its key.
+    const id = seriesOf(e.eid || key.split("@")[0]);
     if (!id || untitled(cleanTitle(e.title || "")) || kindOf({ title: cleanTitle(e.title || ""), gcal: key })) continue;
     if (!family.has(id)) family.set(id, []);
     family.get(id).push([key, e]);
@@ -427,7 +428,7 @@ function fillMeeting(task, details) {
 // Words that make an event a death anniversary: "Uncle Sam passed away", "Aunt's punyatithi".
 const DEATH = /\b(passed away|passed on|passing|died|death|demise|remembrance|in memory|in memoriam|punyatithi|barsi|shraddh|shradh|memorial)\b/i;
 const OCCASIONS = { birthday: "Birthdays", anniversary: "Anniversaries", festival: "Festivals" };
-const FESTIVALS = /\b(diwali|deepavali|dhanteras|bhai dooj|govardhan puja|christmas|eid|id-ul-fitr|id-ul-zuha|bakrid|bakri id|ramadan|muharram|holi|holika|easter|good friday|dussehra|dasara|vijayadashami|navratri|durga puja|durga ashtami|ganesh chaturthi|ganesh utsav|raksha bandhan|rakhi|janmashtami|onam|thiruvonam|vishu|pongal|makar sankranti|sankranti|lohri|baisakhi|vaisakhi|bihu|ugadi|gudi padwa|maha shivaratri|shivaratri|ram navami|hanuman jayanti|vasant panchami|basant panchami|karva chauth|chhath|rath yatra|buddha purnima|mahavir jayanti|guru nanak jayanti|gurpurab|guru purnima|parsi new year|navroz|thanksgiving|halloween|new year'?s?( day| eve)?|republic day|independence day|gandhi jayanti)\b/i;
+const FESTIVALS = /\b(navami|chaturdashi|chaturthi|saptami|ashtami|panchami|shashthi|dashami|ekadashi|dwadashi|trayodashi|purnima|amavasya|bhai\s+(?:dooj|duj|dhooj)|milad[\s-]*(?:un|e)?[\s-]*nabi|eid[\s-]*e[\s-]*milad|mawlid|martyr(?:dom|s|'s)?\s+day|shaheedi\s+(?:diwas|purab)|diwali|deepavali|dhanteras|bhai dooj|govardhan puja|christmas|eid|id-ul-fitr|id-ul-zuha|bakrid|bakri id|ramadan|muharram|holi|holika|easter|good friday|dussehra|dasara|vijayadashami|navratri|durga puja|durga ashtami|ganesh chaturthi|ganesh utsav|raksha bandhan|rakhi|janmashtami|onam|thiruvonam|vishu|pongal|makar sankranti|sankranti|lohri|baisakhi|vaisakhi|bihu|ugadi|gudi padwa|maha shivaratri|shivaratri|ram navami|hanuman jayanti|vasant panchami|basant panchami|karva chauth|chhath|rath yatra|buddha purnima|mahavir jayanti|guru nanak jayanti|gurpurab|guru purnima|parsi new year|navroz|thanksgiving|halloween|new year'?s?( day| eve)?|republic day|independence day|gandhi jayanti)\b/i;
 function kindOf(task) {
   if (task.kind !== undefined) return OCCASIONS[task.kind] ? task.kind : "";
   const title = String(task.title || "");
@@ -517,6 +518,8 @@ const untitled = title => /^\(?no title\)?$/i.test(String(title).trim()) ||
 // lasts the day, and without the spaces and commas left around it.
 function cleanTitle(title) {
   return String(title).replace(/\s+/g, " ")
+    // A Google task is read as its name and then "task: " and its name again.
+    .replace(/^(.+?)\s*task:\s*\1$/i, "$1")
     .replace(/^all[\s-]?day[\s,:–-]+/i, "").replace(/[\s,(–-]*\ball[\s-]?day\)?[\s,.]*$/i, "").replace(/(?<=[a-z'’.)])All day$/, "").trim();
 }
 

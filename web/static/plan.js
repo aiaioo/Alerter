@@ -201,21 +201,21 @@ function renderLists() {
   const open = plain.filter(t => !done(t)).sort((a, b) =>
     `${a.due || "9999"} ${a.dueTime || "24"}`.localeCompare(`${b.due || "9999"} ${b.dueTime || "24"}`));
   const late = t => isMissed(t, today) || isOverdue(t, today, minutesNow());
-  const groups = [
-    ["Needs a new time", open.filter(late)],
-    ["Not on calendar", open.filter(t => !late(t) && !t.places.length)],
-    ["Repeating", byProximity(open.filter(t => t.places.length && t.repeat !== "once"), today)],
+  // In this order. "Planned" and "Done" fold away; the others are always open.
+  const sections = [
+    ["Needs a new time", open.filter(late), false],
+    ["Not on calendar", open.filter(t => !late(t) && !t.places.length), false],
+    ["Planned", byProximity(open.filter(t => !late(t) && t.places.length && t.repeat === "once"), today), true],
+    ["Repeating", byProximity(open.filter(t => t.places.length && t.repeat !== "once"), today), false],
+    ["Done", plain.filter(done), true],
   ];
-  const nodes = groups.filter(([, list]) => list.length)
-    .flatMap(([title, list]) => [element("h3", { textContent: title }), element("ul", { className: "todo" }, ...list.map(row))]);
-  const folded = [["Planned", byProximity(open.filter(t => !late(t) && t.places.length && t.repeat === "once"), today)], ["Done", plain.filter(done)]];
-  for (const [title, list] of folded) {
-    if (!list.length) continue;
+  const nodes = sections.filter(([, list]) => list.length).flatMap(([title, list, folds]) => {
+    if (!folds) return [element("h3", { textContent: title }), element("ul", { className: "todo" }, ...list.map(row))];
     const box = element("details", { open: renderLists.open?.has(title) },
       element("summary", { textContent: `${title} (${list.length})` }), element("ul", { className: "todo" }, ...list.map(row)));
     box.ontoggle = () => (renderLists.open ||= new Set())[box.open ? "add" : "delete"](title);
-    nodes.push(box);
-  }
+    return [box];
+  });
   $("lists").replaceChildren(...nodes);
   $("no-todos").hidden = tasks.length > 0;
   $("how").hidden = !tasks.length;

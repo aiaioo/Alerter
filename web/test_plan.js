@@ -174,6 +174,9 @@ assert.equal(got.tasks[1].places[0].time, null);
   assert.equal(k("Gandhi jayanti observed", { places: allDay }), "festival");
   assert.equal(k("Jayanti call", { places: [{ date: "2026-12-10", time: "10:00" }] }), ""); // timed: an ordinary event
   assert.equal(k("Jayanti", { places: [] }), ""); // not on the calendar: nothing to say it is all-day
+  for (const title of ["Ram Navami", "Ganesh Chaturthi", "Anant Chaturdashi", "Maha Saptami", "Guru Tegh Bahadur's Martyrdom Day", "Bhai Duj", "Bhai Dooj", "Milad un-Nabi", "Eid-e-Milad", "Milad-un-Nabi"])
+    assert.equal(k(title, { gcal: "k" }), "festival", title);
+  assert.equal(k("Navami call"), ""); // only a copied event is told by its name
   assert.equal(k("Plan new year goals"), ""); // only a copied event is told by its name
   assert.equal(k("Birthday party planning", { kind: "" }), ""); // set by hand
   assert.equal(k("Dentist", { kind: "anniversary" }), "anniversary");
@@ -274,6 +277,17 @@ assert.equal(got.tasks[1].places[0].time, null);
   assert.equal(p.importEvents([], Object.fromEntries([inst("r", "2026-12-14")]), [], newId, "2026-12-09").tasks.length, 1);
   // Birthdays are never joined.
   assert.equal(p.importEvents([], Object.fromEntries([inst("b", "2026-12-14", "Pat's birthday", ""), inst("b", "2026-12-21", "Pat's birthday", "")]), [], newId, "2026-12-09").tasks.length, 2);
+}
+// A Google task is read as its name, "task: " and its name again.
+assert.equal(p.cleanTitle("Sam from History Classtask: Sam from History Class"), "Sam from History Class");
+assert.equal(p.cleanTitle("Finish task: report"), "Finish task: report");
+// An entry saved before the event ID had a field of its own still has it in its key.
+{
+  const mk = (d, withEid) => { const eid = btoa(`old_${d.replace(/-/g, "")}T170000Z me@x`); return [`${eid}@${d}`, { ...gev("Class", d, "10:00", 60), ...(withEid ? { eid } : {}) }]; };
+  const ev = Object.fromEntries([mk("2026-12-14", true), mk("2026-12-21", false), mk("2026-12-28", false)]);
+  const r = p.importEvents([], ev, [], newId, "2026-12-09").tasks;
+  assert.equal(r.length, 1);
+  assert.equal(r[0].repeat, "weekly");
 }
 // A draft with no name is not copied, and one copied before is taken off if never edited.
 {
