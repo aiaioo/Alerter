@@ -11,7 +11,7 @@
 // No page access, so test_routine.js can run it under Node. It uses the
 // date helpers and dayPlan of plan-core.js, which the page loads first.
 
-const GOAL_TYPES = ["Work", "Health", "Study", "Research", "Personal"];
+const GOAL_TYPES = ["Work", "Health", "Study", "Research", "Personal", "Build", "Help", "Relax"];
 const typeOf = goal => GOAL_TYPES.includes(goal.type) ? goal.type : "Work";
 
 // How an alarm can sound: spoken, or a tone pattern (played by alarms.js).

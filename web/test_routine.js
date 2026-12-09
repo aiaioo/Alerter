@@ -6,6 +6,9 @@ const r = require("./static/routine-core.js");
 assert.equal(r.typeOf({}), "Work");
 assert.equal(r.typeOf({ type: "Health" }), "Health");
 assert.equal(r.typeOf({ type: "Nonsense" }), "Work");
+assert.equal(r.typeOf({ type: "Build" }), "Build");
+assert.equal(r.typeOf({ type: "Help" }), "Help");
+assert.equal(r.typeOf({ type: "Relax" }), "Relax");
 
 const routine = r.routineOf({ enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10,
   stages: [{ name: "Wash", minutes: 15, sound: "voice" }, { name: "Dress", minutes: 5, sound: "chime" }] });
