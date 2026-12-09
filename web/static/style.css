@@ -442,3 +442,4 @@ footer { margin-top: 64px; text-align: center; }
    label's line height adds a little to the gap. */
 .account { gap: 16px; }
 .account label ~ button { margin-top: 5px; }
+.hour-list li > .confirm { flex: 1; margin: 0; }

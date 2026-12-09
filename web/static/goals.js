@@ -14,6 +14,15 @@ function element(tag, props = {}, ...children) {
 }
 const button = (text, onclick, props = {}) => element("button", { type: "button", textContent: text, onclick, ...props });
 
+// Asks in place of a list row's contents before the row is removed. Cancel has the focus.
+function askBeforeRemoving(row, question, remove) {
+  const kept = [...row.childNodes];
+  const cancel = button("Cancel", () => row.replaceChildren(...kept));
+  row.replaceChildren(element("span", { className: "confirm", role: "alert" },
+    element("span", { textContent: question }), button("Remove", remove, { className: "danger" }), cancel));
+  cancel.focus();
+}
+
 function load() {
   return store.get("goals") || [];
 }
@@ -166,7 +175,8 @@ function block({ item: { goal, slot }, lane, of }) {
     handle.onpointerdown = event => startMoving(event, node, goal, slot, edge);
     node.append(handle);
   }
-  node.append(button("✕", () => change(goal.id, g => ({ ...g, slots: g.slots.filter(s => s !== slot) })),
+  // A block is too small to ask in, so the browser's own question is used.
+  node.append(button("✕", () => { if (confirm(`Remove ${DAYS[slot.day]} ${times} from ${goal.name}?`)) change(goal.id, g => ({ ...g, slots: g.slots.filter(s => s !== slot) })); },
     { ariaLabel: `Remove ${DAYS[slot.day]} ${times} from ${goal.name}` }));
   return node;
 }
@@ -202,9 +212,10 @@ const expanded = new Set();
 function hoursPanel(goal) {
   const rows = goal.slots.map(slot => {
     const times = `${DAYS[slot.day]} ${clock(slot.start)} to ${clock(slot.end)}`;
-    return element("li", {}, element("span", { textContent: times }),
-      button("✕", () => change(goal.id, g => ({ ...g, slots: g.slots.filter(s => s !== slot) })),
+    const row = element("li", {}, element("span", { textContent: times }),
+      button("✕", () => askBeforeRemoving(row, `Remove ${times}?`, () => change(goal.id, g => ({ ...g, slots: g.slots.filter(s => s !== slot) }))),
         { title: "Remove", ariaLabel: `Remove ${times} from ${goal.name}` }));
+    return row;
   });
   const list = element("ul", { className: "items hour-list" },
     ...(rows.length ? rows : [element("li", { className: "muted", textContent: "No hours yet" })]));
@@ -248,10 +259,13 @@ const LINKS = [
 
 function linksPanel(goal, { key, noun, type, placeholder }) {
   const links = goal[key] || [];
-  const rows = links.map(url => element("li", {},
-    element("a", { href: url, textContent: resourceLabel(url), target: "_blank", rel: "noopener noreferrer" }),
-    button("✕", () => change(goal.id, g => ({ ...g, [key]: g[key].filter(v => v !== url) })),
-      { title: "Remove", ariaLabel: `Remove ${resourceLabel(url)} from ${goal.name}` })));
+  const rows = links.map(url => {
+    const row = element("li", {},
+      element("a", { href: url, textContent: resourceLabel(url), target: "_blank", rel: "noopener noreferrer" }),
+      button("✕", () => askBeforeRemoving(row, `Remove ${resourceLabel(url)}?`, () => change(goal.id, g => ({ ...g, [key]: g[key].filter(v => v !== url) }))),
+        { title: "Remove", ariaLabel: `Remove ${resourceLabel(url)} from ${goal.name}` }));
+    return row;
+  });
   const input = element("input", { type, required: true, placeholder, ariaLabel: `${noun} for ${goal.name}` });
   const form = element("form", { className: "slot-form" }, input, element("button", { className: "primary", textContent: "Add" }));
   form.oninput = () => input.setCustomValidity("");
