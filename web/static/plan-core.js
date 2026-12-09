@@ -215,7 +215,7 @@ function importEvents(tasks, events, imported, newId, today) {
 // lasts the day, and without the spaces and commas left around it.
 function cleanTitle(title) {
   return String(title).replace(/\s+/g, " ")
-    .replace(/^all[\s-]?day[\s,:–-]+/i, "").replace(/[\s,(–-]*\ball[\s-]?day\)?[\s,.]*$/i, "").trim();
+    .replace(/^all[\s-]?day[\s,:–-]+/i, "").replace(/[\s,(–-]*\ball[\s-]?day\)?[\s,.]*$/i, "").replace(/(?<=[a-z'’.)])All day$/, "").trim();
 }
 
 // Where a block ends up when one of its edges is dragged to "minutes". It snaps

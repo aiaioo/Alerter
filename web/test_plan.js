@@ -146,7 +146,7 @@ assert.equal(p.importEvents([], { "a@2026-12-09": gev("Dentist", "2026-12-09") }
   assert.equal(d2.tasks[0].title, "Mine");
   assert.equal(d2.tasks[0].details.location, "Home");
   // Clutter: "All day" on names, and the same festival from several calendars.
-  for (const [from, to] of [["Diwali All day", "Diwali"], ["Diwali, All day", "Diwali"], ["Diwali (all-day)", "Diwali"], ["All day: Diwali", "Diwali"], ["Alldays Out", "Alldays Out"], ["Holiday", "Holiday"]])
+  for (const [from, to] of [["Diwali All day", "Diwali"], ["Sreeram's birthdayAll day", "Sreeram's birthday"], ["Diwali, All day", "Diwali"], ["Diwali (all-day)", "Diwali"], ["All day: Diwali", "Diwali"], ["Alldays Out", "Alldays Out"], ["Holiday", "Holiday"]])
     assert.equal(p.cleanTitle(from), to, from);
   const fest = (title, calendarKey) => [calendarKey, { title, date: "2026-12-12", time: "", length: 60 }];
   const dup = p.importEvents([], Object.fromEntries([fest("Diwali All day", "a@x"), fest("Diwali", "b@x"), fest("diwali, All day", "c@x")]), [], newId, "2026-12-07");

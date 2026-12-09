@@ -80,7 +80,7 @@ function parseChip(text, year) {
     rest = clean.slice(range[0].length).replace(/^[,\s]+/, "");
   }
   // "All day" is Google's note on an event that lasts the day, not part of its name.
-  const title = rest.replace(/^all[\s-]?day[\s,:–-]+/i, "").split(", ")[0].replace(/[\s,(–-]*\ball[\s-]?day\)?[\s,.]*$/i, "").trim();
+  const title = rest.replace(/^all[\s-]?day[\s,:–-]+/i, "").split(", ")[0].replace(/[\s,(–-]*\ball[\s-]?day\)?[\s,.]*$/i, "").replace(/(?<=[a-z'’.)])All day$/, "").trim();
   return title && title !== day[0] && !/^\d+\s*(am|pm)\b/i.test(title) && /^\d{4}-/.test(date) ? { title, date, time, length } : null;
 }
 
