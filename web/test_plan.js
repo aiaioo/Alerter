@@ -231,12 +231,57 @@ assert.equal(got.tasks[1].places[0].time, null);
   const t = (title, date) => ({ ...made.tasks[0], id: title, title, places: date ? [{ ...made.tasks[0].places[0], date }] : [] });
   assert.deepEqual(p.byProximity([t("far", "2026-12-30"), t("none"), t("past", "2026-12-01"), t("near", "2026-12-09"), t("older", "2026-11-01")], "2026-12-08").map(x => x.title), ["near", "far", "past", "older", "none"]);
 }
+// A recurring event becomes one event with its recurrence on it.
+{
+  const inst = (id, date, title = "Office Hours", time = "22:30", length = 45) =>
+    [`${btoa(`${id}_${date.replace(/-/g, "")}T170000Z me@x`)}@${date}`, { ...gev(title, date, time, length), eid: btoa(`${id}_${date.replace(/-/g, "")}T170000Z me@x`) }];
+  const days = ["2026-12-10", "2026-12-14", "2026-12-17", "2026-12-21", "2026-12-24", "2026-12-28", "2026-12-31", "2027-01-04", "2027-01-11", "2027-01-14"]; // no 7 Jan: skipped
+  const events = Object.fromEntries(days.map(d => inst("abc", d)));
+  const first = p.importEvents([], events, [], newId, "2026-12-09");
+  assert.equal(first.tasks.length, 1);
+  const series = first.tasks[0];
+  assert.equal(series.repeat, "twice");
+  assert.equal(series.gcal, "series|abc");
+  assert.equal(p.inSync(series), true);
+  const all = [];
+  for (let d = "2026-12-09"; d <= "2027-01-15"; d = p.addDays(d, 1)) if (p.occurrences(series, d).length) all.push(d);
+  assert.deepEqual(all, days); // 7 Jan, which has no time of it in Google, is left out
+  // Importing again changes nothing.
+  assert.equal(p.importEvents(first.tasks, events, first.imported, newId, "2026-12-09").tasks, first.tasks);
+  // Ones made one by one before are replaced by it, unless changed here (then that day is left out of the series).
+  const single = days.map(d => p.importEvents([], { [inst("zzz", d)[0]]: inst("zzz", d)[1] }, [], newId, "2026-12-09")).map(r => r.tasks[0]);
+  const old = single.map((t, i) => ({ ...t, gcal: inst("abc", days[i])[0] }));
+  old[1] = { ...old[1], title: "Mine" };
+  const merged = p.importEvents(old, events, old.map(t => t.gcal), newId, "2026-12-09").tasks;
+  assert.deepEqual(merged.map(t => t.title).sort(), ["Mine", "Office Hours"]);
+  const sr = merged.find(t => t.gcal === "series|abc");
+  assert.equal(p.occurrences(sr, "2026-12-14").length, 0);
+  assert.equal(p.occurrences(sr, "2026-12-17").length, 1);
+  // Every time deleted in Google: the series goes.
+  const goneAll = Object.fromEntries(Object.entries(events).map(([k, e]) => [k, { ...e, gone: 5 }]));
+  const removed = p.importEvents(first.tasks, goneAll, first.imported, newId, "2026-12-09");
+  assert.equal(removed.tasks.length, 0);
+  assert.equal(removed.deleted, 1);
+  // One that falls on the second Saturday each month, which no plain repeat gives.
+  const acts = Object.fromEntries(["2026-12-12", "2027-01-09", "2027-02-13"].map(d => inst("act", d, "Pay bill", "18:00", 60)));
+  const bill = p.importEvents([], acts, [], newId, "2026-12-09").tasks;
+  assert.equal(bill.length, 1);
+  assert.equal(bill[0].repeat, "nthweekday");
+  assert.equal(p.occurrences(bill[0], "2027-03-13").length, 1);
+  assert.equal(p.occurrences(bill[0], "2027-03-06").length, 0);
+  // Different times, or only one seen: not joined.
+  assert.equal(p.importEvents([], Object.fromEntries([inst("q", "2026-12-14"), inst("q", "2026-12-21", "Office Hours", "09:00")]), [], newId, "2026-12-09").tasks.length, 2);
+  assert.equal(p.importEvents([], Object.fromEntries([inst("r", "2026-12-14")]), [], newId, "2026-12-09").tasks.length, 1);
+  // Birthdays are never joined.
+  assert.equal(p.importEvents([], Object.fromEntries([inst("b", "2026-12-14", "Pat's birthday", ""), inst("b", "2026-12-21", "Pat's birthday", "")]), [], newId, "2026-12-09").tasks.length, 2);
+}
 // A draft with no name is not copied, and one copied before is taken off if never edited.
 {
   assert.equal(p.importEvents([], { "w@2026-12-20": gev("11:30pmPat Example27 December 2026 at 11:30pm to 28 December 2026 at 12:30am", "2026-12-20", "") }, [], newId, "2026-12-07").tasks.length, 0);
   assert.equal(p.importEvents([], { "t@2027-05-01": gev("10:30am", "2027-05-01", "") }, [], newId, "2026-12-07").tasks.length, 0); // a time is no name
   const onlyTime = { ...got.tasks[0], title: "10:30am", gcal: "t@2027-05-01", gcalSeen: { ...got.tasks[0].gcalSeen, title: "10:30am" } };
   assert.equal(p.importEvents([onlyTime], {}, [], newId, "2026-12-07").tasks.length, 0); // and one copied before is dropped
+  assert.equal(p.importEvents([], { "n@2027-07-17": gev("No title", "2027-07-17", "13:00", 30) }, [], newId, "2026-12-07").tasks.length, 0);
   const draft = p.importEvents([], { "n@2026-12-10": gev("(No title)", "2026-12-10", "") }, [], newId, "2026-12-07");
   assert.equal(draft.tasks.length, 0);
   const old = { ...got.tasks[0], title: "(No title)", gcal: "n@2026-12-10", gcalSeen: { ...got.tasks[0].gcalSeen, title: "(No title)" } };

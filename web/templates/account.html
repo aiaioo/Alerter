@@ -30,6 +30,8 @@
   <h2>Google Calendar</h2>
   <label class="switch">Copy my Google Calendar events to Goal Shepherd <input type="checkbox" role="switch" id="gcal-sync" disabled></label>
   <p class="muted" id="gcal-note">Looking for the Goal Shepherd extension…</p>
+  <div class="actions"><button type="button" id="gcal-check" disabled>Check Google Calendar now</button></div>
+  <p class="muted" id="gcal-check-note" role="status" hidden></p>
   <p class="muted">When on, the extension copies Google Calendar events from any open calendars in this browser to the Goal Shepherd planning calendar for the next 90 days.  To do this, the extension opens one extra tab in the background.  You may see the tab flash open and shut.</p>
 </section>
 <form method="post" action="{{ url_for('auth.signout') }}" class="card account">
@@ -66,12 +68,23 @@
   addEventListener("message", event => {
     const msg = event.data;
     if (event.source !== window || event.origin !== location.origin || msg?.from !== "minclutter-extension") return;
+    // The answer to "Check now".
+    if ("gcalCheck" in msg) {
+      const note = document.getElementById("gcal-check-note");
+      note.hidden = false;
+      note.textContent = msg.gcalCheck === "started" ? "Checking. The extension is reading your calendar in a background tab; it can take a few minutes, and what it finds reaches the Plan page as it goes."
+        : msg.gcalCheck === "off" ? "Turn on copying first."
+        : "Open Google Calendar in this browser first, then try again.";
+      return;
+    }
     // An extension that hasn't been updated doesn't report this setting.
     if (typeof msg.gcalSync !== "boolean") return;
     gcalSwitch.checked = msg.gcalSync;
     gcalSwitch.disabled = false;
+    document.getElementById("gcal-check").disabled = false;
     document.getElementById("gcal-note").hidden = true;
   });
+  document.getElementById("gcal-check").onclick = () => window.postMessage({ from: "minclutter-page", type: "gcalcheck" }, location.origin);
   gcalSwitch.onchange = () => window.postMessage({ from: "minclutter-page", type: "gcalsync", on: gcalSwitch.checked }, location.origin);
   setTimeout(() => {
     if (gcalSwitch.disabled) document.getElementById("gcal-note").textContent =

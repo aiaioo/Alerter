@@ -56,6 +56,10 @@ window.addEventListener("message", async event => {
   if (!ready) return;
   if (msg.type === "save") await api.storage.local.set(cleanSettings(msg.settings));
   if (msg.type === "toggle") await api.storage.local.set({ enabled: msg.enabled === true });
+  if (msg.type === "gcalcheck") {
+    const answer = await api.runtime.sendMessage({ type: "gcal-check" }).catch(() => null);
+    return window.postMessage({ from: "minclutter-extension", gcalCheck: answer?.result || "closed" }, location.origin);
+  }
   if (msg.type === "gcalsync") await api.storage.local.set({ gcalSync: msg.on === true });
   if (msg.type === "autoplay") await api.storage.local.set({ allowAutoplay: msg.allow === true });
   if (msg.type === "break") {

@@ -117,6 +117,17 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "gcal-open") lookAhead().catch(console.error);
   if (msg?.type === "gcal-read" && sender.tab?.id === worker) reading?.();
   if (msg?.type === "gcal-open" || msg?.type === "gcal-read") return;
+  // "Check now" on the account page: both looks are due at once, if there is a calendar open to start from.
+  if (msg?.type === "gcal-check") {
+    (async () => {
+      if (!(await api.storage.local.get({ gcalSync: true })).gcalSync) return reply({ result: "off" });
+      if (!(await api.tabs.query({ url: "https://calendar.google.com/*" })).length) return reply({ result: "closed" });
+      await api.storage.local.set({ gcalNear: 0, gcalFar: 0 });
+      lookAhead().catch(console.error);
+      reply({ result: "started" });
+    })();
+    return true;
+  }
   if (msg?.type === "sync" || msg?.type === "link") {
     // The address comes from the browser, not from the page.
     const base = new URL(sender.url).origin;

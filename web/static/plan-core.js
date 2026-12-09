@@ -5,7 +5,7 @@ const REPEATS = {
   once: "Just once", daily: "Every day", weekdays: "Monday to Friday", weekends: "Weekends",
   weekly: "Every week", twice: "Twice a week", thrice: "Thrice a week", four: "Four times a week",
   five: "Five times a week", six: "Six times a week",
-  monthly: "Every month", quarterly: "Every 3 months", yearly: "Every year",
+  monthly: "Every month", nthweekday: "Every month, on the same weekday (such as the second Saturday)", quarterly: "Every 3 months", yearly: "Every year",
 };
 
 // Several times a week is that many weekly places, first set these days apart.
@@ -43,6 +43,11 @@ function fallsOn(repeat, place, key) {
   if (repeat === "weekdays") return weekdayOf(key) % 6 !== 0;
   if (repeat === "weekends") return weekdayOf(key) % 6 === 0;
   if (repeat === "weekly" || repeat in SPREAD) return weekdayOf(key) === weekdayOf(place.date);
+  if (repeat === "nthweekday") {
+    // The same weekday of the month, and the same one of them: the second Saturday, say.
+    const week = k => Math.ceil(dateOf(k).getDate() / 7);
+    return weekdayOf(key) === weekdayOf(place.date) && week(key) === week(place.date);
+  }
   const a = dateOf(place.date), b = dateOf(key);
   const months = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
   const every = { monthly: 1, quarterly: 3, yearly: 12 }[repeat];
@@ -154,6 +159,11 @@ function upgrade(task, newId) {
 // has been moved here stops following Google's day and time, and is not deleted with it.
 function inSync(task) {
   const seen = task.gcalSeen;
+  // A series is as it was made, with only the skips made for it, and none made here.
+  if (seen?.series) {
+    return JSON.stringify(task.places.map(p => [p.date, p.time || null, p.length])) === seen.sync
+      && task.places.every(p => Object.values(p.moved).every(m => m.auto));
+  }
   const [place] = task.places;
   return Boolean(seen && task.places.length === 1 && place.date === seen.date && (place.time || null) === (seen.time || null) && place.length === seen.length);
 }
@@ -167,6 +177,41 @@ function byProximity(tasks, today) {
   });
   const rank = r => (r.when === null ? 2 : r.past ? 1 : 0);
   return rows.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.when.localeCompare(b.when) : rank(a) === 1 ? b.when.localeCompare(a.when) : 0) || a.i - b.i).map(r => r.task);
+}
+
+// The series an event belongs to, from its event ID: one of a recurring event reads
+// "SERIESID_YYYYMMDD[THHMMSSZ] calendar" once decoded. "" if it is not one of a series.
+function seriesOf(eid) {
+  try {
+    const text = atob(decodeURIComponent(String(eid || "")).replace(/-/g, "+").replace(/_/g, "/"));
+    return text.match(/^(\S+?)_\d{8}(?:T\d{6}Z)?\s/)?.[1] || "";
+  } catch { return ""; }
+}
+
+// The repeat that best fits the days an event was seen on (at least two, sorted): the one
+// that puts it on all of them with the fewest other days between the first and the last,
+// and not on many days it was not seen on (some may have been deleted, or not yet seen).
+// Gives { repeat, places, days } with the days the pattern gives in that time, or null.
+const SERIES_REPEATS = ["weekly", "twice", "thrice", "four", "five", "six", "weekdays", "weekends", "daily", "monthly", "nthweekday", "quarterly", "yearly"];
+function fitRepeat(dates, length = 60) {
+  const first = dates[0], last = dates[dates.length - 1];
+  if (dates.length < 2 || addDays(first, 400) < last) return null;
+  const seen = new Set(dates);
+  let best = null;
+  for (const repeat of SERIES_REPEATS) {
+    // A pattern of several days a week starts on the first of them, which may be before the first one seen.
+    for (const back of repeat in SPREAD ? [0, 1, 2, 3, 4, 5, 6] : [0]) {
+      const start = addDays(first, -back);
+      if (firstDay(repeat, start) !== start) continue;
+      const task = addPlace({ repeat, length, places: [] }, start, null, () => "");
+      const days = [];
+      for (let day = first; day <= last; day = addDays(day, 1)) if (task.places.some(p => fallsOn(repeat, p, day))) days.push(day);
+      if (dates.some(d => !days.includes(d)) || dates.length / days.length < 0.75) continue;
+      if (!best || days.length < best.days.length) best = { repeat, places: task.places, days };
+      break;
+    }
+  }
+  return best;
 }
 
 // Copies events seen on Google Calendar into tasks. Each becomes a one-time task
@@ -198,9 +243,78 @@ function importEvents(tasks, events, imported, newId, today) {
   // The same list, if nothing was removed, so that callers can tell nothing changed.
   let next = removed ? kept : tasks;
   // The ones with details first, so that they are the copy that is kept.
+  // A recurring event is one event with the recurrence on it, not one for each time it is seen.
+  // Birthdays, anniversaries and festivals are listed apart, so they are left alone.
+  const family = new Map();
+  for (const [key, e] of Object.entries(events)) {
+    const id = seriesOf(e.eid);
+    if (!id || untitled(cleanTitle(e.title || "")) || kindOf({ title: cleanTitle(e.title || ""), gcal: key })) continue;
+    if (!family.has(id)) family.set(id, []);
+    family.get(id).push([key, e]);
+  }
+  const collapsed = new Set();
+  for (const [id, members] of family) {
+    const seriesKey = `series|${id}`;
+    const live = members.filter(([, e]) => !e.gone).sort(([, a], [, b]) => a.date.localeCompare(b.date));
+    let task = next.find(t => t.gcal === seriesKey);
+    const first = live[0]?.[1];
+    const same = live.length >= 2 && live.every(([, e]) => cleanTitle(e.title) === cleanTitle(first.title) && (e.time || "") === (first.time || "") && e.length === first.length);
+    const fit = same ? fitRepeat([...new Set(live.map(([, e]) => e.date))], Math.round(first.length / 15) * 15 || 60) : null;
+    if (!fit && !task) continue;
+    members.forEach(([key]) => collapsed.add(key));
+    // Every time of it gone from Google: the series goes, unless it was changed or finished here.
+    if (!live.length) {
+      if (task && inSync(task) && !task.done) {
+        next = next.filter(t => t !== task);
+        done.delete(seriesKey);
+        deleted++;
+      }
+      continue;
+    }
+    // One made for each time before is taken off, unless it was changed here; its day is then left out of the series.
+    const keptDays = new Set();
+    const old = next.filter(t => members.some(([key]) => key === t.gcal));
+    for (const t of old) {
+      if (untouched(t) && inSync(t)) next = next.filter(x => x !== t);
+      else t.places.forEach(p => keptDays.add(p.date));
+    }
+    if (!fit && !task) continue;
+    const title = cleanTitle(first.title);
+    const time = first.time || null;
+    const length = Math.max(15, Math.min(Math.round(first.length / 15) * 15, 480, time ? 1440 - minutesOf(time) : 480));
+    const details = first.details || null;
+    if (!task) {
+      if (done.has(seriesKey)) continue; // deleted here
+      task = { id: newId(), title, repeat: fit.repeat, length, due: null, dueTime: null, done: false, places: [], details, ...meetingFields(details), origin: "google", gcal: seriesKey, gcalSeen: {} };
+      task.places = fit.places.map(p => ({ ...placeAt(task, p.date, time, newId()), length }));
+      done.add(seriesKey);
+      count++;
+      next = [...next, task];
+    } else if (fit && inSync(task) && (task.repeat !== fit.repeat || task.title !== title)) {
+      // Google's series changed and it was not changed here: it follows.
+      const changed = { ...task, title, repeat: fit.repeat, length };
+      changed.places = fit.places.map(p => ({ ...placeAt(changed, p.date, time, newId()), length }));
+      next = next.map(t => t === task ? (task = changed) : t);
+    }
+    // The days of the pattern with no time of it in Google are left out, and so are the days of
+    // times changed here; skips made here are kept.
+    const liveDays = new Set(live.map(([, e]) => e.date));
+    const [from, to] = [live[0][1].date, live[live.length - 1][1].date];
+    const skip = {};
+    for (let day = from; day <= to; day = addDays(day, 1)) {
+      if (task.places.some(p => fallsOn(task.repeat, p, day)) && (!liveDays.has(day) || keptDays.has(day))) skip[day] = { date: null, time: null, auto: true };
+    }
+    const skipped = task.places.map(p => ({ ...p, moved: { ...Object.fromEntries(Object.entries(p.moved).filter(([, m]) => !m.auto)), ...skip } }));
+    const seen = { title, date: task.places[0].date, time, length, details, series: true,
+      sync: JSON.stringify(task.places.map(p => [p.date, p.time || null, p.length])) };
+    const updated = { ...task, places: skipped, gcalSeen: seen };
+    if (JSON.stringify(updated) !== JSON.stringify(task)) next = next.map(t => t === task ? updated : t);
+  }
+
   // Deleted ones first, so that another copy of the same event is then taken up in their place.
   const sorted = Object.entries(events).sort(([ka, a], [kb, b]) => Boolean(b.gone) - Boolean(a.gone) || Boolean(b.details) - Boolean(a.details) || ka.localeCompare(kb));
   for (const [key, e] of sorted) {
+    if (collapsed.has(key)) continue;
     // Deleted from Google Calendar: it goes from here too, unless it was moved or finished here, or is a birthday or anniversary.
     if (e.gone) {
       const old = next.find(t => t.gcal === key);
@@ -393,7 +507,7 @@ function updateOccasions(store, tasks) {
 const tasksOfOccasion = (tasks, id) => tasks.filter(t => t.places.some(p => occasionOf(t.title, p.date)?.id === id));
 
 // Google's name for a draft or empty event, or one that was read wrongly.
-const untitled = title => /^\(no title\)$/i.test(String(title).trim()) ||
+const untitled = title => /^\(?no title\)?$/i.test(String(title).trim()) ||
   // Just a time, such as "10:30am", is what a chip with no name reads as.
   /^\d{1,2}(?::\d{2})?\s*[ap]m$/i.test(String(title).trim()) ||
   // A name that is really the page's parts run together, with a time range in it: "2:30pmCall2:30pm to 3:45pm".
@@ -448,6 +562,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, kindOf, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, nextOccasionDay, tasksOfOccasion,
+  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, nextOccasionDay, tasksOfOccasion,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }
