@@ -14,6 +14,10 @@ async function render() {
     : "";
 }
 
+const alarmBox = document.getElementById("alarms");
+api.storage.local.get({ alarmsInBrowser: true }).then(s => { alarmBox.checked = s.alarmsInBrowser; });
+alarmBox.addEventListener("change", () => api.storage.local.set({ alarmsInBrowser: alarmBox.checked }));
+
 box.addEventListener("change", async () => {
   await api.storage.local.set({ enabled: box.checked });
   render();

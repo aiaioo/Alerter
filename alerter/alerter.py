@@ -1174,8 +1174,9 @@ def main(period: str = None):
         print(f"Note: calendar reminders disabled ({e}).")
 
     # What is set on the website (sitealarms.py) replaces the fixed wake-up routine.
-    site = sitealarms.fetch()
-    if site is None:
+    now = datetime.now()
+    site_alarms = sitealarms.todays_alarms(now)
+    if site_alarms is None:
         manager.add_alert(WakeUpAlert())
 
     if period is not None:
@@ -1209,7 +1210,7 @@ def main(period: str = None):
         spoke_anything = True
 
     # The website's alarms each sound once, in full, for the same reason.
-    for alarm in (sitealarms.due(site, now) if site else []):
+    for alarm in sitealarms.due(site_alarms or [], now):
         print(alarm["text"])
         play_alarm(alarm["sound"], alarm["text"])
         spoke_anything = True

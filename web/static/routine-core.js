@@ -1,6 +1,7 @@
 // The daily routine behind the alarms: waking, getting ready, bed, and warnings
 // before a goal's hours. A routine is { enabled, wake, bed, wakeSound, bedSound,
-// warnSound, warnMinutes, stages: [{ name, minutes, sound }] }, times "HH:MM".
+// warnSound, warnMinutes, stages: [{ name, minutes, sound, say }] }, times "HH:MM".
+// "say" is what the stage speaks; without it, the name and the minutes.
 // No page access, so test_routine.js can run it under Node. It uses the
 // date helpers and dayPlan of plan-core.js, which the page loads first.
 
@@ -11,19 +12,25 @@ const typeOf = goal => GOAL_TYPES.includes(goal.type) ? goal.type : "Work";
 const SOUNDS = [["voice", "Spoken voice"], ["chime", "Chime"], ["bell", "Bell"], ["alarm", "Alarm clock"], ["none", "Silent"]];
 
 const DEFAULT_ROUTINE = {
-  enabled: false, wake: "06:30", bed: "22:30", wakeSound: "alarm", bedSound: "chime", warnSound: "voice", warnMinutes: 10,
+  // The morning routine alerter.py has always run: up at 5:30, then a stage every 15 minutes.
+  enabled: false, wake: "05:30", bed: "22:30", wakeSound: "voice", bedSound: "chime", warnSound: "voice", warnMinutes: 10,
   stages: [
-    { name: "Brush your teeth", minutes: 5, sound: "voice" },
-    { name: "Bathe", minutes: 20, sound: "voice" },
-    { name: "Get dressed", minutes: 10, sound: "voice" },
-    { name: "Have breakfast", minutes: 20, sound: "voice" },
+    { name: "Brush your teeth", minutes: 15, sound: "voice", say: "It's time to go to work. Brush your teeth." },
+    { name: "Breakfast", minutes: 15, sound: "voice", say: "Stop brushing your teeth now. Time for breakfast! Put the water on to heat for your bath." },
+    { name: "Bathe and shave", minutes: 15, sound: "voice", say: "Finish your breakfast now. The water should be hot by now. Time to bathe and shave." },
+    { name: "Dress and pack", minutes: 15, sound: "voice", say: "Time to get dressed and pack your bag for work." },
+    { name: "Leave", minutes: 15, sound: "voice", say: "Time to leave the house and go to work!" },
   ],
 };
 
 // The saved routine with anything missing filled in.
 const routineOf = saved => ({ ...DEFAULT_ROUTINE, ...(saved || {}), stages: (saved?.stages || DEFAULT_ROUTINE.stages).map(s => ({ ...s })) });
 
-const clockMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+const timeMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+// A time as it is spoken: "5:30".
+const spokenTime = time => `${Number(time.slice(0, 2)) % 12 || 12}:${time.slice(3, 5)}`;
+const stageText = stage => stage.say || `${stage.name}. ${stage.minutes} minutes.`;
 
 // The minutes spent getting ready, from waking.
 const readyMinutes = routine => routine.stages.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
@@ -46,14 +53,14 @@ function alarmsFor(key, routine, goals, tasks) {
   if (!routine?.enabled) return [];
   const list = [];
   const add = (id, at, text, sound) => { if (at >= 0 && at < 1440 && sound !== "none") list.push({ id, at, text, sound }); };
-  const wake = clockMinutes(routine.wake);
-  add("wake", wake, "Time to wake up", routine.wakeSound);
+  const wake = timeMinutes(routine.wake);
+  add("wake", wake, `It's ${spokenTime(routine.wake)}. Wake up!`, routine.wakeSound);
   let at = wake;
   routine.stages.forEach((stage, i) => {
-    add(`stage${i}`, at, `${stage.name}. ${stage.minutes} minutes.`, stage.sound);
+    add(`stage${i}`, at, stageText(stage), stage.sound);
     at += Number(stage.minutes) || 0;
   });
-  add("bed", clockMinutes(routine.bed), "Time to go to bed", routine.bedSound);
+  add("bed", timeMinutes(routine.bed), "Time to go to bed", routine.bedSound);
   const day = weekdayOf(key);
   const warn = Number(routine.warnMinutes) || 0;
   for (const goal of goals.filter(g => !g.met && !g.inactive)) {
@@ -71,8 +78,8 @@ function alarmsFor(key, routine, goals, tasks) {
 
 // The lines the calendars draw across each day, or none until a routine is saved.
 const routineLines = saved => saved ? [
-  { at: clockMinutes(routineOf(saved).wake), kind: "wake", label: `Wake ${routineOf(saved).wake}` },
-  { at: clockMinutes(routineOf(saved).bed), kind: "bed", label: `Bed ${routineOf(saved).bed}` },
+  { at: timeMinutes(routineOf(saved).wake), kind: "wake", label: `Wake ${routineOf(saved).wake}` },
+  { at: timeMinutes(routineOf(saved).bed), kind: "bed", label: `Bed ${routineOf(saved).bed}` },
 ] : [];
 
-if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, SOUNDS, DEFAULT_ROUTINE, routineOf, clockMinutes, readyMinutes, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };
+if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, SOUNDS, DEFAULT_ROUTINE, routineOf, stageText, spokenTime, timeMinutes, readyMinutes, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };

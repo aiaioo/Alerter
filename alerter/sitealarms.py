@@ -3,6 +3,11 @@ getting ready, bed time, and warnings before a goal's hours, never during a
 meeting. The logic mirrors web/static/routine-core.js and the recurrence rules
 of web/static/plan-core.js, so keep them in step.
 
+The browser extension writes the day's alarms to a file, Downloads/Alerter/
+instructions.json (or the folder in ALERTER_FOLDER); that is read first, and
+needs no account. Without it (no file, or one that doesn't reach today), the
+website is asked instead, using an account:
+
 The account is read from site_account.json next to this file, or from the
 ALERTER_SITE and ALERTER_TOKEN environment variables:
     {"base": "https://your-site.example", "token": "..."}
@@ -23,19 +28,24 @@ HERE = Path(__file__).resolve().parent
 ACCOUNT_FILE = HERE / "site_account.json"
 CACHE_FILE = HERE / "site_cache.json"
 STATE_FILE = HERE / "site_alarm_state.json"
+INSTRUCTIONS_NAME = "instructions.json"
 KEYS = ("routine", "goals", "tasks")
 # An alarm is still due this long after its time, covering the gap between runs.
 GRACE = timedelta(minutes=3)
 STATE_RETENTION = timedelta(days=2)
 
 SPREAD = {"twice", "thrice", "four", "five", "six"}
+# The morning routine alerter.py has always run: up at 5:30, then a stage every 15 minutes.
 DEFAULT_STAGES = [
-    {"name": "Brush your teeth", "minutes": 5, "sound": "voice"},
-    {"name": "Bathe", "minutes": 20, "sound": "voice"},
-    {"name": "Get dressed", "minutes": 10, "sound": "voice"},
-    {"name": "Have breakfast", "minutes": 20, "sound": "voice"},
+    {"name": "Brush your teeth", "minutes": 15, "sound": "voice", "say": "It's time to go to work. Brush your teeth."},
+    {"name": "Breakfast", "minutes": 15, "sound": "voice",
+     "say": "Stop brushing your teeth now. Time for breakfast! Put the water on to heat for your bath."},
+    {"name": "Bathe and shave", "minutes": 15, "sound": "voice",
+     "say": "Finish your breakfast now. The water should be hot by now. Time to bathe and shave."},
+    {"name": "Dress and pack", "minutes": 15, "sound": "voice", "say": "Time to get dressed and pack your bag for work."},
+    {"name": "Leave", "minutes": 15, "sound": "voice", "say": "Time to leave the house and go to work!"},
 ]
-DEFAULTS = {"enabled": False, "wake": "06:30", "bed": "22:30", "wakeSound": "alarm", "bedSound": "chime",
+DEFAULTS = {"enabled": False, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "chime",
             "warnSound": "voice", "warnMinutes": 10}
 
 
@@ -158,10 +168,10 @@ def alarms_for(key, routine, goals, tasks):
             alarms.append({"id": id, "at": at, "text": text, "sound": sound})
 
     wake = _minutes(routine["wake"])
-    add("wake", wake, "Time to wake up", routine["wakeSound"])
+    add("wake", wake, f"It's {int(routine['wake'][:2]) % 12 or 12}:{routine['wake'][3:5]}. Wake up!", routine["wakeSound"])
     at = wake
     for i, stage in enumerate(stages):
-        add(f"stage{i}", at, f"{stage['name']}. {stage['minutes']} minutes.", stage.get("sound", "voice"))
+        add(f"stage{i}", at, stage.get("say") or f"{stage['name']}. {stage['minutes']} minutes.", stage.get("sound", "voice"))
         at += int(stage.get("minutes") or 0)
     add("bed", _minutes(routine["bed"]), "Time to go to bed", routine["bedSound"])
     day, warn = _js_weekday(key), int(routine["warnMinutes"] or 0)
@@ -182,8 +192,41 @@ def alarms_for(key, routine, goals, tasks):
     return sorted((a for a in alarms if not any(s <= a["at"] < e for s, e in busy)), key=lambda a: a["at"])
 
 
-def due(data, now=None, state_file=STATE_FILE):
-    """The alarms due now that haven't sounded yet, and records them as sounded."""
+def instructions_file():
+    folder = os.environ.get("ALERTER_FOLDER")
+    return (Path(folder).expanduser() if folder else Path.home() / "Downloads" / "Alerter") / INSTRUCTIONS_NAME
+
+
+def from_file(now, path=None):
+    """Today's alarms as the extension wrote them, or None if there is no such
+    file or it doesn't cover today."""
+    try:
+        data = json.loads((path or instructions_file()).read_text())
+        today = now.date().isoformat()
+        if data["through"] < today:
+            return None
+        if data.get("browserSounds"):
+            return []  # the browser sounds them itself
+        return [a for a in data["alarms"] if a["date"] == today]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def todays_alarms(now=None, path=None):
+    """Today's alarms, from the extension's file or else the website, or None
+    if neither is set up (so that the old wake-up routine can be used)."""
+    now = now or datetime.now()
+    alarms = from_file(now, path)
+    if alarms is not None:
+        return alarms
+    data = fetch()
+    if data is None:
+        return None
+    return alarms_for(now.date().isoformat(), data.get("routine"), data.get("goals"), data.get("tasks"))
+
+
+def due(alarms, now=None, state_file=STATE_FILE):
+    """Of today's alarms, those due now that haven't sounded yet; records them as sounded."""
     now = now or datetime.now()
     key = now.date().isoformat()
     try:
@@ -191,7 +234,7 @@ def due(data, now=None, state_file=STATE_FILE):
     except (OSError, json.JSONDecodeError):
         state = {}
     minutes = now.hour * 60 + now.minute
-    fresh = [a for a in alarms_for(key, data.get("routine"), data.get("goals"), data.get("tasks"))
+    fresh = [a for a in alarms
              if a["at"] <= minutes < a["at"] + GRACE.seconds // 60 and f"{key}|{a['id']}" not in state]
     if fresh:
         state.update({f"{key}|{a['id']}": now.isoformat() for a in fresh})

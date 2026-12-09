@@ -396,3 +396,34 @@ assert(needsDetails({ ...base, details: null, detailsAt: 1000, detailsVer: READE
 assert(needsDetails({ ...base, details: null, detailsAt: 1000, detailsVer: READER, detailsFor: eventSignature(base) }, "2026-12-09", 8 * DAY)); // blank, a week on
 for (const text of ["Diwali All day, Holidays, December 12, 2026", "Diwali, All day, December 12, 2026", "All day, Diwali, December 12, 2026"])
   assert.strictEqual(parseChip(text, "2026").title, "Diwali", text);
+{
+  // The copies of the website's code are the same as the originals.
+  const fs = require("fs");
+  for (const file of ["plan-core.js", "routine-core.js"]) {
+    assert.strictEqual(fs.readFileSync(`./${file}`, "utf8"), fs.readFileSync(`../web/static/${file}`, "utf8"), `${file} is out of step with web/static`);
+  }
+  Object.assign(globalThis, require("./plan-core.js"), require("./routine-core.js"));
+  const { alarmInstructions } = require("./instructions.js");
+  const doc = value => ({ value, version: 1 });
+  const goal = { id: "g", name: "Study", slots: [{ day: 1, start: 600, end: 660 }] };
+  const meeting = { id: "m", title: "Meeting", repeat: "once", length: 60, done: false,
+    places: [{ id: "p", date: "2026-12-14", time: "09:00", length: 60, moved: {}, done: {} }] };
+  const now = new Date(2026, 11, 14, 5, 0); // a Monday
+  assert.strictEqual(alarmInstructions({ goals: doc([goal]) }, now), null);
+  const routine = { enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10, stages: [{ name: "Wash", minutes: 15, sound: "voice" }] };
+  const out = alarmInstructions({ routine: doc(routine), goals: doc([goal]), tasks: doc([meeting]) }, now);
+  assert.strictEqual(out.through, "2026-12-15");
+  assert.deepStrictEqual(out.alarms.filter(a => a.date === "2026-12-14").map(a => a.id), ["wake", "stage0", "g 0 start", "bed"]); // none in the meeting
+  assert.deepStrictEqual(out.alarms.filter(a => a.date === "2026-12-15").map(a => a.id), ["wake", "stage0", "bed"]); // Tuesday: no goal hours
+}
+console.log("extension instruction tests passed");
+{
+  const { alarmsDue } = require("./alarmsound.js");
+  const instructions = { alarms: [{ date: "2026-12-14", id: "a", at: 400 }, { date: "2026-12-14", id: "b", at: 500 }, { date: "2026-12-15", id: "c", at: 400 }] };
+  let r = alarmsDue(instructions, {}, new Date(2026, 11, 14, 6, 41)); // 401 minutes
+  assert.deepStrictEqual(r.due.map(a => a.id), ["a"]);
+  assert.deepStrictEqual(alarmsDue(instructions, r.sounded, new Date(2026, 11, 14, 6, 42)).due, []); // once only
+  assert.deepStrictEqual(alarmsDue(instructions, {}, new Date(2026, 11, 14, 6, 44)).due, []); // too late
+  assert.deepStrictEqual(Object.keys(alarmsDue(instructions, { "2026-12-01|x": "old" }, new Date(2026, 11, 14, 6, 41)).sounded), ["2026-12-14|a"]);
+}
+console.log("alarm sound tests passed");

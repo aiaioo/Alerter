@@ -31,15 +31,20 @@ browsing history and alerts you to these patterns:
   arrival time and commute duration, so you leave home with enough margin
   to get there on time.
 
-- **Website alarms** — if `alerter/site_account.json` exists, `alerter.py`
-  reads the daily routine and goals you set on the website (wake and bed
-  times, getting-ready stages, warnings and travel before goal hours) and
-  sounds them, never during a meeting. They replace the fixed wake-up
-  routine. Create the file as `{"base": "https://your-site", "token": "..."}`,
-  with the token from `flask --app app alerter-token EMAIL` run in `web/`.
-  The last copy is cached in `site_cache.json`, so alarms work offline.
-  Spoken sounds use `say`; chime, bell and alarm use macOS system sounds
-  (other platforms speak the message instead).
+- **Website alarms** — the browser extension writes the alarms set on the
+  website's Goals page (wake and bed times, getting-ready stages, warnings and
+  travel before goal hours; none during a meeting) to
+  `~/Downloads/Alerter/instructions.json`. The extension sounds them itself
+  (a notification, plus speech or a tone), unless you switch "Sound alarms" off
+  in its popup; only then does `alerter.py` sound them. They
+  replace the fixed wake-up routine. Set `ALERTER_FOLDER` to use another folder
+  (if the browser saves downloads elsewhere). The file covers today and
+  tomorrow and is rewritten when the alarms change. Without it, `alerter.py`
+  asks the website instead, if `alerter/site_account.json` is set up as
+  `{"base": "https://your-site", "token": "..."}` (token from
+  `flask --app app alerter-token EMAIL` in `web/`), keeping the last copy in
+  `site_cache.json`. Spoken sounds use `say`; chime, bell and alarm use macOS
+  system sounds (other platforms speak the message instead).
 
 It works even while the browser is open, by copying the history database
 files before reading them (browsers lock these files while running).

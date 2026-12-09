@@ -159,6 +159,8 @@ async function syncNow(api, tries = 3) {
     const old = await api.storage.local.get({ goalHours: null });
     if (!same(old.goalHours, goalHours)) await api.storage.local.set({ goalHours });
   }
+  // The alarms go to a file for alerter.py. A failure here must not stop the sync.
+  await writeInstructions(api, docs).catch(console.error);
   if (await syncSaves(api, account, docs)) stale = true;
   if (stale && tries > 1) return syncNow(api, tries - 1);
 }

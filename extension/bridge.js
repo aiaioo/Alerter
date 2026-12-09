@@ -83,3 +83,11 @@ api.storage.onChanged.addListener(changes => {
   if (changes.enabled || changes.gcalSync || changes.seen || changes.seenLong || changes.day || changes.breaks || (onQueue && changes.queue)) send();
 });
 connect();
+
+// Tells the page that the extension sounds the alarms, so that it doesn't sound them too.
+const markAlarms = async () => {
+  const { alarmsInBrowser = true } = await api.storage.local.get({ alarmsInBrowser: true });
+  document.documentElement.dataset.alarmsBy = alarmsInBrowser ? "extension" : "";
+};
+markAlarms();
+api.storage.onChanged.addListener(changes => { if (changes.alarmsInBrowser) markAlarms(); });

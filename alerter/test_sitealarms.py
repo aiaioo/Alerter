@@ -1,4 +1,5 @@
 """Run with: python3 test_sitealarms.py  (mirrors web/test_routine.js)"""
+import json
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -29,8 +30,21 @@ assert s._falls_on("monthly", {"date": "2026-01-31"}, "2026-02-28")
 # Each alarm sounds once, within a few minutes of its time.
 with tempfile.TemporaryDirectory() as d:
     f = Path(d) / "state.json"
-    data = {"routine": routine, "goals": [goal], "tasks": []}
-    assert ids(s.due(data, datetime(2026, 12, 14, 6, 0), f)) == ["wake", "stage0"]
-    assert s.due(data, datetime(2026, 12, 14, 6, 1), f) == []
-    assert ids(s.due(data, datetime(2026, 12, 14, 6, 17), f)) == ["stage1"]
+    today = s.alarms_for("2026-12-14", routine, [goal], [])
+    assert ids(s.due(today, datetime(2026, 12, 14, 6, 0), f)) == ["wake", "stage0"]
+    assert s.due(today, datetime(2026, 12, 14, 6, 1), f) == []
+    assert ids(s.due(today, datetime(2026, 12, 14, 6, 17), f)) == ["stage1"]
+
+    # The extension's file: today's alarms only, and only while it reaches today.
+    path = Path(d) / "instructions.json"
+    assert s.from_file(datetime(2026, 12, 14, 7), path) is None  # no file
+    path.write_text(json.dumps({"through": "2026-12-15", "alarms": [{"date": "2026-12-14", "id": "a", "at": 400, "text": "x", "sound": "voice"},
+                                                                      {"date": "2026-12-15", "id": "b", "at": 400, "text": "y", "sound": "voice"}]}))
+    assert ids(s.from_file(datetime(2026, 12, 14, 7), path)) == ["a"]
+    assert ids(s.from_file(datetime(2026, 12, 15, 7), path)) == ["b"]
+    assert s.from_file(datetime(2026, 12, 16, 7), path) is None  # out of date
+    path.write_text(json.dumps({"through": "2026-12-15", "browserSounds": True, "alarms": [{"date": "2026-12-14", "id": "a", "at": 400}]}))
+    assert s.from_file(datetime(2026, 12, 14, 7), path) == []  # the browser sounds them
+    path.write_text("not json")
+    assert s.from_file(datetime(2026, 12, 14, 7), path) is None
 print("site alarm tests passed")

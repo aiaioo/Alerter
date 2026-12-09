@@ -514,14 +514,16 @@ function drawRoutine() {
   routine = routineOf(store.get("routine") ?? routine);
   const row = (label, ...parts) => element("div", { className: "routine-row" }, element("span", { textContent: label }), ...parts);
   const on = element("input", { type: "checkbox", checked: routine.enabled });
-  on.onchange = () => { routine.enabled = on.checked; saveRoutine(true); };
+  on.onchange = () => { routine.enabled = on.checked; if (on.checked) askForNotifications(); saveRoutine(true); };
   const stages = routine.stages.map((stage, i) => {
     const name = element("input", { value: stage.name, required: true, ariaLabel: `Stage ${i + 1} name` });
     name.onchange = () => { routine.stages[i].name = name.value.trim() || stage.name; saveRoutine(true); };
     const minutes = element("input", { type: "number", min: 1, max: 240, value: stage.minutes, ariaLabel: `Stage ${i + 1} minutes` });
     minutes.onchange = () => { routine.stages[i].minutes = Math.max(1, Number(minutes.value) || 1); saveRoutine(true); };
+    const say = element("input", { value: stage.say || "", placeholder: "What to say (optional)", ariaLabel: `What ${stage.name} says` });
+    say.onchange = () => { routine.stages[i].say = say.value.trim() || undefined; saveRoutine(true); };
     return element("li", { className: "stage" }, name, minutes, " min",
-      soundSelect(`sound for ${stage.name}`, stage.sound, `${stage.name}. ${stage.minutes} minutes.`, v => { routine.stages[i].sound = v; saveRoutine(); }),
+      soundSelect(`sound for ${stage.name}`, stage.sound, stageText(stage), v => { routine.stages[i].sound = v; saveRoutine(); }), say,
       button("✕", () => { routine.stages.splice(i, 1); saveRoutine(true); }, { title: "Remove", ariaLabel: `Remove ${stage.name}` }));
   });
   const addStage = button("Add a stage", () => { routine.stages.push({ name: "New stage", minutes: 10, sound: "voice" }); saveRoutine(true); });
@@ -532,7 +534,7 @@ function drawRoutine() {
     element("p", { className: "muted", textContent: "Wake and bed times are drawn as lines on the calendars. Alarms sound while any page of this site is open, and never during a meeting." }),
     element("label", { className: "routine-row" }, element("span", {}, on, " Sound alarms")),
     row("Wake up", timeInput("Wake up time", routine.wake, v => { routine.wake = v; saveRoutine(true); }),
-      soundSelect("wake-up sound", routine.wakeSound, "Time to wake up", v => { routine.wakeSound = v; saveRoutine(); })),
+      soundSelect("wake-up sound", routine.wakeSound, `It's ${spokenTime(routine.wake)}. Wake up!`, v => { routine.wakeSound = v; saveRoutine(); })),
     element("h3", { textContent: `Getting ready: ${readyMinutes(routine)} minutes after waking` }),
     element("ul", { className: "items stages" }, ...stages), addStage,
     row("Go to bed", timeInput("Bed time", routine.bed, v => { routine.bed = v; saveRoutine(true); }),

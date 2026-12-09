@@ -1,6 +1,6 @@
 // Keeps the browser's blocking rules in step with the settings and the clock.
 // Chrome runs this as a service worker; Firefox loads rules.js from the manifest.
-if (typeof importScripts === "function") importScripts("rules.js", "sync.js");
+if (typeof importScripts === "function") importScripts("rules.js", "plan-core.js", "routine-core.js", "instructions.js", "alarmsound.js", "sync.js");
 const api = globalThis.browser || globalThis.chrome;
 
 async function update() {
@@ -186,6 +186,10 @@ api.alarms.onAlarm.addListener(async ({ name }) => {
 watchBreak();
 api.alarms.onAlarm.addListener(schedule);
 api.alarms.create("hours", { periodInMinutes: 1 });
+// Alarms of the daily routine sound from here, once a minute.
+api.alarms.onAlarm.addListener(({ name }) => { if (name === "hours") soundDueAlarms(api).catch(console.error); });
+soundDueAlarms(api).catch(console.error);
+api.storage.onChanged.addListener(changes => { if (changes.alarmsInBrowser) sync(); });
 schedule();
 // Registering these wakes the script when the browser starts or the extension updates.
 api.runtime.onStartup.addListener(schedule);
