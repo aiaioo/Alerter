@@ -35,7 +35,7 @@ function card({ url, title, added, image, done }) {
   const meta = element("span", { className: "muted", textContent: `${new URL(url).hostname.replace(/^www\./, "")} · ${date}` });
   const item = element("li", { className: done ? "item done" : "item" });
   const word = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com)$/.test(new URL(url).hostname) ? "watched" : "read";
-  if (done) meta.textContent += ` · ✓ ${word[0].toUpperCase()}${word.slice(1)}`;
+  if (done) meta.textContent += ` · ✓\u00a0${word[0].toUpperCase()}${word.slice(1)}`;
   const show = () => {
     const remove = element("button", { type: "button", className: "icon", title: "Remove", ariaLabel: `Remove ${title}`, onclick: () => {
       const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
