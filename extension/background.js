@@ -100,7 +100,7 @@ async function lookAhead() {
       const { gcal: after } = await api.storage.local.get({ gcal: {} });
       const was = after[key];
       if (was && was.detailsFor !== eventSignature(was)) {
-        await api.storage.local.set({ gcal: { ...after, [key]: { ...was, details: null, detailsFor: eventSignature(was), detailsAt: Date.now(), seen: Date.now() } } });
+        await api.storage.local.set({ gcal: { ...after, [key]: { ...was, details: null, detailsFor: eventSignature(was), detailsAt: Date.now(), detailsVer: READER, seen: Date.now() } } });
       }
     }
   } finally {

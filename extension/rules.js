@@ -175,13 +175,16 @@ function readDetails(doc) {
   return cleanDetails({ location: value('input[aria-label*="location" i]'), description, guests, links });
 }
 
+// Goes up when readDetails learns to find more, so that pages it found nothing on are read again.
+const READER = 2;
+
 // What identifies an event's title and time, to tell whether its details are out of date.
 const eventSignature = e => [e.title, e.date, e.time, e.length].join("|");
 
 // Whether to read an event's page: it has a page to read, hasn't passed, and
 // hasn't been read since it last changed. One that gave nothing is tried again weekly.
 const needsDetails = (e, today, now = Date.now()) => Boolean(e.eid) && e.date >= today &&
-  (e.detailsFor !== eventSignature(e) || (!e.details && now - e.detailsAt > 7 * 24 * 60 * 60 * 1000));
+  (e.detailsFor !== eventSignature(e) || (!e.details && (e.detailsVer !== READER || now - e.detailsAt > 7 * 24 * 60 * 60 * 1000)));
 
 // The calendar events without those from before yesterday, and no more than 400.
 function pruneGcal(events, now = Date.now()) {
@@ -608,4 +611,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { guestsInText, unwrapLink, videoLinksIn, cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { READER, guestsInText, unwrapLink, videoLinksIn, cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };

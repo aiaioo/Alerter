@@ -315,7 +315,7 @@ assert.deepStrictEqual(MERGE.breaks(undefined, [1, 400 * DAY], [2]), [1, 2, 400 
 assert.deepStrictEqual(MERGE.breaks(undefined, [1, 800 * DAY], []), [800 * DAY]);
 
 // Google Calendar events.
-const { parseChip, pruneGcal, calendarWeekUrls, cleanDetails, hasDetails, needsDetails, eventSignature } = require("./rules.js");
+const { READER, parseChip, pruneGcal, calendarWeekUrls, cleanDetails, hasDetails, needsDetails, eventSignature } = require("./rules.js");
 assert.deepStrictEqual(parseChip("10am to 11:30am, Team standup, Work, No location, December 9, 2026", "2025"), { title: "Team standup", date: "2026-12-09", time: "10:00", length: 90 });
 assert.deepStrictEqual(parseChip("9 – 10:30pm, Dinner, Home, 9 December", "2026"), { title: "Dinner", date: "2026-12-09", time: "21:00", length: 90 });
 assert.strictEqual(parseChip("11 – 1pm, Lunch, December 9", "2026").time, "11:00");
@@ -360,7 +360,8 @@ assert(!needsDetails({ ...base, eid: "" }, "2026-12-09")); // no page to open
 assert(!needsDetails(base, "2026-12-11")); // past
 assert(!needsDetails({ ...base, details: { location: "x" }, detailsFor: eventSignature(base) }, "2026-12-09"));
 assert(needsDetails({ ...base, title: "Changed", details: {}, detailsFor: eventSignature(base) }, "2026-12-09")); // changed since
-assert(!needsDetails({ ...base, details: null, detailsAt: 1000, detailsFor: eventSignature(base) }, "2026-12-09", 2000)); // blank, tried lately
-assert(needsDetails({ ...base, details: null, detailsAt: 1000, detailsFor: eventSignature(base) }, "2026-12-09", 8 * DAY)); // blank, a week on
+assert(!needsDetails({ ...base, details: null, detailsAt: 1000, detailsVer: READER, detailsFor: eventSignature(base) }, "2026-12-09", 2000)); // blank, tried lately
+assert(needsDetails({ ...base, details: null, detailsAt: 1000, detailsVer: READER - 1, detailsFor: eventSignature(base) }, "2026-12-09", 2000)); // blank, read by an older reader
+assert(needsDetails({ ...base, details: null, detailsAt: 1000, detailsVer: READER, detailsFor: eventSignature(base) }, "2026-12-09", 8 * DAY)); // blank, a week on
 for (const text of ["Diwali All day, Holidays, December 12, 2026", "Diwali, All day, December 12, 2026", "All day, Diwali, December 12, 2026"])
   assert.strictEqual(parseChip(text, "2026").title, "Diwali", text);

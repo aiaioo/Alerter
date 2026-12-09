@@ -44,7 +44,7 @@
     const next = { ...gcal };
     for (const [key, e] of Object.entries(gcal)) {
       if (decodeURIComponent(e.eid || "") === opened) {
-        next[key] = { ...e, details: hasDetails(details) ? details : null, detailsFor: eventSignature(e), detailsAt: now, seen: now };
+        next[key] = { ...e, details: hasDetails(details) ? details : null, detailsFor: eventSignature(e), detailsAt: now, detailsVer: READER, seen: now };
       }
     }
     await api.storage.local.set({ gcal: next });
