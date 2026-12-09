@@ -31,6 +31,16 @@ browsing history and alerts you to these patterns:
   arrival time and commute duration, so you leave home with enough margin
   to get there on time.
 
+- **Website alarms** — if `alerter/site_account.json` exists, `alerter.py`
+  reads the daily routine and goals you set on the website (wake and bed
+  times, getting-ready stages, warnings and travel before goal hours) and
+  sounds them, never during a meeting. They replace the fixed wake-up
+  routine. Create the file as `{"base": "https://your-site", "token": "..."}`,
+  with the token from `flask --app app alerter-token EMAIL` run in `web/`.
+  The last copy is cached in `site_cache.json`, so alarms work offline.
+  Spoken sounds use `say`; chime, bell and alarm use macOS system sounds
+  (other platforms speak the message instead).
+
 It works even while the browser is open, by copying the history database
 files before reading them (browsers lock these files while running).
 

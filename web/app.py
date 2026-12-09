@@ -18,7 +18,7 @@ import auth
 from db import close_db, db, one
 
 HERE = Path(__file__).parent
-KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions"}
+KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions", "routine"}
 
 
 def secret_key():
@@ -256,6 +256,16 @@ def init_db():
     """Creates any missing tables."""
     db().execute((HERE / "schema.sql").read_text())
     click.echo("Database ready.")
+
+
+@app.cli.command("alerter-token")
+@click.argument("email")
+def alerter_token(email):
+    """Prints a token that lets alerter.py read this account's alarms."""
+    row = one("SELECT id FROM users WHERE lower(email) = %s", auth.normalize_email(email))
+    if not row:
+        raise click.ClickException("No such account.")
+    click.echo(auth.create_session(row[0], auth.EXTENSION_LIFETIME))
 
 
 @app.cli.command("set-password")

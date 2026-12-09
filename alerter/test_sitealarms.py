@@ -1,0 +1,36 @@
+"""Run with: python3 test_sitealarms.py  (mirrors web/test_routine.js)"""
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+import sitealarms as s
+
+routine = {"enabled": True, "wake": "06:00", "bed": "22:00", "warnMinutes": 10,
+           "stages": [{"name": "Wash", "minutes": 15, "sound": "voice"}, {"name": "Dress", "minutes": 5, "sound": "chime"}]}
+goal = {"id": "g", "name": "Study", "slots": [{"day": 1, "start": 600, "end": 660}], "travelBefore": 30}
+ids = lambda alarms: [a["id"] for a in alarms]
+
+assert s.alarms_for("2026-12-14", {**routine, "enabled": False}, [], []) == []
+plain = s.alarms_for("2026-12-14", routine, [goal], [])  # a Monday
+assert [(a["id"], a["at"]) for a in plain] == [("wake", 360), ("stage0", 360), ("stage1", 375), ("g 0 warn", 560),
+                                                ("g 0 leave", 570), ("g 0 start", 600), ("bed", 1320)], plain
+assert not any(a["id"].startswith("g ") for a in s.alarms_for("2026-12-15", routine, [goal], []))
+assert not any(a["id"].startswith("g ") for a in s.alarms_for("2026-12-14", routine, [{**goal, "inactive": True}], []))
+
+meeting = {"title": "Team meeting", "repeat": "once", "length": 60, "done": False,
+           "places": [{"id": "p", "date": "2026-12-14", "time": "09:00", "length": 60, "moved": {}, "done": {}}]}
+assert ids(s.alarms_for("2026-12-14", routine, [goal], [meeting])) == ["wake", "stage0", "stage1", "g 0 start", "bed"]
+assert len(s.alarms_for("2026-12-14", routine, [goal], [{**meeting, "title": "Buy milk"}])) == len(plain)
+# A weekly meeting on the following Monday, and a moved one.
+weekly = {**meeting, "repeat": "weekly"}
+assert "g 0 warn" not in ids(s.alarms_for("2026-12-21", routine, [goal], [weekly]))
+assert s._falls_on("monthly", {"date": "2026-01-31"}, "2026-02-28")
+
+# Each alarm sounds once, within a few minutes of its time.
+with tempfile.TemporaryDirectory() as d:
+    f = Path(d) / "state.json"
+    data = {"routine": routine, "goals": [goal], "tasks": []}
+    assert ids(s.due(data, datetime(2026, 12, 14, 6, 0), f)) == ["wake", "stage0"]
+    assert s.due(data, datetime(2026, 12, 14, 6, 1), f) == []
+    assert ids(s.due(data, datetime(2026, 12, 14, 6, 17), f)) == ["stage1"]
+print("site alarm tests passed")

@@ -1,0 +1,204 @@
+"""Alarms configured on the website (the Goals page's daily routine): waking,
+getting ready, bed time, and warnings before a goal's hours, never during a
+meeting. The logic mirrors web/static/routine-core.js and the recurrence rules
+of web/static/plan-core.js, so keep them in step.
+
+The account is read from site_account.json next to this file, or from the
+ALERTER_SITE and ALERTER_TOKEN environment variables:
+    {"base": "https://your-site.example", "token": "..."}
+The token comes from `flask --app app alerter-token EMAIL` in web/. What the
+site last said is cached in site_cache.json, so alarms still work offline.
+"""
+
+import calendar
+import json
+import math
+import os
+import re
+import urllib.request
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ACCOUNT_FILE = HERE / "site_account.json"
+CACHE_FILE = HERE / "site_cache.json"
+STATE_FILE = HERE / "site_alarm_state.json"
+KEYS = ("routine", "goals", "tasks")
+# An alarm is still due this long after its time, covering the gap between runs.
+GRACE = timedelta(minutes=3)
+STATE_RETENTION = timedelta(days=2)
+
+SPREAD = {"twice", "thrice", "four", "five", "six"}
+DEFAULT_STAGES = [
+    {"name": "Brush your teeth", "minutes": 5, "sound": "voice"},
+    {"name": "Bathe", "minutes": 20, "sound": "voice"},
+    {"name": "Get dressed", "minutes": 10, "sound": "voice"},
+    {"name": "Have breakfast", "minutes": 20, "sound": "voice"},
+]
+DEFAULTS = {"enabled": False, "wake": "06:30", "bed": "22:30", "wakeSound": "alarm", "bedSound": "chime",
+            "warnSound": "voice", "warnMinutes": 10}
+
+
+def _account():
+    base, token = os.environ.get("ALERTER_SITE"), os.environ.get("ALERTER_TOKEN")
+    if not (base and token) and ACCOUNT_FILE.exists():
+        try:
+            saved = json.loads(ACCOUNT_FILE.read_text())
+            base, token = saved.get("base"), saved.get("token")
+        except (json.JSONDecodeError, OSError):
+            pass
+    return (base.rstrip("/"), token) if base and token else None
+
+
+def fetch(account=None, cache_file=CACHE_FILE):
+    """The site's routine, goals and tasks as {key: value}, or None if no
+    account is set up. Falls back to the last copy when the site can't be reached."""
+    account = account or _account()
+    if not account:
+        return None
+    base, token = account
+    try:
+        request = urllib.request.Request(f"{base}/api/data", headers={"Authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            docs = json.load(response)
+        data = {key: (docs.get(key) or {}).get("value") for key in KEYS}
+        cache_file.write_text(json.dumps(data))
+        return data
+    except Exception as e:  # network, bad token, bad JSON: use what we had
+        print(f"Note: couldn't read the website's alarms ({e}); using the last copy.")
+        try:
+            return json.loads(cache_file.read_text())
+        except (OSError, json.JSONDecodeError):
+            return None
+
+
+# ---- Recurrence, as in plan-core.js ----
+
+def _day(key):
+    return date.fromisoformat(key)
+
+
+def _add_months(key, n):
+    d = _day(key)
+    month = d.year * 12 + d.month - 1 + n
+    year, month = divmod(month, 12)
+    return date(year, month + 1, min(d.day, calendar.monthrange(year, month + 1)[1])).isoformat()
+
+
+def _js_weekday(key):
+    return (_day(key).weekday() + 1) % 7  # Sunday is 0
+
+
+def _falls_on(repeat, place, key):
+    if key < place["date"]:
+        return False
+    if repeat == "once":
+        return key == place["date"]
+    if repeat == "daily":
+        return True
+    if repeat == "weekdays":
+        return _js_weekday(key) % 6 != 0
+    if repeat == "weekends":
+        return _js_weekday(key) % 6 == 0
+    if repeat == "weekly" or repeat in SPREAD:
+        return _js_weekday(key) == _js_weekday(place["date"])
+    if repeat == "nthweekday":
+        week = lambda k: math.ceil(_day(k).day / 7)
+        return _js_weekday(key) == _js_weekday(place["date"]) and week(key) == week(place["date"])
+    every = {"monthly": 1, "quarterly": 3, "yearly": 12}.get(repeat)
+    if not every:
+        return False
+    a, b = _day(place["date"]), _day(key)
+    months = (b.year - a.year) * 12 + b.month - a.month
+    return months % every == 0 and _add_months(place["date"], months) == key
+
+
+def _occurrences(task, key):
+    found = []
+    for place in task.get("places") or []:
+        moved = place.get("moved") or {}
+        if _falls_on(task.get("repeat", "once"), place, key) and key not in moved:
+            found.append({"orig": key, "time": place.get("time"), "length": place.get("length"), "place": place})
+        for orig, to in moved.items():
+            if to.get("date") == key:
+                found.append({"orig": orig, "time": to.get("time"), "length": to.get("length") or place.get("length"), "place": place})
+    for o in found:
+        o["done"] = bool(task.get("done")) if task.get("repeat", "once") == "once" else bool((o["place"].get("done") or {}).get(o["orig"]))
+    return found
+
+
+def is_meeting(task):
+    return bool(task.get("link") or task.get("how") or task.get("people")
+                or re.search(r"\bmeeting\b", task.get("title") or "", re.I))
+
+
+def _minutes(text):
+    return int(text[:2]) * 60 + int(text[3:5])
+
+
+def meeting_times(tasks, key):
+    return [(_minutes(o["time"]), _minutes(o["time"]) + (o["length"] or 60))
+            for task in tasks if is_meeting(task)
+            for o in _occurrences(task, key) if o["time"] and not o["done"]]
+
+
+# ---- Alarms, as in routine-core.js ----
+
+def alarms_for(key, routine, goals, tasks):
+    """Every alarm of one day, in order, as dicts with id, at (minutes), text and
+    sound. Nothing is left that falls inside a meeting."""
+    routine = {**DEFAULTS, **(routine or {})}
+    if not routine["enabled"]:
+        return []
+    stages = routine.get("stages") or DEFAULT_STAGES
+    alarms = []
+
+    def add(id, at, text, sound):
+        if 0 <= at < 1440 and sound != "none":
+            alarms.append({"id": id, "at": at, "text": text, "sound": sound})
+
+    wake = _minutes(routine["wake"])
+    add("wake", wake, "Time to wake up", routine["wakeSound"])
+    at = wake
+    for i, stage in enumerate(stages):
+        add(f"stage{i}", at, f"{stage['name']}. {stage['minutes']} minutes.", stage.get("sound", "voice"))
+        at += int(stage.get("minutes") or 0)
+    add("bed", _minutes(routine["bed"]), "Time to go to bed", routine["bedSound"])
+    day, warn = _js_weekday(key), int(routine["warnMinutes"] or 0)
+    for goal in goals or []:
+        if goal.get("met") or goal.get("inactive"):
+            continue
+        before = int(goal.get("travelBefore") or 0)
+        for i, slot in enumerate(s for s in goal.get("slots", []) if s["day"] == day):
+            id = f"{goal['id']} {i}"
+            name = goal["name"]
+            if warn:
+                add(f"{id} warn", slot["start"] - before - warn,
+                    f"{name} {'needs you to leave' if before else 'starts'} in {warn} minutes", routine["warnSound"])
+            if before:
+                add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"])
+            add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"])
+    busy = meeting_times(tasks or [], key)
+    return sorted((a for a in alarms if not any(s <= a["at"] < e for s, e in busy)), key=lambda a: a["at"])
+
+
+def due(data, now=None, state_file=STATE_FILE):
+    """The alarms due now that haven't sounded yet, and records them as sounded."""
+    now = now or datetime.now()
+    key = now.date().isoformat()
+    try:
+        state = json.loads(state_file.read_text())
+    except (OSError, json.JSONDecodeError):
+        state = {}
+    minutes = now.hour * 60 + now.minute
+    fresh = [a for a in alarms_for(key, data.get("routine"), data.get("goals"), data.get("tasks"))
+             if a["at"] <= minutes < a["at"] + GRACE.seconds // 60 and f"{key}|{a['id']}" not in state]
+    if fresh:
+        state.update({f"{key}|{a['id']}": now.isoformat() for a in fresh})
+        cutoff = (now - STATE_RETENTION).isoformat()
+        state = {k: v for k, v in state.items() if v >= cutoff}
+        try:
+            state_file.write_text(json.dumps(state))
+        except OSError as e:
+            print(f"Warning: could not save alarm state: {e}")
+    return fresh

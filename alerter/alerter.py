@@ -18,6 +18,8 @@ from datetime import datetime, time, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import sitealarms
+
 IS_MAC = sys.platform == "darwin"
 IS_WINDOWS = sys.platform == "win32"
 # Termux (Android) runs on a Linux kernel, so sys.platform is "linux" there too;
@@ -1042,6 +1044,20 @@ def speak(message: str):
         print(f"[no speech backend for this platform] {message}")
 
 
+MAC_SOUNDS = {"chime": ("Glass", 1), "bell": ("Ping", 1), "alarm": ("Sosumi", 4)}
+
+
+def play_alarm(sound: str, message: str):
+    """Sounds one of the website's alarms: spoken, or a macOS system sound,
+    which other platforms replace with speech."""
+    if sound in MAC_SOUNDS and IS_MAC:
+        name, times = MAC_SOUNDS[sound]
+        for _ in range(times):
+            subprocess.run(["afplay", f"/System/Library/Sounds/{name}.aiff"], check=False)
+    else:
+        speak(message)
+
+
 ALERT_MESSAGES = {
     "doom_scroll": "I have detected that you are doom scrolling.",
     "long_form": "I have detected that you are watching long form content.",
@@ -1157,7 +1173,10 @@ def main(period: str = None):
     except ImportError as e:
         print(f"Note: calendar reminders disabled ({e}).")
 
-    manager.add_alert(WakeUpAlert())
+    # What is set on the website (sitealarms.py) replaces the fixed wake-up routine.
+    site = sitealarms.fetch()
+    if site is None:
+        manager.add_alert(WakeUpAlert())
 
     if period is not None:
         if period not in PERIOD_HOURS:
@@ -1187,6 +1206,12 @@ def main(period: str = None):
             message = manager.alerts["calendar"].speak_message([reminder])
             print(message)
             speak(message)
+        spoke_anything = True
+
+    # The website's alarms each sound once, in full, for the same reason.
+    for alarm in (sitealarms.due(site, now) if site else []):
+        print(alarm["text"])
+        play_alarm(alarm["sound"], alarm["text"])
         spoke_anything = True
 
     # Wake-up stages are spoken in full every time too, for the same reason

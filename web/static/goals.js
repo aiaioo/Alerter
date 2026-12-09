@@ -181,6 +181,13 @@ function block({ item: { goal, slot }, lane, of }) {
   return node;
 }
 
+// A line across a day at the wake-up or bed time, which clicks pass through.
+function lineNode(line, hour) {
+  const node = element("div", { className: `life-line ${line.kind}`, title: line.label }, element("span", { textContent: line.label }));
+  node.style.top = `${line.at / 60 * hour * HOUR}px`;
+  return node;
+}
+
 function weekGrid() {
   const head = element("div", { className: "line head" }, element("span", { className: "hours" }));
   const hours = element("div", { className: "hours" });
@@ -192,6 +199,7 @@ function weekGrid() {
     const column = element("div", { className: "col times" });
     column.dataset.day = day;
     for (let h = 0; h < 24; h++) column.append(element("div", { className: "slot", style: `height:${HOUR}px` }));
+    column.append(...routineLines(store.get("routine")).map(line => lineNode(line, 1)));
     column.append(...beside(used.filter(s => s.day === day)).map(block));
     column.onpointerdown = event => startDrawing(event, column, day);
     body.append(column);
@@ -347,6 +355,32 @@ function deleteGoal(goal) {
     ? { ...g, subgoals: [...new Set([...g.subgoals.filter(v => v !== goal.id), ...(goal.subgoals || [])])] } : g);
 }
 
+// Chooses what kind of goal it is.
+function typeSelect(goal) {
+  const select = element("select", { ariaLabel: `Type of ${goal.name}`, className: "type-select" },
+    ...GOAL_TYPES.map(t => new Option(t, t, false, t === typeOf(goal))));
+  select.onchange = () => change(goal.id, g => ({ ...g, type: select.value }));
+  // Pressing it must not pick or drag the card.
+  select.onpointerdown = event => event.stopPropagation();
+  return select;
+}
+
+// Whether the goal needs travel before and after its hours, and how long each takes.
+function travelForm(goal) {
+  const rows = [["before", "Travel before", "travelBefore"], ["after", "Travel after", "travelAfter"]].map(([, label, key]) => {
+    const on = element("input", { type: "checkbox", checked: !!goal[key] });
+    const minutes = element("input", { type: "number", min: 1, max: 600, step: 1, value: goal[key] || 30, hidden: !goal[key], ariaLabel: `${label}, minutes` });
+    on.onchange = () => {
+      minutes.hidden = !on.checked;
+      change(goal.id, g => ({ ...g, [key]: on.checked ? Number(minutes.value) || 30 : null }));
+    };
+    minutes.onchange = () => change(goal.id, g => ({ ...g, [key]: Math.max(1, Number(minutes.value) || 30) }));
+    return element("label", {}, element("span", {}, on, ` ${label}`), element("span", {}, minutes, minutes.hidden ? "" : " minutes"));
+  });
+  return element("div", { className: "slot-form" },
+    element("p", { className: "muted", textContent: "If the goal's hours are somewhere you have to travel to, the alarm warns you earlier to leave in time." }), ...rows);
+}
+
 // The estimate and time to finish by, as a line for the card and details.
 const finishLine = goal => element("span", { className: isLate(goal, new Date()) ? "late" : "muted", textContent: finishText(goal, new Date()) });
 
@@ -402,9 +436,10 @@ function card(goal) {
   const name = button(goal.name, () => { if (!goal.met) pick(goal.id); }, { className: "name" });
   if (!goal.met) name.setAttribute("aria-pressed", goal.id === current);
   const meta = element("span", { className: "muted", textContent: total(goal) });
+  const type = goal.met ? element("span", { className: "muted", textContent: typeOf(goal) }) : typeSelect(goal);
   const details = button("Details", () => { location.hash = goal.id; }, { className: "more" });
   const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
-  item.append(picture, name, element("div", { className: "row" }, meta, details),
+  item.append(picture, name, element("div", { className: "row" }, meta, details), type,
     ...(finishText(goal, new Date()) ? [finishLine(goal)] : []),
     element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove),
     stateBand(goal));
@@ -441,7 +476,7 @@ function showGoal(goal) {
   $("d-delete").replaceChildren(doomed === goal.id ? confirmDelete(goal)
     : button("Delete goal", () => { doomed = goal.id; render(); }));
   const panel = (title, ...children) => element("section", { className: "card" }, element("h2", { textContent: title }), ...children);
-  $("d-panels").replaceChildren(panel("Finish by", finishForm(goal)), panel("Hours each week", ...hoursPanel(goal)),
+  $("d-panels").replaceChildren(panel("Type", typeSelect(goal)), panel("Finish by", finishForm(goal)), panel("Travel", travelForm(goal)), panel("Hours each week", ...hoursPanel(goal)),
     ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal)), ...LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))]),
     panel("Days active", ...activityPanel(goal)));
 }
@@ -451,6 +486,59 @@ $("detail-form").onsubmit = event => {
   change(shown().id, g => ({ ...g, name: $("d-name").value.trim() }));
 };
 addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
+
+// ---- Daily routine ----
+
+let routine = routineOf(store.get("routine"));
+function saveRoutine(render = false) {
+  store.set("routine", routine);
+  if (render) drawRoutine();
+  else $("week").replaceChildren(weekGrid());
+}
+
+// A choice of sound, with a button to hear it.
+function soundSelect(label, value, text, set) {
+  const select = element("select", { ariaLabel: label }, ...SOUNDS.map(([v, name]) => new Option(name, v, false, v === value)));
+  select.onchange = () => set(select.value);
+  const hear = button("Hear", () => playAlarm(select.value, text), { ariaLabel: `Hear ${label}` });
+  return element("span", { className: "sound" }, select, hear);
+}
+
+function timeInput(label, value, set) {
+  const input = element("input", { type: "time", value, required: true, ariaLabel: label });
+  input.onchange = () => { if (input.value) set(input.value); };
+  return input;
+}
+
+function drawRoutine() {
+  routine = routineOf(store.get("routine") ?? routine);
+  const row = (label, ...parts) => element("div", { className: "routine-row" }, element("span", { textContent: label }), ...parts);
+  const on = element("input", { type: "checkbox", checked: routine.enabled });
+  on.onchange = () => { routine.enabled = on.checked; saveRoutine(true); };
+  const stages = routine.stages.map((stage, i) => {
+    const name = element("input", { value: stage.name, required: true, ariaLabel: `Stage ${i + 1} name` });
+    name.onchange = () => { routine.stages[i].name = name.value.trim() || stage.name; saveRoutine(true); };
+    const minutes = element("input", { type: "number", min: 1, max: 240, value: stage.minutes, ariaLabel: `Stage ${i + 1} minutes` });
+    minutes.onchange = () => { routine.stages[i].minutes = Math.max(1, Number(minutes.value) || 1); saveRoutine(true); };
+    return element("li", { className: "stage" }, name, minutes, " min",
+      soundSelect(`sound for ${stage.name}`, stage.sound, `${stage.name}. ${stage.minutes} minutes.`, v => { routine.stages[i].sound = v; saveRoutine(); }),
+      button("✕", () => { routine.stages.splice(i, 1); saveRoutine(true); }, { title: "Remove", ariaLabel: `Remove ${stage.name}` }));
+  });
+  const addStage = button("Add a stage", () => { routine.stages.push({ name: "New stage", minutes: 10, sound: "voice" }); saveRoutine(true); });
+  const warn = element("input", { type: "number", min: 0, max: 180, value: routine.warnMinutes, ariaLabel: "Minutes of warning before a goal" });
+  warn.onchange = () => { routine.warnMinutes = Math.max(0, Number(warn.value) || 0); saveRoutine(); };
+  $("routine").replaceChildren(
+    element("h2", { textContent: "Daily routine" }),
+    element("p", { className: "muted", textContent: "Wake and bed times are drawn as lines on the calendars. Alarms sound while any page of this site is open, and never during a meeting." }),
+    element("label", { className: "routine-row" }, element("span", {}, on, " Sound alarms")),
+    row("Wake up", timeInput("Wake up time", routine.wake, v => { routine.wake = v; saveRoutine(true); }),
+      soundSelect("wake-up sound", routine.wakeSound, "Time to wake up", v => { routine.wakeSound = v; saveRoutine(); })),
+    element("h3", { textContent: `Getting ready: ${readyMinutes(routine)} minutes after waking` }),
+    element("ul", { className: "items stages" }, ...stages), addStage,
+    row("Go to bed", timeInput("Bed time", routine.bed, v => { routine.bed = v; saveRoutine(true); }),
+      soundSelect("bed-time sound", routine.bedSound, "Time to go to bed", v => { routine.bedSound = v; saveRoutine(); })),
+    row("Warn before a goal", element("span", {}, warn, " min"), soundSelect("warning sound", routine.warnSound, "Your goal starts in 10 minutes", v => { routine.warnSound = v; saveRoutine(); })));
+}
 
 // How far down the week is scrolled, kept while a goal's page hides it.
 let weekTop = 8 * HOUR;
@@ -475,14 +563,18 @@ function render() {
 $("new-goal").onsubmit = event => {
   event.preventDefault();
   const colour = COLOURS.find(c => !goals.some(g => !g.met && g.colour === c)) ?? COLOURS[goals.length % COLOURS.length];
-  const goal = { id: crypto.randomUUID(), name: $("goal-name").value.trim(), colour, met: false, inactive: true, slots: [] };
+  const goal = { id: crypto.randomUUID(), name: $("goal-name").value.trim(), colour, type: "Work", met: false, inactive: true, slots: [] };
   goals.push(goal);
   current = goal.id;
   $("goal-name").value = "";
   save();
 };
 
-addEventListener("store", event => { if (event.detail === "goals") { goals = load(); render(); } });
+addEventListener("store", event => {
+  if (event.detail === "goals") { goals = load(); render(); }
+  if (event.detail === "routine") { drawRoutine(); $("week").replaceChildren(weekGrid()); }
+});
+drawRoutine();
 render();
 // Goals already active when tracking began are counted from the first visit.
 if (goals.some(g => track(g, dayKey(new Date())) !== g)) save();
