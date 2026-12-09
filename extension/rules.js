@@ -186,8 +186,10 @@ const READER = 3;
 const eventSignature = e => [e.title, e.date, e.time, e.length].join("|");
 
 // Whether to read an event's page: it has a page to read, hasn't passed, and
-// hasn't been read since it last changed. One that gave nothing is tried again weekly.
+// hasn't been read since it last changed (all-day events are read once). One that gave nothing is tried again weekly.
 const needsDetails = (e, today, now = Date.now()) => Boolean(e.eid) && e.date >= today &&
+  // An all-day event (a birthday, a holiday) already copied from its chip is not opened again.
+  !(!e.time && e.detailsAt) &&
   (e.detailsFor !== eventSignature(e) || e.detailsVer !== READER || (!e.details && now - e.detailsAt > 7 * 24 * 60 * 60 * 1000));
 
 // The calendar events without those from before yesterday, and no more than 400.

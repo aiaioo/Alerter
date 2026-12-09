@@ -363,6 +363,8 @@ assert(!hasDetails(cleanDetails({})) && hasDetails(dirty));
 const base = { title: "T", date: "2026-12-10", time: "10:00", length: 30, eid: "e1" };
 assert(needsDetails(base, "2026-12-09"));
 assert(!needsDetails({ ...base, eid: "" }, "2026-12-09")); // no page to open
+assert(needsDetails({ ...base, time: "" }, "2026-12-09")); // all-day, never read
+assert(!needsDetails({ ...base, time: "", details: null, detailsAt: 1000, detailsVer: READER - 1, detailsFor: "old" }, "2026-12-09", 9 * DAY)); // all-day, read once: not again
 assert(!needsDetails(base, "2026-12-11")); // past
 assert(!needsDetails({ ...base, details: { location: "x" }, detailsVer: READER, detailsFor: eventSignature(base) }, "2026-12-09"));
 assert(needsDetails({ ...base, details: { location: "x" }, detailsVer: READER - 1, detailsFor: eventSignature(base) }, "2026-12-09")); // read by an older reader
