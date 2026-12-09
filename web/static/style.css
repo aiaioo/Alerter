@@ -79,6 +79,9 @@ button.icon:hover { color: var(--danger); border-color: var(--danger); }
 button.danger { background: var(--danger); border-color: var(--danger); color: var(--card); font-weight: 600; }
 .confirm { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: var(--danger-bg); color: var(--danger); }
 .confirm > span { flex: 1; font-weight: 600; }
+/* A card is narrow, so there the question has a line to itself, above the buttons. */
+.cards .confirm { padding: 10px 8px; }
+.cards .confirm > span { flex-basis: 100%; }
 
 /* Day pickers shown as pills. */
 label.day {
