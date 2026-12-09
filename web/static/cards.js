@@ -22,7 +22,7 @@ function gripFor(item, title, keepOrder) {
 // that swiping over the cards still scrolls the page.
 function startDrag(item, event, keepOrder) {
   const grip = event.target.closest(".grip");
-  if (event.button !== 0 || (!grip && (event.pointerType !== "mouse" || event.target.closest("button, details, .confirm")))) return;
+  if (event.button !== 0 || (!grip && (event.pointerType !== "mouse" || event.target.closest("button, details, select, .confirm")))) return;
   const list = item.parentElement;
   const { clientX, clientY } = event;
   let dragging = false;

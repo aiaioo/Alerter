@@ -430,7 +430,7 @@ function card(goal) {
   item.style.setProperty("--c", goal.colour);
   const grip = gripFor(item, goal.name, keepOrder);
   item.onpointerdown = event => startDrag(item, event, keepOrder);
-  item.onclick = event => { if (!goal.met && !event.target.closest("button, details, .confirm")) pick(goal.id); };
+  item.onclick = event => { if (!goal.met && !event.target.closest("button, details, select, .confirm")) pick(goal.id); };
   const picture = pictureOf(goal);
   const name = button(goal.name, () => { if (!goal.met) pick(goal.id); }, { className: "name" });
   if (!goal.met) name.setAttribute("aria-pressed", goal.id === current);
