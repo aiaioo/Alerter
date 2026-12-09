@@ -174,9 +174,10 @@ assert.equal(got.tasks[1].places[0].time, null);
   assert.equal(k("Gandhi jayanti observed", { places: allDay }), "festival");
   assert.equal(k("Jayanti call", { places: [{ date: "2026-12-10", time: "10:00" }] }), ""); // timed: an ordinary event
   assert.equal(k("Jayanti", { places: [] }), ""); // not on the calendar: nothing to say it is all-day
-  for (const title of ["Ram Navami", "Ganesh Chaturthi", "Anant Chaturdashi", "Naraka Chaturdasi", "Vaikunta Ekadasi", "Karthigai Pournami", "Maha Dasami", "Maha Saptami", "Guru Tegh Bahadur's Martyrdom Day", "Bhai Duj", "Bhai Dooj", "Milad un-Nabi", "Eid-e-Milad", "Milad-un-Nabi"])
+  for (const title of ["Ram Navami", "Ganesh Chaturthi", "Chhat Puja", "Chhath Puja", "Chhath", "Lakshmi Puja", "Vishwakarma Puja", "Anant Chaturdashi", "Naraka Chaturdasi", "Vaikunta Ekadasi", "Karthigai Pournami", "Maha Dasami", "Maha Saptami", "Guru Tegh Bahadur's Martyrdom Day", "Bhai Duj", "Bhai Dooj", "Milad un-Nabi", "Eid-e-Milad", "Milad-un-Nabi"])
     assert.equal(k(title, { gcal: "k" }), "festival", title);
-  assert.equal(k("Navami call"), ""); // only a copied event is told by its name
+  assert.equal(k("Navami call"), "");
+  assert.equal(k("Call Pooja", { gcal: "k" }), ""); // a name, not a festival // only a copied event is told by its name
   assert.equal(k("Plan new year goals"), ""); // only a copied event is told by its name
   assert.equal(k("Birthday party planning", { kind: "" }), ""); // set by hand
   assert.equal(k("Dentist", { kind: "anniversary" }), "anniversary");
