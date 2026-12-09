@@ -167,11 +167,12 @@ function guestsInText(text) {
 // page's parts are not published, so this goes by their labels and may need
 // adjusting if Google changes them.
 function readDetails(doc) {
-  const value = selector => { const el = doc.querySelector(selector); return el ? (el.value ?? el.textContent) : ""; };
+  // innerText keeps the line breaks between a page's blocks; textContent runs them together.
+  const value = selector => { const el = doc.querySelector(selector); return el ? (el.value ?? el.innerText ?? el.textContent) : ""; };
   const description = value('[aria-label="Description" i], [role="textbox"][aria-label*="description" i]');
   let guests = [...doc.querySelectorAll("[data-email], [data-hovercard-id*='@']")].map(el => ({
     email: el.getAttribute("data-email") || el.getAttribute("data-hovercard-id"),
-    name: el.getAttribute("data-name") || el.textContent.split("\n")[0] }));
+    name: el.getAttribute("data-name") || (el.innerText ?? el.textContent).split("\n")[0] }));
   // An event one was invited to is shown as plain text, so read the guest list from that.
   if (!guests.length) guests = guestsInText(doc.body?.innerText || "");
   const links = [...doc.querySelectorAll("a[href]")].map(a => unwrapLink(a.href))
@@ -180,7 +181,7 @@ function readDetails(doc) {
 }
 
 // Goes up when readDetails changes what it finds, so that pages read by an older one are read again.
-const READER = 3;
+const READER = 4;
 
 // What identifies an event's title and time, to tell whether its details are out of date.
 const eventSignature = e => [e.title, e.date, e.time, e.length].join("|");

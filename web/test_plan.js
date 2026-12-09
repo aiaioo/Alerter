@@ -150,6 +150,9 @@ assert.equal(got.tasks[1].places[0].time, null);
   assert.equal(merged[0].link, "https://meet.google.com/abc-defg-hij");
   assert.equal(merged[0].how, "Google Meet");
   assert.deepEqual(merged[0].people, [{ name: "", email: "a@x.com" }]);
+  // The copy the details came from changing its description updates the task.
+  const edited2 = { ...both, "b@2026-12-11": { ...both["b@2026-12-11"], details: { ...rich, description: "d\nnew" } } };
+  assert.equal(p.importEvents(merged, edited2, first.imported, newId, "2026-12-07").tasks[0].details.description, "d\nnew");
   const again = p.importEvents(merged, both, first.imported, newId, "2026-12-07").tasks;
   assert.equal(again, merged);
   const old = { ...first.tasks[0], people: [{ name: "a@x.com *", email: "a@x.com" }] };

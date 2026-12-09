@@ -188,8 +188,11 @@ function importEvents(tasks, events, imported, newId, today) {
     if (firstOf.has(sig) && firstOf.get(sig) !== key) {
       // Google may list one event twice, with the fuller details on one: the copied task takes those.
       const owner = next.find(t => t.gcal === firstOf.get(sig));
-      if (owner && richness(e.details) > richness(owner.details)) {
-        const better = fillMeeting({ ...owner, details: e.details }, e.details);
+      // Replaced when this copy says more, or when it is the copy the details came from and has changed.
+      const json = d => JSON.stringify(d ?? null);
+      const from = owner && (owner.detailsFrom ? owner.detailsFrom === key : json(owner.details) !== json(owner.gcalSeen?.details));
+      if (owner && (richness(e.details) > richness(owner.details) || (from && json(e.details) !== json(owner.details)))) {
+        const better = fillMeeting({ ...owner, details: e.details, detailsFrom: key }, e.details);
         next = next.map(t => t === owner ? better : t);
       }
       continue;
