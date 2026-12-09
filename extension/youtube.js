@@ -13,11 +13,12 @@ const CARDS = "ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-ren
 const TITLE = "#video-title, .yt-lockup-metadata-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3";
 
 // Runs on every check because YouTube reuses cards for different videos.
-function filterTopics(topics) {
+function filterTopics(topics, state) {
   for (const card of document.querySelectorAll(CARDS)) {
     const title = card.querySelector(TITLE)?.textContent.trim();
     // A card whose title hasn't loaded yet is left alone until it has one.
-    card.classList.toggle("minclutter-offtopic", !!title && !allowed(title, topics));
+    card.classList.toggle("minclutter-offtopic", !!title && !allowed(title, topics) &&
+      ![...card.querySelectorAll("a[href]")].some(link => excepted(state, link.href)));
   }
 }
 
@@ -52,13 +53,14 @@ async function check() {
     noPreviews = previewsOff(state);
     document.documentElement.classList.toggle("minclutter-nopreview", noPreviews);
     document.querySelectorAll("video").forEach(stopPreview);
-    filterTopics(activeTopics(state));
+    filterTopics(activeTopics(state), state);
     await setAutoplay(autoplayOff(state));
 
     const short = location.pathname.match(/^\/shorts\/([^/]+)/)?.[1];
     const long = location.pathname === "/watch" ? new URLSearchParams(location.search).get("v") : null;
     const id = short || long;
-    if (!id) return;
+    // A goal's learning videos are neither limited nor counted.
+    if (!id || excepted(state, location.href)) return;
     const watched = short ? seen : seenLong;
     const block = (short ? shortsBlock : longBlock)(state, watched, id);
     if (block) {

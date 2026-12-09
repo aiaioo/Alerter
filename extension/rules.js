@@ -68,8 +68,33 @@ function goalWindows(goals) {
   const clock = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   return list(goals).filter(g => g && typeof g.id === "string" && !g.met).map(g => ({
     id: g.id,
+    ...(list(g.videos).length && { videos: g.videos }),
     windows: list(g.slots).map(s => ({ days: [s.day], start: clock(s.start), end: clock(s.end) })),
   }));
+}
+
+// The video and playlist a YouTube address names, as "v:ID" and "list:ID".
+// Mixes (RD...) are endless and made up by YouTube, so they are not playlists.
+function videoKeys(url) {
+  let address;
+  try { address = new URL(url); } catch { return []; }
+  const { hostname, pathname, searchParams } = address;
+  const host = hostname.replace(/^(www|m)\./, "");
+  if (host !== "youtube.com" && host !== "youtu.be") return [];
+  const video = host === "youtu.be" ? pathname.slice(1)
+    : pathname === "/watch" ? searchParams.get("v") : pathname.match(/^\/shorts\/([^/]+)/)?.[1];
+  const playlist = searchParams.get("list");
+  const id = /^[\w-]+$/;
+  return [...(id.test(video || "") ? [`v:${video}`] : []),
+    ...(id.test(playlist || "") && !playlist.startsWith("RD") ? [`list:${playlist}`] : [])];
+}
+
+// The videos and playlists that unmet goals are learnt from. No limit applies to them.
+const learning = state => new Set((state.goalHours || []).flatMap(g => list(g.videos)).flatMap(videoKeys));
+
+function excepted(state, url) {
+  const keys = learning(state);
+  return videoKeys(url).some(key => keys.has(key));
 }
 
 const inItsHours = (group, now) => (group.windows.length ? activeUntil(group.windows, now) : null);
@@ -213,16 +238,24 @@ function blockingRules(state, now = new Date(), base = "") {
   const only = restricting(state, now)
     ? allGroups(state).filter(g => g.allowOnly && inItsHours(g, now) && cleanDomains(g.allowed, true).length)
     : [];
-  return [...sites, ...only.map((g, i) => rule(sites.length + i + 1, "reason=only", [g],
+  const rules = [...sites, ...only.map((g, i) => rule(sites.length + i + 1, "reason=only", [g],
     { excludedRequestDomains: [...cleanDomains(g.allowed, true), ...ALWAYS] }))];
+  if (!only.length) return rules;
+  const passes = [...learning(state)].map((key, i) => {
+    const [kind, id] = key.split(":");
+    const regexFilter = kind === "list" ? `^https://(www\\.|m\\.)?youtube\\.com/.*[?&]list=${id}([&#]|$)`
+      : `^https://((www\\.|m\\.)?youtube\\.com/(watch\\?(.*&)?v=|shorts/)|youtu\\.be/)${id}([?&#/]|$)`;
+    return { id: rules.length + i + 1, priority: 2, action: { type: "allow" }, condition: { regexFilter, resourceTypes: ["main_frame"] } };
+  });
+  return [...rules, ...passes];
 }
 
 // The blocked page to show instead of this address, or null if it is allowed.
 function blockedPath(url, state, now = new Date()) {
-  if (!/^https?:/.test(url)) return null;
+  if (!/^https?:/.test(url) || excepted(state, url)) return null;
   const host = new URL(url).hostname;
   const within = site => host === site || host.endsWith(`.${site}`);
-  const rule = blockingRules(state, now).find(({ condition }) =>
+  const rule = blockingRules(state, now).filter(r => r.action.type === "redirect").find(({ condition }) =>
     condition.requestDomains ? condition.requestDomains.some(within) : !condition.excludedRequestDomains.some(within));
   return rule ? `${rule.action.redirect.extensionPath}#${url}` : null;
 }
@@ -359,4 +392,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };

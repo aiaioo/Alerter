@@ -19,4 +19,9 @@ const goals = [old, { id: "b", met: false, slots: [slot(1, 630, 690)] }];
 assert.equal(g.taken(goals).length, 1);
 assert.deepEqual(g.reopened(goals, old).slots, [slot(2, 600, 660)]);
 
+{
+  const { videoLabel } = require("./static/goals-core.js");
+  assert.strictEqual(videoLabel("https://www.youtube.com/watch?v=abc&list=PLx"), "Video abc and playlist PLx");
+  assert.strictEqual(videoLabel("https://example.com/"), "");
+}
 console.log("goal tests passed");

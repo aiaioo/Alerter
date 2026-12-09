@@ -139,6 +139,7 @@ a { color: var(--accent); overflow-wrap: anywhere; }
 .cards .name { flex: 1; font-weight: 600; color: var(--ink); text-decoration: none;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .cards .name:hover { color: var(--accent); }
+.hour-list a { overflow-wrap: anywhere; }
 .cards > .done .thumb, .cards > .done .name { opacity: .55; }
 
 /* ---- Plan page: to-do list beside the calendar. ---- */

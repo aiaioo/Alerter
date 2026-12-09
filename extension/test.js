@@ -1,5 +1,24 @@
 const assert = require("assert");
 {
+  const { videoKeys, excepted, goalWindows, blockedPath, blockingRules } = require("./rules.js");
+  const link = "https://www.youtube.com/watch?v=7UJ4CFRGd-U&list=PL221E2BBF13BECF6C";
+  assert.deepStrictEqual(videoKeys(link), ["v:7UJ4CFRGd-U", "list:PL221E2BBF13BECF6C"]);
+  assert.deepStrictEqual(videoKeys("https://youtu.be/abc?list=RDabc"), ["v:abc"]);
+  assert.deepStrictEqual(videoKeys("https://evil.com/watch?v=abc"), []);
+  const goalHours = goalWindows([{ id: "g", slots: [], videos: [link] }]);
+  const state = { enabled: true, breaks: [], goalHours, groups: [{ windows: [], sites: [], topics: [], allowOnly: true, allowed: ["a.com"] }] };
+  const other = "https://www.youtube.com/watch?v=other&list=PL221E2BBF13BECF6C";
+  assert(excepted(state, other) && !excepted(state, "https://www.youtube.com/watch?v=other"));
+  const now = new Date(2026, 11, 7, 12);
+  state.groups[0].windows = [{ days: [1], start: "09:00", end: "18:00" }];
+  assert.strictEqual(blockedPath(other, state, now), null);
+  assert(blockedPath("https://www.youtube.com/watch?v=other", state, now));
+  const passes = blockingRules(state, now).filter(r => r.action.type === "allow");
+  const passed = url => passes.some(r => new RegExp(r.condition.regexFilter).test(url));
+  assert(passed(link) && passed(other) && passed("https://youtu.be/7UJ4CFRGd-U"));
+  assert(!passed("https://www.youtube.com/watch?v=other"));
+}
+{
   const { breakUntil, startBreak, blockedSites, longBlock, shortsBlock, videoBlocked } = require("./rules.js");
   const now = new Date(2026, 11, 7, 12);
   const ago = minutes => now.getTime() - minutes * 60000;

@@ -43,4 +43,21 @@ function join(slots, slot) {
 const reopened = (goals, goal) => ({ ...goal, met: false,
   slots: goal.slots.filter(slot => !taken(goals).some(other => other.goal.id !== goal.id && clashes(slot, other))) });
 
-if (typeof module !== "undefined") module.exports = { snap, clashes, taken, gapAround, drawn, join, reopened };
+// What a link allows, in words, or "" if it isn't a YouTube video or playlist.
+// The extension reads links the same way (videoKeys in rules.js).
+function videoLabel(link) {
+  let url;
+  try { url = new URL(link); } catch { return ""; }
+  const host = url.hostname.replace(/^(www|m)\./, "");
+  if (!/^https?:$/.test(url.protocol) || (host !== "youtube.com" && host !== "youtu.be")) return "";
+  const video = host === "youtu.be" ? url.pathname.slice(1)
+    : url.pathname === "/watch" ? url.searchParams.get("v") : url.pathname.match(/^\/shorts\/([^/]+)/)?.[1];
+  const playlist = url.searchParams.get("list");
+  const id = /^[\w-]+$/;
+  const names = [id.test(video || "") && `video ${video}`,
+    id.test(playlist || "") && !playlist.startsWith("RD") && `playlist ${playlist}`].filter(Boolean);
+  const text = names.join(" and ");
+  return text && text[0].toUpperCase() + text.slice(1);
+}
+
+if (typeof module !== "undefined") module.exports = { videoLabel, snap, clashes, taken, gapAround, drawn, join, reopened };

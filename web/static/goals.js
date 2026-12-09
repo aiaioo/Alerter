@@ -218,6 +218,37 @@ function hoursSection(goal) {
   return section;
 }
 
+// YouTube videos and playlists used to learn for this goal, which no limit applies to.
+function videosPanel(goal) {
+  const videos = goal.videos || [];
+  const rows = videos.map(url => element("li", {},
+    element("a", { href: url, textContent: videoLabel(url), target: "_blank", rel: "noopener noreferrer" }),
+    button("✕", () => change(goal.id, g => ({ ...g, videos: g.videos.filter(v => v !== url) })),
+      { title: "Remove", ariaLabel: `Remove ${videoLabel(url)} from ${goal.name}` })));
+  const input = element("input", { type: "url", required: true, placeholder: "YouTube video or playlist link", ariaLabel: `Learning video for ${goal.name}` });
+  const form = element("form", { className: "slot-form" }, input, element("button", { className: "primary", textContent: "Add" }));
+  form.oninput = () => input.setCustomValidity("");
+  form.onsubmit = event => {
+    event.preventDefault();
+    const url = input.value.trim();
+    input.setCustomValidity(videoLabel(url) ? "" : "Paste a link to a YouTube video or playlist.");
+    if (!input.reportValidity()) return;
+    change(goal.id, g => ({ ...g, videos: [...new Set([...(g.videos || []), url])] }));
+  };
+  return [element("p", { className: "muted", textContent: "Allowed at any time, and not counted in your daily limits." }),
+    element("ul", { className: "items hour-list" }, ...rows), form];
+}
+
+// The goals whose learning videos are expanded.
+const showingVideos = new Set();
+
+function videosSection(goal) {
+  const section = element("details", { open: showingVideos.has(goal.id) },
+    element("summary", { textContent: "Learning videos" }), ...videosPanel(goal));
+  section.ontoggle = () => showingVideos[section.open ? "add" : "delete"](goal.id);
+  return section;
+}
+
 function card(goal) {
   const item = element("li", { className: `item goal${goal.id === current ? " current" : ""}` });
   item.dataset.id = goal.id;
@@ -234,7 +265,7 @@ function card(goal) {
   const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
   item.append(picture, name, element("div", { className: "row" }, meta, details),
     element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove));
-  if (!goal.met) item.append(hoursSection(goal));
+  if (!goal.met) item.append(hoursSection(goal), videosSection(goal));
   if (doomed === goal.id) {
     item.append(element("span", { className: "confirm", role: "alert" }, element("span", { textContent: "Delete this goal and its hours?" }),
       button("Delete", () => { goals = goals.filter(g => g !== goal); save(); }, { className: "danger" }),
