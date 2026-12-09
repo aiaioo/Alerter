@@ -248,7 +248,9 @@ function importEvents(tasks, events, imported, newId, today) {
   const family = new Map();
   for (const [key, e] of Object.entries(events)) {
     // An entry saved before the event ID was kept as its own field still has it in its key.
-    const id = seriesOf(e.eid || key.split("@")[0]);
+    const own = e.eid || key.split("@")[0];
+    // A Google task that repeats is listed once for each time, each under an ID of its own: they are told apart by name.
+    const id = seriesOf(own) || (/^tasks_/.test(own) && !e.time ? `task:${cleanTitle(e.title || "").toLowerCase()}` : "");
     if (!id || untitled(cleanTitle(e.title || "")) || kindOf({ title: cleanTitle(e.title || ""), gcal: key })) continue;
     if (!family.has(id)) family.set(id, []);
     family.get(id).push([key, e]);

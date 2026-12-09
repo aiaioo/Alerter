@@ -290,6 +290,17 @@ assert.equal(p.cleanTitle("Finish task: report"), "Finish task: report");
   assert.equal(r.length, 1);
   assert.equal(r[0].repeat, "weekly");
 }
+// A Google task that repeats is listed once for each time under an ID of its own: one event.
+{
+  const task = (id, date, title = "Pat from the class") => [`tasks_${id}@${date}`, { ...gev(`${title}task: ${title}`, date, "", 60), eid: `tasks_${id}` }];
+  const r = p.importEvents([], Object.fromEntries([task("a1", "2027-01-23"), task("b2", "2028-01-23")]), [], newId, "2026-12-09").tasks;
+  assert.equal(r.length, 1);
+  assert.equal(r[0].repeat, "yearly");
+  assert.equal(r[0].title, "Pat from the class");
+  assert.equal(p.occurrences(r[0], "2028-01-23").length, 1);
+  // Tasks of different names stay apart.
+  assert.equal(p.importEvents([], Object.fromEntries([task("a1", "2027-01-23"), task("c3", "2028-01-23", "Someone else")]), [], newId, "2026-12-09").tasks.length, 2);
+}
 // A draft with no name is not copied, and one copied before is taken off if never edited.
 {
   assert.equal(p.importEvents([], { "w@2026-12-20": gev("11:30pmPat Example27 December 2026 at 11:30pm to 28 December 2026 at 12:30am", "2026-12-20", "") }, [], newId, "2026-12-07").tasks.length, 0);
