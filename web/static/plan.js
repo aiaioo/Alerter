@@ -560,13 +560,23 @@ function showDetails(details) {
   $("e-details").hidden = !parts.length;
 }
 
+// Asks before something is removed or deleted, in the editor: the question, then the
+// button that does it and one that doesn't. Cancel has the focus, so Enter is safe.
+function ask(question, yes, action) {
+  const box = $("e-confirm");
+  const cancel = button("Cancel", () => { box.hidden = true; });
+  box.replaceChildren(element("span", { textContent: question }), button(yes, () => { box.hidden = true; action(); }, { className: "danger" }), cancel);
+  box.hidden = false;
+  cancel.focus();
+}
+
 // The people in the event, one to a line with a way to take each off, and a line to add another.
 function listPeople() {
   $("e-people").replaceChildren(...editing.people.map((person, i) => {
     const name = person.name || person.email;
     return element("li", { className: "person" },
       element("span", {}, element("strong", { textContent: name }), person.name ? element("small", { className: "muted", textContent: ` ${person.email}` }) : ""),
-      button("Remove", () => { editing.people.splice(i, 1); listPeople(); $("e-p-name").focus(); }, { ariaLabel: `Remove ${name}` }));
+      button("Remove", () => ask(`Remove ${name} from this event?`, "Remove", () => { editing.people.splice(i, 1); listPeople(); $("e-p-name").focus(); }), { ariaLabel: `Remove ${name}` }));
   }));
 }
 
@@ -609,6 +619,7 @@ function openEditor(id, occurrence = null, at = null) {
   $("e-done").checked = occurrence ? occurrence.done : task.done;
   editing.done = $("e-done").checked;
   $("e-warning").hidden = true;
+  $("e-confirm").hidden = true;
   $("e-move-all").hidden = !occurrence || !repeats;
   $("e-skip").hidden = !occurrence || !repeats;
   $("e-remove").hidden = !occurrence;
@@ -713,12 +724,16 @@ $("e-repeat").onchange = syncEditor;
 $("edit").onsubmit = save;
 $("e-close").onclick = () => $("editor").close();
 $("e-move-all").onclick = closeThen(({ task, occurrence }) => pickUp(task.id, { ...moveOf(occurrence), onlyThis: false }));
-$("e-skip").onclick = closeThen(({ task, occurrence }) =>
+// Each of these asks first, then closes the editor and does it.
+const askThen = (question, yes, action) => () => ask(question, yes, closeThen(action));
+$("e-skip").onclick = askThen("Skip this one?", "Skip", ({ task, occurrence }) =>
   replace(moveOne(task, occurrence.place.id, occurrence.orig, null, null), `Skipped ${shortName(task)} this time`));
-$("e-remove").onclick = closeThen(({ task, occurrence }) =>
+$("e-remove").onclick = askThen("Take this off the calendar?", "Take off", ({ task, occurrence }) =>
   replace({ ...task, places: task.places.filter(p => p.id !== occurrence.place.id) }, `Took ${shortName(task)} off the calendar`));
-$("e-clear").onclick = closeThen(({ task }) => replace({ ...task, places: [] }, `${shortName(task)} is back on your list`));
-$("e-delete").onclick = closeThen(({ task }) => commit(tasks.filter(t => t.id !== task.id), `Deleted ${shortName(task)}`));
+$("e-clear").onclick = askThen("Take this off the calendar? It goes back on your list.", "Take off", ({ task }) =>
+  replace({ ...task, places: [] }, `${shortName(task)} is back on your list`));
+$("e-delete").onclick = askThen("Delete this event and its scheduled times?", "Delete", ({ task }) =>
+  commit(tasks.filter(t => t.id !== task.id), `Deleted ${shortName(task)}`));
 addEventListener("keydown", event => {
   if (event.key !== "Escape" || $("editor").open) return;
   if (picked || selected) { picked = selected = null; render(); }
