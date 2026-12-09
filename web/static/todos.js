@@ -141,6 +141,22 @@ function renderPeople() {
       element("ul", { className: "items cards" }, ...entry[1].map(r => occasionCard(r, today))))));
 }
 
+// A festival is an all day event of its own on its own day, as one copied from Google Calendar is: its day
+// changes every year. Without a year, it is put on the next time that day comes.
+function addFestival(name, month, day, year, warn) {
+  const today = keyOf(new Date());
+  const on = y => `${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  year ||= Number(today.slice(0, 4)) + (on(Number(today.slice(0, 4))) < today ? 1 : 0);
+  if (day > daysInMonth(year, month - 1)) return warn(`${MONTH_NAMES[month - 1]} ${year} has no day ${day}.`);
+  const tasks = load();
+  if (tasks.some(t => kindOf(t) === "festival" && t.title.toLowerCase() === name.toLowerCase() && t.places.some(p => p.date === on(year)))) return warn("That one is already on the list.");
+  const task = { id: crypto.randomUUID(), title: name, repeat: "once", length: 60, due: null, dueTime: null, done: false, details: null, kind: "festival", places: [] };
+  store.set("tasks", [...store.get("tasks") || [], addPlace(task, on(year), null, () => crypto.randomUUID())]);
+  warn("");
+  $("o-name").value = $("o-day").value = $("o-year").value = "";
+  render();
+}
+
 $("add-occasion").onsubmit = event => {
   event.preventDefault();
   const name = $("o-name").value.trim();
@@ -148,10 +164,11 @@ $("add-occasion").onsubmit = event => {
   const day = Number($("o-day").value);
   const year = $("o-year").value ? Number($("o-year").value) : null;
   const warn = text => { $("o-warning").textContent = text; $("o-warning").hidden = !text; };
-  if (!name) return warn("Write who it is for.");
-  if (!(day >= 1 && day <= daysInMonth(2024, month - 1))) return warn(`${MONTH_NAMES[month - 1]} has no day ${day || ""}.`.replace(" .", "."));
-  // "Death anniversary" is an anniversary of its own sort.
   const chosen = $("o-kind").value;
+  if (!name) return warn(chosen === "festival" ? "Write the name of the festival." : "Write who it is for.");
+  if (!(day >= 1 && day <= daysInMonth(2024, month - 1))) return warn(`${MONTH_NAMES[month - 1]} has no day ${day || ""}.`.replace(" .", "."));
+  if (chosen === "festival") return addFestival(name, month, day, year, warn);
+  // "Death anniversary" is an anniversary of its own sort.
   const kind = chosen === "birthday" ? "birthday" : "anniversary";
   const what = chosen === "death" ? "death" : "";
   const id = `${what || kind}|${name.toLowerCase()}|${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
