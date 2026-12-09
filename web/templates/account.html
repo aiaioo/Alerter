@@ -30,7 +30,7 @@
   <h2>Google Calendar</h2>
   <label class="switch">Copy my Google Calendar events to Goal Shepherd <input type="checkbox" role="switch" id="gcal-sync" disabled></label>
   <p class="muted" id="gcal-note">Looking for the Goal Shepherd extension…</p>
-  <p class="muted">Off unless you switch it on. When on, and you have Google Calendar open in this browser, the extension opens one extra tab in the background, signed in as you. It moves that tab through your calendar's next 4 weeks (every 2 hours) and next 90 days (once a week), and through the page of each event, then closes it. It reads each event's title, day, time, location, meeting link, description and guests' names and email addresses, and saves them to your account for the Plan page. You may see the tab flash open and shut. Switching this off stops all of it; events already copied stay in Plan.</p>
+  <p class="muted">On unless you switch it off. While on, and when you have Google Calendar open in this browser, the extension opens one extra tab in the background, signed in as you. It moves that tab through your calendar's next 4 weeks (every 2 hours) and next 90 days (once a week), and through the page of each event, then closes it. It reads each event's title, day, time, location, meeting link, description and guests' names and email addresses, and saves them to your account for the Plan page. You may see the tab flash open and shut. Switching this off stops all of it; events already copied stay in Plan.</p>
 </section>
 <form method="post" action="{{ url_for('auth.signout') }}" class="card account">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">

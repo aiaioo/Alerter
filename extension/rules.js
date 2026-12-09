@@ -1,7 +1,7 @@
 // Shared logic: settings, schedule and the daily Shorts count.
 const DEFAULTS = { enabled: true, allowAutoplay: true,
-  // Whether to copy Google Calendar events, switched on from the account page.
-  gcalSync: false, dailyLimit: 10, longLimit: null, groups: null,
+  // Whether to copy Google Calendar events: on unless switched off on the account page.
+  gcalSync: true, dailyLimit: 10, longLimit: null, groups: null,
   // Goals' hours, copied from the Goals page, and each goal's own topics and sites.
   goalHours: [], goalLimits: {},
   // When each break from restrictions started.

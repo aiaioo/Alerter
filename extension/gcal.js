@@ -57,7 +57,7 @@
     // Reloading or removing the extension orphans this copy of the script: stop it.
     if (!api.runtime?.id) return clearInterval(timer);
     // Only if the account page has switched it on.
-    if (!(await api.storage.local.get({ gcalSync: false })).gcalSync) return;
+    if (!(await api.storage.local.get({ gcalSync: true })).gcalSync) return;
     if (opened) return readEventPage();
     // Background tabs are read too: the extension opens them to see further ahead.
     const found = scan();

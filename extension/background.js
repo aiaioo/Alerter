@@ -73,7 +73,7 @@ const closeWorker = async () => {
 const today = () => new Date().toLocaleDateString("sv");
 
 async function lookAhead() {
-  if (lookingAhead || !(await api.storage.local.get({ gcalSync: false })).gcalSync) return;
+  if (lookingAhead || !(await api.storage.local.get({ gcalSync: true })).gcalSync) return;
   const open = await api.tabs.query({ url: "https://calendar.google.com/*" });
   if (!open.length) return;
   const { gcalNear, gcalFar, gcal } = await api.storage.local.get({ gcalNear: 0, gcalFar: 0, gcal: {} });
