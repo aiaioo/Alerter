@@ -240,9 +240,10 @@ function linksPanel(goal, { key, noun, type, placeholder }) {
     const url = webAddress(input.value);
     input.setCustomValidity(resourceLabel(url) ? "" : "Enter a web address. On YouTube, link to a video or playlist.");
     if (!input.reportValidity()) return;
-    change(goal.id, g => ({ ...g, [key]: [...new Set([...(g[key] || []), url])] }));
+    // Adding a link puts the goal to use, so it becomes active.
+    change(goal.id, g => ({ ...g, inactive: false, [key]: [...new Set([...(g[key] || []), url])] }));
   };
-  return [element("p", { className: "muted", textContent: "While this goal is active, allowed at any time and not counted in your daily limits. A website also allows the pages under it." }),
+  return [element("p", { className: "muted", textContent: "While this goal is active, allowed at any time and not counted in your daily limits. Adding one makes the goal active. A website also allows the pages under it." }),
     element("ul", { className: "items hour-list" }, ...rows), form];
 }
 
@@ -257,6 +258,27 @@ function linksSection(goal, kind) {
   return section;
 }
 
+const STATES = [["inactive", "Inactive"], ["active", "Active"], ["completed", "Completed"]];
+const stateOf = goal => goal.met ? "completed" : goal.inactive ? "inactive" : "active";
+
+// A completed goal gives its hours back.
+function setState(id, state) {
+  if (state !== "completed") current = id;
+  change(id, g => state === "completed" ? { ...g, met: true, inactive: false }
+    : { ...(g.met ? reopened(goals, g) : g), inactive: state === "inactive" });
+}
+
+// Shows which state a goal is in; pressing another part switches to it.
+function stateBand(goal) {
+  return element("div", { className: "state-band", role: "group", ariaLabel: `State of ${goal.name}` },
+    ...STATES.map(([state, label]) => {
+      const on = state === stateOf(goal);
+      const part = button(label, () => { if (!on) setState(goal.id, state); });
+      part.setAttribute("aria-pressed", on);
+      return part;
+    }));
+}
+
 function card(goal) {
   const item = element("li", { className: `item goal${goal.id === current ? " current" : ""}` });
   item.dataset.id = goal.id;
@@ -268,11 +290,12 @@ function card(goal) {
     element("span", { className: "letter", textContent: goal.met ? "✓" : [...goal.name][0].toUpperCase() }));
   const name = button(goal.name, () => { if (!goal.met) pick(goal.id); }, { className: "name" });
   if (!goal.met) name.setAttribute("aria-pressed", goal.id === current);
-  const meta = element("span", { className: "muted", textContent: goal.met ? "Completed" : goal.inactive ? `Inactive · ${total(goal)}` : total(goal) });
+  const meta = element("span", { className: "muted", textContent: total(goal) });
   const details = button("Details", () => openDetails(goal.id), { className: "more" });
   const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
   item.append(picture, name, element("div", { className: "row" }, meta, details),
-    element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove));
+    element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove),
+    stateBand(goal));
   if (!goal.met) item.append(hoursSection(goal), ...LINKS.map(kind => linksSection(goal, kind)));
   if (doomed === goal.id) {
     item.append(element("span", { className: "confirm", role: "alert" }, element("span", { textContent: "Delete this goal and its hours?" }),
@@ -295,7 +318,7 @@ let shown;
 
 function showHours() {
   const goal = goalOf(shown);
-  $("d-state").value = goal.met ? "completed" : goal.inactive ? "inactive" : "active";
+  $("d-state").value = stateOf(goal);
   $("d-hours").replaceChildren(...hoursPanel(goal));
 }
 
@@ -306,13 +329,8 @@ function openDetails(id) {
   $("details").showModal();
 }
 
-// A change of state takes effect at once: a completed goal gives its hours back.
-$("d-state").onchange = () => {
-  const state = $("d-state").value;
-  if (state !== "completed") current = shown;
-  change(shown, g => state === "completed" ? { ...g, met: true, inactive: false }
-    : { ...(g.met ? reopened(goals, g) : g), inactive: state === "inactive" });
-};
+// A change of state takes effect at once.
+$("d-state").onchange = () => setState(shown, $("d-state").value);
 $("e-close").onclick = () => $("details").close();
 $("detail-form").onsubmit = () => change(shown, g => ({ ...g, name: $("d-name").value.trim() }));
 
@@ -333,7 +351,7 @@ function render() {
 $("new-goal").onsubmit = event => {
   event.preventDefault();
   const colour = COLOURS.find(c => !goals.some(g => !g.met && g.colour === c)) ?? COLOURS[goals.length % COLOURS.length];
-  const goal = { id: crypto.randomUUID(), name: $("goal-name").value.trim(), colour, met: false, slots: [] };
+  const goal = { id: crypto.randomUUID(), name: $("goal-name").value.trim(), colour, met: false, inactive: true, slots: [] };
   goals.push(goal);
   current = goal.id;
   $("goal-name").value = "";
