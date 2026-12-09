@@ -17,7 +17,7 @@ assert.equal(g.join([slot(1, 540, 600)], slot(2, 600, 660)).length, 2);
 const old = { id: "a", met: true, slots: [slot(1, 600, 660), slot(2, 600, 660)] };
 const goals = [old, { id: "b", met: false, slots: [slot(1, 630, 690)] }];
 assert.equal(g.taken(goals).length, 1);
-assert.deepEqual(g.reopened(goals, old).slots, [slot(2, 600, 660)]);
+assert.deepEqual(g.reopened(goals, old).slots, [slot(1, 600, 630), slot(2, 600, 660)]);
 
 {
   const { webAddress, resourceLabel } = require("./static/goals-core.js");
@@ -33,6 +33,37 @@ assert.deepEqual(g.reopened(goals, old).slots, [slot(2, 600, 660)]);
   const idle = { id: "i", met: false, inactive: true, slots: [slot(1, 600, 660), slot(2, 600, 660)] };
   const others = [idle, { id: "b", met: false, slots: [slot(1, 630, 690)] }];
   assert.equal(g.taken(others).length, 1);
-  assert.deepEqual(g.reopened(others, idle), { ...idle, inactive: false, slots: [slot(2, 600, 660)] });
+  assert.deepEqual(g.reopened(others, idle), { ...idle, inactive: false, slots: [slot(1, 600, 630), slot(2, 600, 660)] });
+}
+{
+  const family = [{ id: "a", subgoals: ["b"] }, { id: "b", subgoals: ["c"] }, { id: "c" }, { id: "d" }];
+  const ids = id => g.subgoalChoices(family, family.find(goal => goal.id === id)).map(goal => goal.id);
+  assert.deepEqual(ids("a"), ["b", "c", "d"]);
+  assert.deepEqual(ids("c"), ["d"]);
+}
+{
+  const mine = [slot(1, 600, 660)];
+  const family = [{ id: "a", subgoals: ["b"], slots: mine }, { id: "b", subgoals: ["c"], slots: [] },
+    { id: "c", slots: mine, inactive: true }, { id: "d", slots: [] }];
+  assert.equal(g.blocking(family, "c").length, 0);
+  assert.equal(g.blocking(family, "d").length, 1);
+  assert.deepEqual(g.reopened(family, family[2]).slots, mine);
+  const active = family.map(goal => ({ ...goal, inactive: false }));
+  const slotsAfter = (list, from, id) => g.detach(list, from, id).map(goal => goal.slots);
+  // Both the sub-goal taken away and the one under it give up the shared hour.
+  const wider = [slot(1, 540, 660)];
+  const three = active.map(goal => goal.id === "b" || goal.id === "c" ? { ...goal, slots: wider } : goal);
+  assert.deepEqual(slotsAfter(three, "a", "b"), [mine, [slot(1, 540, 600)], [slot(1, 540, 600)], []]);
+  // Still under the top goal by another way, so nothing is cut.
+  const twice = three.map(goal => goal.id === "a" ? { ...goal, subgoals: ["b", "c"] } : goal);
+  assert.deepEqual(slotsAfter(twice, "a", "b")[2], wider);
+  assert.deepEqual(g.beside([slot(1, 600, 720), slot(1, 600, 660), slot(1, 720, 780)]).map(p => [p.lane, p.of]), [[0, 2], [1, 2], [0, 1]]);
+}
+{
+  const idle = { id: "i", inactive: true, slots: [slot(1, 540, 720)] };
+  const left = (...used) => g.reopened([idle, { id: "b", slots: used }], idle).slots;
+  assert.deepEqual(left(slot(1, 660, 720)), [slot(1, 540, 660)]);
+  assert.deepEqual(left(slot(1, 600, 630), slot(1, 690, 780)), [slot(1, 540, 600), slot(1, 630, 690)]);
+  assert.deepEqual(left(slot(1, 480, 780)), []);
 }
 console.log("goal tests passed");

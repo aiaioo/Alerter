@@ -302,15 +302,19 @@ const activeGoals = () => {
 
 function goalHours(key, from, to) {
   if (key < todayKey()) return [];
-  return activeGoals().flatMap(goal => goal.slots
+  const hours = activeGoals().flatMap(goal => goal.slots
     .filter(s => s.day === weekdayOf(key) && s.start < to && s.end > from)
-    .map(s => {
-      const top = Math.max(s.start, from), bottom = Math.min(s.end, to);
-      const node = element("div", { className: "goal-hours" }, element("span", { textContent: goal.name }));
-      node.style.cssText = `top:${(top - from) / 60 * HOUR}px;height:${(bottom - top) / 60 * HOUR - 1}px`;
-      node.style.setProperty("--c", goal.colour);
-      return node;
-    }));
+    .map(s => ({ goal, s, time: timeOf(s.start), length: s.end - s.start })))
+    .sort((a, b) => a.s.start - b.s.start || b.s.end - a.s.end);
+  // A goal and its sub-goal may share hours, so those sit side by side.
+  return lanes(hours).map(({ o: { goal, s }, lane, of }) => {
+    const top = Math.max(s.start, from), bottom = Math.min(s.end, to);
+    const node = element("div", { className: "goal-hours" }, element("span", { textContent: goal.name }));
+    node.style.cssText = `top:${(top - from) / 60 * HOUR}px;height:${(bottom - top) / 60 * HOUR - 1}px`;
+    node.style.setProperty("--c", goal.colour);
+    if (of > 1) Object.assign(node.style, { left: `${lane / of * 100}%`, right: "auto", width: `${100 / of}%` });
+    return node;
+  });
 }
 
 function timeGrid(keys, from, to) {
@@ -466,9 +470,9 @@ function renderFocus() {
     button(shortName(o.task), () => openEditor(o.task.id, o), { className: "name" }),
     element("span", { className: "muted", textContent: o.time }),
     button("Done ✓", () => replace(withDone(o.task, o.place.id, o.orig, true), `Nice work: ${shortName(o.task)} ✓`)));
-  // The goal whose hours these are; goals never overlap, so there is one at most.
+  // The goals whose hours these are: more than one if sub-goals share them.
   const day = weekdayOf(todayKey()), minutes = minutesNow();
-  const [goal] = activeGoals().flatMap(g => g.slots
+  const current = activeGoals().flatMap(g => g.slots
     .filter(s => s.day === day && s.start <= minutes && minutes < s.end)
     .map(s => {
       const card = focusCard("Goal now", [...g.name][0].toUpperCase(),
@@ -477,7 +481,7 @@ function renderFocus() {
       card.style.setProperty("--c", g.colour);
       return card;
     }));
-  const parts = [goal, now && part("Now", now), next && part("Next event", next)].filter(Boolean);
+  const parts = [...current, now && part("Now", now), next && part("Next event", next)].filter(Boolean);
   $("focus").hidden = !parts.length;
   $("focus").replaceChildren(...parts);
 }

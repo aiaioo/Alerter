@@ -76,10 +76,14 @@ const addHours = (id, slot) => change(id, g => {
 // A mouse drags out a new slot; a tap makes an hour, so that swiping still scrolls.
 function startDrawing(event, column, day) {
   const goal = goalOf(current);
-  if (event.button !== 0 || !goal || goal.met || event.target.closest(".block")) return;
-  const used = taken(goals);
+  // A drag may begin on the block of a goal above or below this one, as their
+  // hours may overlap; without a drag, that press picks the block's goal instead.
+  const over = event.target.closest(".block");
+  if (event.button !== 0 || !goal || goal.met || (over && !over.classList.contains("other"))) return;
+  const used = blocking(goals, goal.id);
   const anchor = minutesAt(column, event.clientY);
   if (event.pointerType !== "mouse") {
+    if (over) return;
     follow(() => {}, ok => {
       const from = Math.floor(anchor / 60) * 60;
       const slot = ok && drawn(used, day, anchor, from + 60);
@@ -96,11 +100,19 @@ function startDrawing(event, column, day) {
     ghost.textContent = `${clock(slot.start)} to ${clock(slot.end)}`;
   };
   show();
-  column.append(ghost);
+  if (!over) column.append(ghost);
   follow(e => {
+    if (over && !ghost.isConnected) {
+      if (Math.abs(e.clientY - event.clientY) < 6) return;
+      column.append(ghost);
+    }
     slot = drawn(used, day, anchor, minutesAt(column, e.clientY));
     show();
-  }, ok => ok ? addHours(goal.id, slot) : render());
+  }, ok => {
+    if (over && !ghost.isConnected) return;
+    if (ok) addHours(goal.id, slot);
+    else render();
+  });
 }
 
 // Moves a slot, even to another day, or drags one of its edges. It never goes
@@ -108,7 +120,7 @@ function startDrawing(event, column, day) {
 function startMoving(event, node, goal, old, edge) {
   event.preventDefault();
   event.stopPropagation();
-  const used = taken(goals).filter(s => s.slot !== old);
+  const used = blocking(goals, goal.id).filter(s => s.slot !== old);
   const grabbed = minutesAt(node.parentElement, event.clientY) - old.start;
   let slot = old;
   follow(e => {
@@ -134,13 +146,14 @@ function startMoving(event, node, goal, old, edge) {
   });
 }
 
-function block({ goal, slot }) {
+function block({ item: { goal, slot }, lane, of }) {
   const mine = goal.id === current;
   const times = `${clock(slot.start)} to ${clock(slot.end)}`;
   const node = element("div", { className: mine ? "block" : "block other", title: `${goal.name}, ${times}` },
     element("span", { textContent: goal.name }), element("small", { textContent: times }));
   node.style.setProperty("--c", goal.colour);
   place(node, slot);
+  if (of > 1) Object.assign(node.style, { left: `calc(${lane / of * 100}% + 1px)`, right: "auto", width: `calc(${100 / of}% - 4px)` });
   if (!mine) {
     node.onclick = () => pick(goal.id);
     return node;
@@ -167,7 +180,7 @@ function weekGrid() {
     const column = element("div", { className: "col times" });
     column.dataset.day = day;
     for (let h = 0; h < 24; h++) column.append(element("div", { className: "slot", style: `height:${HOUR}px` }));
-    column.append(...used.filter(s => s.day === day).map(block));
+    column.append(...beside(used.filter(s => s.day === day)).map(block));
     column.onpointerdown = event => startDrawing(event, column, day);
     body.append(column);
   }
@@ -208,7 +221,7 @@ function addForm(goal) {
     event.preventDefault();
     const minutes = input => Number(input.value.slice(0, 2)) * 60 + Number(input.value.slice(3));
     const slot = { day: Number(day.value), start: minutes(start), end: minutes(end) || 1440 };
-    const clash = taken(goals).find(other => other.goal.id !== goal.id && clashes(slot, other));
+    const clash = blocking(goals, goal.id).find(other => other.goal.id !== goal.id && clashes(slot, other));
     end.setCustomValidity(slot.end <= slot.start ? "End after the start."
       : clash ? `These hours overlap “${clash.goal.name}”.` : "");
     if (!end.reportValidity()) return;
@@ -252,14 +265,38 @@ function linksPanel(goal, { key, noun, type, placeholder }) {
     element("ul", { className: "items hour-list" }, ...rows), form];
 }
 
-// The link sections that are expanded.
-const showingLinks = new Set();
+// The link and sub-goal sections that are expanded.
+const showingSections = new Set();
 
 function linksSection(goal, kind) {
   const id = `${goal.id} ${kind.key}`;
-  const section = element("details", { open: showingLinks.has(id) },
+  const section = element("details", { open: showingSections.has(id) },
     element("summary", { textContent: kind.title }), ...linksPanel(goal, kind));
-  section.ontoggle = () => showingLinks[section.open ? "add" : "delete"](id);
+  section.ontoggle = () => showingSections[section.open ? "add" : "delete"](id);
+  return section;
+}
+
+// Ticks mark which other goals are this one's sub-goals.
+function subgoalsSection(goal) {
+  const id = `${goal.id} subgoals`;
+  const rows = subgoalChoices(goals, goal).map(other => {
+    const box = element("input", { type: "checkbox", checked: !!goal.subgoals?.includes(other.id) });
+    box.onchange = () => {
+      if (box.checked) change(goal.id, g => ({ ...g, subgoals: [...(g.subgoals || []), other.id] }));
+      else {
+        goals = detach(goals, goal.id, other.id);
+        save();
+      }
+      // Redrawing replaced the box, so put the keyboard back on its successor.
+      document.querySelector(`[data-subgoal="${goal.id} ${other.id}"]`)?.focus();
+    };
+    box.dataset.subgoal = `${goal.id} ${other.id}`;
+    return element("li", {}, element("label", {}, box, element("span", { textContent: other.name })));
+  });
+  const section = element("details", { open: showingSections.has(id) }, element("summary", { textContent: "Sub-goals" }),
+    element("ul", { className: "items hour-list subgoal-list" },
+      ...(rows.length ? rows : [element("li", { className: "muted", textContent: "No other goals to add" })])));
+  section.ontoggle = () => showingSections[section.open ? "add" : "delete"](id);
   return section;
 }
 
@@ -284,6 +321,13 @@ function stateBand(goal) {
     }));
 }
 
+// A deleted goal's sub-goals move up to the goals it was under, so that their
+// hours may still overlap.
+function deleteGoal(goal) {
+  goals = goals.filter(g => g !== goal).map(g => g.subgoals?.includes(goal.id)
+    ? { ...g, subgoals: [...new Set([...g.subgoals.filter(v => v !== goal.id), ...(goal.subgoals || [])])] } : g);
+}
+
 function card(goal) {
   const item = element("li", { className: `item goal${goal.id === current ? " current" : ""}` });
   item.dataset.id = goal.id;
@@ -301,10 +345,10 @@ function card(goal) {
   item.append(picture, name, element("div", { className: "row" }, meta, details),
     element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove),
     stateBand(goal));
-  if (!goal.met) item.append(hoursSection(goal), ...LINKS.map(kind => linksSection(goal, kind)));
+  if (!goal.met) item.append(hoursSection(goal), ...LINKS.map(kind => linksSection(goal, kind)), subgoalsSection(goal));
   if (doomed === goal.id) {
     item.append(element("span", { className: "confirm", role: "alert" }, element("span", { textContent: "Delete this goal and its hours?" }),
-      button("Delete", () => { goals = goals.filter(g => g !== goal); save(); }, { className: "danger" }),
+      button("Delete", () => { deleteGoal(goal); save(); }, { className: "danger" }),
       button("Cancel", () => { doomed = null; render(); })));
   }
   return item;
