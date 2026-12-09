@@ -106,6 +106,46 @@ function detach(goals, id, subId) {
   });
 }
 
+// Whether the time to finish a goal by has passed. With no time, the whole day
+// counts. "now" is a Date.
+const isLate = (goal, now) => !goal.met && !!goal.due && new Date(`${goal.due}T${goal.dueTime || "23:59"}:59`) < now;
+
+// A goal's estimate, time to finish by and buffer, in words, or "" if it has none.
+// The buffer is the days before then that are kept for fixing and checking.
+function finishText(goal, now) {
+  const dayOf = date => date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const day = goal.due && dayOf(new Date(`${goal.due}T00:00`));
+  let buffer = goal.buffer && `${goal.buffer} day${goal.buffer === 1 ? "" : "s"} of buffer`;
+  if (buffer && goal.due) {
+    const ready = new Date(`${goal.due}T00:00`);
+    ready.setDate(ready.getDate() - goal.buffer);
+    buffer += `, so finish the work by ${dayOf(ready)}`;
+  }
+  return [goal.estimate && `Estimated ${goal.estimate} h`,
+    day && `${isLate(goal, now) ? "Was due" : "Finish by"} ${day}${goal.dueTime ? ` ${goal.dueTime}` : ""}`, buffer].filter(Boolean).join(" · ");
+}
+
+// A date as "2026-12-09", and the day that is some days from one.
+const dayKey = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+const shiftDay = (day, by) => new Date(Date.parse(day) + by * 86400000).toISOString().slice(0, 10);
+
+// Records when a goal is active: "activity" lists periods { from, to }, both days
+// included, and one still running has no "to". Returns the goal itself if
+// nothing needs recording.
+function track(goal, today) {
+  const periods = goal.activity || [];
+  const last = periods[periods.length - 1];
+  const running = !!last && !last.to;
+  if (isActive(goal) === running) return goal;
+  if (running) return { ...goal, activity: [...periods.slice(0, -1), { ...last, to: today }] };
+  // Made active again with no day missed, the last period just carries on.
+  const carryOn = !!last && last.to >= shiftDay(today, -1);
+  return { ...goal, activity: carryOn ? [...periods.slice(0, -1), { from: last.from }] : [...periods, { from: today }] };
+}
+
+const daysActive = (goal, today) => (goal.activity || []).reduce((sum, p) =>
+  sum + (Date.parse(p.to || today) - Date.parse(p.from)) / 86400000 + 1, 0);
+
 // A typed address with "https://" added if it was left out.
 const webAddress = text => (text.includes("://") ? text.trim() : `https://${text.trim()}`);
 
@@ -135,4 +175,4 @@ function resourceLabel(link) {
   return text && text[0].toUpperCase() + text.slice(1);
 }
 
-if (typeof module !== "undefined") module.exports = { webAddress, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside };
+if (typeof module !== "undefined") module.exports = { webAddress, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };

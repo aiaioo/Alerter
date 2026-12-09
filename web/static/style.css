@@ -297,7 +297,7 @@ textarea { font: inherit; color: inherit; width: 100%; resize: vertical; backgro
 
 /* To-do cards keep the line breaks typed into them. */
 #open .name, #done .name { white-space: pre-line; }
-.cards .late { color: var(--warn); font-weight: 600; }
+.cards .late, #d-total .late { color: var(--warn); font-weight: 600; }
 #finished { margin-top: 32px; }
 #finished h2 { margin-bottom: 12px; }
 #done .name { text-decoration: line-through; }

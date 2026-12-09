@@ -32,6 +32,8 @@ function save() {
 
 // Saves, then tells the extension, which enforces any limits on a goal's hours.
 function keep() {
+  const today = dayKey(new Date());
+  goals = goals.map(g => track(g, today));
   store.set("goals", goals).then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
 }
 
@@ -331,6 +333,40 @@ function deleteGoal(goal) {
     ? { ...g, subgoals: [...new Set([...g.subgoals.filter(v => v !== goal.id), ...(goal.subgoals || [])])] } : g);
 }
 
+// The estimate and time to finish by, as a line for the card and details.
+const finishLine = goal => element("span", { className: isLate(goal, new Date()) ? "late" : "muted", textContent: finishText(goal, new Date()) });
+
+// How long the goal should take, and when to finish it by. All are optional.
+function finishForm(goal) {
+  const estimate = element("input", { type: "number", min: 0.25, step: 0.25, value: goal.estimate ?? "" });
+  const due = element("input", { type: "date", value: goal.due ?? "" });
+  const dueTime = element("input", { type: "time", value: goal.dueTime ?? "" });
+  const buffer = element("input", { type: "number", min: 0, max: 3650, step: 1, value: goal.buffer ?? "" });
+  const form = element("form", { className: "slot-form" }, element("label", {}, "Estimated hours ", estimate),
+    element("label", {}, "Day ", due), element("label", {}, "Time (optional) ", dueTime),
+    element("label", {}, "Buffer for fixing and checking (days) ", buffer),
+    element("button", { className: "primary", textContent: "Save" }));
+  form.oninput = () => due.setCustomValidity("");
+  form.onsubmit = event => {
+    event.preventDefault();
+    due.setCustomValidity(dueTime.value && !due.value ? "Pick the day to finish by, or clear the time." : "");
+    if (!form.reportValidity()) return;
+    change(goal.id, g => ({ ...g, estimate: Number(estimate.value) || null, due: due.value || null, dueTime: dueTime.value || null,
+      buffer: Number(buffer.value) || null }));
+  };
+  return form;
+}
+
+// How many days the goal has been active, and the periods, newest first.
+function activityPanel(goal) {
+  const count = daysActive(goal, dayKey(new Date()));
+  const say = day => new Date(`${day}T00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const rows = [...(goal.activity || [])].reverse().map(p => element("li", {},
+    element("span", { textContent: p.to === p.from ? say(p.from) : `${say(p.from)} to ${p.to ? say(p.to) : "now"}` })));
+  return [element("p", { className: "muted", textContent: count ? `Active on ${count} day${count === 1 ? "" : "s"}` : "Not active yet" }),
+    element("ul", { className: "items hour-list" }, ...rows)];
+}
+
 // The goal's initial on its colour, or a tick once it is met.
 const pictureOf = goal => element("span", { className: "thumb", ariaHidden: "true" },
   element("span", { className: "letter", textContent: goal.met ? "✓" : [...goal.name][0].toUpperCase() }));
@@ -355,6 +391,7 @@ function card(goal) {
   const details = button("Details", () => { location.hash = goal.id; }, { className: "more" });
   const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
   item.append(picture, name, element("div", { className: "row" }, meta, details),
+    ...(finishText(goal, new Date()) ? [finishLine(goal)] : []),
     element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove),
     stateBand(goal));
   if (!goal.met) item.append(hoursSection(goal), ...LINKS.map(kind => linksSection(goal, kind)), subgoalsSection(goal));
@@ -385,13 +422,14 @@ function showGoal(goal) {
   }
   $("d-picture").replaceChildren(pictureOf(goal));
   $("d-picture").parentElement.style.setProperty("--c", goal.colour);
-  $("d-total").textContent = total(goal);
+  $("d-total").replaceChildren(total(goal), element("br"), finishLine(goal));
   $("d-state").replaceChildren(stateBand(goal));
   $("d-delete").replaceChildren(doomed === goal.id ? confirmDelete(goal)
     : button("Delete goal", () => { doomed = goal.id; render(); }));
   const panel = (title, ...children) => element("section", { className: "card" }, element("h2", { textContent: title }), ...children);
-  $("d-panels").replaceChildren(panel("Hours each week", ...hoursPanel(goal)),
-    ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal)), ...LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))]));
+  $("d-panels").replaceChildren(panel("Finish by", finishForm(goal)), panel("Hours each week", ...hoursPanel(goal)),
+    ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal)), ...LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))]),
+    panel("Days active", ...activityPanel(goal)));
 }
 
 $("detail-form").onsubmit = event => {
@@ -432,3 +470,5 @@ $("new-goal").onsubmit = event => {
 
 addEventListener("store", event => { if (event.detail === "goals") { goals = load(); render(); } });
 render();
+// Goals already active when tracking began are counted from the first visit.
+if (goals.some(g => track(g, dayKey(new Date())) !== g)) save();

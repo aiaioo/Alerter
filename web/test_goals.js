@@ -66,4 +66,25 @@ assert.deepEqual(g.reopened(goals, old).slots, [slot(1, 600, 630), slot(2, 600, 
   assert.deepEqual(left(slot(1, 600, 630), slot(1, 690, 780)), [slot(1, 540, 600), slot(1, 630, 690)]);
   assert.deepEqual(left(slot(1, 480, 780)), []);
 }
+{
+  const goal = { estimate: 20, due: "2026-12-18" };
+  assert.equal(g.finishText(goal, new Date("2026-12-18T12:00")), "Estimated 20 h · Finish by 18 Dec 2026");
+  assert.equal(g.isLate(goal, new Date("2026-12-19T00:00")), true);
+  assert.equal(g.isLate({ ...goal, dueTime: "09:00" }, new Date("2026-12-18T12:00")), true);
+  assert.equal(g.finishText({}, new Date()), "");
+  assert.equal(g.finishText({ due: "2027-01-02", buffer: 3 }, new Date("2026-12-01T00:00")),
+    "Finish by 2 Jan 2027 · 3 days of buffer, so finish the work by 30 Dec 2026");
+}
+{
+  const on = g.track({ slots: [] }, "2026-12-01");
+  assert.deepEqual(on.activity, [{ from: "2026-12-01" }]);
+  assert.equal(g.track(on, "2026-12-05"), on);
+  const off = g.track({ ...on, inactive: true }, "2026-12-03");
+  assert.deepEqual(off.activity, [{ from: "2026-12-01", to: "2026-12-03" }]);
+  assert.deepEqual(g.track({ ...off, inactive: false }, "2026-12-04").activity, [{ from: "2026-12-01" }]);
+  const again = g.track({ ...off, inactive: false }, "2026-12-31");
+  assert.deepEqual(again.activity[1], { from: "2026-12-31" });
+  assert.equal(g.daysActive(again, "2027-01-01"), 5);
+  assert.equal(g.dayKey(new Date(2027, 0, 2)), "2027-01-02");
+}
 console.log("goal tests passed");
