@@ -258,6 +258,8 @@ function importEvents(tasks, events, imported, newId, today) {
   const collapsed = new Set();
   for (const [id, members] of family) {
     const seriesKey = `series|${id}`;
+    // One that has been given a kind by hand is left as it is.
+    if (members.some(([key]) => next.some(t => t.gcal === key && t.kind !== undefined))) continue;
     const live = members.filter(([, e]) => !e.gone).sort(([, a], [, b]) => a.date.localeCompare(b.date));
     let task = next.find(t => t.gcal === seriesKey);
     const first = live[0]?.[1];
@@ -460,9 +462,10 @@ function occasionName(title) {
 }
 
 // What a birthday or anniversary on a day says: { id, kind, name, month, day }, or null if the
-// title is neither. The id is the same whichever year it is found in.
-function occasionOf(title, date) {
-  const kind = kindOf({ title, gcal: "x" });
+// title is neither (and no kind was chosen for it). The id is the same whichever year it is found in.
+function occasionOf(title, date, chosen) {
+  // "chosen" is the kind set by hand on an event, which counts even if its name does not say so.
+  const kind = chosen || kindOf({ title, gcal: "x" });
   if (!OCCASION_KINDS.includes(kind) || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return null;
   const name = occasionName(title);
   const [, month, day] = date.split("-").map(Number);
@@ -477,8 +480,8 @@ function rememberOccasions(records, found, ignored = [], now = Date.now()) {
   const have = new Set(records.map(r => r.id));
   const skip = new Set(ignored);
   const added = [];
-  for (const { title, date } of found) {
-    const o = occasionOf(title, date);
+  for (const { title, date, kind } of found) {
+    const o = occasionOf(title, date, kind);
     if (!o || have.has(o.id) || skip.has(o.id)) continue;
     have.add(o.id);
     added.push({ ...o, year: null, note: "", source: "google", added: now });
@@ -499,7 +502,7 @@ function nextOccasionDay(record, today) {
 // on the calendar, and gives it. Saved only if something was added.
 function updateOccasions(store, tasks) {
   const found = [...Object.values(store.get("gcal") || {}).map(e => ({ title: cleanTitle(e.title || ""), date: e.date })),
-    ...tasks.flatMap(t => t.places.map(p => ({ title: t.title, date: p.date })))];
+    ...tasks.flatMap(t => t.places.map(p => ({ title: t.title, date: p.date, kind: t.kind || undefined })))];
   const before = store.get("occasions") || [];
   const after = rememberOccasions(before, found, store.get("prefs")?.occasionsIgnored || []);
   if (after !== before) store.set("occasions", after);
@@ -507,7 +510,7 @@ function updateOccasions(store, tasks) {
 }
 
 // The tasks on the calendar that are this occasion, to go with it if it is deleted.
-const tasksOfOccasion = (tasks, id) => tasks.filter(t => t.places.some(p => occasionOf(t.title, p.date)?.id === id));
+const tasksOfOccasion = (tasks, id) => tasks.filter(t => t.places.some(p => occasionOf(t.title, p.date, t.kind || undefined)?.id === id));
 
 // Google's name for a draft or empty event, or one that was read wrongly.
 const untitled = title => /^\(?no title\)?$/i.test(String(title).trim()) ||

@@ -708,6 +708,8 @@ function save(event) {
   if ($("e-done").checked !== editing.done) next = withDone(next, occurrence?.place.id, occurrence?.orig, $("e-done").checked);
   if (at) commit([...tasks, addPlace(next, at.date, at.time ?? null, newId)], `Added ${shortName(next)}`);
   else replace(next, `Saved ${shortName(next)}`);
+  // A kind chosen here puts the event on the permanent list of birthdays and anniversaries.
+  if (kind.kind !== undefined) updateOccasions(store, tasks);
 }
 
 function closeThen(action) {

@@ -301,6 +301,23 @@ assert.equal(p.cleanTitle("Finish task: report"), "Finish task: report");
   // Tasks of different names stay apart.
   assert.equal(p.importEvents([], Object.fromEntries([task("a1", "2027-01-23"), task("c3", "2028-01-23", "Someone else")]), [], newId, "2026-12-09").tasks.length, 2);
 }
+// A kind chosen by hand counts, and keeps an event out of a series.
+{
+  assert.equal(p.occasionOf("Pat from the class", "2027-01-23"), null);
+  assert.deepEqual(p.occasionOf("Pat from the class", "2027-01-23", "birthday"), { id: "birthday|pat from the class|01-23", kind: "birthday", name: "Pat from the class", month: 1, day: 23 });
+  const ev = { ...gev("Pat from the class", "2027-01-23", "", 60) };
+  const one = p.importEvents([], { "t1@2027-01-23": ev }, [], newId, "2026-12-09").tasks[0];
+  const chosen = { ...one, kind: "birthday" };
+  const store = { data: { gcal: {}, prefs: {} }, get(k) { return this.data[k]; }, set(k, v) { this.data[k] = v; } };
+  p.updateOccasions(store, [chosen]);
+  assert.deepEqual(store.data.occasions.map(r => [r.name, r.month, r.day, r.kind]), [["Pat from the class", 1, 23, "birthday"]]);
+  assert.equal(p.tasksOfOccasion([chosen, one], store.data.occasions[0].id).length, 1);
+  // Two of the same kept as separate tasks, as chosen, are not joined into a series.
+  const two = Object.fromEntries([["t1@2027-01-23", { ...ev, eid: "tasks_a" }], ["t2@2028-01-23", { ...ev, date: "2028-01-23", eid: "tasks_b" }]]);
+  const made = p.importEvents([], two, [], newId, "2026-12-09");
+  const classed = made.tasks.map(t => ({ ...t, kind: "birthday" }));
+  assert.equal(p.importEvents(classed, two, made.imported, newId, "2026-12-09").tasks.length, classed.length);
+}
 // A draft with no name is not copied, and one copied before is taken off if never edited.
 {
   assert.equal(p.importEvents([], { "w@2026-12-20": gev("11:30pmPat Example27 December 2026 at 11:30pm to 28 December 2026 at 12:30am", "2026-12-20", "") }, [], newId, "2026-12-07").tasks.length, 0);
