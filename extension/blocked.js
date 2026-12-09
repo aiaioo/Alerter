@@ -43,11 +43,29 @@ async function titleOf(url) {
   }
 }
 
-later.hidden = !/^https?:\/\//.test(blocked);
+function showSaved() {
+  later.disabled = true;
+  later.textContent = "Saved to your queue";
+}
+
+// A video counts as saved even if its address differs, say by a start time.
+const videoOf = url => videoKeys(url).find(key => key.startsWith("v:"));
+
+// The button appears only once the queue has been checked, so it never changes
+// from "Save for later" in front of the user.
+async function offer() {
+  if (!/^https?:\/\//.test(blocked)) return;
+  const { queue } = await api.storage.local.get({ queue: [] });
+  const video = videoOf(blocked);
+  if (queue.some(item => item.url === blocked || (video && videoOf(item.url) === video))) showSaved();
+  later.hidden = false;
+}
+later.hidden = true;
+offer();
 later.onclick = async () => {
   later.disabled = true;
   const title = await titleOf(blocked);
   const { queue } = await api.storage.local.get({ queue: [] });
   await api.storage.local.set({ queue: addToQueue(queue, [{ url: blocked, title }]) });
-  later.textContent = "Saved to your queue";
+  showSaved();
 };
