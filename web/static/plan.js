@@ -201,11 +201,14 @@ function renderLists() {
   const open = plain.filter(t => !done(t)).sort((a, b) =>
     `${a.due || "9999"} ${a.dueTime || "24"}`.localeCompare(`${b.due || "9999"} ${b.dueTime || "24"}`));
   const late = t => isMissed(t, today) || isOverdue(t, today, minutesNow());
-  // In this order. "Planned" and "Done" fold away; the others are always open.
+  // Single events on the calendar, told apart by whether they have a time.
+  const once = open.filter(t => !late(t) && t.places.length && t.repeat === "once");
+  // In this order. The two kinds of single event and "Done" fold away; the others are always open.
   const sections = [
     ["Needs a new time", open.filter(late), false],
     ["Not on calendar", open.filter(t => !late(t) && !t.places.length), false],
-    ["Planned", byProximity(open.filter(t => !late(t) && t.places.length && t.repeat === "once"), today), true],
+    ["Time limited events", byProximity(once.filter(t => t.places.some(p => p.time)), today), true],
+    ["All day events", byProximity(once.filter(t => !t.places.some(p => p.time)), today), true],
     ["Repeating", byProximity(open.filter(t => t.places.length && t.repeat !== "once"), today), false],
     ["Done", plain.filter(done), true],
   ];
