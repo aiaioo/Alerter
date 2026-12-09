@@ -45,6 +45,16 @@ let worker = null; // the ID of the one background tab
 let reading = null; // ends the wait for the page being read
 let lookingAhead = false;
 
+// The tabs opened to read the calendar are written down, so that they are closed even if the
+// extension is restarted before it gets to: a restart forgets "worker", and the tab would stay.
+const tabsOpened = async () => (await api.storage.local.get({ gcalTabs: [] })).gcalTabs;
+async function closeOpenedTabs() {
+  const ids = await tabsOpened();
+  await api.storage.local.set({ gcalTabs: [] });
+  for (const id of ids) await api.tabs.remove(id).catch(() => {});
+  worker = null;
+}
+
 // Takes the background tab to an address and waits for gcal.js to say it has read
 // the page, or gives up on it.
 async function visit(url) {
@@ -57,24 +67,36 @@ async function visit(url) {
       worker = null; // closed from under us: open another
     }
   }
-  if (worker === null) worker = (await api.tabs.create({ url, active: false })).id;
+  if (worker === null) {
+    // Any left from before are closed first: there is never more than one.
+    await closeOpenedTabs();
+    worker = (await api.tabs.create({ url, active: false })).id;
+    await api.storage.local.set({ gcalTabs: [worker] });
+  }
   reading = loaded;
   setTimeout(loaded, PAGE_TIMEOUT);
   await wait;
   reading = null;
 }
 
-const closeWorker = async () => {
-  if (worker !== null) await api.tabs.remove(worker).catch(() => {});
-  worker = null;
-};
+const closeWorker = closeOpenedTabs;
+// Anything left open by a run that was cut short, such as by the browser restarting the extension.
+closeOpenedTabs().catch(console.error);
+// If the tab is closed by hand, it is forgotten.
+api.tabs.onRemoved.addListener(async id => {
+  if (id === worker) worker = null;
+  const ids = await tabsOpened();
+  if (ids.includes(id)) await api.storage.local.set({ gcalTabs: ids.filter(i => i !== id) });
+});
 
 // Today as "YYYY-MM-DD", in local time.
 const today = () => new Date().toLocaleDateString("sv");
 
 async function lookAhead() {
   if (lookingAhead || !(await api.storage.local.get({ gcalSync: true })).gcalSync) return;
-  const open = await api.tabs.query({ url: "https://calendar.google.com/*" });
+  // The extension's own background tab is not a calendar the person has open.
+  const mine = new Set(await tabsOpened());
+  const open = (await api.tabs.query({ url: "https://calendar.google.com/*" })).filter(tab => !mine.has(tab.id));
   if (!open.length) return;
   const { gcalNear, gcalFar, gcal } = await api.storage.local.get({ gcalNear: 0, gcalFar: 0, gcal: {} });
   const now = Date.now();
@@ -114,14 +136,15 @@ async function lookAhead() {
 api.alarms.onAlarm.addListener(() => lookAhead().catch(console.error));
 
 api.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type === "gcal-open") lookAhead().catch(console.error);
+  if (msg?.type === "gcal-open" && sender.tab?.id !== worker) lookAhead().catch(console.error);
   if (msg?.type === "gcal-read" && sender.tab?.id === worker) reading?.();
   if (msg?.type === "gcal-open" || msg?.type === "gcal-read") return;
   // "Check now" on the account page: both looks are due at once, if there is a calendar open to start from.
   if (msg?.type === "gcal-check") {
     (async () => {
       if (!(await api.storage.local.get({ gcalSync: true })).gcalSync) return reply({ result: "off" });
-      if (!(await api.tabs.query({ url: "https://calendar.google.com/*" })).length) return reply({ result: "closed" });
+      const mine = new Set(await tabsOpened());
+      if (!(await api.tabs.query({ url: "https://calendar.google.com/*" })).some(tab => !mine.has(tab.id))) return reply({ result: "closed" });
       await api.storage.local.set({ gcalNear: 0, gcalFar: 0 });
       lookAhead().catch(console.error);
       reply({ result: "started" });
