@@ -122,17 +122,56 @@ function cleanDetails(raw = {}) {
 }
 const hasDetails = d => Boolean(d && (d.location || d.description || d.guests.length || d.links.length));
 
+// Google sends clicks on outside links through "google.com/url?q=THE_LINK"; this gives THE_LINK.
+function unwrapLink(href) {
+  try {
+    const url = new URL(href);
+    return /(^|\.)google\.[a-z.]+$/.test(url.hostname) && url.pathname === "/url" ? url.searchParams.get("q") || url.searchParams.get("url") || href : href;
+  } catch { return href; }
+}
+
+// Video meeting links found anywhere in a page's source, which may write "&" and "/"
+// in escaped ways. Only those with a path are taken: a bare "zoom.us" is not a meeting.
+function videoLinksIn(source) {
+  const plain = String(source).replace(/\\u0026|&amp;/g, "&").replace(/\\u003d|&#61;/g, "=").replace(/\\\//g, "/");
+  return [...new Set((plain.match(/https:\/\/[\w.-]*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|webex\.com)\/[^\s"'<>\\)]+/g) || []))];
+}
+
+// The guests in a page's text, which reads "3 guests", then a line for the answers
+// ("2 yes, 1 maybe"), then the guests' names and addresses
+// (the signed-in guest may have a name and no address). Only the addresses are taken. At most as many addresses
+// as the page says there are guests are taken, so that an address in the
+// description after the list is not taken for a guest.
+function guestsInText(text) {
+  const lines = String(text).split("\n").map(l => l.trim()).filter(Boolean);
+  const head = lines.findIndex(l => /^\d+ guests?$/i.test(l));
+  if (head < 0) return [];
+  const max = Number(lines[head].match(/\d+/)[0]);
+  const isEmail = l => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(l);
+  const guests = [];
+  for (let i = head + 1; i < lines.length && guests.length < max; i++) {
+    if (/^\d+ (yes|no|maybe|awaiting|invited)/i.test(lines[i]) || !isEmail(lines[i])) continue;
+    // A name line above an address may be the signed-in guest's, who has none, so names are not guessed.
+    guests.push({ email: lines[i], name: "" });
+  }
+  return guests;
+}
+
 // Reads an event's own page (".../r/eventedit/ID"). The names Google gives the
 // page's parts are not published, so this goes by their labels and may need
 // adjusting if Google changes them.
 function readDetails(doc) {
   const value = selector => { const el = doc.querySelector(selector); return el ? (el.value ?? el.textContent) : ""; };
   const description = value('[aria-label="Description" i], [role="textbox"][aria-label*="description" i]');
-  const guests = [...doc.querySelectorAll("[data-email], [data-hovercard-id*='@']")].map(el => ({
+  let guests = [...doc.querySelectorAll("[data-email], [data-hovercard-id*='@']")].map(el => ({
     email: el.getAttribute("data-email") || el.getAttribute("data-hovercard-id"),
     name: el.getAttribute("data-name") || el.textContent.split("\n")[0] }));
-  const links = [...doc.querySelectorAll("a[href]")].map(a => a.href)
-    .concat(description.match(/https:\/\/[^\s<>"]+/g) || []);
+  // An event one was invited to is shown as plain text, so read the guest list from that.
+  if (!guests.length) guests = guestsInText(doc.body?.innerText || "");
+  const links = [...doc.querySelectorAll("a[href]")].map(a => unwrapLink(a.href))
+    .concat(description.match(/https:\/\/[^\s<>"]+/g) || [])
+    // The page's own source too: a "Join" button need not be a plain link.
+    .concat(videoLinksIn(doc.documentElement?.outerHTML || ""));
   return cleanDetails({ location: value('input[aria-label*="location" i]'), description, guests, links });
 }
 
@@ -569,4 +608,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { guestsInText, unwrapLink, videoLinksIn, cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };

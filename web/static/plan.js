@@ -621,7 +621,7 @@ function save(event) {
     $("e-warning").hidden = false;
     return;
   }
-  const meeting = { where: $("e-where").value.trim(), how: $("e-how").value, link, people: parsePeople($("e-people").value) };
+  const meeting = { where: $("e-where").value.trim(), how: $("e-how").value || meetingFields({ links: [link] }).how, link, people: parsePeople($("e-people").value) };
   let next = { ...task, ...meeting, title, repeat, due, dueTime, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
   // A new pattern or length applies everywhere the event already is.
   if (repeat !== task.repeat) {

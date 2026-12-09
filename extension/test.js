@@ -334,6 +334,22 @@ assert.deepStrictEqual(calendarWeekUrls("https://calendar.google.com/calendar/u/
 assert.strictEqual(calendarWeekUrls("https://calendar.google.com/calendar/r", new Date(2026, 11, 9), 90).length, 13);
 assert(calendarWeekUrls("https://calendar.google.com/calendar/r", new Date(2026, 11, 9))[0].includes("/calendar/r/week/2026/12/9"));
 
+{
+  const { unwrapLink, videoLinksIn } = require("./rules.js");
+  const zoom = "https://example.zoom.us/j/1234567890?pwd=abc123";
+  assert.strictEqual(unwrapLink(`https://www.google.com/url?q=${encodeURIComponent(zoom)}&sa=D`), zoom);
+  assert.strictEqual(unwrapLink("https://example.com/x"), "https://example.com/x");
+  assert.deepStrictEqual(videoLinksIn(`<a href="${zoom.replace("?", "?a=1&amp;")}">Join</a> "x":"https:\\/\\/meet.google.com\\/abc-defg-hij" https://zoom.us/`),
+    [zoom.replace("?", "?a=1&"), "https://meet.google.com/abc-defg-hij"]);
+  assert(hasDetails(cleanDetails({ links: [unwrapLink(`https://www.google.com/url?q=${encodeURIComponent(zoom)}`)] })));
+}
+{
+  const { guestsInText } = require("./rules.js");
+  const page = "Phone Interview\nFriday, 11 December⋅2:30 – 3:45pm\nJoin Zoom Meeting\n3 guests\n2 yes, 1 maybe\nTest Person\npat.one@example.com\nsam.two@example.com\nGlider link - https://example.com/test/1\nWrite to boss@example.com";
+  assert.deepStrictEqual(guestsInText(page), [{ email: "pat.one@example.com", name: "" }, { email: "sam.two@example.com", name: "" }]);
+  assert.deepStrictEqual(guestsInText("2 guests\nAnn Lee\nann@x.com\nBo\nbo@x.com\nhi c@x.com"), [{ email: "ann@x.com", name: "" }, { email: "bo@x.com", name: "" }]);
+  assert.deepStrictEqual(guestsInText("No guests here\na@b.com"), []);
+}
 const dirty = cleanDetails({ location: " Room 4 ", description: "x".repeat(2000), guests: [{ email: "A@B.com", name: "Ann" }, { email: "a@b.com" }, { email: "nope" }],
   links: ["https://meet.google.com/abc", "http://zoom.us/j/1", "https://evil.example/x", "javascript:alert(1)"] });
 assert.deepStrictEqual([dirty.location, dirty.description.length, dirty.guests, dirty.links], ["Room 4", 800, [{ email: "a@b.com", name: "Ann" }], ["https://meet.google.com/abc"]]);
