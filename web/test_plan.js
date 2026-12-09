@@ -168,6 +168,12 @@ assert.equal(got.tasks[1].places[0].time, null);
   assert.equal(k("Hazarat Ali's Day", { details: { description: "ObservanceTo hide observances" } }), "festival");
   assert.equal(k("Pay fee", { details: { description: "Public holiday" } }), "festival");
   assert.equal(k("Christmas", { gcal: "k" }), "festival");
+  const allDay = [{ date: "2026-12-10", time: null }];
+  assert.equal(k("Shivaji Jayanti", { places: allDay }), "festival");
+  assert.equal(k("Ambedkar Jayanthi", { places: allDay }), "festival");
+  assert.equal(k("Gandhi jayanti observed", { places: allDay }), "festival");
+  assert.equal(k("Jayanti call", { places: [{ date: "2026-12-10", time: "10:00" }] }), ""); // timed: an ordinary event
+  assert.equal(k("Jayanti", { places: [] }), ""); // not on the calendar: nothing to say it is all-day
   assert.equal(k("Plan new year goals"), ""); // only a copied event is told by its name
   assert.equal(k("Birthday party planning", { kind: "" }), ""); // set by hand
   assert.equal(k("Dentist", { kind: "anniversary" }), "anniversary");

@@ -321,6 +321,9 @@ function kindOf(task) {
   if (/\banniversar(y|ies)\b/i.test(title) || DEATH.test(title)) return "anniversary";
   // Google notes its holidays "Public holiday" or "Observance", sometimes with the next line run on.
   if (/^(public holiday|observance|holiday\b)/i.test(task.details?.description || "")) return "festival";
+  // An all-day "Shivaji Jayanti" or "Ambedkar Jayanthi" is a festival.
+  const allDay = task.places?.length > 0 && task.places.every(p => !p.time);
+  if (allDay && /\bjayant(?:i|hi|y)\b/i.test(title)) return "festival";
   return task.gcal && FESTIVALS.test(title) ? "festival" : "";
 }
 
