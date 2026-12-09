@@ -310,7 +310,7 @@ function fillMeeting(task, details) {
 // Birthdays, anniversaries and festivals are kept apart from the events to be done. An
 // event's "kind" is one of these, or "" for an ordinary event; if it has none set,
 // it is worked out from the name and, for ones copied from Google, from its note.
-// Words that make an event a death anniversary: "Solomon Uncle passed away", "Aunt's punyatithi".
+// Words that make an event a death anniversary: "Uncle Sam passed away", "Aunt's punyatithi".
 const DEATH = /\b(passed away|passed on|passing|died|death|demise|remembrance|in memory|in memoriam|punyatithi|barsi|shraddh|shradh|memorial)\b/i;
 const OCCASIONS = { birthday: "Birthdays", anniversary: "Anniversaries", festival: "Festivals" };
 const FESTIVALS = /\b(diwali|deepavali|dhanteras|bhai dooj|govardhan puja|christmas|eid|id-ul-fitr|id-ul-zuha|bakrid|bakri id|ramadan|muharram|holi|holika|easter|good friday|dussehra|dasara|vijayadashami|navratri|durga puja|durga ashtami|ganesh chaturthi|ganesh utsav|raksha bandhan|rakhi|janmashtami|onam|thiruvonam|vishu|pongal|makar sankranti|sankranti|lohri|baisakhi|vaisakhi|bihu|ugadi|gudi padwa|maha shivaratri|shivaratri|ram navami|hanuman jayanti|vasant panchami|basant panchami|karva chauth|chhath|rath yatra|buddha purnima|mahavir jayanti|guru nanak jayanti|gurpurab|guru purnima|parsi new year|navroz|thanksgiving|halloween|new year'?s?( day| eve)?|republic day|independence day|gandhi jayanti)\b/i;
