@@ -3,7 +3,7 @@
 {% block heading %}Goals{% endblock %}
 {% block tagline %}Give each goal some hours each week, until it is met.{% endblock %}
 {% block content %}
-<div class="week">
+<div class="week" id="overview">
   <section class="card">
     <h2>Your week</h2>
     <p class="muted" id="how" aria-live="polite"></p>
@@ -22,22 +22,20 @@
     </section>
   </aside>
 </div>
-<dialog id="details" aria-label="Goal details">
-  <button type="button" id="e-close" aria-label="Close">✕</button>
-  <form method="dialog" id="detail-form">
-    <label>Goal <input id="d-name" required pattern=".*\S.*"></label>
-  </form>
-  <h3>Hours each week</h3>
-  <div id="d-hours"></div>
-  <label class="state">State
-    <select id="d-state">
-      <option value="active">Active</option>
-      <option value="inactive">Inactive</option>
-      <option value="completed">Completed</option>
-    </select>
-  </label>
-  <div class="actions"><button class="primary" form="detail-form">Save</button></div>
-</dialog>
+<div id="goal-page" hidden>
+  <p><a href="#">← All goals</a></p>
+  <section class="card goal">
+    <div id="d-picture"></div>
+    <form id="detail-form" class="actions">
+      <input id="d-name" aria-label="Goal name" required pattern=".*\S.*">
+      <button class="primary">Rename</button>
+    </form>
+    <p class="muted" id="d-total"></p>
+    <div id="d-state"></div>
+    <div class="actions" id="d-delete"></div>
+  </section>
+  <div id="d-panels"></div>
+</div>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='goals-core.js') }}"></script>

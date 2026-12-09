@@ -277,8 +277,7 @@ function linksSection(goal, kind) {
 }
 
 // Ticks mark which other goals are this one's sub-goals.
-function subgoalsSection(goal) {
-  const id = `${goal.id} subgoals`;
+function subgoalsPanel(goal) {
   const rows = subgoalChoices(goals, goal).map(other => {
     const box = element("input", { type: "checkbox", checked: !!goal.subgoals?.includes(other.id) });
     box.onchange = () => {
@@ -293,9 +292,13 @@ function subgoalsSection(goal) {
     box.dataset.subgoal = `${goal.id} ${other.id}`;
     return element("li", {}, element("label", {}, box, element("span", { textContent: other.name })));
   });
-  const section = element("details", { open: showingSections.has(id) }, element("summary", { textContent: "Sub-goals" }),
-    element("ul", { className: "items hour-list subgoal-list" },
-      ...(rows.length ? rows : [element("li", { className: "muted", textContent: "No other goals to add" })])));
+  return element("ul", { className: "items hour-list subgoal-list" },
+    ...(rows.length ? rows : [element("li", { className: "muted", textContent: "No other goals to add" })]));
+}
+
+function subgoalsSection(goal) {
+  const id = `${goal.id} subgoals`;
+  const section = element("details", { open: showingSections.has(id) }, element("summary", { textContent: "Sub-goals" }), subgoalsPanel(goal));
   section.ontoggle = () => showingSections[section.open ? "add" : "delete"](id);
   return section;
 }
@@ -328,6 +331,16 @@ function deleteGoal(goal) {
     ? { ...g, subgoals: [...new Set([...g.subgoals.filter(v => v !== goal.id), ...(goal.subgoals || [])])] } : g);
 }
 
+// The goal's initial on its colour, or a tick once it is met.
+const pictureOf = goal => element("span", { className: "thumb", ariaHidden: "true" },
+  element("span", { className: "letter", textContent: goal.met ? "✓" : [...goal.name][0].toUpperCase() }));
+
+// Asks before a goal is deleted.
+const confirmDelete = goal => element("span", { className: "confirm", role: "alert" },
+  element("span", { textContent: "Delete this goal and its hours?" }),
+  button("Delete", () => { deleteGoal(goal); save(); }, { className: "danger" }),
+  button("Cancel", () => { doomed = null; render(); }));
+
 function card(goal) {
   const item = element("li", { className: `item goal${goal.id === current ? " current" : ""}` });
   item.dataset.id = goal.id;
@@ -335,22 +348,18 @@ function card(goal) {
   const grip = gripFor(item, goal.name, keepOrder);
   item.onpointerdown = event => startDrag(item, event, keepOrder);
   item.onclick = event => { if (!goal.met && !event.target.closest("button, details, .confirm")) pick(goal.id); };
-  const picture = element("span", { className: "thumb", ariaHidden: "true" },
-    element("span", { className: "letter", textContent: goal.met ? "✓" : [...goal.name][0].toUpperCase() }));
+  const picture = pictureOf(goal);
   const name = button(goal.name, () => { if (!goal.met) pick(goal.id); }, { className: "name" });
   if (!goal.met) name.setAttribute("aria-pressed", goal.id === current);
   const meta = element("span", { className: "muted", textContent: total(goal) });
-  const details = button("Details", () => openDetails(goal.id), { className: "more" });
+  const details = button("Details", () => { location.hash = goal.id; }, { className: "more" });
   const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
   item.append(picture, name, element("div", { className: "row" }, meta, details),
     element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove),
     stateBand(goal));
   if (!goal.met) item.append(hoursSection(goal), ...LINKS.map(kind => linksSection(goal, kind)), subgoalsSection(goal));
-  if (doomed === goal.id) {
-    item.append(element("span", { className: "confirm", role: "alert" }, element("span", { textContent: "Delete this goal and its hours?" }),
-      button("Delete", () => { deleteGoal(goal); save(); }, { className: "danger" }),
-      button("Cancel", () => { doomed = null; render(); })));
-  }
+  // On a goal's own page, it asks there.
+  if (doomed === goal.id && !shown()) item.append(confirmDelete(goal));
   return item;
 }
 
@@ -362,34 +371,48 @@ function keepOrder(list) {
   keep();
 }
 
-// The goal whose details are open.
-let shown;
+// The goal whose page is open is named after the "#" in the address, so that the
+// browser's Back button returns to all the goals.
+const shown = () => goalOf(location.hash.slice(1));
 
-function showHours() {
-  const goal = goalOf(shown);
-  $("d-state").value = stateOf(goal);
-  $("d-hours").replaceChildren(...hoursPanel(goal));
+// Everything about one goal, a card for each part.
+function showGoal(goal) {
+  const name = $("d-name");
+  // Redrawing must not wipe out a name being typed.
+  if (name.dataset.id !== goal.id || name.defaultValue !== goal.name) {
+    name.dataset.id = goal.id;
+    name.value = name.defaultValue = goal.name;
+  }
+  $("d-picture").replaceChildren(pictureOf(goal));
+  $("d-picture").parentElement.style.setProperty("--c", goal.colour);
+  $("d-total").textContent = total(goal);
+  $("d-state").replaceChildren(stateBand(goal));
+  $("d-delete").replaceChildren(doomed === goal.id ? confirmDelete(goal)
+    : button("Delete goal", () => { doomed = goal.id; render(); }));
+  const panel = (title, ...children) => element("section", { className: "card" }, element("h2", { textContent: title }), ...children);
+  $("d-panels").replaceChildren(panel("Hours each week", ...hoursPanel(goal)),
+    ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal)), ...LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))]));
 }
 
-function openDetails(id) {
-  shown = id;
-  $("d-name").value = goalOf(id).name;
-  showHours();
-  $("details").showModal();
-}
+$("detail-form").onsubmit = event => {
+  event.preventDefault();
+  change(shown().id, g => ({ ...g, name: $("d-name").value.trim() }));
+};
+addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
 
-// A change of state takes effect at once.
-$("d-state").onchange = () => setState(shown, $("d-state").value);
-$("e-close").onclick = () => $("details").close();
-$("detail-form").onsubmit = () => change(shown, g => ({ ...g, name: $("d-name").value.trim() }));
+// How far down the week is scrolled, kept while a goal's page hides it.
+let weekTop = 8 * HOUR;
 
 function render() {
   if (!goalOf(current) || goalOf(current).met) current = goals.find(g => !g.met)?.id;
-  const top = $("week").querySelector(".scroll")?.scrollTop ?? 8 * HOUR;
+  if (!$("overview").hidden) weekTop = $("week").querySelector(".scroll")?.scrollTop ?? weekTop;
+  const goal = shown();
+  $("overview").hidden = !!goal;
+  $("goal-page").hidden = !goal;
+  if (goal) showGoal(goal);
   $("week").replaceChildren(weekGrid());
-  $("week").querySelector(".scroll").scrollTop = top;
+  $("week").querySelector(".scroll").scrollTop = weekTop;
   $("goal-list").replaceChildren(...goals.filter(g => !g.met).map(card));
-  if ($("details").open && goalOf(shown)) showHours();
   $("done-list").replaceChildren(...goals.filter(g => g.met).map(card));
   $("finished").hidden = !goals.some(g => g.met);
   $("how").textContent = current

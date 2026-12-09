@@ -356,14 +356,16 @@ button.close:hover { color: var(--danger); }
 #done-list .name { text-decoration: line-through; }
 .goal .row { justify-content: space-between; }
 .goal button.more { padding: 2px 12px; font-size: 0.8125rem; }
-#d-name { display: block; width: 100%; margin: 4px 0 12px; }
-#d-hours { margin: 4px 0 16px; }
-#detail-form { clear: both; }
+#goal-page { display: grid; grid-template-columns: minmax(0, 40rem); gap: 16px; }
+#d-panels { display: contents; }
+#detail-form { margin: 12px 0 0; }
+#d-total { margin: 8px 0; }
+#d-delete { margin-top: 12px; }
+#d-name { flex: 1; min-width: 0; }
 .hour-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .hour-list button { padding: 0 8px; border: 0; color: var(--muted); }
 .hour-list button:hover { color: var(--danger); }
 .subgoal-list label { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
-#details .state { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--text); font-weight: 400; margin-bottom: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 #new-goal { margin-top: 8px; max-width: 28rem; }
 #new-goal input { flex: 1; min-width: 0; }
 .goal details { cursor: auto; }

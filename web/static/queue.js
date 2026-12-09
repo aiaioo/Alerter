@@ -47,10 +47,8 @@ function card({ url, title, added, image, done }) {
       cancel.focus();
     } });
     remove.innerHTML = TRASH;
-    const mark = element("button", { type: "button", textContent: done ? `Not ${word}` : `Mark ${word}`,
-      onclick: () => post({ type: "done", url, done: !done }) });
     item.replaceChildren(thumbnail(url, image), link,
-      element("div", { className: "row" }, element("span", { className: "details" }, meta), mark, remove));
+      element("div", { className: "row" }, element("span", { className: "details" }, meta), remove));
   };
   show();
   return item;
