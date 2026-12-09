@@ -4,6 +4,8 @@
 
 const $ = id => document.getElementById(id);
 const GLYPHS = { birthday: "🎂", anniversary: "💍", festival: "🎉" };
+// A death anniversary is marked with a candle, not the ring of a wedding anniversary.
+const glyphOf = (kind, dead) => (dead && kind === "anniversary" ? "🕯️" : GLYPHS[kind]);
 
 function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -33,7 +35,7 @@ function card(task, sortable = true) {
   const today = keyOf(now), minutes = now.getHours() * 60 + now.getMinutes();
   const href = `${$("open").dataset.plan}#todo=${encodeURIComponent(task.id)}`;
   const picture = element("a", { className: "thumb", href, tabIndex: -1, draggable: false },
-    element("span", { className: "letter", textContent: GLYPHS[kindOf(task)] || (task.repeat !== "once" ? "↻" : [...task.title][0].toUpperCase()) }));
+    element("span", { className: "letter", textContent: glyphOf(kindOf(task), DEATH.test(task.title)) || (task.repeat !== "once" ? "↻" : [...task.title][0].toUpperCase()) }));
   picture.setAttribute("aria-hidden", "true");
   const name = element("a", { className: "name", href, textContent: task.title, draggable: false });
   const meta = element("span", { className: isOverdue(task, today, minutes) ? "late" : "muted", textContent: summary(task, today, minutes) });
@@ -108,7 +110,7 @@ function occasionCard(record, today) {
       remove.disabled = true;
       cancel.focus();
     } });
-    item.replaceChildren(element("span", { className: "thumb", ariaHidden: "true" }, element("span", { className: "letter", textContent: GLYPHS[record.kind] })),
+    item.replaceChildren(element("span", { className: "thumb", ariaHidden: "true" }, element("span", { className: "letter", textContent: glyphOf(record.kind, record.what === "death") })),
       element("span", { className: "name", textContent: record.name }), element("span", { className: "muted", textContent: when }),
       element("span", { className: "notch right" }, remove));
   };
