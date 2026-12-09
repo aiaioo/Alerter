@@ -195,8 +195,10 @@ function reveal(o) {
 function renderLists() {
   const today = todayKey();
   const done = t => t.repeat === "once" && t.done;
+  // Birthdays, anniversaries and festivals are on the calendar, and listed on the Events page.
+  const plain = tasks.filter(t => !kindOf(t));
   // Soonest to finish first; those with no date keep their order, after.
-  const open = tasks.filter(t => !done(t)).sort((a, b) =>
+  const open = plain.filter(t => !done(t)).sort((a, b) =>
     `${a.due || "9999"} ${a.dueTime || "24"}`.localeCompare(`${b.due || "9999"} ${b.dueTime || "24"}`));
   const late = t => isMissed(t, today) || isOverdue(t, today, minutesNow());
   const groups = [
@@ -206,7 +208,7 @@ function renderLists() {
   ];
   const nodes = groups.filter(([, list]) => list.length)
     .flatMap(([title, list]) => [element("h3", { textContent: title }), element("ul", { className: "todo" }, ...list.map(row))]);
-  const folded = [["Planned", open.filter(t => !late(t) && t.places.length && t.repeat === "once")], ["Done", tasks.filter(done)]];
+  const folded = [["Planned", open.filter(t => !late(t) && t.places.length && t.repeat === "once")], ["Done", plain.filter(done)]];
   for (const [title, list] of folded) {
     if (!list.length) continue;
     const box = element("details", { open: renderLists.open?.has(title) },
@@ -217,6 +219,9 @@ function renderLists() {
   $("lists").replaceChildren(...nodes);
   $("no-todos").hidden = tasks.length > 0;
   $("how").hidden = !tasks.length;
+  const occasions = tasks.length - plain.length;
+  $("occasions").hidden = !occasions;
+  $("occasions-count").textContent = occasions === 1 ? "1 birthday, anniversary or festival is kept" : `${occasions} birthdays, anniversaries and festivals are kept`;
 }
 
 // ---- Calendar ----
@@ -606,6 +611,9 @@ function openEditor(id, occurrence = null, at = null) {
   if (!lengths.includes(task.length)) lengths.push(task.length);
   $("e-length").replaceChildren(...lengths.map(value => element("option", { value, textContent: lengthName(value) })));
   $("e-length").value = task.length;
+  $("e-kind").replaceChildren(element("option", { value: "", textContent: "Event" }),
+    ...Object.entries(OCCASIONS).map(([value, name]) => element("option", { value, textContent: name.replace(/ies$/, "y").replace(/s$/, "") })));
+  $("e-kind").value = kindOf(task);
   $("e-how").replaceChildren(...["", "Zoom", "Google Meet", "Teams", "Webex", "Phone", "In person", "Other"].map(v => element("option", { value: v, textContent: v || "Not said" })));
   $("e-where").value = task.where || "";
   $("e-how").value = task.how || "";
@@ -664,7 +672,9 @@ function save(event) {
     return;
   }
   const meeting = { where: $("e-where").value.trim(), how: $("e-how").value || meetingFields({ links: [link] }).how, link, people: editing.people };
-  let next = { ...task, ...meeting, title, repeat, due, dueTime, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
+  // The kind is kept as it was unless it has been changed.
+  const kind = $("e-kind").value === kindOf(task) ? {} : { kind: $("e-kind").value };
+  let next = { ...task, ...meeting, ...kind, title, repeat, due, dueTime, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
   // A new pattern or length applies everywhere the event already is.
   if (repeat !== task.repeat) {
     next.done = false;
@@ -741,6 +751,7 @@ addEventListener("keydown", event => {
 // Another tab changed the plan.
 // Copies new events from Google Calendar pages the extension has seen.
 function importCalendar() {
+  updateOccasions(store, tasks);
   const { tasks: next, imported, count, removed } = importEvents(tasks, store.get("gcal") || {},
     store.get("prefs")?.gcalImported || [], newId, todayKey());
   if (next === tasks) return;

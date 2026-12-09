@@ -18,7 +18,7 @@ import auth
 from db import close_db, db, one
 
 HERE = Path(__file__).parent
-KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal"}
+KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions"}
 
 
 def secret_key():

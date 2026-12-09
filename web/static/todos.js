@@ -27,19 +27,20 @@ function summary(task, today, minutes) {
   return parts.join(" · ");
 }
 
-function card(task) {
+function card(task, sortable = true) {
   const now = new Date();
   const today = keyOf(now), minutes = now.getHours() * 60 + now.getMinutes();
   const href = `${$("open").dataset.plan}#todo=${encodeURIComponent(task.id)}`;
   const picture = element("a", { className: "thumb", href, tabIndex: -1, draggable: false },
-    element("span", { className: "letter", textContent: task.repeat !== "once" ? "↻" : [...task.title][0].toUpperCase() }));
+    element("span", { className: "letter", textContent: GLYPHS[kindOf(task)] || (task.repeat !== "once" ? "↻" : [...task.title][0].toUpperCase()) }));
   picture.setAttribute("aria-hidden", "true");
   const name = element("a", { className: "name", href, textContent: task.title, draggable: false });
   const meta = element("span", { className: isOverdue(task, today, minutes) ? "late" : "muted", textContent: summary(task, today, minutes) });
   const item = element("li", { className: "item" });
   item.dataset.id = task.id;
-  const grip = gripFor(item, task.title, keepOrder);
-  item.onpointerdown = event => startDrag(item, event, keepOrder);
+  // The occasions are listed by date, so only the others can be put in an order.
+  const grip = sortable ? gripFor(item, task.title, keepOrder) : null;
+  if (sortable) item.onpointerdown = event => startDrag(item, event, keepOrder);
   const show = () => {
     const remove = element("button", { type: "button", className: "close", textContent: "✕", title: "Delete", ariaLabel: `Delete ${task.title}`, onclick: () => {
       const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
@@ -52,7 +53,7 @@ function card(task) {
       remove.disabled = true;
       cancel.focus();
     } });
-    item.replaceChildren(picture, name, meta, element("span", { className: "notch left" }, grip),
+    item.replaceChildren(picture, name, meta, ...(grip ? [element("span", { className: "notch left" }, grip)] : []),
       element("span", { className: "notch right" }, remove));
   };
   show();
@@ -68,15 +69,108 @@ function keepOrder(list) {
   store.set("tasks", tasks.map(t => ids.includes(t.id) ? moved.shift() : t));
 }
 
+const GLYPHS = { birthday: "🎂", anniversary: "💍", festival: "🎉" };
+
+// Festivals, in a bucket of their own: the coming ones first by date, then the ones that
+// have gone by, the latest first.
+function renderOccasions(tasks) {
+  const today = keyOf(new Date());
+  // Birthdays and anniversaries are kept in their own saved list, below.
+  const buckets = Object.entries(OCCASIONS).filter(([kind]) => kind === "festival").map(([kind, title]) => {
+    const list = tasks.filter(t => kindOf(t) === kind).map(t => ({ t, at: nextOccurrence(t, today) }));
+    const day = o => o.at?.date || "";
+    const coming = list.filter(o => day(o) >= today).sort((a, b) => day(a).localeCompare(day(b)));
+    const gone = list.filter(o => day(o) < today).sort((a, b) => day(b).localeCompare(day(a)));
+    return [title, [...coming, ...gone].map(o => o.t)];
+  }).filter(([, list]) => list.length);
+  $("occasions").replaceChildren(...buckets.map(([title, list]) => element("section", {},
+    element("h2", { textContent: `${title} (${list.length})` }),
+    element("ul", { className: "items cards" }, ...list.map(t => card(t, false))))));
+}
+
+// ---- Birthdays and anniversaries ----
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+$("o-month").append(...MONTH_NAMES.map((name, i) => element("option", { value: i + 1, textContent: name })));
+
+// One person's date as a card: the name, when it next falls, and the age it brings.
+function occasionCard(record, today) {
+  const next = nextOccasionDay(record, today);
+  const years = record.year ? Number(next.slice(0, 4)) - record.year : 0;
+  const when = `${shortDay(next)}${next === today ? " (today)" : ""}${years > 0 ? ` · ${record.kind === "birthday" ? "turns" : "year"} ${years}` : ""}`;
+  const item = element("li", { className: "item" });
+  const show = () => {
+    const remove = element("button", { type: "button", className: "close", textContent: "✕", title: "Delete", ariaLabel: `Delete ${record.name}'s ${record.kind}`, onclick: () => {
+      const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
+      const confirm = element("button", { type: "button", className: "danger", textContent: "Delete", onclick: () => deleteOccasion(record) });
+      item.append(element("span", { className: "confirm", role: "alert" },
+        element("span", { textContent: `Delete ${record.name}'s ${record.kind}, and its dates on the calendar?` }), confirm, cancel));
+      remove.disabled = true;
+      cancel.focus();
+    } });
+    item.replaceChildren(element("span", { className: "thumb", ariaHidden: "true" }, element("span", { className: "letter", textContent: GLYPHS[record.kind] })),
+      element("span", { className: "name", textContent: record.name }), element("span", { className: "muted", textContent: when }),
+      element("span", { className: "notch right" }, remove));
+  };
+  show();
+  return item;
+}
+
+// Taken off the list, never put back by Google Calendar, and off the calendar too.
+function deleteOccasion(record) {
+  const prefs = store.get("prefs") || {};
+  store.set("prefs", { ...prefs, occasionsIgnored: [...new Set([...(prefs.occasionsIgnored || []), record.id])] });
+  store.set("occasions", (store.get("occasions") || []).filter(r => r.id !== record.id));
+  const doomed = new Set(tasksOfOccasion(load(), record.id).map(t => t.id));
+  if (doomed.size) store.set("tasks", load().filter(t => !doomed.has(t.id)));
+  renderPeople();
+  render();
+}
+
+function renderPeople() {
+  const today = keyOf(new Date());
+  const records = updateOccasions(store, load());
+  const lists = ["birthday", "anniversary"].map(kind => [kind, records.filter(r => r.kind === kind)
+    .sort((a, b) => nextOccasionDay(a, today).localeCompare(nextOccasionDay(b, today)) || a.name.localeCompare(b.name))]).filter(([, list]) => list.length);
+  $("people-lists").replaceChildren(...(lists.length ? lists : [element("p", { className: "muted", textContent: "None yet." })]).map(entry => !Array.isArray(entry) ? entry :
+    element("section", {}, element("h3", { textContent: `${OCCASIONS[entry[0]]} (${entry[1].length})` }),
+      element("ul", { className: "items cards" }, ...entry[1].map(r => occasionCard(r, today))))));
+}
+
+$("add-occasion").onsubmit = event => {
+  event.preventDefault();
+  const name = $("o-name").value.trim();
+  const month = Number($("o-month").value);
+  const day = Number($("o-day").value);
+  const year = $("o-year").value ? Number($("o-year").value) : null;
+  const warn = text => { $("o-warning").textContent = text; $("o-warning").hidden = !text; };
+  if (!name) return warn("Write who it is for.");
+  if (!(day >= 1 && day <= daysInMonth(2024, month - 1))) return warn(`${MONTH_NAMES[month - 1]} has no day ${day || ""}.`.replace(" .", "."));
+  const kind = $("o-kind").value;
+  const id = `${kind}|${name.toLowerCase()}|${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const records = store.get("occasions") || [];
+  if (records.some(r => r.id === id)) return warn("That one is already on the list.");
+  // One added by hand is wanted again even if it was deleted before.
+  const prefs = store.get("prefs") || {};
+  if ((prefs.occasionsIgnored || []).includes(id)) store.set("prefs", { ...prefs, occasionsIgnored: prefs.occasionsIgnored.filter(i => i !== id) });
+  store.set("occasions", [...records, { id, kind, name, month, day, year, note: "", source: "manual", added: Date.now() }]);
+  warn("");
+  $("o-name").value = $("o-day").value = $("o-year").value = "";
+  renderPeople();
+};
+
 function render() {
-  const tasks = load().reverse();
+  const everything = load().reverse();
+  renderOccasions(everything);
+  renderPeople();
+  const tasks = everything.filter(t => !kindOf(t));
   const finished = tasks.filter(t => t.repeat === "once" && t.done);
   const open = tasks.filter(t => !finished.includes(t));
   $("open").replaceChildren(...open.map(card));
   $("done").replaceChildren(...finished.map(card));
   $("finished").hidden = !finished.length;
-  $("empty").hidden = tasks.length > 0;
+  $("empty").hidden = everything.length > 0;
 }
 
-addEventListener("store", event => { if (event.detail === "tasks") render(); });
+addEventListener("store", event => { if (event.detail === "tasks" || event.detail === "occasions" || event.detail === "gcal") render(); });
 render();

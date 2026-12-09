@@ -158,6 +158,44 @@ assert.equal(got.tasks[1].places[0].time, null);
   const old = { ...first.tasks[0], people: [{ name: "a@x.com *", email: "a@x.com" }] };
   assert.deepEqual(p.fillMeeting(old, null).people, [{ name: "", email: "a@x.com" }]);
 }
+// Birthdays, anniversaries and festivals are told apart from events.
+{
+  const k = (title, extra = {}) => p.kindOf({ title, ...extra });
+  assert.equal(k("Sreeram's birthday"), "birthday");
+  assert.equal(k("Idris Champion's Birthday"), "birthday");
+  assert.equal(k("Wedding anniversary"), "anniversary");
+  assert.equal(k("Dentist"), "");
+  assert.equal(k("Hazarat Ali's Day", { details: { description: "ObservanceTo hide observances" } }), "festival");
+  assert.equal(k("Pay fee", { details: { description: "Public holiday" } }), "festival");
+  assert.equal(k("Christmas", { gcal: "k" }), "festival");
+  assert.equal(k("Plan new year goals"), ""); // only a copied event is told by its name
+  assert.equal(k("Birthday party planning", { kind: "" }), ""); // set by hand
+  assert.equal(k("Dentist", { kind: "anniversary" }), "anniversary");
+  assert.equal(k("Dentist", { kind: "nonsense" }), "");
+}
+// The permanent list of birthdays and anniversaries.
+{
+  assert.equal(p.occasionName("Sreeram's birthday"), "Sreeram");
+  assert.equal(p.occasionName("Idris Champion's Birthday"), "Idris Champion");
+  assert.equal(p.occasionName("Pat (from the course) - birthday"), "Pat (from the course)");
+  assert.equal(p.occasionName("Sam and Alex anniversary"), "Sam and Alex");
+  assert.equal(p.occasionName("Birthday"), "Birthday");
+  const o = p.occasionOf("Sreeram's birthday", "2026-12-11");
+  assert.deepEqual(o, { id: "birthday|sreeram|12-11", kind: "birthday", name: "Sreeram", month: 12, day: 11 });
+  assert.equal(p.occasionOf("Dentist", "2026-12-11"), null);
+  assert.equal(p.occasionOf("Christmas", "2026-12-25"), null); // a festival is not one of these
+  const found = [{ title: "Sreeram's birthday", date: "2026-12-11" }, { title: "Sreeram's birthday", date: "2027-12-11" }, { title: "Dentist", date: "2026-12-12" }];
+  const list = p.rememberOccasions([], found, [], 5);
+  assert.equal(list.length, 1); // the same one each year is kept once
+  assert.equal(list[0].source, "google");
+  assert.equal(p.rememberOccasions(list, found), list); // nothing new: the same list
+  assert.equal(p.rememberOccasions([], found, [o.id]).length, 0); // one deleted stays deleted
+  assert.equal(p.nextOccasionDay({ month: 12, day: 11 }, "2026-12-11"), "2026-12-11");
+  assert.equal(p.nextOccasionDay({ month: 12, day: 11 }, "2026-12-12"), "2027-12-11");
+  assert.equal(p.nextOccasionDay({ month: 2, day: 29 }, "2027-01-01"), "2027-02-28");
+  const mine = { ...got.tasks[0], title: "Sreeram's birthday", places: [{ ...got.tasks[0].places[0], date: "2026-12-11" }] };
+  assert.equal(p.tasksOfOccasion([mine, got.tasks[1]], o.id).length, 1);
+}
 // A draft with no name is not copied, and one copied before is taken off if never edited.
 {
   assert.equal(p.importEvents([], { "w@2026-12-20": gev("11:30pmPat Example27 December 2026 at 11:30pm to 28 December 2026 at 12:30am", "2026-12-20", "") }, [], newId, "2026-12-07").tasks.length, 0);

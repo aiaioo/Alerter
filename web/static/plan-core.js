@@ -269,6 +269,83 @@ function fillMeeting(task, details) {
   return Object.keys(add).length ? { ...base, ...add } : base;
 }
 
+// Birthdays, anniversaries and festivals are kept apart from the events to be done. An
+// event's "kind" is one of these, or "" for an ordinary event; if it has none set,
+// it is worked out from the name and, for ones copied from Google, from its note.
+const OCCASIONS = { birthday: "Birthdays", anniversary: "Anniversaries", festival: "Festivals" };
+const FESTIVALS = /\b(diwali|deepavali|christmas|eid|ramadan|holi|easter|dussehra|navratri|onam|pongal|ganesh chaturthi|raksha bandhan|good friday|new year'?s?( day| eve)?|thanksgiving|halloween|lohri|baisakhi|makar sankranti|janmashtami|republic day|independence day|gandhi jayanti)\b/i;
+function kindOf(task) {
+  if (task.kind !== undefined) return OCCASIONS[task.kind] ? task.kind : "";
+  const title = String(task.title || "");
+  if (/\b(birthdays?|bdays?)\b/i.test(title)) return "birthday";
+  if (/\banniversar(y|ies)\b/i.test(title)) return "anniversary";
+  // Google notes its holidays "Public holiday" or "Observance", sometimes with the next line run on.
+  if (/^(public holiday|observance|holiday\b)/i.test(task.details?.description || "")) return "festival";
+  return task.gcal && FESTIVALS.test(title) ? "festival" : "";
+}
+
+// The birthdays and anniversaries of people one knows, kept for good in their own list
+// ("occasions"), apart from the events on the calendar, which come and go. Each is
+// { id, kind, name, month, day, year (the first year, if known, or null), note, source, added }
+// and happens every year on its day.
+const OCCASION_KINDS = ["birthday", "anniversary"];
+
+// The name in an event's title: "Sam's birthday" and "Sam - Birthday" are both "Sam".
+function occasionName(title) {
+  const name = String(title).replace(/\s+/g, " ")
+    .replace(/[’']s\s+(?:\d+(?:st|nd|rd|th)\s+)?(?:birthday|bday|b-day|anniversary)\b.*$/i, "")
+    .replace(/[\s,:–-]*\b(?:birthdays?|bdays?|anniversar(?:y|ies))\b.*$/i, "").trim();
+  return name || String(title).trim();
+}
+
+// What a birthday or anniversary on a day says: { id, kind, name, month, day }, or null if the
+// title is neither. The id is the same whichever year it is found in.
+function occasionOf(title, date) {
+  const kind = kindOf({ title, gcal: "x" });
+  if (!OCCASION_KINDS.includes(kind) || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return null;
+  const name = occasionName(title);
+  const [, month, day] = date.split("-").map(Number);
+  return { id: `${kind}|${name.toLowerCase()}|${date.slice(5)}`, kind, name, month, day };
+}
+
+// The list with any new birthdays and anniversaries from "found" ({ title, date } each)
+// added; the same list if there are none. "ignored" are the ones deleted, never added again.
+function rememberOccasions(records, found, ignored = [], now = Date.now()) {
+  const have = new Set(records.map(r => r.id));
+  const skip = new Set(ignored);
+  const added = [];
+  for (const { title, date } of found) {
+    const o = occasionOf(title, date);
+    if (!o || have.has(o.id) || skip.has(o.id)) continue;
+    have.add(o.id);
+    added.push({ ...o, year: null, note: "", source: "google", added: now });
+  }
+  return added.length ? [...records, ...added] : records;
+}
+
+// The next day, today or later, that the occasion falls on. 29 February is the 28th in other years.
+function nextOccasionDay(record, today) {
+  const year = Number(today.slice(0, 4));
+  for (const y of [year, year + 1]) {
+    const key = `${y}-${pad(record.month)}-${pad(Math.min(record.day, daysInMonth(y, record.month - 1)))}`;
+    if (key >= today) return key;
+  }
+}
+
+// Brings the saved list up to date from the events Google Calendar has shown and the tasks
+// on the calendar, and gives it. Saved only if something was added.
+function updateOccasions(store, tasks) {
+  const found = [...Object.values(store.get("gcal") || {}).map(e => ({ title: cleanTitle(e.title || ""), date: e.date })),
+    ...tasks.flatMap(t => t.places.map(p => ({ title: t.title, date: p.date })))];
+  const before = store.get("occasions") || [];
+  const after = rememberOccasions(before, found, store.get("prefs")?.occasionsIgnored || []);
+  if (after !== before) store.set("occasions", after);
+  return after;
+}
+
+// The tasks on the calendar that are this occasion, to go with it if it is deleted.
+const tasksOfOccasion = (tasks, id) => tasks.filter(t => t.places.some(p => occasionOf(t.title, p.date)?.id === id));
+
 // Google's name for a draft or empty event, or one that was read wrongly.
 const untitled = title => /^\(no title\)$/i.test(String(title).trim()) ||
   // A name that is really the page's parts run together, with a time range in it: "2:30pmCall2:30pm to 3:45pm".
@@ -323,6 +400,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting,
+  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, kindOf, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, nextOccasionDay, tasksOfOccasion,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }

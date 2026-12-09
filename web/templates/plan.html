@@ -33,6 +33,7 @@
       <h2>Events</h2>
       <div id="lists"></div>
       <p class="muted" id="no-todos" hidden>No events yet. Create your first one.</p>
+      <p class="muted" id="occasions" hidden><span id="occasions-count"></span> on the <a href="{{ url_for('todos') }}">Events page</a>.</p>
       <p class="muted" id="how">Pick a time on the calendar, then press <strong>Insert</strong>.<span class="wide-only"> Or drag an event onto the calendar.</span></p>
     </section>
   </aside>
@@ -43,6 +44,7 @@
     <label>What <textarea id="e-title" rows="4" required autofocus></textarea></label>
     <label>How often <select id="e-repeat"></select></label>
     <label>How long <select id="e-length"></select></label>
+    <label>Kind <select id="e-kind"></select></label>
     <label>Where <input id="e-where" type="text" maxlength="200"></label>
     <label>How <select id="e-how"></select></label>
     <label>Meeting link <input id="e-link" type="url" placeholder="https://" maxlength="500"></label>
