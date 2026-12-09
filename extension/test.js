@@ -315,7 +315,7 @@ assert.deepStrictEqual(MERGE.breaks(undefined, [1, 400 * DAY], [2]), [1, 2, 400 
 assert.deepStrictEqual(MERGE.breaks(undefined, [1, 800 * DAY], []), [800 * DAY]);
 
 // Google Calendar events.
-const { parseChip, pruneGcal, calendarWeekUrls } = require("./rules.js");
+const { parseChip, pruneGcal, calendarWeekUrls, cleanDetails, hasDetails, needsDetails, eventSignature } = require("./rules.js");
 assert.deepStrictEqual(parseChip("10am to 11:30am, Team standup, Work, No location, December 9, 2026", "2025"), { title: "Team standup", date: "2026-12-09", time: "10:00", length: 90 });
 assert.deepStrictEqual(parseChip("9 – 10:30pm, Dinner, Home, 9 December", "2026"), { title: "Dinner", date: "2026-12-09", time: "21:00", length: 90 });
 assert.strictEqual(parseChip("11 – 1pm, Lunch, December 9", "2026").time, "11:00");
@@ -329,3 +329,18 @@ assert.deepStrictEqual(calendarWeekUrls("https://calendar.google.com/calendar/u/
   ["https://calendar.google.com/calendar/u/1/r/week/2026/12/30", "https://calendar.google.com/calendar/u/1/r/week/2027/1/6"]);
 assert.strictEqual(calendarWeekUrls("https://calendar.google.com/calendar/r", new Date(2026, 11, 9), 90).length, 13);
 assert(calendarWeekUrls("https://calendar.google.com/calendar/r", new Date(2026, 11, 9))[0].includes("/calendar/r/week/2026/12/9"));
+
+const dirty = cleanDetails({ location: " Room 4 ", description: "x".repeat(2000), guests: [{ email: "A@B.com", name: "Ann" }, { email: "a@b.com" }, { email: "nope" }],
+  links: ["https://meet.google.com/abc", "http://zoom.us/j/1", "https://evil.example/x", "javascript:alert(1)"] });
+assert.deepStrictEqual([dirty.location, dirty.description.length, dirty.guests, dirty.links], ["Room 4", 800, [{ email: "a@b.com", name: "Ann" }], ["https://meet.google.com/abc"]]);
+assert(!hasDetails(cleanDetails({})) && hasDetails(dirty));
+const base = { title: "T", date: "2026-12-10", time: "10:00", length: 30, eid: "e1" };
+assert(needsDetails(base, "2026-12-09"));
+assert(!needsDetails({ ...base, eid: "" }, "2026-12-09")); // no page to open
+assert(!needsDetails(base, "2026-12-11")); // past
+assert(!needsDetails({ ...base, details: { location: "x" }, detailsFor: eventSignature(base) }, "2026-12-09"));
+assert(needsDetails({ ...base, title: "Changed", details: {}, detailsFor: eventSignature(base) }, "2026-12-09")); // changed since
+assert(!needsDetails({ ...base, details: null, detailsAt: 1000, detailsFor: eventSignature(base) }, "2026-12-09", 2000)); // blank, tried lately
+assert(needsDetails({ ...base, details: null, detailsAt: 1000, detailsFor: eventSignature(base) }, "2026-12-09", 8 * DAY)); // blank, a week on
+for (const text of ["Diwali All day, Holidays, December 12, 2026", "Diwali, All day, December 12, 2026", "All day, Diwali, December 12, 2026"])
+  assert.strictEqual(parseChip(text, "2026").title, "Diwali", text);

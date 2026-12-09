@@ -1,7 +1,7 @@
 // Keeps the extension's copy of the account's data in step with the server. The
 // copy is what the rest of the extension reads, so it works while offline.
 
-const SETTINGS = ["enabled", "allowAutoplay", "dailyLimit", "longLimit", "groups", "goalLimits", "topicLibrary"];
+const SETTINGS = ["enabled", "allowAutoplay", "gcalSync", "dailyLimit", "longLimit", "groups", "goalLimits", "topicLibrary"];
 const SYNCED = [...SETTINGS, "queue", "day", "seen", "seenLong", "breaks", "saves", "gcal"];
 
 // Equal as JSON, whatever order the keys are in: the database reorders them.

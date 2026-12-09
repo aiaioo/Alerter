@@ -1,5 +1,7 @@
 // Shared logic: settings, schedule and the daily Shorts count.
-const DEFAULTS = { enabled: true, allowAutoplay: true, dailyLimit: 10, longLimit: null, groups: null,
+const DEFAULTS = { enabled: true, allowAutoplay: true,
+  // Whether to copy Google Calendar events, switched on from the account page.
+  gcalSync: false, dailyLimit: 10, longLimit: null, groups: null,
   // Goals' hours, copied from the Goals page, and each goal's own topics and sites.
   goalHours: [], goalLimits: {},
   // When each break from restrictions started.
@@ -77,15 +79,57 @@ function parseChip(text, year) {
     length = end - start;
     rest = clean.slice(range[0].length).replace(/^[,\s]+/, "");
   }
-  const title = rest.split(", ")[0].replace(/^All day,?\s*/i, "").trim();
+  // "All day" is Google's note on an event that lasts the day, not part of its name.
+  const title = rest.replace(/^all[\s-]?day[\s,:–-]+/i, "").split(", ")[0].replace(/[\s,(–-]*\ball[\s-]?day\)?[\s,.]*$/i, "").trim();
   return title && title !== day[0] && !/^\d+\s*(am|pm)\b/i.test(title) && /^\d{4}-/.test(date) ? { title, date, time, length } : null;
 }
 
-// The calendar events without those from before yesterday, and no more than 1000.
+const VIDEO_HOST = /(^|\.)(meet\.google\.com|zoom\.us|teams\.microsoft\.com|webex\.com)$/;
+
+// What was read from an event's page, tidied and cut down so that a long
+// description can't make the synced data too big: { location, description, guests, links }.
+function cleanDetails(raw = {}) {
+  const text = (value, max) => String(value || "").replace(/\r/g, "").trim().slice(0, max);
+  const links = [...new Set((raw.links || []).map(String))].filter(link => {
+    try {
+      const { protocol, hostname } = new URL(link);
+      return protocol === "https:" && VIDEO_HOST.test(hostname);
+    } catch { return false; }
+  }).slice(0, 3);
+  const emails = new Set();
+  const guests = (raw.guests || []).map(g => ({ email: text(g.email, 100).toLowerCase(), name: text(g.name, 80) }))
+    .filter(g => g.email.includes("@") && !emails.has(g.email) && emails.add(g.email)).slice(0, 20);
+  return { location: text(raw.location, 200), description: text(raw.description, 800), guests, links };
+}
+const hasDetails = d => Boolean(d && (d.location || d.description || d.guests.length || d.links.length));
+
+// Reads an event's own page (".../r/eventedit/ID"). The names Google gives the
+// page's parts are not published, so this goes by their labels and may need
+// adjusting if Google changes them.
+function readDetails(doc) {
+  const value = selector => { const el = doc.querySelector(selector); return el ? (el.value ?? el.textContent) : ""; };
+  const description = value('[aria-label="Description" i], [role="textbox"][aria-label*="description" i]');
+  const guests = [...doc.querySelectorAll("[data-email], [data-hovercard-id*='@']")].map(el => ({
+    email: el.getAttribute("data-email") || el.getAttribute("data-hovercard-id"),
+    name: el.getAttribute("data-name") || el.textContent.split("\n")[0] }));
+  const links = [...doc.querySelectorAll("a[href]")].map(a => a.href)
+    .concat(description.match(/https:\/\/[^\s<>"]+/g) || []);
+  return cleanDetails({ location: value('input[aria-label*="location" i]'), description, guests, links });
+}
+
+// What identifies an event's title and time, to tell whether its details are out of date.
+const eventSignature = e => [e.title, e.date, e.time, e.length].join("|");
+
+// Whether to read an event's page: it has a page to read, hasn't passed, and
+// hasn't been read since it last changed. One that gave nothing is tried again weekly.
+const needsDetails = (e, today, now = Date.now()) => Boolean(e.eid) && e.date >= today &&
+  (e.detailsFor !== eventSignature(e) || (!e.details && now - e.detailsAt > 7 * 24 * 60 * 60 * 1000));
+
+// The calendar events without those from before yesterday, and no more than 400.
 function pruneGcal(events, now = Date.now()) {
   const oldest = new Date(now - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   return Object.fromEntries(Object.entries(events).filter(([, e]) => e.date >= oldest)
-    .sort(([, a], [, b]) => b.seen - a.seen).slice(0, 1000));
+    .sort(([, a], [, b]) => b.seen - a.seen).slice(0, 400));
 }
 
 // The addresses of the weeks of a Google Calendar to read to see "days" days
@@ -506,4 +550,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };

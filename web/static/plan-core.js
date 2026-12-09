@@ -157,27 +157,65 @@ function upgrade(task, newId) {
 // again. Past events are left out. Gives { tasks, imported, count }.
 function importEvents(tasks, events, imported, newId, today) {
   const done = new Set(imported);
-  let next = tasks;
   let count = 0;
-  for (const [key, e] of Object.entries(events)) {
-    if (e.date < today) continue;
+  let removed = 0;
+  // Events are the same if they have the same name, day and time, whatever
+  // calendar they came from: holidays are often listed by several.
+  const sameAs = (title, date, time) => `${cleanTitle(title).toLowerCase()}|${date}|${time || ""}`;
+  // Tasks copied before from the same event twice lose the later one, if it was never edited.
+  const untouched = t => t.title === t.gcalSeen?.title && !t.done && t.places.length === 1;
+  const firstOf = new Map();
+  const kept = tasks.filter(t => {
+    if (!t.gcal || !t.gcalSeen) return true;
+    const sig = sameAs(t.gcalSeen.title, t.gcalSeen.date, t.gcalSeen.time);
+    if (!firstOf.has(sig)) return firstOf.set(sig, t.gcal) && true;
+    if (!untouched(t)) return true;
+    removed++;
+    return false;
+  });
+  // The same list, if nothing was removed, so that callers can tell nothing changed.
+  let next = removed ? kept : tasks;
+  // The ones with details first, so that they are the copy that is kept.
+  const sorted = Object.entries(events).sort(([ka, a], [kb, b]) => Boolean(b.details) - Boolean(a.details) || ka.localeCompare(kb));
+  for (const [key, e] of sorted) {
+    const title = cleanTitle(e.title);
+    if (e.date < today || !title) continue;
     const time = e.time || null;
+    const sig = sameAs(title, e.date, time);
+    // The same event under another key, already copied: this one is a duplicate.
+    if (firstOf.has(sig) && firstOf.get(sig) !== key) continue;
+    firstOf.set(sig, key);
     const length = Math.max(15, Math.min(Math.round(e.length / 15) * 15, 480, time ? 1440 - minutesOf(time) : 480));
-    const seen = { title: e.title, date: e.date, time, length };
+    const details = e.details || null;
+    const seen = { title, date: e.date, time, length, details };
     const old = next.find(t => t.gcal === key);
     if (old) {
-      if (JSON.stringify(old.gcalSeen) === JSON.stringify(seen)) continue;
+      const was = old.gcalSeen || {};
+      // A name copied with "All day" on it is tidied if it was never edited.
+      const rename = untouched(old) && old.title !== title;
+      const sameEvent = cleanTitle(was.title || "") === title && ["date", "time", "length"].every(f => was[f] === seen[f]);
+      const sameDetails = JSON.stringify(was.details ?? null) === JSON.stringify(details);
+      if (sameEvent && sameDetails && !rename) continue;
       const [place] = old.places;
-      next = next.map(t => t !== old ? t : { ...old, title: e.title, length, gcalSeen: seen,
-        places: place ? [{ ...place, date: e.date, time, length, moved: {} }] : old.places });
+      // Only the details changed: what was edited here is left as it is.
+      next = next.map(t => t !== old ? t : sameEvent ? { ...old, title: rename ? title : old.title, details, gcalSeen: seen }
+        : { ...old, title, length, details, gcalSeen: seen,
+          places: place ? [{ ...place, date: e.date, time, length, moved: {} }] : old.places });
     } else if (!done.has(key)) {
-      const task = { id: newId(), title: e.title, repeat: "once", length, due: null, dueTime: null, done: false, places: [], gcal: key, gcalSeen: seen };
+      const task = { id: newId(), title, repeat: "once", length, due: null, dueTime: null, done: false, places: [], details, gcal: key, gcalSeen: seen };
       next = [...next, { ...task, places: [placeAt(task, e.date, time, newId)] }];
       done.add(key);
       count++;
     }
   }
-  return { tasks: next, imported: [...done], count };
+  return { tasks: next, imported: [...done], count, removed };
+}
+
+// An event's name without "All day", which Google puts beside the name of one that
+// lasts the day, and without the spaces and commas left around it.
+function cleanTitle(title) {
+  return String(title).replace(/\s+/g, " ")
+    .replace(/^all[\s-]?day[\s,:–-]+/i, "").replace(/[\s,(–-]*\ball[\s-]?day\)?[\s,.]*$/i, "").trim();
 }
 
 // Where a block ends up when one of its edges is dragged to "minutes". It snaps
@@ -222,6 +260,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents,
+  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }

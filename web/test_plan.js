@@ -137,4 +137,28 @@ assert.equal(moved.tasks[0].places[0].time, "15:00");
 assert.equal(moved.tasks[0].length, 45);
 // One deleted here is not brought back.
 assert.equal(p.importEvents([], { "a@2026-12-09": gev("Dentist", "2026-12-09") }, got.imported, newId, "2026-12-07").tasks.length, 0);
+  // Details come with the event, and a change to them leaves our edits to the title alone.
+  const withDetails = { ...gev("Dentist", "2026-12-09"), details: { location: "Clinic", guests: [], links: [], description: "" } };
+  const d1 = p.importEvents([], { k: withDetails }, [], newId, "2026-12-07");
+  assert.equal(d1.tasks[0].details.location, "Clinic");
+  const mine = d1.tasks.map(t => ({ ...t, title: "Mine" }));
+  const d2 = p.importEvents(mine, { k: { ...withDetails, details: { ...withDetails.details, location: "Home" } } }, d1.imported, newId, "2026-12-07");
+  assert.equal(d2.tasks[0].title, "Mine");
+  assert.equal(d2.tasks[0].details.location, "Home");
+  // Clutter: "All day" on names, and the same festival from several calendars.
+  for (const [from, to] of [["Diwali All day", "Diwali"], ["Diwali, All day", "Diwali"], ["Diwali (all-day)", "Diwali"], ["All day: Diwali", "Diwali"], ["Alldays Out", "Alldays Out"], ["Holiday", "Holiday"]])
+    assert.equal(p.cleanTitle(from), to, from);
+  const fest = (title, calendarKey) => [calendarKey, { title, date: "2026-12-12", time: "", length: 60 }];
+  const dup = p.importEvents([], Object.fromEntries([fest("Diwali All day", "a@x"), fest("Diwali", "b@x"), fest("diwali, All day", "c@x")]), [], newId, "2026-12-07");
+  assert.equal(dup.tasks.length, 1);
+  assert.equal(dup.tasks[0].title, "Diwali");
+  // A later pass with a third copy adds nothing, and an older dirty, repeated pair is tidied.
+  assert.equal(p.importEvents(dup.tasks, Object.fromEntries([fest("Diwali", "d@x")]), dup.imported, newId, "2026-12-07").tasks.length, 1);
+  const dirty = ["a", "b"].map(k => ({ ...task("once", "2026-12-12", null), title: "Diwali All day", gcal: k, gcalSeen: { title: "Diwali All day", date: "2026-12-12", time: null, length: 30, details: null } }));
+  const tidied = p.importEvents(dirty, Object.fromEntries([fest("Diwali All day", "a")]), ["a", "b"], newId, "2026-12-07");
+  assert.deepEqual([tidied.tasks.length, tidied.removed, tidied.tasks[0].title], [1, 1, "Diwali"]);
+  // An edited copy is kept, along with its name.
+  const hand = [dirty[0], { ...dirty[1], title: "My Diwali plans" }];
+  const kept = p.importEvents(hand, {}, ["a", "b"], newId, "2026-12-07");
+  assert.deepEqual([kept.tasks.length, kept.removed], [2, 0]);
 }

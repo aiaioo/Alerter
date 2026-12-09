@@ -240,6 +240,9 @@ button.number { border: 0; padding: 0 8px; margin-bottom: 2px; font-weight: 600;
 dialog { width: min(28rem, calc(100% - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink); }
 dialog::backdrop { background: #0007; }
 #edit > label { display: grid; gap: 4px; margin-bottom: 12px; }
+#e-details { margin-bottom: 12px; }
+#e-details p { margin: 0 0 6px; overflow-wrap: anywhere; }
+#e-details .notes { white-space: pre-wrap; max-height: 10rem; overflow: auto; }
 #edit fieldset#e-finish { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 #e-finish label { display: grid; gap: 4px; }
 #edit > label.switch { display: flex; font-size: var(--text); font-weight: 400; margin: 4px 0 16px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -401,6 +404,12 @@ button.close:hover { color: var(--danger); }
 @media (max-width: 820px) { .about { padding: 24px 16px; } }
 @media (max-width: 640px) { .home { grid-template-columns: minmax(0, 1fr); } }
 .parts .allow-switch { font-size: 1rem; font-weight: 500; }
+
+/* The wandering mind score, across the width of the account page. */
+.score { margin-bottom: 16px; }
+.score .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 24px; margin-top: 12px; }
+.score h4 { margin: 16px 0 0; font-size: var(--text); font-weight: 600; }
+.score p { margin: 6px 0 0; }
 
 /* Sign in and account forms. */
 .account { display: grid; gap: 12px; max-width: 24rem; margin-bottom: 16px; }

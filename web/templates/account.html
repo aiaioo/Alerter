@@ -3,26 +3,39 @@
 {% block heading %}Account{% endblock %}
 {% block tagline %}Signed in as {{ email }}.{% endblock %}
 {% block content %}
+<section class="card score" id="wandering" hidden>
+  <h2>Wandering mind score</h2>
+  <p class="muted">Each time the extension stopped you from going somewhere you'd limited, it was counted as one interruption saved. Fewer saves in a day means a calmer mind.</p>
+  <div class="columns">
+    <div>
+      <h3>Interruptions saved</h3>
+      <p id="saves-today"></p>
+      <h4>By month, for two years</h4>
+      <ul class="items" id="saves-months"></ul>
+      <h4>The last 30 days</h4>
+      <ul class="items" id="saves-log"></ul>
+    </div>
+    <div>
+      <h3>Breaks taken</h3>
+      <p id="breaks-today"></p>
+      <h4>By month, for two years</h4>
+      <ul class="items" id="breaks-months"></ul>
+      <h4>The last 30 days</h4>
+      <ul class="items" id="breaks-log"></ul>
+    </div>
+  </div>
+</section>
 {% if changed %}<p role="status">Your password has been changed. Other browsers have been signed out.</p>{% endif %}
 <form method="post" action="{{ url_for('auth.signout') }}" class="card account">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <button>Sign out</button>
   <p class="muted">The browser extension stays signed in, so your limits stay in force.</p>
 </form>
-<section class="card account" id="wandering" hidden>
-  <h2>Wandering mind score</h2>
-  <p class="muted">Each time the extension stopped you from going somewhere you'd limited, it was counted as one interruption saved. Fewer saves in a day means a calmer mind.</p>
-  <p id="saves-today"></p>
-  <h3>By month, for two years</h3>
-  <ul class="items" id="saves-months"></ul>
-  <h3>The last 30 days</h3>
-  <ul class="items" id="saves-log"></ul>
-  <h2>Breaks taken</h2>
-  <p id="breaks-today"></p>
-  <h3>By month, for two years</h3>
-  <ul class="items" id="breaks-months"></ul>
-  <h3>The last 30 days</h3>
-  <ul class="items" id="breaks-log"></ul>
+<section class="card account" id="google-calendar">
+  <h2>Google Calendar</h2>
+  <label class="switch">Copy my Google Calendar events to Plan <input type="checkbox" role="switch" id="gcal-sync" disabled></label>
+  <p class="muted" id="gcal-note">Looking for the Goal Shepherd extension…</p>
+  <p class="muted">Off unless you switch it on. When on, and you have Google Calendar open in this browser, the extension opens one extra tab in the background, signed in as you. It moves that tab through your calendar's next 4 weeks (every 2 hours) and next 90 days (once a week), and through the page of each event, then closes it. It reads each event's title, day, time, location, meeting link, description and guests' names and email addresses, and saves them to your account for the Plan page. You may see the tab flash open and shut. Switching this off stops all of it; events already copied stay in Plan.</p>
 </section>
 <form method="post" action="{{ url_for('change_password') }}" class="card account">
   <h2>Change password</h2>
@@ -48,6 +61,23 @@
 {% endblock %}
 {% block scripts %}
 <script>
+  // Google Calendar copying is the extension's setting, so it is asked for and changed by message.
+  const gcalSwitch = document.getElementById("gcal-sync");
+  addEventListener("message", event => {
+    const msg = event.data;
+    if (event.source !== window || event.origin !== location.origin || msg?.from !== "minclutter-extension") return;
+    // An extension that hasn't been updated doesn't report this setting.
+    if (typeof msg.gcalSync !== "boolean") return;
+    gcalSwitch.checked = msg.gcalSync;
+    gcalSwitch.disabled = false;
+    document.getElementById("gcal-note").hidden = true;
+  });
+  gcalSwitch.onchange = () => window.postMessage({ from: "minclutter-page", type: "gcalsync", on: gcalSwitch.checked }, location.origin);
+  setTimeout(() => {
+    if (gcalSwitch.disabled) document.getElementById("gcal-note").textContent =
+      "This needs the Goal Shepherd extension, version 1.9 or later, in this browser. Install or update it, then reload this page.";
+  }, 3000);
+
   // Saves by day, in this browser's time, for the last 30 days, newest first.
   (() => {
     const WHY = { site: "blocked site", only: "not on allowed list", hours: "restricted hours", long: "video budget used up" };

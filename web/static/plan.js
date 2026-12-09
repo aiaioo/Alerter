@@ -551,6 +551,21 @@ function listTimes() {
   }));
 }
 
+// What Google Calendar says about the event, if it was copied from there. Shown
+// as read-only text, and a link only if it is a secure one.
+function showDetails(details) {
+  const part = (label, ...content) => element("p", {}, element("strong", { textContent: `${label}: ` }), ...content);
+  const link = href => /^https:\/\//.test(href) ? element("a", { href, textContent: href, target: "_blank", rel: "noopener noreferrer" }) : href;
+  const parts = !details ? [] : [
+    details.location && part("Where", details.location),
+    details.links?.length && part("Meeting", ...details.links.flatMap(l => [link(l), " "])),
+    details.guests?.length && part("With", details.guests.map(g => g.name && g.name !== g.email ? `${g.name} <${g.email}>` : g.email).join(", ")),
+    details.description && element("p", { className: "notes", textContent: details.description }),
+  ].filter(Boolean);
+  $("e-details").replaceChildren(...parts);
+  $("e-details").hidden = !parts.length;
+}
+
 function openEditor(id, occurrence = null, at = null) {
   const task = at ? { id: newId(), title: "", repeat: "once", length: 30, due: null, dueTime: null, done: false, places: [] } : find(id);
   editing = { task, occurrence, at, removing: new Set() };
@@ -565,6 +580,7 @@ function openEditor(id, occurrence = null, at = null) {
   if (!lengths.includes(task.length)) lengths.push(task.length);
   $("e-length").replaceChildren(...lengths.map(value => element("option", { value, textContent: lengthName(value) })));
   $("e-length").value = task.length;
+  showDetails(task.details);
   // A repeat is ticked off one occurrence at a time, so only offer it for one.
   $("e-done-line").hidden = Boolean(at) || (repeats && !occurrence);
   $("e-done").checked = occurrence ? occurrence.done : task.done;
@@ -664,11 +680,13 @@ addEventListener("keydown", event => {
 // Another tab changed the plan.
 // Copies new events from Google Calendar pages the extension has seen.
 function importCalendar() {
-  const { tasks: next, imported, count } = importEvents(tasks, store.get("gcal") || {},
+  const { tasks: next, imported, count, removed } = importEvents(tasks, store.get("gcal") || {},
     store.get("prefs")?.gcalImported || [], newId, todayKey());
   if (next === tasks) return;
   store.set("prefs", { ...store.get("prefs"), gcalImported: imported });
-  commit(next, count ? `Copied ${count} event${count === 1 ? "" : "s"} from Google Calendar` : "Updated events from Google Calendar");
+  const plural = n => `${n} event${n === 1 ? "" : "s"}`;
+  commit(next, [count && `Copied ${plural(count)} from Google Calendar`, removed && `removed ${plural(removed)} that were repeats`]
+    .filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) || "Updated events from Google Calendar");
 }
 addEventListener("store", event => { if (event.detail === "gcal") importCalendar(); });
 addEventListener("store", event => { if (event.detail === "goals") render(); });

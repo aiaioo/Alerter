@@ -31,45 +31,81 @@ api.storage.onChanged.addListener(changes => {
 api.alarms.onAlarm.addListener(() => sync());
 sync();
 
-// Looks ahead on Google Calendar. When a calendar page is open, each coming week
-// is opened in a tab in the background, read by gcal.js and closed again. The
-// next 4 weeks are read every 2 hours; the full 90 days only once a week, since
-// that opens 13 tabs. A calendar page opening, and a timer, both ask for a look.
-// The tab already open is not moved.
+// Looks ahead on Google Calendar. When a calendar page is open, one tab is opened
+// in the background and taken through the coming weeks, then through the pages of
+// events whose details haven't been read, and closed. gcal.js reads each page.
+// The next 4 weeks are read every 2 hours, the full 90 days once a week; details
+// are read as they are needed, up to 25 events a time. A calendar page opening,
+// and a timer, both ask for a look. The tab already open is not moved.
 const NEAR = { days: 28, every: 2 * 60 * 60 * 1000 };
 const FAR = { days: 90, every: 7 * 24 * 60 * 60 * 1000 };
-const SCAN_TIMEOUT = 8000;
-const scanned = new Map(); // tab ID to the function that ends its wait
+const DETAILS_PER_LOOK = 25;
+const PAGE_TIMEOUT = 8000;
+let worker = null; // the ID of the one background tab
+let reading = null; // ends the wait for the page being read
 let lookingAhead = false;
 
-async function scanWeek(url) {
-  const tab = await api.tabs.create({ url, active: false });
-  // gcal.js says when the page's events have been read; an empty week never does.
-  await new Promise(done => {
-    scanned.set(tab.id, done);
-    setTimeout(done, SCAN_TIMEOUT);
-  });
-  scanned.delete(tab.id);
-  await api.tabs.remove(tab.id).catch(() => {});
+// Takes the background tab to an address and waits for gcal.js to say it has read
+// the page, or gives up on it.
+async function visit(url) {
+  let loaded;
+  const wait = new Promise(done => (loaded = done));
+  if (worker !== null) {
+    try {
+      await api.tabs.update(worker, { url });
+    } catch {
+      worker = null; // closed from under us: open another
+    }
+  }
+  if (worker === null) worker = (await api.tabs.create({ url, active: false })).id;
+  reading = loaded;
+  setTimeout(loaded, PAGE_TIMEOUT);
+  await wait;
+  reading = null;
 }
 
+const closeWorker = async () => {
+  if (worker !== null) await api.tabs.remove(worker).catch(() => {});
+  worker = null;
+};
+
+// Today as "YYYY-MM-DD", in local time.
+const today = () => new Date().toLocaleDateString("sv");
+
 async function lookAhead() {
-  if (lookingAhead) return;
+  if (lookingAhead || !(await api.storage.local.get({ gcalSync: false })).gcalSync) return;
   const open = await api.tabs.query({ url: "https://calendar.google.com/*" });
   if (!open.length) return;
-  const { gcalNear, gcalFar } = await api.storage.local.get({ gcalNear: 0, gcalFar: 0 });
+  const { gcalNear, gcalFar, gcal } = await api.storage.local.get({ gcalNear: 0, gcalFar: 0, gcal: {} });
   const now = Date.now();
   // The far look includes the near one, so it counts as both.
   const far = now - gcalFar >= FAR.every;
-  if (!far && now - gcalNear < NEAR.every) return;
+  const due = far || now - gcalNear >= NEAR.every;
+  if (!due && !Object.values(gcal).some(e => needsDetails(e, today(), now))) return;
   lookingAhead = true;
   try {
-    await api.storage.local.set(far ? { gcalNear: now, gcalFar: now } : { gcalNear: now });
-    // One pass for each account that has a calendar open.
-    const weeks = new Set(open.flatMap(tab => calendarWeekUrls(tab.url, new Date(), (far ? FAR : NEAR).days)));
-    for (const url of weeks) await scanWeek(url);
+    if (due) {
+      await api.storage.local.set(far ? { gcalNear: now, gcalFar: now } : { gcalNear: now });
+      // One pass for each account that has a calendar open.
+      const weeks = new Set(open.flatMap(tab => calendarWeekUrls(tab.url, new Date(), (far ? FAR : NEAR).days)));
+      for (const url of weeks) await visit(url);
+    }
+    // The weeks just read may have shown new events.
+    const latest = (await api.storage.local.get({ gcal: {} })).gcal;
+    const pending = Object.entries(latest).filter(([, e]) => needsDetails(e, today(), Date.now()))
+      .sort(([, a], [, b]) => a.date.localeCompare(b.date)).slice(0, DETAILS_PER_LOOK);
+    for (const [key, e] of pending) {
+      await visit(`https://calendar.google.com${e.u || "/calendar"}/r/eventedit/${e.eid}`);
+      // A page that gave nothing is noted, so that it isn't opened again at once.
+      const { gcal: after } = await api.storage.local.get({ gcal: {} });
+      const was = after[key];
+      if (was && was.detailsFor !== eventSignature(was)) {
+        await api.storage.local.set({ gcal: { ...after, [key]: { ...was, details: null, detailsFor: eventSignature(was), detailsAt: Date.now(), seen: Date.now() } } });
+      }
+    }
   } finally {
     lookingAhead = false;
+    await closeWorker();
   }
 }
 
@@ -79,7 +115,7 @@ api.alarms.onAlarm.addListener(() => lookAhead().catch(console.error));
 
 api.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "gcal-open") lookAhead().catch(console.error);
-  if (msg?.type === "gcal-read") scanned.get(sender.tab?.id)?.();
+  if (msg?.type === "gcal-read" && sender.tab?.id === worker) reading?.();
   if (msg?.type === "gcal-open" || msg?.type === "gcal-read") return;
   if (msg?.type === "sync" || msg?.type === "link") {
     // The address comes from the browser, not from the page.
