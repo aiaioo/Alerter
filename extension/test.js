@@ -340,6 +340,8 @@ assert.deepStrictEqual(parseChip("11:30pmPat Example27 December 2026 at 11:30pm 
   assert.deepStrictEqual(missingEvents(stored, { a: ev("A", "2026-12-08") }, range, "/calendar/u/0", true), ["b"]); // all-day ones can't be judged
   assert.deepStrictEqual(missingEvents({ old: ev("A", "2026-12-08") }, { new1: ev("A", "2026-12-08") }, range, "/calendar/u/0", false), []); // same event, newer key
 }
+assert.strictEqual(parseChip("10:30am, May 1, 2027", "2027"), null); // a time and no name
+assert.strictEqual(parseChip("10:30am May 1, 2027", "2027"), null);
 assert.strictEqual(parseChip("Sreeram's birthdayAll day, December 10, 2026", "2026").title, "Sreeram's birthday"); // no space between
 assert.deepStrictEqual(parseChip("Birthday, All day, December 10", "2026"), { title: "Birthday", date: "2026-12-10", time: "", length: 60 });
 assert.strictEqual(parseChip("Lunch, 12pm", "2026"), null); // no day: not guessed

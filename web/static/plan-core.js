@@ -391,6 +391,8 @@ const tasksOfOccasion = (tasks, id) => tasks.filter(t => t.places.some(p => occa
 
 // Google's name for a draft or empty event, or one that was read wrongly.
 const untitled = title => /^\(no title\)$/i.test(String(title).trim()) ||
+  // Just a time, such as "10:30am", is what a chip with no name reads as.
+  /^\d{1,2}(?::\d{2})?\s*[ap]m$/i.test(String(title).trim()) ||
   // A name that is really the page's parts run together, with a time range in it: "2:30pmCall2:30pm to 3:45pm".
   /\d\s*[ap]m\s+to\s+(?:\d{1,2}\s+\w+\s+\d{4}\s+at\s+)?\d{1,2}(?::\d{2})?\s*[ap]m\s*$/i.test(String(title).trim());
 

@@ -111,7 +111,7 @@ function parseChip(text, year) {
   // "All day" is Google's note on an event that lasts the day, not part of its name.
   const title = rest.replace(/^all[\s-]?day[\s,:–-]+/i, "").split(", ")[0].replace(/[\s,(–-]*\ball[\s-]?day\)?[\s,.]*$/i, "").replace(/(?<=[a-z'’.)])All day$/, "").trim();
   // "(No title)" is Google's name for a draft or an empty event, not a real event.
-  return title && !/^\(no title\)$/i.test(title) && title !== day[0] && !/^\d+\s*(am|pm)\b/i.test(title) && /^\d{4}-/.test(date) ? { title, date, time, length } : null;
+  return title && !/^\(no title\)$/i.test(title) && title !== day[0] && !/^\d{1,2}(?::\d{2})?\s*[ap]m\b/i.test(title) && /^\d{4}-/.test(date) ? { title, date, time, length } : null;
 }
 
 const VIDEO_HOST = /(^|\.)(meet\.google\.com|zoom\.us|teams\.microsoft\.com|webex\.com)$/;
