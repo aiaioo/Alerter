@@ -34,7 +34,18 @@ assert.equal(r.isMeeting({ title: "Call", link: "https://zoom.us/j/1" }), true);
 // An ordinary event does not silence anything.
 assert.equal(r.alarmsFor("2026-12-14", routine, [goal], [{ ...meeting, title: "Buy milk" }]).length, plain.length);
 
-assert.deepEqual(r.routineLines(null), []);
+assert.equal(r.routineLines(null, 1).length, 2); // on unless switched off
+assert.deepEqual(r.routineLines({ enabled: false }, 1), []);
+{
+  // 2026-12-14 is a Monday: its travel, and the stretch spent getting ready.
+  const goals = [{ id: "g", name: "Study", slots: [{ day: 1, start: 600, end: 660 }], travelBefore: 30, travelAfter: 20 },
+    { id: "h", name: "Off", inactive: true, slots: [{ day: 1, start: 0, end: 60 }], travelBefore: 30 }];
+  assert.deepEqual(r.travelBands(goals, 1).map(b => [b.start, b.end, b.label]), [[570, 600, "Travel to Study"], [660, 680, "Travel from Study"]]);
+  assert.deepEqual(r.travelBands(goals, 2), []);
+  assert.deepEqual(r.routineBand(null, 1), { start: 330, end: 405, label: "Getting ready" });
+  assert.deepEqual(r.routineBand(null, 6), { start: 420, end: 480, label: "Getting ready (holiday)" });
+  assert.equal(r.routineBand({ enabled: false }, 1), null);
+}
 assert.deepEqual(r.routineLines({ wake: "07:00", bed: "23:30" }).map(l => l.at), [420, 1410]);
 
 // Holidays have their own wake time and steps; working days use the routine's own.

@@ -134,9 +134,29 @@ function alarmsFor(key, routine, goals, tasks) {
   return list.filter(a => !busy.some(m => a.at >= m.start && a.at < m.end)).sort((a, b) => a.at - b.at);
 }
 
-// The lines the calendars draw across a weekday, or none until a routine is saved.
+// The time a weekday's goals need for travel, as { goal, start, end, label } in
+// minutes: to each goal's hours before them, and from them after.
+function travelBands(goals, weekday) {
+  return goals.filter(g => !g.met && !g.inactive).flatMap(goal => {
+    const { before, after } = travelOf(goal);
+    return goal.slots.filter(s => s.day === weekday).flatMap(s => [
+      before && { goal, start: Math.max(0, s.start - before), end: s.start, label: `Travel to ${goal.name}` },
+      after && { goal, start: s.end, end: Math.min(1440, s.end + after), label: `Travel from ${goal.name}` },
+    ].filter(Boolean));
+  });
+}
+
+// The stretch of a weekday spent waking and getting ready, { start, end, label }, or null.
+function routineBand(saved, weekday) {
+  const routine = routineOf(saved);
+  if (!routine.enabled) return null;
+  const { kind, wake, ready } = stageTimes(routine, weekday);
+  return ready > wake ? { start: wake, end: Math.min(1440, ready), label: kind === "off" ? "Getting ready (holiday)" : "Getting ready" } : null;
+}
+
+// The lines the calendars draw across a weekday: waking and bed time, unless alarms are off.
 function routineLines(saved, weekday) {
-  if (!saved) return [];
+  if (!routineOf(saved).enabled) return [];
   const routine = routineOf(saved), { wake } = profileOn(routine, weekday);
   return [
     { at: timeMinutes(wake), kind: "wake", label: `Wake ${wake}` },
@@ -144,4 +164,4 @@ function routineLines(saved, weekday) {
   ];
 }
 
-if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, SOUNDS, DEFAULT_ROUTINE, routineOf, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, REPEAT, timeMinutes, readyMinutes, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };
+if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, REPEAT, timeMinutes, readyMinutes, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };

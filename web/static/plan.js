@@ -329,19 +329,24 @@ function goalHours(key, from, to) {
 // The time a goal's hours need for travel before and after, hatched beside them.
 function travelHours(key, from, to) {
   if (key < todayKey()) return [];
-  return activeGoals().flatMap(goal => {
-    const { before, after } = travelOf(goal);
-    return goal.slots.filter(s => s.day === weekdayOf(key)).flatMap(s => [
-      before && { start: s.start - before, end: s.start, label: `Travel to ${goal.name}` },
-      after && { start: s.end, end: s.end + after, label: `Travel from ${goal.name}` },
-    ].filter(Boolean).filter(t => t.start < to && t.end > from).map(t => {
-      const top = Math.max(t.start, from), bottom = Math.min(t.end, to);
-      const node = element("div", { className: "travel-hours", title: t.label }, element("span", { textContent: t.label }));
-      node.style.cssText = `top:${(top - from) / 60 * HOUR}px;height:${(bottom - top) / 60 * HOUR - 1}px`;
-      node.style.setProperty("--c", goal.colour);
-      return node;
-    }));
+  return travelBands(activeGoals(), weekdayOf(key)).filter(t => t.start < to && t.end > from).map(t => {
+    const top = Math.max(t.start, from), bottom = Math.min(t.end, to);
+    const node = element("div", { className: "travel-hours", title: t.label }, element("span", { textContent: t.label }));
+    node.style.cssText = `top:${(top - from) / 60 * HOUR}px;height:${(bottom - top) / 60 * HOUR - 1}px`;
+    node.style.setProperty("--c", t.goal.colour);
+    return node;
   });
+}
+
+// The time spent waking and getting ready, shaded differently from travel.
+function routineHours(key, from, to) {
+  if (key < todayKey()) return [];
+  const band = routineBand(store.get("routine"), weekdayOf(key));
+  if (!band || band.start >= to || band.end <= from) return [];
+  const top = Math.max(band.start, from), bottom = Math.min(band.end, to);
+  const node = element("div", { className: "routine-hours", title: band.label }, element("span", { textContent: band.label }));
+  node.style.cssText = `top:${(top - from) / 60 * HOUR}px;height:${(bottom - top) / 60 * HOUR - 1}px`;
+  return [node];
 }
 
 // Lines across the day at the wake-up and bed times.
@@ -390,7 +395,7 @@ function timeGrid(keys, from, to) {
       }));
     }
     // Added first, so that events are drawn over them.
-    column.append(...goalHours(key, from, to), ...travelHours(key, from, to), ...lifeLines(key, from, to));
+    column.append(...routineHours(key, from, to), ...goalHours(key, from, to), ...travelHours(key, from, to), ...lifeLines(key, from, to));
     // Things that began before this window but run into it are drawn clipped.
     const timed = plan.filter(o => o.time && minutesOf(o.time) < to && minutesOf(o.time) + o.length > from);
     for (const { o, start, end, lane, of } of lanes(timed)) {

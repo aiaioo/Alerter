@@ -188,6 +188,15 @@ function lineNode(line, hour) {
   return node;
 }
 
+// A shaded stretch of a day for travel or getting ready, which clicks pass through.
+function bandNode(band, className) {
+  const node = element("div", { className, title: band.label }, element("span", { textContent: band.label }));
+  node.style.top = `${band.start / 60 * HOUR}px`;
+  node.style.height = `${(band.end - band.start) / 60 * HOUR - 1}px`;
+  if (band.goal) node.style.setProperty("--c", band.goal.colour);
+  return node;
+}
+
 function weekGrid() {
   const head = element("div", { className: "line head" }, element("span", { className: "hours" }));
   const hours = element("div", { className: "hours" });
@@ -199,6 +208,10 @@ function weekGrid() {
     const column = element("div", { className: "col times" });
     column.dataset.day = day;
     for (let h = 0; h < 24; h++) column.append(element("div", { className: "slot", style: `height:${HOUR}px` }));
+    const band = routineBand(store.get("routine"), day);
+    // Under the blocks, so that hours can still be drawn and moved over them.
+    if (band) column.append(bandNode(band, "routine-hours"));
+    column.append(...travelBands(goals.filter(isActive), day).map(b => bandNode(b, "travel-hours")));
     column.append(...routineLines(store.get("routine"), day).map(line => lineNode(line, 1)));
     column.append(...beside(used.filter(s => s.day === day)).map(block));
     column.onpointerdown = event => startDrawing(event, column, day);

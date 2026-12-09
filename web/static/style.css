@@ -510,3 +510,10 @@ footer { margin-top: 64px; text-align: center; }
 .shepherd .actions { justify-content: center; }
 .agent-name { margin: 8px 0 0; }
 .agent > .card { margin-top: 16px; }
+
+/* Getting ready after waking: amber crosshatch, apart from the diagonal stripes of travel. */
+.routine-hours { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; padding-left: 6px;
+  border-left: 4px solid var(--warn); color: var(--muted); font-size: 0.75rem; font-style: italic; line-height: 14px;
+  background:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--warn) 22%, transparent) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--warn) 22%, transparent) 0 1px, transparent 1px 7px); }
