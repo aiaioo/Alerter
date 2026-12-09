@@ -203,13 +203,14 @@ function renderLists() {
   const late = t => isMissed(t, today) || isOverdue(t, today, minutesNow());
   // Single events on the calendar, told apart by whether they have a time.
   const once = open.filter(t => !late(t) && t.places.length && t.repeat === "once");
-  // In this order. The two kinds of single event and "Done" fold away; the others are always open.
+  // In this order. Those marked true fold away. At first only the time limited events are open; after that, as left.
+  renderLists.open ||= new Set(["Time limited events"]);
   const sections = [
     ["Needs a new time", open.filter(late), false],
     ["Not on calendar", open.filter(t => !late(t) && !t.places.length), false],
     ["Time limited events", byProximity(once.filter(t => t.places.some(p => p.time)), today), true],
     ["All day events", byProximity(once.filter(t => !t.places.some(p => p.time)), today), true],
-    ["Repeating", byProximity(open.filter(t => t.places.length && t.repeat !== "once"), today), false],
+    ["Repeating", byProximity(open.filter(t => t.places.length && t.repeat !== "once"), today), true],
     ["Done", plain.filter(done), true],
   ];
   const nodes = sections.filter(([, list]) => list.length).flatMap(([title, list, folds]) => {
