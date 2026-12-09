@@ -133,8 +133,6 @@ assert.equal(got.tasks[1].places[0].time, null);
   assert.equal(m.how, "Zoom");
   assert.equal(m.link, "https://us02web.zoom.us/j/1");
   assert.deepEqual(m.people, [{ name: "A B", email: "a@x.com" }, { name: "", email: "c@x.com" }]);
-  assert.equal(p.peopleText(m.people), "A B <a@x.com>, c@x.com");
-  assert.deepEqual(p.parsePeople("A B <A@x.com>, c@x.com"), [{ name: "A B", email: "a@x.com" }, { name: "", email: "c@x.com" }]);
   const mine = { ...m, how: "Phone", people: [] };
   assert.equal(p.fillMeeting(mine, det).how, "Phone");
   assert.equal(p.fillMeeting(m, det), m);

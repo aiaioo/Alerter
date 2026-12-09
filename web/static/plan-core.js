@@ -266,15 +266,6 @@ function fillMeeting(task, details) {
   return Object.keys(add).length ? { ...base, ...add } : base;
 }
 
-// People as one line of text, "Name <email>, email", and back.
-const peopleText = people => (people || []).map(g => g.name && g.name !== g.email ? `${g.name} <${g.email}>` : g.email).join(", ");
-function parsePeople(text) {
-  return String(text).split(",").map(part => part.trim()).filter(Boolean).map(part => {
-    const m = part.match(/^(.*?)\s*<([^<>\s]+@[^<>\s]+)>$/);
-    return m ? { name: m[1].trim(), email: m[2].toLowerCase() } : { name: "", email: part.replace(/[<>]/g, "").toLowerCase() };
-  });
-}
-
 // Google's name for a draft or empty event.
 const untitled = title => /^\(no title\)$/i.test(String(title).trim());
 
@@ -327,6 +318,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, peopleText, parsePeople,
+  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }

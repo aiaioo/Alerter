@@ -240,6 +240,11 @@ button.number { border: 0; padding: 0 8px; margin-bottom: 2px; font-weight: 600;
 dialog { width: min(28rem, calc(100% - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink); }
 dialog::backdrop { background: #0007; }
 #edit > label { display: grid; gap: 4px; margin-bottom: 12px; }
+#edit fieldset#e-with { margin: 0 0 12px; padding: 0; border: 0; }
+#e-with legend { padding: 0; margin-bottom: 4px; }
+#e-people .person { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+#e-with .add-person { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#e-with .add-person input { flex: 1 1 8rem; min-width: 0; }
 #e-details { margin-bottom: 12px; }
 #e-details p { margin: 0 0 6px; overflow-wrap: anywhere; }
 #e-details .notes { white-space: pre-wrap; max-height: 10rem; overflow: auto; }

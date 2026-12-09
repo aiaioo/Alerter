@@ -46,7 +46,15 @@
     <label>Where <input id="e-where" type="text" maxlength="200"></label>
     <label>How <select id="e-how"></select></label>
     <label>Meeting link <input id="e-link" type="url" placeholder="https://" maxlength="500"></label>
-    <label>With <input id="e-people" type="text" placeholder="Name &lt;email&gt;, email" maxlength="1000"></label>
+    <fieldset id="e-with">
+      <legend>With</legend>
+      <ul class="items people" id="e-people"></ul>
+      <div class="add-person">
+        <input id="e-p-name" type="text" placeholder="Name" maxlength="80" aria-label="New person's name">
+        <input id="e-p-email" type="email" placeholder="Email" maxlength="100" aria-label="New person's email">
+        <button type="button" id="e-p-add">Add</button>
+      </div>
+    </fieldset>
     <section id="e-details" hidden></section>
     <fieldset id="e-finish">
       <legend>Finish by</legend>

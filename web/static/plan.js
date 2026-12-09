@@ -560,6 +560,28 @@ function showDetails(details) {
   $("e-details").hidden = !parts.length;
 }
 
+// The people in the event, one to a line with a way to take each off, and a line to add another.
+function listPeople() {
+  $("e-people").replaceChildren(...editing.people.map((person, i) => {
+    const name = person.name || person.email;
+    return element("li", { className: "person" },
+      element("span", {}, element("strong", { textContent: name }), person.name ? element("small", { className: "muted", textContent: ` ${person.email}` }) : ""),
+      button("Remove", () => { editing.people.splice(i, 1); listPeople(); $("e-p-name").focus(); }, { ariaLabel: `Remove ${name}` }));
+  }));
+}
+
+// Adds the person typed in the line below the list. Gives a problem to show, or "" if all is well.
+function addPerson() {
+  const email = $("e-p-email").value.trim().toLowerCase();
+  const name = $("e-p-name").value.trim();
+  if (!email && !name) return "";
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) return "Give the email address of the person to add.";
+  if (!editing.people.some(g => g.email === email)) editing.people.push({ name, email });
+  $("e-p-name").value = $("e-p-email").value = "";
+  listPeople();
+  return "";
+}
+
 function openEditor(id, occurrence = null, at = null) {
   const task = at ? { id: newId(), title: "", repeat: "once", length: 30, due: null, dueTime: null, done: false, places: [] } : find(id);
   editing = { task, occurrence, at, removing: new Set() };
@@ -578,7 +600,9 @@ function openEditor(id, occurrence = null, at = null) {
   $("e-where").value = task.where || "";
   $("e-how").value = task.how || "";
   $("e-link").value = task.link || "";
-  $("e-people").value = peopleText(task.people);
+  editing.people = (task.people || []).map(g => ({ ...g }));
+  $("e-p-name").value = $("e-p-email").value = "";
+  listPeople();
   showDetails(task.details);
   // A repeat is ticked off one occurrence at a time, so only offer it for one.
   $("e-done-line").hidden = Boolean(at) || (repeats && !occurrence);
@@ -621,7 +645,14 @@ function save(event) {
     $("e-warning").hidden = false;
     return;
   }
-  const meeting = { where: $("e-where").value.trim(), how: $("e-how").value || meetingFields({ links: [link] }).how, link, people: parsePeople($("e-people").value) };
+  const personProblem = addPerson();
+  if (personProblem) {
+    event.preventDefault();
+    $("e-warning").textContent = personProblem;
+    $("e-warning").hidden = false;
+    return;
+  }
+  const meeting = { where: $("e-where").value.trim(), how: $("e-how").value || meetingFields({ links: [link] }).how, link, people: editing.people };
   let next = { ...task, ...meeting, title, repeat, due, dueTime, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
   // A new pattern or length applies everywhere the event already is.
   if (repeat !== task.repeat) {
@@ -639,6 +670,14 @@ function closeThen(action) {
 }
 
 // ---- Set up ----
+
+$("e-p-add").onclick = () => {
+  const problem = addPerson();
+  $("e-warning").textContent = problem;
+  $("e-warning").hidden = !problem;
+};
+// Enter in the new person's boxes adds them, not saves the whole event.
+for (const box of [$("e-p-name"), $("e-p-email")]) box.onkeydown = event => { if (event.key === "Enter") { event.preventDefault(); $("e-p-add").click(); } };
 
 for (const select of [$("repeat"), $("e-repeat")]) {
   select.append(...Object.entries(REPEATS).map(([value, textContent]) => element("option", { value, textContent })));
