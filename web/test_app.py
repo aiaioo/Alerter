@@ -84,6 +84,8 @@ token = ann.post("/api/token", json={}).json["token"]
 bearer = {"Authorization": f"Bearer {token}"}
 assert anonymous.get("/api/data", headers=bearer).json["tasks"]["value"] == ["two"]
 
+assert ann.put("/api/data/gcal", json={"value": {}, "version": 0}).status_code == 200
+
 # Saves are a document a month, left out unless asked for.
 month = lambda m, value, version: ann.put(f"/api/data/saves-{m}", json={"value": value, "version": version})
 assert month("2026-12", [{"time": 1}], 0).json == {"version": 1}

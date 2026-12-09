@@ -150,6 +150,36 @@ function upgrade(task, newId) {
   return next;
 }
 
+// Copies events seen on Google Calendar into tasks. Each becomes a one-time task
+// that remembers its key ("gcal") and what Google last said ("gcalSeen"). An event
+// already copied is changed only if Google's version has changed since, so edits
+// made here stay; one that was deleted here, and so is in "imported", is not copied
+// again. Past events are left out. Gives { tasks, imported, count }.
+function importEvents(tasks, events, imported, newId, today) {
+  const done = new Set(imported);
+  let next = tasks;
+  let count = 0;
+  for (const [key, e] of Object.entries(events)) {
+    if (e.date < today) continue;
+    const time = e.time || null;
+    const length = Math.max(15, Math.min(Math.round(e.length / 15) * 15, 480, time ? 1440 - minutesOf(time) : 480));
+    const seen = { title: e.title, date: e.date, time, length };
+    const old = next.find(t => t.gcal === key);
+    if (old) {
+      if (JSON.stringify(old.gcalSeen) === JSON.stringify(seen)) continue;
+      const [place] = old.places;
+      next = next.map(t => t !== old ? t : { ...old, title: e.title, length, gcalSeen: seen,
+        places: place ? [{ ...place, date: e.date, time, length, moved: {} }] : old.places });
+    } else if (!done.has(key)) {
+      const task = { id: newId(), title: e.title, repeat: "once", length, due: null, dueTime: null, done: false, places: [], gcal: key, gcalSeen: seen };
+      next = [...next, { ...task, places: [placeAt(task, e.date, time, newId)] }];
+      done.add(key);
+      count++;
+    }
+  }
+  return { tasks: next, imported: [...done], count };
+}
+
 // Where a block ends up when one of its edges is dragged to "minutes". It snaps
 // to quarter hours, lasts at least one, and stays within the day.
 function resize(start, length, edge, minutes) {
@@ -192,6 +222,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade,
+  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }

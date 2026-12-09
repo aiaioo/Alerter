@@ -117,3 +117,24 @@ assert.deepEqual(p.stepWindow(180, 0, -1), { start: 1260, days: -1 });
 assert.deepEqual(p.stepWindow(180, 1200, 1), { start: 1260, days: 0 });
 
 console.log("plan tests passed");
+
+{
+// Events copied from Google Calendar.
+const gev = (title, date, time = "10:00", length = 30) => ({ title, date, time, length });
+let got = p.importEvents([], { "a@2026-12-09": gev("Dentist", "2026-12-09"), old: gev("Past", "2026-12-01"), day: gev("Birthday", "2026-12-10", "", 60) }, [], newId, "2026-12-07");
+assert.equal(got.count, 2);
+assert.equal(got.tasks.length, 2);
+assert.equal(on(got.tasks[0], "2026-12-09"), 1);
+assert.equal(got.tasks[1].places[0].time, null);
+// Copying again changes nothing; Google changing the time moves it; our own edit survives.
+const same = p.importEvents(got.tasks, { "a@2026-12-09": gev("Dentist", "2026-12-09") }, got.imported, newId, "2026-12-07");
+assert.equal(same.tasks, got.tasks);
+const edited = got.tasks.map(t => ({ ...t, title: "My title" }));
+assert.equal(p.importEvents(edited, { "a@2026-12-09": gev("Dentist", "2026-12-09") }, got.imported, newId, "2026-12-07").tasks, edited);
+const moved = p.importEvents(got.tasks, { "a@2026-12-09": gev("Dentist", "2026-12-09", "15:00", 45) }, got.imported, newId, "2026-12-07");
+assert.equal(moved.count, 0);
+assert.equal(moved.tasks[0].places[0].time, "15:00");
+assert.equal(moved.tasks[0].length, 45);
+// One deleted here is not brought back.
+assert.equal(p.importEvents([], { "a@2026-12-09": gev("Dentist", "2026-12-09") }, got.imported, newId, "2026-12-07").tasks.length, 0);
+}

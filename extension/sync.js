@@ -2,7 +2,7 @@
 // copy is what the rest of the extension reads, so it works while offline.
 
 const SETTINGS = ["enabled", "allowAutoplay", "dailyLimit", "longLimit", "groups", "goalLimits", "topicLibrary"];
-const SYNCED = [...SETTINGS, "queue", "day", "seen", "seenLong", "breaks", "saves"];
+const SYNCED = [...SETTINGS, "queue", "day", "seen", "seenLong", "breaks", "saves", "gcal"];
 
 // Equal as JSON, whatever order the keys are in: the database reorders them.
 function same(a, b) {
@@ -49,6 +49,14 @@ const MERGE = {
     const all = [...byTime.values()].sort((a, b) => saveTime(a) - saveTime(b));
     return all.filter(save => saveTime(save) > saveTime(all[all.length - 1]) - 730 * 24 * 60 * 60 * 1000);
   },
+  // Events seen on either side; for one seen on both, the one seen last.
+  gcal(base, local, server = {}) {
+    const merged = { ...server };
+    for (const [key, event] of Object.entries(local)) {
+      if (!merged[key] || event.seen > merged[key].seen) merged[key] = event;
+    }
+    return merged;
+  },
   // The later day's counts; for the same day, every video seen on either side.
   usage(base, local, server) {
     if (!server?.day) return local;
@@ -66,6 +74,7 @@ const LOCAL = {
   queue: { read: s => s.queue || [], write: queue => ({ queue }) },
   usage: { read: s => pick(s, ["day", "seen", "seenLong"]), write: value => value },
   breaks: { read: s => s.breaks || [], write: breaks => ({ breaks }) },
+  gcal: { read: s => s.gcal || {}, write: gcal => ({ gcal }) },
 };
 const empty = value => !Object.keys(value).length;
 

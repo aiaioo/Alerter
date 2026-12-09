@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Goal Shepherd",
   "description": "Set up from your goalshepherd.com account. Limits distracting sites and videos in your browser during restricted hours.",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "permissions": ["storage", "history", "declarativeNetRequest", "alarms"],
   "background": { "service_worker": "background.js", "scripts": ["rules.js", "sync.js", "background.js"] },
   "host_permissions": ["*://*/*"],
@@ -18,6 +18,10 @@
       "js": ["rules.js", "youtube.js"],
       "css": ["hide.css"],
       "run_at": "document_start"
+    },
+    {
+      "matches": ["https://calendar.google.com/*"],
+      "js": ["rules.js", "gcal.js"]
     },
     {
       "matches": ["*://*.facebook.com/*", "*://*.instagram.com/*", "*://*.x.com/*", "*://*.twitter.com/*"],
@@ -36,7 +40,7 @@
     "gecko": {
       "id": "extension@minclutter.com",
       "strict_min_version": "142.0",
-      "data_collection_permissions": { "required": ["browsingActivity"] }
+      "data_collection_permissions": { "required": ["browsingActivity", "websiteContent"] }
     },
     "gecko_android": { "strict_min_version": "142.0" }
   }

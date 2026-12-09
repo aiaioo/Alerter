@@ -6,6 +6,8 @@ const DEFAULTS = { enabled: true, allowAutoplay: true, dailyLimit: 10, longLimit
   breaks: [],
   // When each interruption was stopped by a blocked page, for the last two years.
   saves: [],
+  // Events seen on open Google Calendar pages, by key: {title, date, time, length, seen}.
+  gcal: {},
   // Topics ({id, name, phrases}), shared: groups and goals list their ids.
   topicLibrary: [],
   // Used before restrictions were grouped; read once to build the first group.
@@ -40,6 +42,50 @@ function addSave(saves, source = {}, now = Date.now()) {
   if (saves.some(save => Math.abs(now - saveTime(save)) < SAVE_GAP_MS)) return null;
   const { reason = "", site = "" } = source;
   return [...saves, { time: now, reason, site }].filter(save => saveTime(save) > now - SAVE_DAYS * 24 * 60 * 60 * 1000);
+}
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const CLOCK = "(\\d{1,2})(?::(\\d{2}))?\\s*([ap]m)?";
+
+// The 24-hour minutes for a clock reading; "meridiem" is "am", "pm" or undefined.
+function clockMinutes(hour, minute, meridiem) {
+  let h = Number(hour) % 12 + (meridiem === "pm" ? 12 : 0);
+  if (!meridiem) h = Number(hour);
+  return h * 60 + Number(minute || 0);
+}
+
+// An event on a Google Calendar page, from the text it is described by, such as
+// "10am to 11:30am, Team standup, Work, No location, December 9, 2026". Gives
+// { title, date, time, length } (time "" for an all-day event), or null if the
+// title or the day can't be worked out; nothing is guessed. English only. "year"
+// stands in for a date that names none.
+function parseChip(text, year) {
+  const clean = String(text).replace(/\s+/g, " ").trim();
+  const day = clean.match(new RegExp(`(?:\\b(\\d{1,2})\\s+(${MONTHS.join("|")})|\\b(${MONTHS.join("|")})\\s+(\\d{1,2}))(?:,?\\s+(\\d{4}))?`, "i"));
+  if (!day) return null;
+  const month = MONTHS.indexOf((day[2] || day[3]).toLowerCase()) + 1;
+  const date = `${day[5] || year}-${String(month).padStart(2, "0")}-${String(day[1] || day[4]).padStart(2, "0")}`;
+  const range = clean.match(new RegExp(`^${CLOCK}\\s*(?:to|–|-)\\s*${CLOCK}(?:,|\\s|$)`, "i"));
+  let rest = clean, time = "", length = 60;
+  if (range && (range[3] || range[6])) {
+    let end = clockMinutes(range[4], range[5], range[6]);
+    let start = clockMinutes(range[1], range[2], range[3] || range[6]);
+    // "11 – 1pm" starts in the morning.
+    if (!range[3] && start >= end && start >= 12 * 60) start -= 12 * 60;
+    if (end <= start) end += 24 * 60;
+    time = `${String(Math.floor(start / 60) % 24).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`;
+    length = end - start;
+    rest = clean.slice(range[0].length).replace(/^[,\s]+/, "");
+  }
+  const title = rest.split(", ")[0].replace(/^All day,?\s*/i, "").trim();
+  return title && title !== day[0] && !/^\d+\s*(am|pm)\b/i.test(title) && /^\d{4}-/.test(date) ? { title, date, time, length } : null;
+}
+
+// The calendar events without those from before yesterday, and no more than 1000.
+function pruneGcal(events, now = Date.now()) {
+  const oldest = new Date(now - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return Object.fromEntries(Object.entries(events).filter(([, e]) => e.date >= oldest)
+    .sort(([, a], [, b]) => b.seen - a.seen).slice(0, 1000));
 }
 
 // Whether limits apply at this moment: switched on, and not on a break.
@@ -449,4 +495,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };

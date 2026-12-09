@@ -662,6 +662,15 @@ addEventListener("keydown", event => {
   if (picked || selected) { picked = selected = null; render(); }
 });
 // Another tab changed the plan.
+// Copies new events from Google Calendar pages the extension has seen.
+function importCalendar() {
+  const { tasks: next, imported, count } = importEvents(tasks, store.get("gcal") || {},
+    store.get("prefs")?.gcalImported || [], newId, todayKey());
+  if (next === tasks) return;
+  store.set("prefs", { ...store.get("prefs"), gcalImported: imported });
+  commit(next, count ? `Copied ${count} event${count === 1 ? "" : "s"} from Google Calendar` : "Updated events from Google Calendar");
+}
+addEventListener("store", event => { if (event.detail === "gcal") importCalendar(); });
 addEventListener("store", event => { if (event.detail === "goals") render(); });
 addEventListener("store", event => { if (event.detail === "tasks") { tasks = load(); previous = null; $("status").hidden = true; render(); } });
 // Move the "now" line along, but never in the middle of a drag.
@@ -670,6 +679,7 @@ if (SPANS[view]) from = windowFor(SPANS[view], minutesNow());
 
 narrow.addEventListener("change", render);
 render();
+importCalendar();
 // A card on the Events page links here to open that event's details.
 if (location.hash.startsWith("#todo=")) {
   const id = decodeURIComponent(location.hash.slice(6));
