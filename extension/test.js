@@ -324,6 +324,22 @@ assert.deepStrictEqual(parseChip("2:30pmTechnical Phone Interview - Senior Staff
 assert.deepStrictEqual(parseChip("12pmSomik Raha's Birthday12pm, December 12, 2026", "2026"), { title: "Somik Raha's Birthday", date: "2026-12-12", time: "12:00", length: 60 });
 assert.strictEqual(parseChip("(No title), All day, December 10, 2026", "2026"), null);
 assert.deepStrictEqual(parseChip("11:30pmPat Example27 December 2026 at 11:30pm to 28 December 2026 at 12:30am", "2026"), { title: "Pat Example", date: "2026-12-27", time: "23:30", length: 60 });
+{
+  const { dayIn, visibleDays, missingEvents } = require("./rules.js");
+  assert.strictEqual(dayIn("Google Calendar - Week of 7 December 2026", "2025"), "2026-12-07");
+  assert.strictEqual(dayIn("Wednesday, December 9", "2026"), "2026-12-09");
+  assert.deepStrictEqual(visibleDays("/calendar/u/0/r/week/2026/12/9", "Google Calendar - Week of 7 December 2026", "2026"), { from: "2026-12-07", to: "2026-12-13" });
+  assert.deepStrictEqual(visibleDays("/calendar/u/0/r/day/2026/12/9", "Google Calendar - Wednesday, 9 December 2026", "2026"), { from: "2026-12-09", to: "2026-12-09" });
+  assert.strictEqual(visibleDays("/calendar/u/0/r/month/2026/12", "Google Calendar - December 2026", "2026"), null);
+  assert.strictEqual(visibleDays("/calendar/u/0/r/week/2026/12/9", "Google Calendar", "2026"), null); // can't tell the days
+  assert.strictEqual(visibleDays("/calendar/u/0/r/week/2026/12/9", "Google Calendar - Wednesday, 9 December 2026", "2026"), null); // not a week's title
+  const ev = (title, date, time = "10:00", extra = {}) => ({ title, date, time, length: 60, ...extra });
+  const stored = { a: ev("A", "2026-12-08"), b: ev("B", "2026-12-09"), c: ev("C", "2026-12-20"), d: ev("D", "2026-12-09", "", { u: "/calendar/u/1" }), e: ev("E", "2026-12-10", "10:00", { gone: 1 }), f: ev("F", "2026-12-10", "") };
+  const range = { from: "2026-12-07", to: "2026-12-13" };
+  assert.deepStrictEqual(missingEvents(stored, { a: ev("A", "2026-12-08") }, range, "/calendar/u/0", false), ["b", "f"]); // c is out of range, d another account, e already gone
+  assert.deepStrictEqual(missingEvents(stored, { a: ev("A", "2026-12-08") }, range, "/calendar/u/0", true), ["b"]); // all-day ones can't be judged
+  assert.deepStrictEqual(missingEvents({ old: ev("A", "2026-12-08") }, { new1: ev("A", "2026-12-08") }, range, "/calendar/u/0", false), []); // same event, newer key
+}
 assert.strictEqual(parseChip("Sreeram's birthdayAll day, December 10, 2026", "2026").title, "Sreeram's birthday"); // no space between
 assert.deepStrictEqual(parseChip("Birthday, All day, December 10", "2026"), { title: "Birthday", date: "2026-12-10", time: "", length: 60 });
 assert.strictEqual(parseChip("Lunch, 12pm", "2026"), null); // no day: not guessed
@@ -364,6 +380,7 @@ assert(!hasDetails(cleanDetails({})) && hasDetails(dirty));
 const base = { title: "T", date: "2026-12-10", time: "10:00", length: 30, eid: "e1" };
 assert(needsDetails(base, "2026-12-09"));
 assert(!needsDetails({ ...base, eid: "" }, "2026-12-09")); // no page to open
+assert(!needsDetails({ ...base, gone: 1 }, "2026-12-09")); // deleted
 assert(needsDetails({ ...base, time: "" }, "2026-12-09")); // all-day, never read
 assert(!needsDetails({ ...base, time: "", details: null, detailsAt: 1000, detailsVer: READER - 1, detailsFor: "old" }, "2026-12-09", 9 * DAY)); // all-day, read once: not again
 assert(!needsDetails(base, "2026-12-11")); // past

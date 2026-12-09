@@ -204,11 +204,11 @@ function renderLists() {
   const groups = [
     ["Needs a new time", open.filter(late)],
     ["Not on calendar", open.filter(t => !late(t) && !t.places.length)],
-    ["Repeating", open.filter(t => t.places.length && t.repeat !== "once")],
+    ["Repeating", byProximity(open.filter(t => t.places.length && t.repeat !== "once"), today)],
   ];
   const nodes = groups.filter(([, list]) => list.length)
     .flatMap(([title, list]) => [element("h3", { textContent: title }), element("ul", { className: "todo" }, ...list.map(row))]);
-  const folded = [["Planned", open.filter(t => !late(t) && t.places.length && t.repeat === "once")], ["Done", plain.filter(done)]];
+  const folded = [["Planned", byProximity(open.filter(t => !late(t) && t.places.length && t.repeat === "once"), today)], ["Done", plain.filter(done)]];
   for (const [title, list] of folded) {
     if (!list.length) continue;
     const box = element("details", { open: renderLists.open?.has(title) },
@@ -597,6 +597,29 @@ function addPerson() {
   return "";
 }
 
+// Says where an event came from, and for one from Google Calendar whether it still follows
+// Google's day and time. Moving it here stops that, until it is told to follow Google again.
+function showOrigin(task) {
+  const line = $("e-origin");
+  line.replaceChildren();
+  line.hidden = !task.gcal;
+  if (!task.gcal) return;
+  const found = (store.get("gcal") || {})[task.gcal];
+  const open = found?.eid ? element("a", { href: `https://calendar.google.com${found.u || "/calendar"}/r/eventedit/${found.eid}`,
+    textContent: "Open it in Google Calendar", target: "_blank", rel: "noopener noreferrer" }) : "";
+  if (inSync(task)) {
+    line.append("From Google Calendar. Its name, day and time follow Google's, until you move it here. ", open);
+    return;
+  }
+  line.append("From Google Calendar, but moved here, so its day and time no longer follow Google's. ", open, " ",
+    button("Follow Google again", closeThen(({ task: t }) => {
+      const seen = t.gcalSeen;
+      const [place] = t.places;
+      replace({ ...t, places: place ? [{ ...place, date: seen.date, time: seen.time || null, length: seen.length, moved: {} }] : t.places },
+        `${shortName(t)} follows Google Calendar again`);
+    })));
+}
+
 function openEditor(id, occurrence = null, at = null) {
   const task = at ? { id: newId(), title: "", repeat: "once", length: 30, due: null, dueTime: null, done: false, places: [] } : find(id);
   editing = { task, occurrence, at, removing: new Set() };
@@ -622,6 +645,7 @@ function openEditor(id, occurrence = null, at = null) {
   $("e-p-name").value = $("e-p-email").value = "";
   listPeople();
   showDetails(task.details);
+  showOrigin(task);
   // A repeat is ticked off one occurrence at a time, so only offer it for one.
   $("e-done-line").hidden = Boolean(at) || (repeats && !occurrence);
   $("e-done").checked = occurrence ? occurrence.done : task.done;
@@ -752,12 +776,12 @@ addEventListener("keydown", event => {
 // Copies new events from Google Calendar pages the extension has seen.
 function importCalendar() {
   updateOccasions(store, tasks);
-  const { tasks: next, imported, count, removed } = importEvents(tasks, store.get("gcal") || {},
+  const { tasks: next, imported, count, removed, deleted } = importEvents(tasks, store.get("gcal") || {},
     store.get("prefs")?.gcalImported || [], newId, todayKey());
   if (next === tasks) return;
   store.set("prefs", { ...store.get("prefs"), gcalImported: imported });
   const plural = n => `${n} event${n === 1 ? "" : "s"}`;
-  commit(next, [count && `Copied ${plural(count)} from Google Calendar`, removed && `removed ${plural(removed)} that were repeats or had no name`]
+  commit(next, [count && `Copied ${plural(count)} from Google Calendar`, removed && `removed ${plural(removed)} that were repeats or had no name`, deleted && `removed ${plural(deleted)} deleted from Google Calendar`]
     .filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) || "Updated events from Google Calendar");
 }
 addEventListener("store", event => { if (event.detail === "gcal") importCalendar(); });

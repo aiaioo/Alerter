@@ -3,6 +3,7 @@
 // card rewrites that order.
 
 const $ = id => document.getElementById(id);
+const GLYPHS = { birthday: "🎂", anniversary: "💍", festival: "🎉" };
 
 function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -69,23 +70,22 @@ function keepOrder(list) {
   store.set("tasks", tasks.map(t => ids.includes(t.id) ? moved.shift() : t));
 }
 
-const GLYPHS = { birthday: "🎂", anniversary: "💍", festival: "🎉" };
 
-// Festivals, in a bucket of their own: the coming ones first by date, then the ones that
-// have gone by, the latest first.
-function renderOccasions(tasks) {
+// Festivals, in a section of their own: the coming ones by date, soonest first, and the
+// ones that have gone by folded away below, the latest first. Unlike birthdays, their
+// days change every year, so each is its own event on its own day.
+function renderFestivals(tasks) {
   const today = keyOf(new Date());
-  // Birthdays and anniversaries are kept in their own saved list, below.
-  const buckets = Object.entries(OCCASIONS).filter(([kind]) => kind === "festival").map(([kind, title]) => {
-    const list = tasks.filter(t => kindOf(t) === kind).map(t => ({ t, at: nextOccurrence(t, today) }));
-    const day = o => o.at?.date || "";
-    const coming = list.filter(o => day(o) >= today).sort((a, b) => day(a).localeCompare(day(b)));
-    const gone = list.filter(o => day(o) < today).sort((a, b) => day(b).localeCompare(day(a)));
-    return [title, [...coming, ...gone].map(o => o.t)];
-  }).filter(([, list]) => list.length);
-  $("occasions").replaceChildren(...buckets.map(([title, list]) => element("section", {},
-    element("h2", { textContent: `${title} (${list.length})` }),
-    element("ul", { className: "items cards" }, ...list.map(t => card(t, false))))));
+  const list = tasks.filter(t => kindOf(t) === "festival").map(t => ({ t, at: nextOccurrence(t, today) }));
+  const day = o => o.at?.date || "";
+  const coming = list.filter(o => day(o) >= today).sort((a, b) => day(a).localeCompare(day(b)));
+  const gone = list.filter(o => day(o) < today).sort((a, b) => day(b).localeCompare(day(a)));
+  const nodes = [];
+  if (coming.length) nodes.push(element("h3", { textContent: `Coming (${coming.length})` }), element("ul", { className: "items cards" }, ...coming.map(o => card(o.t, false))));
+  if (gone.length) nodes.push(element("details", { open: renderFestivals.open === true, ontoggle: event => { renderFestivals.open = event.target.open; } },
+    element("summary", { textContent: `Gone by (${gone.length})` }), element("ul", { className: "items cards" }, ...gone.map(o => card(o.t, false)))));
+  $("festival-lists").replaceChildren(...nodes);
+  $("festivals").hidden = !list.length;
 }
 
 // ---- Birthdays and anniversaries ----
@@ -97,7 +97,7 @@ $("o-month").append(...MONTH_NAMES.map((name, i) => element("option", { value: i
 function occasionCard(record, today) {
   const next = nextOccasionDay(record, today);
   const years = record.year ? Number(next.slice(0, 4)) - record.year : 0;
-  const when = `${shortDay(next)}${next === today ? " (today)" : ""}${years > 0 ? ` · ${record.kind === "birthday" ? "turns" : "year"} ${years}` : ""}`;
+  const when = `${record.what === "death" ? "Death anniversary · " : ""}${shortDay(next)}${next === today ? " (today)" : ""}${years > 0 ? ` · ${record.kind === "birthday" ? "turns" : "year"} ${years}` : ""}`;
   const item = element("li", { className: "item" });
   const show = () => {
     const remove = element("button", { type: "button", className: "close", textContent: "✕", title: "Delete", ariaLabel: `Delete ${record.name}'s ${record.kind}`, onclick: () => {
@@ -146,14 +146,17 @@ $("add-occasion").onsubmit = event => {
   const warn = text => { $("o-warning").textContent = text; $("o-warning").hidden = !text; };
   if (!name) return warn("Write who it is for.");
   if (!(day >= 1 && day <= daysInMonth(2024, month - 1))) return warn(`${MONTH_NAMES[month - 1]} has no day ${day || ""}.`.replace(" .", "."));
-  const kind = $("o-kind").value;
-  const id = `${kind}|${name.toLowerCase()}|${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  // "Death anniversary" is an anniversary of its own sort.
+  const chosen = $("o-kind").value;
+  const kind = chosen === "birthday" ? "birthday" : "anniversary";
+  const what = chosen === "death" ? "death" : "";
+  const id = `${what || kind}|${name.toLowerCase()}|${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   const records = store.get("occasions") || [];
   if (records.some(r => r.id === id)) return warn("That one is already on the list.");
   // One added by hand is wanted again even if it was deleted before.
   const prefs = store.get("prefs") || {};
   if ((prefs.occasionsIgnored || []).includes(id)) store.set("prefs", { ...prefs, occasionsIgnored: prefs.occasionsIgnored.filter(i => i !== id) });
-  store.set("occasions", [...records, { id, kind, name, month, day, year, note: "", source: "manual", added: Date.now() }]);
+  store.set("occasions", [...records, { id, kind, ...(what && { what }), name, month, day, year, note: "", source: "manual", added: Date.now() }]);
   warn("");
   $("o-name").value = $("o-day").value = $("o-year").value = "";
   renderPeople();
@@ -161,13 +164,14 @@ $("add-occasion").onsubmit = event => {
 
 function render() {
   const everything = load().reverse();
-  renderOccasions(everything);
+  renderFestivals(everything);
   renderPeople();
   const tasks = everything.filter(t => !kindOf(t));
   const finished = tasks.filter(t => t.repeat === "once" && t.done);
-  const open = tasks.filter(t => !finished.includes(t));
-  $("open").replaceChildren(...open.map(card));
-  $("done").replaceChildren(...finished.map(card));
+  const open = byProximity(tasks.filter(t => !finished.includes(t)), keyOf(new Date()));
+  // Nearest first, so there is no putting them in an order of one's own.
+  $("open").replaceChildren(...open.map(t => card(t, false)));
+  $("done").replaceChildren(...finished.map(t => card(t)));
   $("finished").hidden = !finished.length;
   $("empty").hidden = everything.length > 0;
 }

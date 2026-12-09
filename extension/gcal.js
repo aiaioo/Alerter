@@ -56,6 +56,7 @@
   }
 
   let shown = 0;
+  let lastLook = "";
 
   async function check() {
     // Reloading or removing the extension orphans this copy of the script: stop it.
@@ -66,6 +67,9 @@
     // Background tabs are read too: the extension opens them to see further ahead.
     const found = scan();
     const count = Object.keys(found).length;
+    const looked = Object.keys(found).sort().join("|");
+    const settled = looked === lastLook && document.readyState === "complete";
+    lastLook = looked;
     // The same events twice running means the page has finished drawing.
     if (count && count === shown) announce();
     shown = count;
@@ -78,8 +82,20 @@
       const old = gcal[key];
       // Anything new or altered is stamped, so that the newest copy wins when browsers sync.
       // What was read from the event's own page stays, until the event changes.
-      if (!old || ["title", "date", "time", "length", "eid", "u"].some(field => old[field] !== event[field])) {
+      // One that was marked deleted and is back is no longer.
+      if (!old || old.gone || ["title", "date", "time", "length", "eid", "u"].some(field => old[field] !== event[field])) {
         next[key] = { ...old, ...event, seen: now };
+        delete next[key].gone;
+        changed = true;
+      }
+    }
+    // Events stored for the days this page shows that it no longer has were deleted in Google
+    // Calendar. They are marked, not dropped, so that the mark reaches the account too.
+    const range = settled && visibleDays(location.pathname, document.title, pageYear());
+    if (range) {
+      const overflow = [...document.querySelectorAll("button, [role=button], span")].some(el => !el.children.length && /^\+\s?\d+\s+more$/i.test(el.textContent.trim()));
+      for (const key of missingEvents(gcal, found, range, prefix, overflow)) {
+        next[key] = { ...gcal[key], gone: now, seen: now };
         changed = true;
       }
     }

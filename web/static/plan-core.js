@@ -150,6 +150,25 @@ function upgrade(task, newId) {
   return next;
 }
 
+// Whether an event copied from Google is still at the day and time Google gave it. One that
+// has been moved here stops following Google's day and time, and is not deleted with it.
+function inSync(task) {
+  const seen = task.gcalSeen;
+  const [place] = task.places;
+  return Boolean(seen && task.places.length === 1 && place.date === seen.date && (place.time || null) === (seen.time || null) && place.length === seen.length);
+}
+
+// The tasks nearest in time first: those still to come, soonest first, then those that
+// have gone by, the latest first, then those not on the calendar, in the order given.
+function byProximity(tasks, today) {
+  const rows = tasks.map((task, i) => {
+    const at = nextOccurrence(task, today);
+    return { task, i, when: at ? `${at.date} ${at.time || "00:00"}` : null, past: at ? at.date < today : false };
+  });
+  const rank = r => (r.when === null ? 2 : r.past ? 1 : 0);
+  return rows.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.when.localeCompare(b.when) : rank(a) === 1 ? b.when.localeCompare(a.when) : 0) || a.i - b.i).map(r => r.task);
+}
+
 // Copies events seen on Google Calendar into tasks. Each becomes a one-time task
 // that remembers its key ("gcal") and what Google last said ("gcalSeen"). An event
 // already copied is changed only if Google's version has changed since, so edits
@@ -165,6 +184,7 @@ function importEvents(tasks, events, imported, newId, today) {
   // Tasks copied before from the same event twice lose the later one, if it was never edited.
   const untouched = t => t.title === t.gcalSeen?.title && !t.done && t.places.length === 1;
   const firstOf = new Map();
+  let deleted = 0;
   const kept = tasks.filter(t => {
     if (!t.gcal || !t.gcalSeen) return true;
     // Copied from a draft with no name, or one read wrongly: not a real event.
@@ -178,8 +198,21 @@ function importEvents(tasks, events, imported, newId, today) {
   // The same list, if nothing was removed, so that callers can tell nothing changed.
   let next = removed ? kept : tasks;
   // The ones with details first, so that they are the copy that is kept.
-  const sorted = Object.entries(events).sort(([ka, a], [kb, b]) => Boolean(b.details) - Boolean(a.details) || ka.localeCompare(kb));
+  // Deleted ones first, so that another copy of the same event is then taken up in their place.
+  const sorted = Object.entries(events).sort(([ka, a], [kb, b]) => Boolean(b.gone) - Boolean(a.gone) || Boolean(b.details) - Boolean(a.details) || ka.localeCompare(kb));
   for (const [key, e] of sorted) {
+    // Deleted from Google Calendar: it goes from here too, unless it was moved or finished here, or is a birthday or anniversary.
+    if (e.gone) {
+      const old = next.find(t => t.gcal === key);
+      // Birthdays and anniversaries are kept for good, so they are never taken off.
+      if (old && e.date >= today && inSync(old) && !old.done && !OCCASION_KINDS.includes(kindOf(old))) {
+        next = next.filter(t => t !== old);
+        done.delete(key);
+        for (const [sig, owner] of firstOf) if (owner === key) firstOf.delete(sig);
+        deleted++;
+      }
+      continue;
+    }
     const title = cleanTitle(e.title);
     if (e.date < today || !title || untitled(title)) continue;
     const time = e.time || null;
@@ -204,7 +237,7 @@ function importEvents(tasks, events, imported, newId, today) {
     let old = next.find(t => t.gcal === key);
     if (old) {
       // Fields that are empty are filled in from what Google says; ones filled in here are kept.
-      const filled = fillMeeting(old, e.details);
+      const filled = fillMeeting(old.origin ? old : { ...old, origin: "google" }, e.details);
       if (filled !== old) next = next.map(t => t === old ? (old = filled) : t);
       const was = old.gcalSeen || {};
       // A name copied with "All day" on it is tidied if it was never edited.
@@ -213,18 +246,23 @@ function importEvents(tasks, events, imported, newId, today) {
       const sameDetails = JSON.stringify(was.details ?? null) === JSON.stringify(details);
       if (sameEvent && sameDetails && !rename) continue;
       const [place] = old.places;
+      // An event moved here no longer follows Google's day and time. It still takes
+      // a new name from Google, if the name was not changed here.
+      const follows = inSync(old);
+      const retitled = old.title === was.title ? title : old.title;
       // Only the details changed: what was edited here is left as it is.
       next = next.map(t => t !== old ? t : sameEvent ? { ...old, title: rename ? title : old.title, details, gcalSeen: seen }
+        : !follows ? { ...old, title: retitled, details, gcalSeen: seen }
         : { ...old, title, length, details, gcalSeen: seen,
           places: place ? [{ ...place, date: e.date, time, length, moved: {} }] : old.places });
     } else if (!done.has(key)) {
-      const task = { id: newId(), title, repeat: "once", length, due: null, dueTime: null, done: false, places: [], details, ...meetingFields(details), gcal: key, gcalSeen: seen };
+      const task = { id: newId(), title, repeat: "once", length, due: null, dueTime: null, done: false, places: [], details, ...meetingFields(details), origin: "google", gcal: key, gcalSeen: seen };
       next = [...next, { ...task, places: [placeAt(task, e.date, time, newId)] }];
       done.add(key);
       count++;
     }
   }
-  return { tasks: next, imported: [...done], count, removed };
+  return { tasks: next, imported: [...done], count, removed, deleted };
 }
 
 // The fields an event keeps about who, where and how it is held, so that they can be
@@ -272,13 +310,15 @@ function fillMeeting(task, details) {
 // Birthdays, anniversaries and festivals are kept apart from the events to be done. An
 // event's "kind" is one of these, or "" for an ordinary event; if it has none set,
 // it is worked out from the name and, for ones copied from Google, from its note.
+// Words that make an event a death anniversary: "Solomon Uncle passed away", "Aunt's punyatithi".
+const DEATH = /\b(passed away|passed on|passing|died|death|demise|remembrance|in memory|in memoriam|punyatithi|barsi|shraddh|shradh|memorial)\b/i;
 const OCCASIONS = { birthday: "Birthdays", anniversary: "Anniversaries", festival: "Festivals" };
-const FESTIVALS = /\b(diwali|deepavali|christmas|eid|ramadan|holi|easter|dussehra|navratri|onam|pongal|ganesh chaturthi|raksha bandhan|good friday|new year'?s?( day| eve)?|thanksgiving|halloween|lohri|baisakhi|makar sankranti|janmashtami|republic day|independence day|gandhi jayanti)\b/i;
+const FESTIVALS = /\b(diwali|deepavali|dhanteras|bhai dooj|govardhan puja|christmas|eid|id-ul-fitr|id-ul-zuha|bakrid|bakri id|ramadan|muharram|holi|holika|easter|good friday|dussehra|dasara|vijayadashami|navratri|durga puja|durga ashtami|ganesh chaturthi|ganesh utsav|raksha bandhan|rakhi|janmashtami|onam|thiruvonam|vishu|pongal|makar sankranti|sankranti|lohri|baisakhi|vaisakhi|bihu|ugadi|gudi padwa|maha shivaratri|shivaratri|ram navami|hanuman jayanti|vasant panchami|basant panchami|karva chauth|chhath|rath yatra|buddha purnima|mahavir jayanti|guru nanak jayanti|gurpurab|guru purnima|parsi new year|navroz|thanksgiving|halloween|new year'?s?( day| eve)?|republic day|independence day|gandhi jayanti)\b/i;
 function kindOf(task) {
   if (task.kind !== undefined) return OCCASIONS[task.kind] ? task.kind : "";
   const title = String(task.title || "");
   if (/\b(birthdays?|bdays?)\b/i.test(title)) return "birthday";
-  if (/\banniversar(y|ies)\b/i.test(title)) return "anniversary";
+  if (/\banniversar(y|ies)\b/i.test(title) || DEATH.test(title)) return "anniversary";
   // Google notes its holidays "Public holiday" or "Observance", sometimes with the next line run on.
   if (/^(public holiday|observance|holiday\b)/i.test(task.details?.description || "")) return "festival";
   return task.gcal && FESTIVALS.test(title) ? "festival" : "";
@@ -294,7 +334,8 @@ const OCCASION_KINDS = ["birthday", "anniversary"];
 function occasionName(title) {
   const name = String(title).replace(/\s+/g, " ")
     .replace(/[’']s\s+(?:\d+(?:st|nd|rd|th)\s+)?(?:birthday|bday|b-day|anniversary)\b.*$/i, "")
-    .replace(/[\s,:–-]*\b(?:birthdays?|bdays?|anniversar(?:y|ies))\b.*$/i, "").trim();
+    .replace(/[’']s\s+(?:death\s+anniversary|punyatithi|barsi|shraddh|shradh|remembrance|memorial)\b.*$/i, "")
+    .replace(/[\s,:–-]*\b(?:birthdays?|bdays?|death|passed (?:away|on)|passing|died|demise|remembrance|in memory|in memoriam|punyatithi|barsi|shraddh|shradh|memorial|anniversar(?:y|ies))\b.*$/i, "").trim();
   return name || String(title).trim();
 }
 
@@ -305,7 +346,9 @@ function occasionOf(title, date) {
   if (!OCCASION_KINDS.includes(kind) || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return null;
   const name = occasionName(title);
   const [, month, day] = date.split("-").map(Number);
-  return { id: `${kind}|${name.toLowerCase()}|${date.slice(5)}`, kind, name, month, day };
+  // A death anniversary is an anniversary of its own sort, remembered apart from a wedding's.
+  const what = kind === "anniversary" && DEATH.test(title) ? "death" : "";
+  return { id: `${what || kind}|${name.toLowerCase()}|${date.slice(5)}`, kind, ...(what && { what }), name, month, day };
 }
 
 // The list with any new birthdays and anniversaries from "found" ({ title, date } each)
@@ -400,6 +443,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, kindOf, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, nextOccasionDay, tasksOfOccasion,
+  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, kindOf, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, nextOccasionDay, tasksOfOccasion,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }

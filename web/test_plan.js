@@ -180,6 +180,12 @@ assert.equal(got.tasks[1].places[0].time, null);
   assert.equal(p.occasionName("Pat (from the course) - birthday"), "Pat (from the course)");
   assert.equal(p.occasionName("Sam and Alex anniversary"), "Sam and Alex");
   assert.equal(p.occasionName("Birthday"), "Birthday");
+  assert.equal(p.occasionName("Solomon Uncle passed away"), "Solomon Uncle");
+  assert.equal(p.occasionName("Aunt Mary's death anniversary"), "Aunt Mary");
+  assert.deepEqual(p.occasionOf("Solomon Uncle passed away", "2026-12-20"), { id: "death|solomon uncle|12-20", kind: "anniversary", what: "death", name: "Solomon Uncle", month: 12, day: 20 });
+  assert.equal(p.kindOf({ title: "Grandpa's punyatithi" }), "anniversary");
+  assert.equal(p.kindOf({ title: "Wedding anniversary" }), "anniversary");
+  assert.equal(p.occasionOf("Wedding anniversary", "2026-12-20").what, undefined);
   const o = p.occasionOf("Sreeram's birthday", "2026-12-11");
   assert.deepEqual(o, { id: "birthday|sreeram|12-11", kind: "birthday", name: "Sreeram", month: 12, day: 11 });
   assert.equal(p.occasionOf("Dentist", "2026-12-11"), null);
@@ -195,6 +201,29 @@ assert.equal(got.tasks[1].places[0].time, null);
   assert.equal(p.nextOccasionDay({ month: 2, day: 29 }, "2027-01-01"), "2027-02-28");
   const mine = { ...got.tasks[0], title: "Sreeram's birthday", places: [{ ...got.tasks[0].places[0], date: "2026-12-11" }] };
   assert.equal(p.tasksOfOccasion([mine, got.tasks[1]], o.id).length, 1);
+}
+// Deleted from Google: gone from here too if it was not moved or finished; a birthday is kept.
+{
+  const ev = (title, key) => ({ ...gev(title, "2026-12-15", "11:00", 60), gone: 5 });
+  const made = p.importEvents([], { "d@2026-12-15": gev("Call", "2026-12-15", "11:00", 60), "e@2026-12-15": gev("Pat's birthday", "2026-12-15", "", 60) }, [], newId, "2026-12-07");
+  assert.equal(made.tasks.length, 2);
+  assert.equal(made.tasks[0].origin, "google");
+  const gone = p.importEvents(made.tasks, { "d@2026-12-15": ev("Call"), "e@2026-12-15": { ...ev("Pat's birthday"), time: "" } }, made.imported, newId, "2026-12-07");
+  assert.deepEqual(gone.tasks.map(t => t.title), ["Pat's birthday"]);
+  assert.equal(gone.deleted, 1);
+  assert(!gone.imported.includes("d@2026-12-15")); // it comes back if it comes back in Google
+  // Moved here: it stays, and no longer follows Google's time.
+  const movedHere = made.tasks.map(t => t.title === "Call" ? { ...t, places: [{ ...t.places[0], time: "15:00" }] } : t);
+  assert.equal(p.inSync(movedHere[0]), false);
+  assert.equal(p.importEvents(movedHere, { "d@2026-12-15": ev("Call") }, made.imported, newId, "2026-12-07").tasks.length, 2);
+  const later = p.importEvents(movedHere, { "d@2026-12-15": gev("Call", "2026-12-16", "12:00", 60) }, made.imported, newId, "2026-12-07").tasks[0];
+  assert.equal(later.places[0].time, "15:00");
+  assert.equal(later.places[0].date, "2026-12-15");
+  // Not moved: it follows Google.
+  assert.equal(p.importEvents(made.tasks, { "d@2026-12-15": gev("Call", "2026-12-16", "12:00", 60) }, made.imported, newId, "2026-12-07").tasks[0].places[0].time, "12:00");
+  // Nearest first.
+  const t = (title, date) => ({ ...made.tasks[0], id: title, title, places: date ? [{ ...made.tasks[0].places[0], date }] : [] });
+  assert.deepEqual(p.byProximity([t("far", "2026-12-30"), t("none"), t("past", "2026-12-01"), t("near", "2026-12-09"), t("older", "2026-11-01")], "2026-12-08").map(x => x.title), ["near", "far", "past", "older", "none"]);
 }
 // A draft with no name is not copied, and one copied before is taken off if never edited.
 {

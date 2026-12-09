@@ -1,18 +1,22 @@
 {% extends "base.html" %}
 {% block title %}Events{% endblock %}
 {% block heading %}Events{% endblock %}
-{% block tagline %}An event can be a to-do, a task, a meeting or a happening.<br>Newest first. Drag the cards into any order you like.{% endblock %}
+{% block tagline %}An event can be a to-do, a task, a meeting or a happening.<br>The nearest in time come first.{% endblock %}
 {% block content %}
 <p id="empty" hidden>No events yet. <a href="{{ url_for('plan') }}">Create your first one on the Plan page.</a></p>
 <ul class="items cards" id="open" data-plan="{{ url_for('plan') }}"></ul>
-<div id="occasions"></div>
+<section id="festivals" class="festivals" hidden>
+  <h2>Festivals</h2>
+  <p class="muted">Festivals and holidays copied from Google Calendar. Their dates change every year, so they are listed by date and not kept as yearly dates like birthdays.</p>
+  <div id="festival-lists"></div>
+</section>
 <section id="people-dates">
   <h2>Birthdays and anniversaries</h2>
   <p class="muted">Kept for good, whatever happens to the events on your calendar. They come from Google Calendar, and you can add your own.</p>
   <div id="people-lists"></div>
   <form id="add-occasion" class="card account">
     <h3>Add one</h3>
-    <label>Kind <select id="o-kind"><option value="birthday">Birthday</option><option value="anniversary">Anniversary</option></select></label>
+    <label>Kind <select id="o-kind"><option value="birthday">Birthday</option><option value="anniversary">Anniversary</option><option value="death">Death anniversary</option></select></label>
     <label>Name <input id="o-name" type="text" maxlength="100" required placeholder="Who, or who and who"></label>
     <label>Month <select id="o-month"></select></label>
     <label>Day <input id="o-day" type="number" min="1" max="31" required></label>

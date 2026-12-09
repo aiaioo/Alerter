@@ -173,6 +173,39 @@ function guestsInText(text) {
   return guests;
 }
 
+// The first day named in some text, as "YYYY-MM-DD" ("year" stands in for one that names none), or null.
+function dayIn(text, year) {
+  const m = String(text).match(new RegExp(`(?:\\b(\\d{1,2})\\s+(${MONTHS.join("|")})|\\b(${MONTHS.join("|")})\\s+(\\d{1,2}))(?:,?\\s+(\\d{4}))?`, "i"));
+  if (!m) return null;
+  const month = MONTHS.indexOf((m[2] || m[3]).toLowerCase()) + 1;
+  return `${m[5] || year}-${String(month).padStart(2, "0")}-${String(m[1] || m[4]).padStart(2, "0")}`;
+}
+
+// The days a Google Calendar page shows, { from, to }, if it can be told for sure: a week's
+// page is titled "Week of 7 December 2026" and a day's by its date. English only; any other
+// page or wording gives null, and then nothing is taken to have been deleted.
+function visibleDays(pathname, title, year) {
+  const view = String(pathname).match(/\/r\/(week|day)(?:\/|$)/)?.[1];
+  if (!view) return null;
+  const week = /\bweek of\b/i.test(title);
+  if ((view === "week") !== week) return null;
+  const from = dayIn(title, year);
+  if (!from) return null;
+  const [y, m, d] = from.split("-").map(Number);
+  const to = view === "day" ? from : new Date(Date.UTC(y, m - 1, d + 6)).toISOString().slice(0, 10);
+  return { from, to };
+}
+
+// The keys of events no longer on a page that shows the days "range", among those stored
+// ("overflow": the page hides some all-day events behind a "+n more", so they cannot be judged).
+function missingEvents(stored, found, range, prefix, overflow) {
+  // An event stored under an older kind of key is still there if one with its name, day and time is.
+  const same = e => `${e.title}|${e.date}|${e.time}`;
+  const there = new Set(Object.values(found).map(same));
+  return Object.entries(stored).filter(([key, e]) => !e.gone && !(key in found) && !there.has(same(e)) && e.date >= range.from && e.date <= range.to
+    && (!e.u || e.u === prefix) && !(overflow && !e.time)).map(([key]) => key);
+}
+
 // Reads an event's own page (".../r/eventedit/ID"). The names Google gives the
 // page's parts are not published, so this goes by their labels and may need
 // adjusting if Google changes them.
@@ -198,7 +231,7 @@ const eventSignature = e => [e.title, e.date, e.time, e.length].join("|");
 
 // Whether to read an event's page: it has a page to read, hasn't passed, and
 // hasn't been read since it last changed (all-day events are read once). One that gave nothing is tried again weekly.
-const needsDetails = (e, today, now = Date.now()) => Boolean(e.eid) && e.date >= today &&
+const needsDetails = (e, today, now = Date.now()) => Boolean(e.eid) && !e.gone && e.date >= today &&
   // An all-day event (a birthday, a holiday) already copied from its chip is not opened again.
   !(!e.time && e.detailsAt) &&
   (e.detailsFor !== eventSignature(e) || e.detailsVer !== READER || (!e.details && now - e.detailsAt > 7 * 24 * 60 * 60 * 1000));
@@ -628,4 +661,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { READER, guestsInText, unwrapLink, videoLinksIn, cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { dayIn, visibleDays, missingEvents, READER, guestsInText, unwrapLink, videoLinksIn, cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
