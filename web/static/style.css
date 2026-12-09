@@ -443,8 +443,8 @@ footer { margin-top: 64px; text-align: center; }
 .account { gap: 16px; }
 .account label ~ button { margin-top: 5px; }
 .hour-list li > .confirm { flex: 1; margin: 0; }
-/* Festivals are a section of their own on the Events page, set apart by a bar down its edge. */
-.festivals { margin: 24px 0; padding: 4px 0 4px 16px; border-left: 4px solid var(--accent); }
+/* Festivals are a section of their own on the Events page, lined up with the birthdays and anniversaries. */
+.festivals { margin: 24px 0; }
 .festivals details { margin-top: 12px; }
 .festivals summary { cursor: pointer; font-weight: 600; }
 #people-dates { margin: 24px 0; }
