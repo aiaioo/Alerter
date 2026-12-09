@@ -167,6 +167,8 @@ function importEvents(tasks, events, imported, newId, today) {
   const firstOf = new Map();
   const kept = tasks.filter(t => {
     if (!t.gcal || !t.gcalSeen) return true;
+    // Copied from a draft with no name: not a real event.
+    if (untitled(t.gcalSeen.title) && untouched(t)) return removed++, false;
     const sig = sameAs(t.gcalSeen.title, t.gcalSeen.date, t.gcalSeen.time);
     if (!firstOf.has(sig)) return firstOf.set(sig, t.gcal) && true;
     if (!untouched(t)) return true;
@@ -179,7 +181,7 @@ function importEvents(tasks, events, imported, newId, today) {
   const sorted = Object.entries(events).sort(([ka, a], [kb, b]) => Boolean(b.details) - Boolean(a.details) || ka.localeCompare(kb));
   for (const [key, e] of sorted) {
     const title = cleanTitle(e.title);
-    if (e.date < today || !title) continue;
+    if (e.date < today || !title || untitled(title)) continue;
     const time = e.time || null;
     const sig = sameAs(title, e.date, time);
     // The same event under another key, already copied: this one is a duplicate.
@@ -246,6 +248,9 @@ function parsePeople(text) {
     return m ? { name: m[1].trim(), email: m[2].toLowerCase() } : { name: "", email: part.replace(/[<>]/g, "").toLowerCase() };
   });
 }
+
+// Google's name for a draft or empty event.
+const untitled = title => /^\(no title\)$/i.test(String(title).trim());
 
 // An event's name without "All day", which Google puts beside the name of one that
 // lasts the day, and without the spaces and commas left around it.

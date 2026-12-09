@@ -139,6 +139,15 @@ assert.equal(got.tasks[1].places[0].time, null);
   assert.equal(p.fillMeeting(mine, det).how, "Phone");
   assert.equal(p.fillMeeting(m, det), m);
 }
+// A draft with no name is not copied, and one copied before is taken off if never edited.
+{
+  const draft = p.importEvents([], { "n@2026-12-10": gev("(No title)", "2026-12-10", "") }, [], newId, "2026-12-07");
+  assert.equal(draft.tasks.length, 0);
+  const old = { ...got.tasks[0], title: "(No title)", gcal: "n@2026-12-10", gcalSeen: { ...got.tasks[0].gcalSeen, title: "(No title)" } };
+  const cleaned = p.importEvents([old], {}, [], newId, "2026-12-07");
+  assert.equal(cleaned.tasks.length, 0);
+  assert.equal(cleaned.removed, 1);
+}
 // Copying again changes nothing; Google changing the time moves it; our own edit survives.
 const same = p.importEvents(got.tasks, { "a@2026-12-09": gev("Dentist", "2026-12-09") }, got.imported, newId, "2026-12-07");
 assert.equal(same.tasks, got.tasks);

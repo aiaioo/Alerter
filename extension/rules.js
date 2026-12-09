@@ -100,7 +100,8 @@ function parseChip(text, year) {
   }
   // "All day" is Google's note on an event that lasts the day, not part of its name.
   const title = rest.replace(/^all[\s-]?day[\s,:–-]+/i, "").split(", ")[0].replace(/[\s,(–-]*\ball[\s-]?day\)?[\s,.]*$/i, "").replace(/(?<=[a-z'’.)])All day$/, "").trim();
-  return title && title !== day[0] && !/^\d+\s*(am|pm)\b/i.test(title) && /^\d{4}-/.test(date) ? { title, date, time, length } : null;
+  // "(No title)" is Google's name for a draft or an empty event, not a real event.
+  return title && !/^\(no title\)$/i.test(title) && title !== day[0] && !/^\d+\s*(am|pm)\b/i.test(title) && /^\d{4}-/.test(date) ? { title, date, time, length } : null;
 }
 
 const VIDEO_HOST = /(^|\.)(meet\.google\.com|zoom\.us|teams\.microsoft\.com|webex\.com)$/;
@@ -111,7 +112,9 @@ function cleanDetails(raw = {}) {
   const text = (value, max) => String(value || "").replace(/\r/g, "").trim().slice(0, max);
   const links = [...new Set((raw.links || []).map(String))].filter(link => {
     try {
-      const { protocol, hostname } = new URL(link);
+      const { protocol, hostname, pathname } = new URL(link);
+      // Google Meet's own pages ("/calendarsettings") are not meetings; a meeting is "/abc-defg-hij".
+      if (hostname === "meet.google.com" && !/^\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(pathname)) return false;
       return protocol === "https:" && VIDEO_HOST.test(hostname);
     } catch { return false; }
   }).slice(0, 3);
@@ -169,14 +172,12 @@ function readDetails(doc) {
   // An event one was invited to is shown as plain text, so read the guest list from that.
   if (!guests.length) guests = guestsInText(doc.body?.innerText || "");
   const links = [...doc.querySelectorAll("a[href]")].map(a => unwrapLink(a.href))
-    .concat(description.match(/https:\/\/[^\s<>"]+/g) || [])
-    // The page's own source too: a "Join" button need not be a plain link.
-    .concat(videoLinksIn(doc.documentElement?.outerHTML || ""));
+    .concat(description.match(/https:\/\/[^\s<>"]+/g) || []);
   return cleanDetails({ location: value('input[aria-label*="location" i]'), description, guests, links });
 }
 
-// Goes up when readDetails learns to find more, so that pages it found nothing on are read again.
-const READER = 2;
+// Goes up when readDetails changes what it finds, so that pages read by an older one are read again.
+const READER = 3;
 
 // What identifies an event's title and time, to tell whether its details are out of date.
 const eventSignature = e => [e.title, e.date, e.time, e.length].join("|");
@@ -184,7 +185,7 @@ const eventSignature = e => [e.title, e.date, e.time, e.length].join("|");
 // Whether to read an event's page: it has a page to read, hasn't passed, and
 // hasn't been read since it last changed. One that gave nothing is tried again weekly.
 const needsDetails = (e, today, now = Date.now()) => Boolean(e.eid) && e.date >= today &&
-  (e.detailsFor !== eventSignature(e) || (!e.details && (e.detailsVer !== READER || now - e.detailsAt > 7 * 24 * 60 * 60 * 1000)));
+  (e.detailsFor !== eventSignature(e) || e.detailsVer !== READER || (!e.details && now - e.detailsAt > 7 * 24 * 60 * 60 * 1000));
 
 // The calendar events without those from before yesterday, and no more than 400.
 function pruneGcal(events, now = Date.now()) {

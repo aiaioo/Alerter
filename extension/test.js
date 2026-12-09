@@ -322,6 +322,7 @@ assert.strictEqual(parseChip("11 – 1pm, Lunch, December 9", "2026").time, "11:
 assert.deepStrictEqual(parseChip("2:30pmTechnical Phone Interview - Senior Staff AI Scientist – Business Intelligence - Cohan Sujay Carlos2:30pm to 3:45pm, December 11, 2026", "2026"),
   { title: "Technical Phone Interview - Senior Staff AI Scientist – Business Intelligence - Cohan Sujay Carlos", date: "2026-12-11", time: "14:30", length: 75 }); // joined with nothing between
 assert.deepStrictEqual(parseChip("12pmSomik Raha's Birthday12pm, December 12, 2026", "2026"), { title: "Somik Raha's Birthday", date: "2026-12-12", time: "12:00", length: 60 });
+assert.strictEqual(parseChip("(No title), All day, December 10, 2026", "2026"), null);
 assert.strictEqual(parseChip("Sreeram's birthdayAll day, December 10, 2026", "2026").title, "Sreeram's birthday"); // no space between
 assert.deepStrictEqual(parseChip("Birthday, All day, December 10", "2026"), { title: "Birthday", date: "2026-12-10", time: "", length: 60 });
 assert.strictEqual(parseChip("Lunch, 12pm", "2026"), null); // no day: not guessed
@@ -341,7 +342,9 @@ assert(calendarWeekUrls("https://calendar.google.com/calendar/r", new Date(2026,
   assert.strictEqual(unwrapLink("https://example.com/x"), "https://example.com/x");
   assert.deepStrictEqual(videoLinksIn(`<a href="${zoom.replace("?", "?a=1&amp;")}">Join</a> "x":"https:\\/\\/meet.google.com\\/abc-defg-hij" https://zoom.us/`),
     [zoom.replace("?", "?a=1&"), "https://meet.google.com/abc-defg-hij"]);
-  assert(hasDetails(cleanDetails({ links: [unwrapLink(`https://www.google.com/url?q=${encodeURIComponent(zoom)}`)] })));
+  assert(!hasDetails(cleanDetails({ links: ["https://meet.google.com/calendarsettings"] })));
+assert(hasDetails(cleanDetails({ links: ["https://meet.google.com/abc-defg-hij"] })));
+assert(hasDetails(cleanDetails({ links: [unwrapLink(`https://www.google.com/url?q=${encodeURIComponent(zoom)}`)] })));
 }
 {
   const { guestsInText } = require("./rules.js");
@@ -351,14 +354,15 @@ assert(calendarWeekUrls("https://calendar.google.com/calendar/r", new Date(2026,
   assert.deepStrictEqual(guestsInText("No guests here\na@b.com"), []);
 }
 const dirty = cleanDetails({ location: " Room 4 ", description: "x".repeat(2000), guests: [{ email: "A@B.com", name: "Ann" }, { email: "a@b.com" }, { email: "nope" }],
-  links: ["https://meet.google.com/abc", "http://zoom.us/j/1", "https://evil.example/x", "javascript:alert(1)"] });
-assert.deepStrictEqual([dirty.location, dirty.description.length, dirty.guests, dirty.links], ["Room 4", 800, [{ email: "a@b.com", name: "Ann" }], ["https://meet.google.com/abc"]]);
+  links: ["https://meet.google.com/abc-defg-hij", "http://zoom.us/j/1", "https://evil.example/x", "javascript:alert(1)"] });
+assert.deepStrictEqual([dirty.location, dirty.description.length, dirty.guests, dirty.links], ["Room 4", 800, [{ email: "a@b.com", name: "Ann" }], ["https://meet.google.com/abc-defg-hij"]]);
 assert(!hasDetails(cleanDetails({})) && hasDetails(dirty));
 const base = { title: "T", date: "2026-12-10", time: "10:00", length: 30, eid: "e1" };
 assert(needsDetails(base, "2026-12-09"));
 assert(!needsDetails({ ...base, eid: "" }, "2026-12-09")); // no page to open
 assert(!needsDetails(base, "2026-12-11")); // past
-assert(!needsDetails({ ...base, details: { location: "x" }, detailsFor: eventSignature(base) }, "2026-12-09"));
+assert(!needsDetails({ ...base, details: { location: "x" }, detailsVer: READER, detailsFor: eventSignature(base) }, "2026-12-09"));
+assert(needsDetails({ ...base, details: { location: "x" }, detailsVer: READER - 1, detailsFor: eventSignature(base) }, "2026-12-09")); // read by an older reader
 assert(needsDetails({ ...base, title: "Changed", details: {}, detailsFor: eventSignature(base) }, "2026-12-09")); // changed since
 assert(!needsDetails({ ...base, details: null, detailsAt: 1000, detailsVer: READER, detailsFor: eventSignature(base) }, "2026-12-09", 2000)); // blank, tried lately
 assert(needsDetails({ ...base, details: null, detailsAt: 1000, detailsVer: READER - 1, detailsFor: eventSignature(base) }, "2026-12-09", 2000)); // blank, read by an older reader

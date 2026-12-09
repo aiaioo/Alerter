@@ -692,7 +692,7 @@ function importCalendar() {
   if (next === tasks) return;
   store.set("prefs", { ...store.get("prefs"), gcalImported: imported });
   const plural = n => `${n} event${n === 1 ? "" : "s"}`;
-  commit(next, [count && `Copied ${plural(count)} from Google Calendar`, removed && `removed ${plural(removed)} that were repeats`]
+  commit(next, [count && `Copied ${plural(count)} from Google Calendar`, removed && `removed ${plural(removed)} that were repeats or had no name`]
     .filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) || "Updated events from Google Calendar");
 }
 addEventListener("store", event => { if (event.detail === "gcal") importCalendar(); });
