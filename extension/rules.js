@@ -86,6 +86,12 @@ function parseChip(text, year) {
     // them: "2:30pmTitle2:30pm to 3:45pm". The times are on the name's ends.
     const [first, ...others] = clean.split(", ");
     const tail = first.match(new RegExp(`${CLOCK}\\s*(?:to|–|-)\\s*${CLOCK}$`, "i"));
+    const single = !tail && first.match(/^(\d{1,2}(?::\d{2})?\s*[ap]m)(?=\D)(.+?)\1$/i);
+    if (single) {
+      const at = clockMinutes(...single[1].match(new RegExp(`^${CLOCK}$`, "i")).slice(1));
+      time = `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`;
+      rest = [single[2], ...others].join(", ");
+    }
     if (tail && tail.index > 0 && tail[6]) {
       setTime(tail);
       const head = first.slice(0, tail.index).replace(/^\d{1,2}(?::\d{2})?\s*[ap]m(?=\D)/i, "");

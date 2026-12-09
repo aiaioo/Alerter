@@ -321,6 +321,7 @@ assert.deepStrictEqual(parseChip("9 – 10:30pm, Dinner, Home, 9 December", "202
 assert.strictEqual(parseChip("11 – 1pm, Lunch, December 9", "2026").time, "11:00");
 assert.deepStrictEqual(parseChip("2:30pmTechnical Phone Interview - Senior Staff AI Scientist – Business Intelligence - Cohan Sujay Carlos2:30pm to 3:45pm, December 11, 2026", "2026"),
   { title: "Technical Phone Interview - Senior Staff AI Scientist – Business Intelligence - Cohan Sujay Carlos", date: "2026-12-11", time: "14:30", length: 75 }); // joined with nothing between
+assert.deepStrictEqual(parseChip("12pmSomik Raha's Birthday12pm, December 12, 2026", "2026"), { title: "Somik Raha's Birthday", date: "2026-12-12", time: "12:00", length: 60 });
 assert.strictEqual(parseChip("Sreeram's birthdayAll day, December 10, 2026", "2026").title, "Sreeram's birthday"); // no space between
 assert.deepStrictEqual(parseChip("Birthday, All day, December 10", "2026"), { title: "Birthday", date: "2026-12-10", time: "", length: 60 });
 assert.strictEqual(parseChip("Lunch, 12pm", "2026"), null); // no day: not guessed

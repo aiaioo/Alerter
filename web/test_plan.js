@@ -126,6 +126,19 @@ assert.equal(got.count, 2);
 assert.equal(got.tasks.length, 2);
 assert.equal(on(got.tasks[0], "2026-12-09"), 1);
 assert.equal(got.tasks[1].places[0].time, null);
+// Who, where and how come from Google's details; ones filled in here are kept.
+{
+  const det = { location: "", description: "", links: ["https://us02web.zoom.us/j/1"], guests: [{ name: "A B", email: "a@x.com" }, { name: "", email: "c@x.com" }] };
+  const m = p.importEvents([], { "m@2026-12-11": { ...gev("Call", "2026-12-11"), details: det } }, [], newId, "2026-12-07").tasks[0];
+  assert.equal(m.how, "Zoom");
+  assert.equal(m.link, "https://us02web.zoom.us/j/1");
+  assert.deepEqual(m.people, [{ name: "A B", email: "a@x.com" }, { name: "", email: "c@x.com" }]);
+  assert.equal(p.peopleText(m.people), "A B <a@x.com>, c@x.com");
+  assert.deepEqual(p.parsePeople("A B <A@x.com>, c@x.com"), [{ name: "A B", email: "a@x.com" }, { name: "", email: "c@x.com" }]);
+  const mine = { ...m, how: "Phone", people: [] };
+  assert.equal(p.fillMeeting(mine, det).how, "Phone");
+  assert.equal(p.fillMeeting(m, det), m);
+}
 // Copying again changes nothing; Google changing the time moves it; our own edit survives.
 const same = p.importEvents(got.tasks, { "a@2026-12-09": gev("Dentist", "2026-12-09") }, got.imported, newId, "2026-12-07");
 assert.equal(same.tasks, got.tasks);

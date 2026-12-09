@@ -551,15 +551,9 @@ function listTimes() {
   }));
 }
 
-// What Google Calendar says about the event, if it was copied from there. Shown
-// as read-only text, and a link only if it is a secure one.
+// The description Google Calendar gave the event, if it was copied from there, as read-only text.
 function showDetails(details) {
-  const part = (label, ...content) => element("p", {}, element("strong", { textContent: `${label}: ` }), ...content);
-  const link = href => /^https:\/\//.test(href) ? element("a", { href, textContent: href, target: "_blank", rel: "noopener noreferrer" }) : href;
   const parts = !details ? [] : [
-    details.location && part("Where", details.location),
-    details.links?.length && part("Meeting", ...details.links.flatMap(l => [link(l), " "])),
-    details.guests?.length && part("With", details.guests.map(g => g.name && g.name !== g.email ? `${g.name} <${g.email}>` : g.email).join(", ")),
     details.description && element("p", { className: "notes", textContent: details.description }),
   ].filter(Boolean);
   $("e-details").replaceChildren(...parts);
@@ -580,6 +574,11 @@ function openEditor(id, occurrence = null, at = null) {
   if (!lengths.includes(task.length)) lengths.push(task.length);
   $("e-length").replaceChildren(...lengths.map(value => element("option", { value, textContent: lengthName(value) })));
   $("e-length").value = task.length;
+  $("e-how").replaceChildren(...["", "Zoom", "Google Meet", "Teams", "Webex", "Phone", "In person", "Other"].map(v => element("option", { value: v, textContent: v || "Not said" })));
+  $("e-where").value = task.where || "";
+  $("e-how").value = task.how || "";
+  $("e-link").value = task.link || "";
+  $("e-people").value = peopleText(task.people);
   showDetails(task.details);
   // A repeat is ticked off one occurrence at a time, so only offer it for one.
   $("e-done-line").hidden = Boolean(at) || (repeats && !occurrence);
@@ -615,7 +614,15 @@ function save(event) {
   }
   const { task, occurrence, at } = editing;
   const length = Number($("e-length").value);
-  let next = { ...task, title, repeat, due, dueTime, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
+  const link = $("e-link").value.trim();
+  if (link && !/^https:\/\//i.test(link)) {
+    event.preventDefault();
+    $("e-warning").textContent = "A meeting link must start with https://.";
+    $("e-warning").hidden = false;
+    return;
+  }
+  const meeting = { where: $("e-where").value.trim(), how: $("e-how").value, link, people: parsePeople($("e-people").value) };
+  let next = { ...task, ...meeting, title, repeat, due, dueTime, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
   // A new pattern or length applies everywhere the event already is.
   if (repeat !== task.repeat) {
     next.done = false;

@@ -188,8 +188,11 @@ function importEvents(tasks, events, imported, newId, today) {
     const length = Math.max(15, Math.min(Math.round(e.length / 15) * 15, 480, time ? 1440 - minutesOf(time) : 480));
     const details = e.details || null;
     const seen = { title, date: e.date, time, length, details };
-    const old = next.find(t => t.gcal === key);
+    let old = next.find(t => t.gcal === key);
     if (old) {
+      // Fields that are empty are filled in from what Google says; ones filled in here are kept.
+      const filled = fillMeeting(old, e.details);
+      if (filled !== old) next = next.map(t => t === old ? (old = filled) : t);
       const was = old.gcalSeen || {};
       // A name copied with "All day" on it is tidied if it was never edited.
       const rename = untouched(old) && old.title !== title;
@@ -202,13 +205,46 @@ function importEvents(tasks, events, imported, newId, today) {
         : { ...old, title, length, details, gcalSeen: seen,
           places: place ? [{ ...place, date: e.date, time, length, moved: {} }] : old.places });
     } else if (!done.has(key)) {
-      const task = { id: newId(), title, repeat: "once", length, due: null, dueTime: null, done: false, places: [], details, gcal: key, gcalSeen: seen };
+      const task = { id: newId(), title, repeat: "once", length, due: null, dueTime: null, done: false, places: [], details, ...meetingFields(details), gcal: key, gcalSeen: seen };
       next = [...next, { ...task, places: [placeAt(task, e.date, time, newId)] }];
       done.add(key);
       count++;
     }
   }
   return { tasks: next, imported: [...done], count, removed };
+}
+
+// The fields an event keeps about who, where and how it is held, so that they can be
+// edited here and used when meetings are scheduled with others: "where" (a place),
+// "how" (Zoom, Phone, In person...), "link" (to join) and "people" ({name, email}).
+const MEETING_KINDS = [["zoom.us", "Zoom"], ["meet.google.com", "Google Meet"], ["teams.microsoft.com", "Teams"], ["webex.com", "Webex"]];
+
+// The fields as far as the details Google gave can fill them.
+function meetingFields(details) {
+  const d = details || {};
+  const link = (d.links || [])[0] || "";
+  let how = "";
+  try {
+    const host = new URL(link).hostname;
+    how = (MEETING_KINDS.find(([h]) => host === h || host.endsWith(`.${h}`)) || [])[1] || "";
+  } catch { /* no link */ }
+  return { where: d.location || "", how, link, people: (d.guests || []).map(g => ({ name: g.name || "", email: g.email })) };
+}
+
+// The task with its empty fields filled from the details; the same task if nothing is.
+function fillMeeting(task, details) {
+  const empty = v => !v || (Array.isArray(v) && !v.length);
+  const add = Object.fromEntries(Object.entries(meetingFields(details)).filter(([k, v]) => empty(task[k]) && !empty(v)));
+  return Object.keys(add).length ? { ...task, ...add } : task;
+}
+
+// People as one line of text, "Name <email>, email", and back.
+const peopleText = people => (people || []).map(g => g.name && g.name !== g.email ? `${g.name} <${g.email}>` : g.email).join(", ");
+function parsePeople(text) {
+  return String(text).split(",").map(part => part.trim()).filter(Boolean).map(part => {
+    const m = part.match(/^(.*?)\s*<([^<>\s]+@[^<>\s]+)>$/);
+    return m ? { name: m[1].trim(), email: m[2].toLowerCase() } : { name: "", email: part.replace(/[<>]/g, "").toLowerCase() };
+  });
 }
 
 // An event's name without "All day", which Google puts beside the name of one that
@@ -260,6 +296,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle,
+  module.exports = { addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, peopleText, parsePeople,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }
