@@ -416,7 +416,7 @@ button.close:hover { color: var(--danger); }
 @media (max-width: 640px) { .home { grid-template-columns: minmax(0, 1fr); } }
 .parts .allow-switch { font-size: 1rem; font-weight: 500; }
 
-/* The wandering mind score, across the width of the account page. */
+/* The attention channeling score, across the width of the account page. */
 .score { margin-bottom: 16px; }
 .score .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 24px; margin-top: 12px; }
 .score h4 { margin: 16px 0 0; font-size: var(--text); font-weight: 600; }

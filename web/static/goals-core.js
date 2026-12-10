@@ -183,6 +183,24 @@ function mergeWork(goal) {
   return links.length ? { ...rest, videos: links } : rest;
 }
 
+// When a goal's state changes: its states are "inactive", "active" and "completed", and a goal that is
+// made, or deleted, has none before, or after ("deleted"). The changes are kept as events
+//   { id, name, from, to, at (an ISO time, UTC), offset (minutes the user's clock is behind UTC) }
+// so that they can be analysed later, such as how long goals stay inactive before they are activated.
+const goalState = goal => goal.met ? "completed" : goal.inactive ? "inactive" : "active";
+
+// The events between two lists of goals, as at "now". Each list is of { id, name, met, inactive }.
+function stateChanges(before, after, now = new Date()) {
+  const at = now.toISOString(), offset = now.getTimezoneOffset();
+  const was = new Map(before.map(g => [g.id, g]));
+  const events = after.flatMap(g => {
+    const from = was.has(g.id) ? goalState(was.get(g.id)) : null, to = goalState(g);
+    return from === to ? [] : [{ id: g.id, name: g.name, from, to, at, offset }];
+  });
+  for (const g of before) if (!after.some(a => a.id === g.id)) events.push({ id: g.id, name: g.name, from: goalState(g), to: "deleted", at, offset });
+  return events;
+}
+
 // A typed address with "https://" added if it was left out.
 const webAddress = text => (text.includes("://") ? text.trim() : `https://${text.trim()}`);
 
@@ -215,4 +233,4 @@ function resourceLabel(link) {
   return text && text[0].toUpperCase() + text.slice(1);
 }
 
-if (typeof module !== "undefined") module.exports = { CELL, cellOf, cellSlot, paint, erase, GOAL_TYPES, typeOf, webAddress, mergeWork, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };
+if (typeof module !== "undefined") module.exports = { CELL, cellOf, cellSlot, paint, erase, GOAL_TYPES, typeOf, webAddress, goalState, stateChanges, mergeWork, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };

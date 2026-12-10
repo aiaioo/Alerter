@@ -130,6 +130,18 @@ assert cy.put("/api/data/goal-history", json={"value": {"weeks": [], "draft": No
 assert cy.put("/api/data/goal-history", json={"value": {"nope": 1}, "version": 1}).status_code == 409
 assert cy.get("/api/data/goal-history").json["value"]["weeks"] == [week1]
 assert cy.put("/api/data/goal-history", json={"value": {"weeks": [week1, {**week1, "week": "2026-12-14"}], "draft": {"week": "2026-12-21", "goals": []}}, "version": 1}).status_code == 200
+# Changes of goals' states are kept with the time they happened, only ever added to.
+ev = {"id": "g1", "name": "Write", "from": None, "to": "inactive", "at": "2026-12-10T09:30:00.000Z", "offset": -330}
+assert anonymous.post("/api/goal-events", json={"events": [ev]}).status_code == 401
+for bad in ({}, {"events": []}, {"events": [{**ev, "to": "weird"}]}, {"events": [{**ev, "at": "yesterday"}]}, {"events": [{**ev, "from": "active", "to": "active"}]},
+            {"events": [{**ev, "offset": "x"}]}, {"events": [{**ev, "to": None}]}, {"events": ["x"]}, {"events": [ev, 5]}):
+    assert cy.post("/api/goal-events", json=bad).status_code == 400, bad
+assert cy.post("/api/goal-events", data="x").status_code == 400
+assert cy.post("/api/goal-events", json={"events": [ev]}).status_code == 200
+assert cy.post("/api/goal-events", json={"events": [{**ev, "from": "inactive", "to": "active", "at": "2026-12-11T10:00:00.000Z"}]}).status_code == 200
+assert [e["to"] for e in cy.get("/api/data/goal-events").json["value"]["events"]] == ["inactive", "active"]
+assert cy.put("/api/data/goal-events", json={"value": {"events": []}, "version": 2}).status_code == 405  # no rewriting
+assert ann.get("/api/data/goal-events").status_code == 404
 assert ann.put("/api/data/other", json={"value": 1, "version": 0}).status_code == 404
 assert ann.put("/api/data/tasks", data="x").status_code == 415
 

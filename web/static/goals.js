@@ -45,6 +45,23 @@ let erasing = false;
 const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const goalOf = id => goals.find(g => g.id === id);
 
+// The goals' states as they were when last looked at, to tell what changed (goals-core.js).
+const snapshot = list => list.map(({ id, name, met, inactive }) => ({ id, name, met: !!met, inactive: !!inactive }));
+let known = snapshot(goals);
+
+// Changes of state, to be told to the server: kept until they have been, so that none is lost.
+const PENDING_EVENTS = "goal-events-pending";
+async function sendEvents(events = []) {
+  let queue = [];
+  try { queue = [...JSON.parse(localStorage.getItem(PENDING_EVENTS) || "[]"), ...events]; } catch {}
+  try { localStorage.setItem(PENDING_EVENTS, JSON.stringify(queue)); } catch {}
+  if (!queue.length) return;
+  try {
+    const reply = await fetch("/api/goal-events", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ events: queue.slice(0, 100) }) });
+    if (reply.ok) { try { localStorage.setItem(PENDING_EVENTS, JSON.stringify(queue.slice(100))); } catch {} if (queue.length > 100) sendEvents(); }
+  } catch {}
+}
+
 function save() {
   keep();
   render();
@@ -54,6 +71,9 @@ function save() {
 function keep() {
   const today = dayKey(new Date());
   goals = goals.map(g => track(g, today));
+  // When a goal is made, activated, completed, made inactive or deleted, the time is kept.
+  sendEvents(stateChanges(known, goals));
+  known = snapshot(goals);
   // Next week's hours are kept apart: this week's goals keep this week's hours.
   const saved = store.get("goals") || [];
   const mine = viewNext ? goals.map(g => ({ ...g, slots: saved.find(s => s.id === g.id)?.slots ?? [] })) : goals;
@@ -645,10 +665,11 @@ $("new-goal").onsubmit = event => {
 };
 
 addEventListener("store", event => {
-  if (event.detail === "goals" || event.detail === NEXT_KEY) { goals = load(); render(); }
+  if (event.detail === "goals" || event.detail === NEXT_KEY) { goals = load(); known = snapshot(goals); render(); }
   // The wake and bed lines come from the routine, which is edited on the Shepherd page.
   if (event.detail === "routine") $("week").replaceChildren(weekGrid());
 });
+sendEvents(); // any that could not be sent before
 // Websites needed for work are web resources needed now.
 if (goals.some(g => mergeWork(g) !== g)) goals = goals.map(mergeWork);
 render();

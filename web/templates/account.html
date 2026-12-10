@@ -4,8 +4,8 @@
 {% block tagline %}Signed in as {{ email }}.{% endblock %}
 {% block content %}
 <section class="card score" id="wandering" hidden>
-  <h2>Wandering mind score</h2>
-  <p class="muted">Each time the extension stopped you from going somewhere you'd limited, it was counted as one interruption saved. Fewer saves in a day means a calmer mind.</p>
+  <h2>Attention channeling score</h2>
+  <p class="muted">Each time the extension stopped you from going somewhere you'd limited, your attention was channeled back to what you chose, and it was counted as one interruption saved.</p>
   <div class="columns">
     <div>
       <h3>Interruptions saved</h3>
@@ -215,7 +215,15 @@
       details.append(Object.assign(document.createElement("summary"), { textContent: "How it changed" }),
         ...[...goal.changes].reverse().map(c => Object.assign(document.createElement("p"), {
           textContent: `${c.pending ? "This week, not yet saved" : `Week of ${say(c.week)}`}: ${STAGE[c.state]}${c.state === "active" ? `, ${hours(c.hours)}` : ""}${c.name !== goal.name ? ` (called “${c.name}”)` : ""}` })));
-      item.append(title, meta, details);
+      // The times its state changed, kept as they happened (when it was made, activated, completed...).
+      const changes = (store.get("goal-events")?.events || []).filter(e => e.id === goal.id);
+      const WORDS = { inactive: "made inactive", active: "activated", completed: "completed", deleted: "deleted" };
+      const moments = document.createElement("details");
+      moments.append(Object.assign(document.createElement("summary"), { textContent: `When its state changed (${changes.length})` }),
+        ...changes.length ? [...changes].reverse().map(e => Object.assign(document.createElement("p"), {
+          textContent: `${new Date(e.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}: ${e.from ? WORDS[e.to] : `created${e.to === "inactive" ? "" : `, ${e.to}`}`}` }))
+          : [Object.assign(document.createElement("p"), { className: "muted", textContent: "None recorded yet." })]);
+      item.append(title, meta, details, moments);
       return item;
     }));
     document.getElementById("goal-history").hidden = false;

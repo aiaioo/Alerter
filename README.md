@@ -98,6 +98,12 @@ browsing history and alerts you to these patterns:
   the extension for a day's spans (while painting, in the day view) and lists
   them. The popup can switch it off or clear it.
 
+  *Goal state changes.* When a goal is made, activated, completed, made
+  inactive or deleted, the time is kept (`goal-events`: goal, from, to, the
+  time in UTC and the user's offset), added to by `POST /api/goal-events` and
+  never rewritten, for analysis later, such as how long goals wait before they are
+  activated. The Account page shows each goal's changes.
+
   *Actual weeks.* On the Plan page, "Paint over goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
   eraser), with Undo for the last stroke. The Goals page keeps the intended

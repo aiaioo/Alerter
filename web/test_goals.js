@@ -41,6 +41,18 @@ assert.deepEqual(g.reopened(goals, old).slots, [slot(1, 600, 630), slot(2, 600, 
   assert.strictEqual(resourceLabel("https://www.youtube.com/"), ""); // the home page is not a resource
   assert.strictEqual(resourceLabel("https://www.youtube.com/feed/subscriptions"), "");
   assert.strictEqual(resourceLabel("file:///tmp/a.pdf"), "");
+  // Changes of state are kept as events with the time.
+  const { stateChanges, goalState } = require("./static/goals-core.js");
+  const at = new Date(Date.UTC(2026, 11, 10, 9, 30));
+  const g1 = { id: "a", name: "A", met: false, inactive: true }, g2 = { id: "b", name: "B", met: false, inactive: false };
+  assert.strictEqual(goalState(g1), "inactive");
+  assert.deepStrictEqual(stateChanges([g1, g2], [g1, g2], at), []);
+  const [made] = stateChanges([g2], [g1, g2], at);
+  assert.deepStrictEqual([made.id, made.from, made.to, made.at], ["a", null, "inactive", "2026-12-10T09:30:00.000Z"]);
+  assert.strictEqual(typeof made.offset, "number");
+  assert.deepStrictEqual(stateChanges([g1, g2], [{ ...g1, inactive: false }, { ...g2, met: true }], at).map(e => [e.id, e.from, e.to]), [["a", "inactive", "active"], ["b", "active", "completed"]]);
+  assert.deepStrictEqual(stateChanges([g1, g2], [g2], at).map(e => [e.id, e.from, e.to]), [["a", "inactive", "deleted"]]);
+  assert.deepStrictEqual(stateChanges([{ ...g2, met: true }], [{ ...g2, met: true, name: "Renamed", slots: [] }], at), []); // not a change of state
   // Websites needed for work are merged into the learning resources.
   const { mergeWork } = require("./static/goals-core.js");
   const plain = { id: "g", videos: ["https://a.com/"] };

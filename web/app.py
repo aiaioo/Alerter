@@ -9,7 +9,7 @@ import os
 import re
 import secrets
 import time
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import click
@@ -21,7 +21,7 @@ import auth
 from db import close_db, db, one
 
 HERE = Path(__file__).parent
-KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions", "routine", "goal-history", "shifts", "actuals", "nextweek"}
+KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions", "routine", "goal-history", "shifts", "actuals", "nextweek", "goal-events"}
 
 
 def secret_key():
@@ -260,6 +260,8 @@ def write(key):
     user = api_user()
     if key not in KEYS and not SAVES.fullmatch(key):
         abort(404)
+    if key == "goal-events":
+        abort(405)  # only added to, by /api/goal-events
     body = request.get_json()
     if not isinstance(body, dict) or body.get("value") is None or type(body.get("version")) is not int:
         abort(400)
@@ -339,6 +341,46 @@ def defer():
     if made is None:
         abort(400)
     return jsonify(shifts=made)
+
+
+GOAL_STATES = {None, "inactive", "active", "completed", "deleted"}
+GOAL_EVENTS_KEEP = 10000
+
+
+def goal_event(raw):
+    """One change of a goal's state, {id, name, from, to, at, offset}, as the Goals page tells it, or None if it
+    isn't one."""
+    if not isinstance(raw, dict):
+        return None
+    id_, name, old, new, at, offset = (raw.get(k) for k in ("id", "name", "from", "to", "at", "offset"))
+    try:
+        datetime.fromisoformat(at.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return None
+    if not (isinstance(id_, str) and 0 < len(id_) <= 64 and isinstance(name, str) and old in GOAL_STATES and new in GOAL_STATES
+            and new is not None and old != new and len(at) <= 40 and type(offset) is int and -900 <= offset <= 900):
+        return None
+    return {"id": id_, "name": name[:200], "from": old, "to": new, "at": at, "offset": offset}
+
+
+@app.route("/api/goal-events", methods=["POST"])
+def goal_events():
+    """POST {events: [...]} adds changes of goals' states (made, activated, completed, made inactive,
+    deleted) to the user's log, so that they can be analysed later. The newest are kept."""
+    user = api_user()
+    body = request.get_json(silent=True) if request.is_json else None
+    raw = body.get("events") if isinstance(body, dict) else None
+    events = [goal_event(e) for e in raw] if isinstance(raw, list) and len(raw) <= 100 else None
+    if not events or None in events:
+        abort(400)
+    with db().transaction():
+        row = one("SELECT value FROM documents WHERE user_id = %s AND key = 'goal-events' FOR UPDATE", user)
+        kept = ((row[0] if row else None) or {}).get("events") or []
+        db().execute("INSERT INTO documents (user_id, key, value) VALUES (%s, 'goal-events', %s) "
+                     "ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value, "
+                     "version = documents.version + 1, updated_at = now()",
+                     (user, Jsonb({"events": [*kept, *events][-GOAL_EVENTS_KEEP:]})))
+    return jsonify(ok=True)
 
 
 @app.cli.command("init-db")
