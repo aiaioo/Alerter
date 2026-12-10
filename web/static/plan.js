@@ -484,11 +484,15 @@ function renderActualBar() {
   bar.replaceChildren(...parts);
 }
 
+function showsDone(key) {
+  const kept = actualsNow()[mondayOf(key)];
+  return painting || !!(kept && (key <= todayKey() || paintedDay(key)));
+}
+
 function goalHours(key, from, to) {
   // Painted hours are what was done: shown for today and days gone by in a painted week, for a later
   // day that was painted over, and wherever painting is on. Otherwise the hours the Goals page intends.
-  const past = key < todayKey(), kept = actualsNow()[mondayOf(key)];
-  const done = painting || (kept && (key <= todayKey() || paintedDay(key)));
+  const past = key < todayKey(), done = showsDone(key);
   if (past && !done) return [];
   const hours = (done ? actualHours(key) : activeGoals(key).flatMap(goal => goal.slots
     .filter(s => s.day === weekdayOf(key)).map(s => ({ goal, s }))))
@@ -510,7 +514,16 @@ function goalHours(key, from, to) {
 // The time a goal's hours need for travel before and after, hatched beside them.
 function travelHours(key, from, to) {
   if (key < todayKey()) return [];
-  return travelBands(activeGoals(key), weekdayOf(key)).filter(t => t.start < to && t.end > from).map(t => {
+  // Where the day was painted over, travel follows the painted hours, using each goal's own travel times.
+  let goals = activeGoals(key);
+  if (showsDone(key)) {
+    const day = weekdayOf(key), { slots } = actualWeek(key), byId = new Map(allGoals().map(g => [g.id, g]));
+    goals = [...new Set(slots.filter(s => s[1] === day).map(s => s[0]))].flatMap(id => {
+      const goal = byId.get(id);
+      return goal ? [{ ...goal, slots: slots.filter(s => s[0] === id).map(([, d, start, end]) => ({ day: d, start, end })) }] : [];
+    });
+  }
+  return travelBands(goals, weekdayOf(key)).filter(t => t.start < to && t.end > from).map(t => {
     const top = Math.max(t.start, from), bottom = Math.min(t.end, to);
     const node = element("div", { className: "travel-hours", title: t.label }, element("span", { textContent: t.label }));
     node.style.cssText = `top:${(top - from) / 60 * HOUR}px;height:${(bottom - top) / 60 * HOUR - 1}px`;
