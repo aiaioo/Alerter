@@ -26,7 +26,14 @@ function card({ url, title, added, image, done }) {
       cancel.focus();
     } });
     remove.innerHTML = TRASH;
-    item.replaceChildren(thumbnail(url, image), link,
+    // The goals this page is already a resource of.
+    const inGoals = (store.get("goals") || []).filter(goal => goal.videos?.includes(url));
+    const tags = inGoals.map(goal => {
+      const tag = element("a", { className: "goal-tag", href: `/goals/#${goal.id}`, textContent: goal.name, title: `A resource of ${goal.name}` });
+      tag.style.setProperty("--goal", goal.colour || "var(--accent)");
+      return tag;
+    });
+    item.replaceChildren(thumbnail(url, image), link, ...(tags.length ? [element("div", { className: "goal-tags" }, ...tags)] : []),
       element("div", { className: "row" }, element("span", { className: "details" }, meta), remove));
     // The picture and links would otherwise start drags of their own.
     item.querySelectorAll("a, img").forEach(node => { node.draggable = false; });
@@ -68,6 +75,7 @@ function showDrops() {
       if (latest.find(g => g.id === goal.id)?.videos?.includes(url)) return flash(chip, "Already there");
       store.set("goals", latest.map(g => g.id === goal.id ? { ...g, videos: [...(g.videos || []), url] } : g));
       showGoalResources();
+      show();
       flash(chip, "Added");
     };
     return chip;
@@ -94,7 +102,7 @@ function showGoalResources() {
 }
 showGoalResources();
 showDrops();
-addEventListener("store", event => { if (event.detail === "goals") { showGoalResources(); showDrops(); } });
+addEventListener("store", event => { if (event.detail === "goals") { showGoalResources(); showDrops(); show(); } });
 
 function show() {
   const list = items().filter(item => /^https?:\/\//.test(item.url)).sort((a, b) => b.added - a.added);
