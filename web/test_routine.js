@@ -87,6 +87,13 @@ assert.equal(r.alarmsFor("2026-12-14", { ...routine, eventWarnMinutes: 15, event
   const ids = r.alarmsFor("2026-12-14", more, [], []).filter(a => a.id.startsWith("sleepBefore"));
   assert.deepEqual(ids.map(a => [a.repeat, !!a.quiet]), [[true, false], [false, true]]);
   assert.deepEqual(r.alarmsFor("2026-12-14", r.routineOf({ ...routine, sleepBefore: [], sleepAfter: [] }), [], []).filter(a => /^(sleep|bed)/.test(a.id)).map(a => a.id), ["bed"]);
+  // Only the first step can ask for an answer, whatever has been saved for the others.
+  const pushy = r.routineOf({ ...routine, bedRepeat: true, sleepAfter: [{ name: "Music", minutes: 15, sound: "lullaby", repeat: true, afterHeard: "Hello" }],
+    sleepBefore: [{ name: "A", minutes: 5, sound: "voice", repeat: true }, { name: "B", minutes: 5, sound: "voice", repeat: true, afterHeard: "Hi" }] });
+  const sleepy = r.alarmsFor("2026-12-14", pushy, [], []).filter(a => /^(sleep|bed)/.test(a.id));
+  assert.deepEqual(sleepy.map(a => [a.id, a.repeat, !!a.quiet, a.afterHeard]),
+    [["sleepBefore0", true, false, undefined], ["sleepBefore1", false, true, undefined], ["bed", false, true, undefined], ["sleepAfter0", false, true, undefined]]);
+  assert.equal(r.routineOf(null).bedName, "Get into bed");
   assert.equal(r.routineOf(null).sleepBefore[0].repeat, true);
   assert.notEqual(r.routineOf(null).sleepBefore, r.routineOf(null).sleepBefore); // copies, so editing a draft is safe
 }

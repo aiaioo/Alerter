@@ -1,12 +1,12 @@
 // The Sleep Shepherd's card, its sleep routine: getting ready for bed (the first step repeats
-// until you say you heard it, and then says the rest need no answer), going to bed, and what
+// until you say you heard it, and then says the rest need no answer), getting into bed, and what
 // follows, such as soft music. It shows the hours of sleep until you wake up, and the eighths
 // of the day (three hours each) that you sleep through. The bed time is drawn as a line on the
 // calendars. Uses agentCard (agentcard.js), routine.js and routine-core.js.
 
 const sleepPad = n => String(n).padStart(2, "0");
 const sleepClock = m => `${sleepPad(Math.floor(m / 60) % 24)}:${sleepPad(m % 60)}`;
-const SLEEP_KEYS = ["bed", "bedSound", "bedSay", "bedMinutes", "sleepBefore", "sleepAfter"];
+const SLEEP_KEYS = ["bed", "bedSound", "bedName", "bedSay", "bedMinutes", "sleepBefore", "sleepAfter"];
 
 // The routine as the card has it: the saved one with the card's own changes.
 const withDraft = draft => ({ ...routineOf(store.get("routine")), ...draft });
@@ -79,9 +79,13 @@ const sleep = agentCard({
   build: (draft, mark, redraw) => {
     const times = sleepTimes(withDraft(draft));
     const row = (label, ...parts) => element("div", { className: "routine-row" }, element("span", { textContent: label }), ...parts);
+    // Getting into bed is a step like the others: a name, a time, how long it takes, a sound
+    // and what is said. It is quiet, so it has no repeat option.
+    const bedName = element("input", { value: draft.bedName || "", required: true, ariaLabel: "Name of the step of getting into bed" });
+    bedName.onchange = () => { draft.bedName = bedName.value.trim() || "Get into bed"; redraw(); };
     const bedMinutes = element("input", { type: "number", min: 1, max: 60, value: draft.bedMinutes, ariaLabel: "Minutes to get into bed" });
     bedMinutes.onchange = () => { draft.bedMinutes = Math.max(1, Number(bedMinutes.value) || 1); redraw(); };
-    const bedSay = element("input", { value: draft.bedSay || "", placeholder: "What to say", ariaLabel: "What the go-to-bed alarm says" });
+    const bedSay = element("input", { value: draft.bedSay || "", placeholder: "What to say (optional)", ariaLabel: `What ${draft.bedName} says` });
     bedSay.onchange = () => { draft.bedSay = bedSay.value.trim() || undefined; mark(); };
     const addBefore = button("Add a step", () => { draft.sleepBefore.push({ name: "New step", minutes: 5, sound: "voice" }); redraw(); });
     const addAfter = button("Add a step", () => { draft.sleepAfter.push({ name: "New step", minutes: 10, sound: "voice" }); redraw(); });
@@ -90,15 +94,18 @@ const sleep = agentCard({
       element("h3", { textContent: `1. Get ready for bed: ${times.getReady.length ? `from ${sleepClock(times.getReady[0].start)}` : "no steps"}` }),
       element("ul", { className: "items stages" }, ...draft.sleepBefore.map((_, i) => sleepStage(draft.sleepBefore, i, { first: i === 0, mark, redraw }))),
       addBefore,
-      element("h3", { textContent: "2. Go to bed" }),
-      row("Go to bed", timeInput("Bed time", draft.bed, v => { draft.bed = v; redraw(); }),
-        soundSelect("bed-time sound", draft.bedSound, () => draft.bedSay || "Time to go to bed", v => { draft.bedSound = v; mark(); })),
-      row("Takes", element("span", {}, bedMinutes, " min")),
-      bedSay,
+      element("h3", { textContent: `2. ${draft.bedName || "Get into bed"}` }),
+      element("ul", { className: "items stages" }, element("li", { className: "stage" },
+        element("div", { className: "stage-head" }, element("strong", { textContent: "Step" }), bedName),
+        element("div", { className: "stage-row" },
+          element("label", {}, "At ", timeInput("Time to get into bed", draft.bed, v => { draft.bed = v; redraw(); })),
+          soundSelect(`sound for ${draft.bedName}`, draft.bedSound, () => draft.bedSay || draft.bedName, v => { draft.bedSound = v; mark(); })),
+        element("div", { className: "stage-row" }, element("label", {}, "Takes ", bedMinutes, " min")),
+        bedSay)),
       element("h3", { textContent: `3. In bed: ${times.then.length ? `from ${sleepClock(times.goToBed.end)} to ${sleepClock(times.end)}` : "no steps"}` }),
       element("ul", { className: "items stages" }, ...draft.sleepAfter.map((_, i) => sleepStage(draft.sleepAfter, i, { first: false, mark, redraw }))),
       addAfter,
-      element("p", { className: "muted", textContent: "Only the first step asks you to say \"I heard you\". The rest are quiet: no popup, and nothing to answer." }),
+      element("p", { className: "muted", textContent: "Only the first step asks you to say \"I heard you\", and repeats until you do. Every other step is said once: no popup, and nothing to answer." }),
     ];
   },
 });

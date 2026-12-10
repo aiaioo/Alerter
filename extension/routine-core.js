@@ -34,9 +34,10 @@ const DEFAULT_ROUTINE = {
   eventWarnSound: "voice", eventWarnMinutes: 10, eventWarnAgain: 5,
   // The sleep routine. Getting ready for bed ends at the bed time (the first step repeats until
   // the user says they heard it, and then says "afterHeard" once); then going to bed, which takes
-  // "bedMinutes" and says "bedSay"; then the steps after, such as soft music for 15 minutes.
-  // Everything after the first step is quiet: no popup, and nothing to answer.
-  bedSay: "Time for bed. Pull the covers over you, and turn off the lights.", bedMinutes: 5,
+  // "bedMinutes" and says "bedSay" (named "bedName"); then the steps after, such as soft music for 15 minutes.
+  // Everything after the first step is quiet: no popup, and nothing to answer, whatever is saved
+  // in "repeat" for those steps.
+  bedName: "Get into bed", bedSay: "Time for bed. Pull the covers over you, and turn off the lights.", bedMinutes: 5,
   sleepBefore: [
     { name: "Get ready for bed", minutes: 15, sound: "voice", repeat: true,
       say: "Time to get ready for bed. Put any devices that need charging on their chargers.", afterHeard: "You don't have to respond to the rest." },
@@ -255,7 +256,7 @@ function alarmsFor(key, routine, goals, tasks) {
   const sleep = sleepTimes(routine);
   sleep.getReady.forEach((stage, i) => add(`sleepBefore${i}`, stage.start, stageText(stage), stage.sound, i === 0 && stage.repeat, undefined, i === 0 ? {
     ...(stage.afterHeard ? { afterHeard: stage.afterHeard } : {}) } : { quiet: true }));
-  add("bed", sleep.goToBed.start, routine.bedSay || "Time to go to bed", routine.bedSound, false, undefined, { quiet: true });
+  add("bed", sleep.goToBed.start, routine.bedSay || "Time to get into bed", routine.bedSound, false, undefined, { quiet: true });
   sleep.then.forEach((stage, i) => add(`sleepAfter${i}`, stage.start, stageText(stage), stage.sound, false, undefined, { quiet: true, ...(stage.sound === "lullaby" ? { minutes: Number(stage.minutes) || 0 } : {}) }));
   const warn = Number(routine.warnMinutes) || 0;
   for (const goal of goals.filter(g => !g.met && !g.inactive)) {

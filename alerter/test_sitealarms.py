@@ -38,6 +38,11 @@ assert sl[1]["text"] == "Time for bed. Pull the covers over you, and turn off th
 more = {**routine, "sleepBefore": [{"name": "Tidy", "minutes": 10, "sound": "voice", "repeat": True}, {"name": "Wash", "minutes": 5, "sound": "voice", "repeat": True}]}
 assert [(x["at"], x["repeat"], bool(x.get("quiet"))) for x in s.alarms_for("2026-12-14", more, [], []) if x["id"].startswith("sleepBefore")] == [(1305, True, False), (1315, False, True)]
 assert [x["id"] for x in s.alarms_for("2026-12-14", {**routine, "sleepBefore": [], "sleepAfter": []}, [], []) if x["id"].startswith(("sleep", "bed"))] == ["bed"]
+# Only the first step can ask for an answer, whatever has been saved for the others.
+pushy = {**routine, "bedRepeat": True, "sleepAfter": [{"name": "Music", "minutes": 15, "sound": "lullaby", "repeat": True, "afterHeard": "Hello"}],
+         "sleepBefore": [{"name": "A", "minutes": 5, "sound": "voice", "repeat": True}, {"name": "B", "minutes": 5, "sound": "voice", "repeat": True, "afterHeard": "Hi"}]}
+assert [(x["id"], x["repeat"], bool(x.get("quiet")), x.get("afterHeard")) for x in s.alarms_for("2026-12-14", pushy, [], []) if x["id"].startswith(("sleep", "bed"))] == \
+    [("sleepBefore0", True, False, None), ("sleepBefore1", False, True, None), ("bed", False, True, None), ("sleepAfter0", False, True, None)]
 # Waking up is kind and gentle, and can be put in the user's own words.
 wake = [x for x in s.alarms_for("2026-12-14", routine, [], []) if x["id"] == "wake"][0]
 assert wake["text"] == "Good morning. It's 6:00. Time to wake up, gently. There's no rush, but the day is waiting for you."
