@@ -18,7 +18,7 @@ const SOUNDS = [["voice", "Spoken voice"], ["chime", "Chime"], ["bell", "Bell"],
 const DEFAULT_ROUTINE = {
   // On unless switched off. The working-day morning is the one alerter.py has always
   // run: up at 5:30, then a stage every 15 minutes.
-  enabled: true, offDays: [0, 6], lockUntilReady: false,
+  enabled: true, offDays: [0, 6], lockUntilReady: true,
   off: {
     wake: "07:00", wakeSound: "voice", wakeRepeat: true,
     stages: [
@@ -45,11 +45,11 @@ const DEFAULT_ROUTINE = {
   // How loud the chime, bell and alarm tones are, 10 to 100 (see toneLevel in playback-core.js).
   volume: 60,
   stages: [
-    { name: "Brush your teeth", minutes: 15, sound: "voice", say: "It's time to go to work. Brush your teeth." },
-    { name: "Breakfast", minutes: 15, sound: "voice", say: "Stop brushing your teeth now. Time for breakfast! Put the water on to heat for your bath." },
-    { name: "Bathe and shave", minutes: 15, sound: "voice", say: "Finish your breakfast now. The water should be hot by now. Time to bathe and shave." },
-    { name: "Dress and pack", minutes: 15, sound: "voice", say: "Time to get dressed and pack your bag for work." },
-    { name: "Leave", minutes: 15, sound: "voice", say: "Time to leave the house and go to work!" },
+    { name: "Brush", minutes: 15, sound: "voice", say: "It's time to go to work. Brush your teeth." },
+    { name: "Breakfast", minutes: 15, sound: "voice", say: "Stop brushing your teeth now. Heat some water for your bath." },
+    { name: "Bathe", minutes: 15, sound: "voice", say: "Finish your breakfast. Time to bathe." },
+    { name: "Dress", minutes: 15, sound: "voice", say: "Time to get dressed and pack your bag for work." },
+    { name: "Leave", minutes: 15, sound: "voice", say: "Time to leave for work!" },
   ],
 };
 

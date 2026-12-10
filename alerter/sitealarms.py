@@ -41,13 +41,11 @@ STATE_RETENTION = timedelta(days=2)
 SPREAD = {"twice", "thrice", "four", "five", "six"}
 # The morning routine alerter.py has always run: up at 5:30, then a stage every 15 minutes.
 DEFAULT_STAGES = [
-    {"name": "Brush your teeth", "minutes": 15, "sound": "voice", "say": "It's time to go to work. Brush your teeth."},
-    {"name": "Breakfast", "minutes": 15, "sound": "voice",
-     "say": "Stop brushing your teeth now. Time for breakfast! Put the water on to heat for your bath."},
-    {"name": "Bathe and shave", "minutes": 15, "sound": "voice",
-     "say": "Finish your breakfast now. The water should be hot by now. Time to bathe and shave."},
-    {"name": "Dress and pack", "minutes": 15, "sound": "voice", "say": "Time to get dressed and pack your bag for work."},
-    {"name": "Leave", "minutes": 15, "sound": "voice", "say": "Time to leave the house and go to work!"},
+    {"name": "Brush", "minutes": 15, "sound": "voice", "say": "It's time to go to work. Brush your teeth."},
+    {"name": "Breakfast", "minutes": 15, "sound": "voice", "say": "Stop brushing your teeth now. Heat some water for your bath."},
+    {"name": "Bathe", "minutes": 15, "sound": "voice", "say": "Finish your breakfast. Time to bathe."},
+    {"name": "Dress", "minutes": 15, "sound": "voice", "say": "Time to get dressed and pack your bag for work."},
+    {"name": "Leave", "minutes": 15, "sound": "voice", "say": "Time to leave for work!"},
 ]
 # The same for a holiday, one of the weekdays in offDays (0 is Sunday).
 DEFAULT_OFF = {"wake": "07:00", "wakeSound": "voice", "wakeRepeat": True, "stages": [
@@ -67,7 +65,7 @@ BED_SAY = "Time for bed. Pull the covers over you, and turn off the lights."
 
 # What wakes the user, unless they have their own words (wakeSay); as in routine-core.js.
 WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush, but the day is waiting for you."
-DEFAULTS = {"enabled": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
+DEFAULTS = {"enabled": True, "lockUntilReady": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
             "warnSound": "voice", "warnMinutes": 15, "warnAgain": 5, "eventWarnSound": "voice", "eventWarnMinutes": 10, "eventWarnAgain": 5, "bedName": "Get into bed"}
 
 

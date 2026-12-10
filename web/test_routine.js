@@ -139,7 +139,8 @@ assert.deepEqual(r.routineLines({ wake: "07:00", bed: "23:30" }).map(l => l.at),
   assert.equal(r.morningState(mine, 1, 6 * 3600 + 5 * 60).index, 2);
   assert.equal(r.morningState(mine, 1, 12 * 3600).phase, "after");
   // The lock is for working days, from waking until the steps are over, and only if chosen.
-  assert.equal(r.lockWindow(mine, 1), null);
+  assert.equal(r.lockWindow({ ...mine, lockUntilReady: false }, 1), null);
+  assert.deepEqual(r.lockWindow(mine, 1), { from: 330, until: 405 }); // on unless switched off
   assert.deepEqual(r.lockWindow({ ...mine, lockUntilReady: true }, 1), { from: 330, until: 405 });
   assert.equal(r.lockWindow({ ...mine, lockUntilReady: true }, 6), null);
 }

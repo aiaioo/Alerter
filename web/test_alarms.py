@@ -137,7 +137,7 @@ assert alarms.instructions_for({**docs, "routine": {**docs["routine"], "enabled"
 assert alarms.instructions_for({}, "2026-12-14")["volume"] == 60
 for saved, want in [(80, 80), (500, 100), (2, 10), ("loud", 60), (None, 60)]:
     assert alarms.instructions_for({"routine": {"enabled": True, "volume": saved}}, "2026-12-14")["volume"] == want, saved
-assert alarms.instructions_for({}, "2026-12-14")["voice"] == "" and alarms.instructions_for({}, "2026-12-14")["locks"] == []  # on unless switched off
+assert alarms.instructions_for({}, "2026-12-14")["voice"] == "" and alarms.instructions_for({"routine": {"lockUntilReady": False}}, "2026-12-14")["locks"] == []  # on unless switched off
 # A holiday has no lock (Saturday, then Sunday), and a lock needs the setting.
 assert alarms.instructions_for(docs, "2026-12-19")["locks"] == []
 assert alarms.instructions_for({"routine": {"lockUntilReady": False}}, "2026-12-14")["locks"] == []
