@@ -65,11 +65,6 @@ window.addEventListener("message", async event => {
     const spans = spansBetween({ current: tabNow, log: tabLog }, Number(msg.start), Number(msg.end), Date.now());
     return window.postMessage({ from: "minclutter-extension", tabSpans: { start: msg.start, end: msg.end, tracking: trackTabs, spans } }, location.origin);
   }
-  // The Goals page can add what is saved in Content to a goal's web resources.
-  if (msg.type === "queue-get") {
-    const { queue } = await api.storage.local.get({ queue: [] });
-    return window.postMessage({ from: "minclutter-extension", savedContent: queue.map(({ url, title }) => ({ url, title })) }, location.origin);
-  }
   if (msg.type === "save") await api.storage.local.set(cleanSettings(msg.settings));
   if (msg.type === "toggle") await api.storage.local.set({ enabled: msg.enabled === true });
   if (msg.type === "gcalcheck") {
