@@ -6,6 +6,8 @@ const TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" strok
 const items = () => store.get("queue") || [];
 const save = list => { store.set("queue", list); show(); };
 
+const DRAG_TYPE = "application/x-goalshepherd-resource";
+
 function card({ url, title, added, image, done }) {
   const date = new Date(added).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const link = element("a", { className: "name", href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" });
@@ -26,13 +28,20 @@ function card({ url, title, added, image, done }) {
     remove.innerHTML = TRASH;
     item.replaceChildren(thumbnail(url, image), link,
       element("div", { className: "row" }, element("span", { className: "details" }, meta), remove));
+    // The picture and links would otherwise start drags of their own.
+    item.querySelectorAll("a, img").forEach(node => { node.draggable = false; });
   };
   show();
   item.draggable = true;
   item.ondragstart = event => {
-    event.dataTransfer.setData("text/uri-list", url);
-    event.dataTransfer.setData("text/plain", url);
+    // Neither a link nor text, so that the browser doesn't offer to open it (in a split view, say).
+    event.dataTransfer.setData(DRAG_TYPE, url);
     event.dataTransfer.effectAllowed = "copy";
+    // A small label to drag, not the whole card, so that the goals stay in sight.
+    const label = element("div", { className: "drag-label", textContent: title });
+    document.body.append(label);
+    event.dataTransfer.setDragImage(label, 12, 12);
+    setTimeout(() => label.remove());
     $("goal-drops").classList.add("dragging");
   };
   item.ondragend = () => $("goal-drops").classList.remove("dragging");
@@ -53,7 +62,7 @@ function showDrops() {
       event.preventDefault();
       chip.classList.remove("over");
       $("goal-drops").classList.remove("dragging");
-      const url = event.dataTransfer.getData("text/uri-list") || event.dataTransfer.getData("text/plain");
+      const url = event.dataTransfer.getData(DRAG_TYPE);
       if (!/^https?:\/\//.test(url)) return;
       const latest = store.get("goals") || [];
       if (latest.find(g => g.id === goal.id)?.videos?.includes(url)) return flash(chip, "Already there");

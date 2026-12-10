@@ -622,3 +622,5 @@ footer { margin-top: 64px; text-align: center; }
 .goal-drops.dragging .drop { background: color-mix(in srgb, var(--goal) 15%, transparent); }
 .drop.over { background: var(--goal); color: #fff; border-style: solid; }
 .cards > .item[draggable=true] { cursor: grab; }
+.drag-label { position: fixed; top: -100px; left: 0; max-width: 14rem; padding: 6px 12px; border-radius: 999px; background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
