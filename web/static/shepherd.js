@@ -144,6 +144,14 @@ function drawEighth(routine, times, state, now) {
   $("s-now").style.top = `${(minutes - from) * PX_PER_MIN}px`;
 }
 
+// The alarms of a day, from the routine, the goals' hours (and the next day's, for the night) and the calendar.
+function alarmsOn(dayKey) {
+  const today = keyOf(new Date());
+  const goals = day => goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), day, today);
+  const tasks = (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
+  return alarmsFor(dayKey, routineOf(store.get("routine")), goals(dayKey), tasks, shiftOf(store.get("shifts"), dayKey), goals(addDays(dayKey, 1)));
+}
+
 function draw() {
   const now = new Date();
   const weekday = now.getDay();
@@ -188,9 +196,15 @@ function draw() {
   }));
 
   // What sounds next today, from the routine and the goals' hours.
-  const tasks = (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
-  const next = alarmsFor(keyOf(now), routineOf(store.get("routine")), goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), keyOf(now), keyOf(now)), tasks, shift, goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), addDays(keyOf(now), 1), keyOf(now))).find(a => a.at * 60 > seconds);
+  const next = alarmsOn(keyOf(now)).find(a => a.at * 60 > seconds);
   $("s-next").textContent = next ? `Next alarm: ${hhmm(next.at)}, ${next.text}` : "No more alarms today.";
+
+  // The night warning, once it is due, and until you wake: from the evening, and after midnight last evening's.
+  const tonight = alarmsOn(keyOf(now)).find(a => a.id.startsWith("night"));
+  const last = seconds < times.wake * 60 ? alarmsOn(addDays(keyOf(now), -1)).find(a => a.id.startsWith("night")) : null;
+  const night = tonight && seconds >= tonight.at * 60 ? tonight : last;
+  $("s-night").hidden = !night;
+  if (night) $("s-night").textContent = night.text;
 
   const lock = lockWindow(routine, weekday);
   $("s-lock").hidden = !lock;

@@ -570,6 +570,8 @@ footer { margin-top: 64px; text-align: center; }
 .shepherd .today-title { margin: 20px 0 0; }
 .shepherd .steps.today { margin-top: 8px; }
 .shepherd .today .step.current { font-size: 1rem; }
+/* The night warning on the Shepherd page: something is scheduled past bed time. */
+.shepherd .night-note { margin: 14px 0; padding: 12px 16px; border-left: 6px solid var(--warn); border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-weight: 700; }
 .shepherd .defer { padding: 14px 24px; border: 2px solid var(--muted); border-radius: 16px; background: transparent; color: var(--ink); font-size: 1.15rem; font-weight: 700; cursor: pointer; }
 
 /* Painting what was actually done over the Plan calendar. */
