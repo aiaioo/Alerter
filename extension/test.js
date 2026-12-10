@@ -473,4 +473,16 @@ console.log("lock tests passed");
   for (let i = 0; i < 8; i++) many = withLine(many, String(i), 1000 + i);
   assert.deepStrictEqual(many.lines, ["3", "4", "5", "6", "7"]); // the latest five
 }
+{
+  const { shepherdTarget, wakingUp } = require("./alarmsound.js");
+  assert(wakingUp({ id: "wake" }) && wakingUp({ id: "stage3" }));
+  assert(!wakingUp({ id: "bed" }) && !wakingUp({ id: "abc 0 warn" }));
+  const tab = (url, active = false, id = 1) => ({ id, url, active, windowId: 1 });
+  let t = shepherdTarget([tab("https://goalshepherd.com/goals/", true)], "https://goalshepherd.com", "https://minclutter.com");
+  assert.strictEqual(t.url, "https://goalshepherd.com/shepherd/");
+  t = shepherdTarget([tab("https://goalshepherd.com/plan/", true, 1), tab("https://goalshepherd.com/shepherd/", false, 2)], null, null);
+  assert.strictEqual(t.tab.id, 2);
+  assert.deepStrictEqual(shepherdTarget([], "https://goalshepherd.com", "https://minclutter.com"), { url: "https://goalshepherd.com/shepherd/" });
+  assert.strictEqual(shepherdTarget([], null, null), null);
+}
 console.log("popup tests passed");

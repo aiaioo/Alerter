@@ -132,6 +132,13 @@
     else sessionStorage.removeItem("ringing");
   } catch { sessionStorage.removeItem("ringing"); }
 
+  // A popup handed on by the page that switched to this one.
+  try {
+    const handed = JSON.parse(sessionStorage.getItem("popup") || "null");
+    sessionStorage.removeItem("popup");
+    if (handed && Date.now() - handed.at < 30000) addEventListener("DOMContentLoaded", () => banner(handed.text, handed.hid));
+  } catch { sessionStorage.removeItem("popup"); }
+
   // The alarms that have sounded today, so that each sounds once.
   const sounded = new Set();
   async function check() {
@@ -150,8 +157,13 @@
       // Already heard on another device: nothing to sound.
       if ((await heardElsewhere()).includes(id)) continue;
       window.playAlarm(alarm.sound, alarm.text);
+      const waking = /^(wake|stage\d+)$/.test(alarm.id) && location.pathname !== "/shepherd/";
+      // While waking up, the Shepherd page (the clock, the steps) is where to be. The popup
+      // follows: a repeating alarm resumes from the session, one that doesn't is handed on.
+      if (waking && !alarm.repeat) sessionStorage.setItem("popup", JSON.stringify({ text: alarm.text, hid: id, at: Date.now() }));
       if (alarm.repeat) startRinging({ ...alarm, hid: id }, Date.now());
-      else banner(alarm.text, id);
+      else if (!waking) banner(alarm.text, id);
+      if (waking) { location.href = "/shepherd/"; return; }
     }
   }
   setInterval(check, 15000);

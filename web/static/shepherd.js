@@ -11,6 +11,54 @@ const countdown = seconds => {
 
 $("s-heard").onclick = () => { window.heardAlarm(); draw(); };
 
+// The day is eight cells of three hours. The one we are in is blown up to fill a tall
+// cell: hours down the side, the getting-ready steps shaded in (as on the calendar), the
+// wake-up and bed lines, and the red line for now. The strip above it shows the eight,
+// with the current one shaded.
+const EIGHTH = 180, PX_PER_MIN = 3;
+let drawnEighth = "";
+
+function drawEighth(routine, times, state, now) {
+  const minutes = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  const from = Math.floor(minutes / EIGHTH) * EIGHTH, to = from + EIGHTH;
+  const box = $("s-eighth");
+  const key = JSON.stringify([from, times.steps.map(s => [s.name, s.start, s.end]), times.wake, routine.bed, state.phase === "step" ? state.index : state.phase]);
+  if (key !== drawnEighth) {
+    drawnEighth = key;
+    const top = m => (Math.min(Math.max(m, from), to) - from) * PX_PER_MIN;
+    const kids = [];
+    for (let m = from; m < to; m += 30) {
+      const tick = element("div", { className: `tick${m % 60 ? " half" : ""}` });
+      tick.style.top = `${top(m)}px`;
+      tick.append(element("span", { textContent: hhmm(m) }));
+      kids.push(tick);
+    }
+    times.steps.forEach((step, i) => {
+      if (step.end <= from || step.start >= to) return;
+      const band = element("div", { className: `routine-hours band${state.phase === "step" && state.index === i ? " current" : ""}` });
+      band.style.top = `${top(step.start)}px`;
+      band.style.height = `${top(step.end) - top(step.start)}px`;
+      band.append(element("strong", { textContent: step.name }), ` ${hhmm(step.start)} to ${hhmm(step.end)}`);
+      kids.push(band);
+    });
+    const line = (m, text, bed) => {
+      if (m < from || m >= to) return;
+      const l = element("div", { className: `life-line${bed ? " bed" : ""}` });
+      l.style.top = `${top(m)}px`;
+      l.append(element("span", { textContent: text }));
+      kids.push(l);
+    };
+    line(times.wake, `Wake ${hhmm(times.wake)}`);
+    line(timeMinutes(routine.bed), `Bed ${hhmm(timeMinutes(routine.bed))}`, true);
+    kids.push(element("div", { className: "now", id: "s-now" }));
+    box.replaceChildren(...kids);
+
+    $("s-days").replaceChildren(...Array.from({ length: 8 }, (_, i) =>
+      element("span", { className: i * EIGHTH === from ? "here" : "", textContent: `${pad2(i * 3)}` })));
+  }
+  $("s-now").style.top = `${(minutes - from) * PX_PER_MIN}px`;
+}
+
 function draw() {
   const now = new Date();
   const routine = routineOf(store.get("routine"));
@@ -20,6 +68,7 @@ function draw() {
 
   $("s-clock").textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
   $("s-date").textContent = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  drawEighth(routine, times, state, now);
   $("s-kind").textContent = times.kind === "off" ? "Holiday morning" : "Working-day morning";
 
   if (state.phase === "before") {

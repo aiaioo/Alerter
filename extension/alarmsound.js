@@ -113,9 +113,44 @@ async function expirePopup(api, now = Date.now()) {
   if (alarmPopup && now - alarmPopup.at >= REPEAT.cap * 1000) await api.storage.local.remove("alarmPopup");
 }
 
+// The pages the site is served from.
+const SITE_PATTERNS = ["https://goalshepherd.com/*", "https://www.goalshepherd.com/*", "https://goalshepherd.in/*", "https://www.goalshepherd.in/*",
+  "https://minclutter.com/*", "https://www.minclutter.com/*", "http://localhost/*"];
+
+// Where to show the Shepherd page: a tab of the site already open, which goes to it (one
+// already there, or else the one in view) so that no new tab is made, on the address the
+// user is signed in at; otherwise a new tab on the address the site was last used at.
+function shepherdTarget(tabs, siteOrigin, base) {
+  const open = tabs.filter(t => t.url);
+  const best = open.find(t => new URL(t.url).pathname.startsWith("/shepherd"))
+    || open.find(t => t.active && t.url.startsWith(siteOrigin || "\0")) || open.find(t => t.active) || open[0];
+  if (best) return { tab: best, url: `${new URL(best.url).origin}/shepherd/` };
+  const origin = siteOrigin || base;
+  return origin ? { url: `${origin}/shepherd/` } : null;
+}
+
+// Opens, or brings forward, the site's Shepherd page, which shows the morning's clock.
+async function showShepherd(api) {
+  const { account = null, siteOrigin = null } = await api.storage.local.get(["account", "siteOrigin"]);
+  const target = shepherdTarget(await api.tabs.query({ url: SITE_PATTERNS }), siteOrigin, account?.base);
+  if (!target) return;
+  if (!target.tab) {
+    await api.tabs.create({ url: target.url });
+    return;
+  }
+  // Already on the page: just bring it forward. Otherwise it goes to the page.
+  await api.tabs.update(target.tab.id, target.tab.url === target.url ? { active: true } : { url: target.url, active: true });
+  await api.windows?.update(target.tab.windowId, { focused: true });
+}
+
+// The alarms of the waking-up process: the wake-up one, and the start of each getting-ready step.
+const wakingUp = alarm => /^(wake|stage\d+)$/.test(alarm.id || "");
+
 async function playInBrowser(api, alarm) {
   await makeSound(api, alarm);
   await showPopup(api, alarm).catch(console.error);
+  // While waking up, the Shepherd page (the clock, the steps) is where to be.
+  if (wakingUp(alarm)) await showShepherd(api).catch(console.error);
   if (alarm.repeat) await startRinging(api, alarm);
 }
 
@@ -134,4 +169,4 @@ async function soundDueAlarms(api, now = new Date()) {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { alarmsDue, ringsAgain, withLine };
+if (typeof module !== "undefined") module.exports = { alarmsDue, ringsAgain, withLine, shepherdTarget, wakingUp };
