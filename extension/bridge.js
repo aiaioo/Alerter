@@ -8,8 +8,6 @@ function recentHistory() {
   return history;
 }
 
-const onQueue = location.pathname.startsWith("/queue");
-
 // A signed-in page names its user. Nothing is sent to the page until the
 // extension's copy is that account's and up to date, so that old settings are
 // never shown and then saved over newer ones.
@@ -31,11 +29,6 @@ async function connect() {
 
 async function send() {
   if (!ready || !api.runtime?.id) return; // not synced, or orphaned by an extension reload
-  if (onQueue) {
-    const { queue } = await api.storage.local.get({ queue: [] });
-    window.postMessage({ from: "minclutter-extension", queue }, location.origin);
-    return;
-  }
   const s = await api.storage.local.get({ ...DEFAULTS, day: "", seen: [], seenLong: [] });
   const today = s.day === new Date().toDateString();
   const usage = { shorts: today ? s.seen.length : 0, long: today ? s.seenLong.length : 0 };
@@ -79,20 +72,11 @@ window.addEventListener("message", async event => {
     const next = startBreak(breaks, new Date(), breaksPerDay);
     if (next) await api.storage.local.set({ breaks: next });
   }
-  if (msg.type === "unqueue") {
-    const { queue } = await api.storage.local.get({ queue: [] });
-    await api.storage.local.set({ queue: queue.filter(item => item.url !== msg.url) });
-  }
-  if (msg.type === "done") {
-    const { queue } = await api.storage.local.get({ queue: [] });
-    await api.storage.local.set({ queue: queue.map(item => item.url === msg.url
-      ? { ...item, done: msg.done ? Date.now() : null } : item) });
-  }
   send();
 });
 // Keeps the page's switch and counts up to date.
 api.storage.onChanged.addListener(changes => {
-  if (changes.enabled || changes.gcalSync || changes.seen || changes.seenLong || changes.day || changes.breaks || (onQueue && changes.queue)) send();
+  if (changes.enabled || changes.gcalSync || changes.seen || changes.seenLong || changes.day || changes.breaks) send();
 });
 connect();
 

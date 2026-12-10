@@ -3,9 +3,13 @@
 {% block heading %}Content{% endblock %}
 {% block tagline %}Saved to watch or read later, newest first.{% endblock %}
 {% block content %}
-<p id="status" role="status">Looking for the Goal Shepherd extension…</p>
-<section id="saved" hidden>
-  <p id="empty">Nothing saved yet. Use <strong>Save for later</strong> on a blocked page, or the buttons in the Goal Shepherd toolbar popup.</p>
+<section id="saved">
+  <form id="add-url" class="actions">
+    <input type="url" id="new-url" placeholder="Paste a web address to save" aria-label="Web address to save" required>
+    <button type="submit">Add</button>
+  </form>
+  <p id="add-error" class="muted" role="alert" hidden></p>
+  <p id="empty">Nothing saved yet. Paste a web address above, or use <strong>Save for later</strong> in the Goal Shepherd extension.</p>
   <ul class="items cards" id="queue"></ul>
 </section>
 <section id="from-goals" hidden>

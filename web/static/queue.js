@@ -1,8 +1,10 @@
 const $ = id => document.getElementById(id);
-const post = msg => window.postMessage({ from: "minclutter-page", ...msg }, location.origin);
-let loaded = false;
 const TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ' +
   'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg>';
+
+// The saved pages live in the account, so this page needs nothing from the extension.
+const items = () => store.get("queue") || [];
+const save = list => { store.set("queue", list); show(); };
 
 function card({ url, title, added, image, done }) {
   const date = new Date(added).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -15,7 +17,7 @@ function card({ url, title, added, image, done }) {
     const remove = element("button", { type: "button", className: "icon", title: "Remove", ariaLabel: `Remove ${title}`, onclick: () => {
       const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
       const confirm = element("button", { type: "button", className: "danger", textContent: "Delete",
-        onclick: () => post({ type: "unqueue", url }) });
+        onclick: () => save(items().filter(i => i.url !== url)) });
       item.append(element("span", { className: "confirm", role: "alert" },
         element("span", { textContent: "Delete this from your queue?" }), confirm, cancel));
       remove.disabled = true;
@@ -44,18 +46,32 @@ function showGoalResources() {
 showGoalResources();
 addEventListener("store", event => { if (event.detail === "goals") showGoalResources(); });
 
-window.addEventListener("message", event => {
-  const msg = event.data;
-  if (event.source !== window || !msg || msg.from !== "minclutter-extension" || !msg.queue) return;
-  loaded = true;
-  const items = msg.queue.filter(item => /^https?:\/\//.test(item.url)).sort((a, b) => b.added - a.added);
-  $("queue").replaceChildren(...items.map(card));
-  $("empty").hidden = items.length > 0;
-  $("saved").hidden = false;
-  $("status").hidden = true;
-});
+function show() {
+  const list = items().filter(item => /^https?:\/\//.test(item.url)).sort((a, b) => b.added - a.added);
+  $("queue").replaceChildren(...list.map(card));
+  $("empty").hidden = list.length > 0;
+}
+show();
+addEventListener("store", event => { if (event.detail === "queue") show(); });
 
-post({ type: "get" });
-setTimeout(() => {
-  if (!loaded) $("status").textContent = "Extension not found. Install or reload it, then reload this page.";
-}, 1500);
+// Fills in a new page's title and picture, which the server finds.
+async function fill(url) {
+  const { title, image } = await pageDetails(url);
+  save(items().map(item => item.url !== url ? item : {
+    ...item, image: image || "", title: item.title === url && title ? title : item.title }));
+}
+
+$("add-url").onsubmit = event => {
+  event.preventDefault();
+  const input = $("new-url"), error = $("add-error");
+  let text = input.value.trim();
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(text)) text = `https://${text}`;
+  let url;
+  try { url = new URL(text); } catch {}
+  error.hidden = !!url && /^https?:$/.test(url.protocol);
+  if (!error.hidden) { error.textContent = "That doesn't look like a web address."; return; }
+  input.value = "";
+  if (items().some(item => item.url === url.href)) return;
+  save([{ url: url.href, title: url.href, added: Date.now() }, ...items()]);
+  fill(url.href);
+};
