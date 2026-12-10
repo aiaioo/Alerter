@@ -22,10 +22,10 @@ meeting = {"title": "Team meeting", "repeat": "once", "length": 60, "done": Fals
            "places": [{"id": "p", "date": "2026-12-14", "time": "09:00", "length": 60, "moved": {}, "done": {}}]}
 # (the warning before the meeting itself comes just ahead of it, so it stays)
 meeting["id"] = "m"
-assert ids(s.alarms_for("2026-12-14", routine, [goal], [meeting])) == ["wake", "stage0", "stage1", "event m 09:00", "g 0 start", "bed"]
+assert ids(s.alarms_for("2026-12-14", routine, [goal], [meeting])) == ["wake", "stage0", "stage1", "event m 09:00", "event m 09:00 again", "g 0 start", "bed"]
 # An ordinary event does not silence anything, and has its own warning.
 milk = {**meeting, "title": "Buy milk\nfrom the shop"}
-assert len(s.alarms_for("2026-12-14", routine, [goal], [milk])) == len(plain) + 1
+assert len(s.alarms_for("2026-12-14", routine, [goal], [milk])) == len(plain) + 2
 warned = [a for a in s.alarms_for("2026-12-14", routine, [], [milk]) if a["id"] == "event m 09:00"][0]
 assert (warned["at"], warned["text"], warned["sound"]) == (530, "Buy milk starts in 10 minutes", "voice")
 # Waking up is kind and gentle, and can be put in the user's own words.
@@ -34,12 +34,17 @@ assert wake["text"] == "Good morning. It's 6:00. Time to wake up, gently. There'
 assert wake["style"] == "gentle"
 assert "style" not in [x for x in s.alarms_for("2026-12-14", routine, [], []) if x["id"] == "stage0"][0]
 assert [x for x in s.alarms_for("2026-12-14", {**routine, "wakeSay": "Rise and shine."}, [], []) if x["id"] == "wake"][0]["text"] == "Rise and shine."
+# A second, closer warning, 5 minutes before by default; not twice at the same time.
+assert [(a["id"], a["at"], a["text"]) for a in s.alarms_for("2026-12-14", routine, [], [milk]) if a["id"].startswith("event ")] == \
+    [("event m 09:00", 530, "Buy milk starts in 10 minutes"), ("event m 09:00 again", 535, "Buy milk starts in 5 minutes")]
+assert len([a for a in s.alarms_for("2026-12-14", {**routine, "eventWarnAgain": 10}, [], [milk]) if a["id"].startswith("event ")]) == 1
+assert [a["id"] for a in s.alarms_for("2026-12-14", {**routine, "eventWarnMinutes": 0}, [], [milk]) if a["id"].startswith("event ")] == ["event m 09:00 again"]
 no_event = lambda r, t: not any(a["id"].startswith("event ") for a in s.alarms_for("2026-12-14", r, [], t))
-assert no_event({**routine, "eventWarnMinutes": 0}, [milk])
+assert no_event({**routine, "eventWarnMinutes": 0, "eventWarnAgain": 0}, [milk])
 assert no_event(routine, [{**milk, "done": True}])
 assert no_event(routine, [{**milk, "places": [{**milk["places"][0], "time": None}]}])
 assert [a["repeat"] for a in s.alarms_for("2026-12-14", {**routine, "eventWarnMinutes": 15, "eventWarnRepeat": True}, [], [milk])
-        if a["id"].startswith("event ")] == [True]
+        if a["id"].startswith("event ")] == [True, True]
 # A weekly meeting on the following Monday, and a moved one.
 weekly = {**meeting, "repeat": "weekly"}
 assert "g 0 warn" not in ids(s.alarms_for("2026-12-21", routine, [goal], [weekly]))

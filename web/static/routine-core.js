@@ -1,6 +1,6 @@
 // The daily routine behind the alarms: waking, getting ready, bed, and warnings
 // before a goal's hours. A routine is { enabled, wake, bed, wakeSound, bedSound,
-// warnSound, warnMinutes, eventWarnSound, eventWarnMinutes, stages: [{ name, minutes, sound, say }], offDays, off,
+// warnSound, warnMinutes, eventWarnSound, eventWarnMinutes, eventWarnAgain, stages: [{ name, minutes, sound, say }], offDays, off,
 // lockUntilReady }, times "HH:MM". The wake time and stages are for working days;
 // "off" holds the same for holidays, which are the weekdays in "offDays" (0 is
 // Sunday). With lockUntilReady, a browser extension allows only this site from
@@ -31,7 +31,7 @@ const DEFAULT_ROUTINE = {
     ],
   },
   wake: "05:30", wakeRepeat: true, bed: "22:30", wakeSound: "voice", bedSound: "chime", warnSound: "voice", warnMinutes: 10,
-  eventWarnSound: "voice", eventWarnMinutes: 10,
+  eventWarnSound: "voice", eventWarnMinutes: 10, eventWarnAgain: 5,
   // The spoken voice, by name; empty is the best one the browser has (see pickVoice).
   voice: "",
   stages: [
@@ -173,13 +173,13 @@ function alarmsFor(key, routine, goals, tasks) {
     });
   }
   // A warning before each timed event that is not done, from the calendar.
-  const eventWarn = Number(routine.eventWarnMinutes) || 0;
-  if (eventWarn) {
-    for (const o of dayPlan(tasks, key)) {
-      if (!o.time || o.done) continue;
-      const title = (o.task.title || "An event").split("\n")[0].slice(0, 60);
-      add(`event ${o.task.id} ${o.time}`, minutesOf(o.time) - eventWarn, `${title} starts in ${eventWarn} minutes`, routine.eventWarnSound, routine.eventWarnRepeat);
-    }
+  // The first, and then a closer one ("eventWarnAgain"), unless it is the same time.
+  const eventWarn = Number(routine.eventWarnMinutes) || 0, eventAgain = Number(routine.eventWarnAgain) || 0;
+  for (const o of dayPlan(tasks, key)) {
+    if (!o.time || o.done) continue;
+    const title = (o.task.title || "An event").split("\n")[0].slice(0, 60);
+    if (eventWarn) add(`event ${o.task.id} ${o.time}`, minutesOf(o.time) - eventWarn, `${title} starts in ${eventWarn} minutes`, routine.eventWarnSound, routine.eventWarnRepeat);
+    if (eventAgain && eventAgain !== eventWarn) add(`event ${o.task.id} ${o.time} again`, minutesOf(o.time) - eventAgain, `${title} starts in ${eventAgain} minutes`, routine.eventWarnSound, routine.eventWarnRepeat);
   }
   const busy = meetingTimes(tasks, key);
   return list.filter(a => !busy.some(m => a.at >= m.start && a.at < m.end)).sort((a, b) => a.at - b.at);

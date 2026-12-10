@@ -19,7 +19,7 @@ let routine = routineOf(store.get("routine"));
 let unsaved = false;
 // The fields of the other Shepherds' cards (sleepshepherd.js, goalshepherd.js, eventshepherd.js).
 const OTHER_SHEPHERDS = ["bed", "bedSound", "bedRepeat", "warnMinutes", "warnSound", "warnRepeat",
-  "eventWarnMinutes", "eventWarnSound", "eventWarnRepeat"];
+  "eventWarnMinutes", "eventWarnAgain", "eventWarnSound", "eventWarnRepeat"];
 // Which morning is being edited: a working day's, or a holiday's.
 let editing = "work";
 const morning = () => editing === "off" ? routine.off : routine;

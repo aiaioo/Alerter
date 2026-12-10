@@ -54,7 +54,7 @@ DEFAULT_OFF = {"wake": "07:00", "wakeSound": "voice", "wakeRepeat": True, "stage
 # What wakes the user, unless they have their own words (wakeSay); as in routine-core.js.
 WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush, but the day is waiting for you."
 DEFAULTS = {"enabled": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "chime",
-            "warnSound": "voice", "warnMinutes": 10, "eventWarnSound": "voice", "eventWarnMinutes": 10}
+            "warnSound": "voice", "warnMinutes": 10, "eventWarnSound": "voice", "eventWarnMinutes": 10, "eventWarnAgain": 5}
 
 
 def _account():
@@ -202,15 +202,19 @@ def alarms_for(key, routine, goals, tasks):
                 add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"], routine.get("warnRepeat"))
             add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"], routine.get("warnRepeat"))
     # A warning before each timed event that is not done, from the calendar.
-    event_warn = int(routine["eventWarnMinutes"] or 0)
-    if event_warn:
-        for task in tasks or []:
-            for o in _occurrences(task, key):
-                if not o["time"] or o["done"]:
-                    continue
-                title = ((task.get("title") or "An event").split("\n")[0])[:60]
+    # The first, and then a closer one ("eventWarnAgain"), unless it is the same time.
+    event_warn, event_again = int(routine["eventWarnMinutes"] or 0), int(routine["eventWarnAgain"] or 0)
+    for task in tasks or []:
+        for o in _occurrences(task, key):
+            if not o["time"] or o["done"]:
+                continue
+            title = ((task.get("title") or "An event").split("\n")[0])[:60]
+            if event_warn:
                 add(f"event {task.get('id')} {o['time']}", _minutes(o["time"]) - event_warn,
                     f"{title} starts in {event_warn} minutes", routine["eventWarnSound"], routine.get("eventWarnRepeat"))
+            if event_again and event_again != event_warn:
+                add(f"event {task.get('id')} {o['time']} again", _minutes(o["time"]) - event_again,
+                    f"{title} starts in {event_again} minutes", routine["eventWarnSound"], routine.get("eventWarnRepeat"))
     busy = meeting_times(tasks or [], key)
     return sorted((a for a in alarms if not any(s <= a["at"] < e for s, e in busy)), key=lambda a: a["at"])
 
