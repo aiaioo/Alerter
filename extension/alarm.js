@@ -1,0 +1,14 @@
+// The alarm popup as a small window, for when the page you are on can't show it
+// (the new-tab page, the browser's own pages). Closes once "I heard you" is pressed,
+// here or anywhere.
+const api = globalThis.browser || globalThis.chrome;
+
+async function draw() {
+  const { alarmPopup = null } = await api.storage.local.get("alarmPopup");
+  if (!alarmPopup) return window.close();
+  document.getElementById("lines").replaceChildren(...alarmPopup.lines.map(text => Object.assign(document.createElement("p"), { textContent: text })));
+}
+
+document.getElementById("heard").onclick = () => api.storage.local.remove(["alarmPopup", "ringing"]);
+api.storage.onChanged.addListener(changes => { if (changes.alarmPopup) draw(); });
+draw();

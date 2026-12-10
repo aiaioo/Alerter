@@ -1,6 +1,6 @@
 // Sounds the alarms of the daily routine (routine-core.js) while any page of the
 // site is open, and offers playAlarm for trying a sound out. Each alarm also shows
-// on the page, since browsers allow sound only after the page has been used. One set
+// a popup on the page, since browsers allow sound only after the page has been used. One set
 // to repeat sounds again every 30 seconds, for 10 minutes at most, until it is turned
 // off. With several tabs open, only one sounds an alarm.
 (() => {
@@ -46,18 +46,20 @@
 
   // A banner on the page that stays until it is dismissed, so that an alarm is seen
   // even if the browser would not play its sound.
-  // "stop" is given for an alarm that repeats, which the button turns off.
-  function banner(text, stop) {
+  // "hid" names the alarm, for telling the server it was heard.
+  function banner(text, hid) {
     let box = document.getElementById("alarm-banner");
     if (!box) {
-      box = Object.assign(document.createElement("div"), { id: "alarm-banner", role: "alert" });
+      box = Object.assign(document.createElement("div"), { id: "alarm-banner", role: "alertdialog", ariaLabel: "Alarm" });
       document.body.append(box);
     }
     const line = Object.assign(document.createElement("p"), { textContent: text });
-    const close = Object.assign(document.createElement("button"), { type: "button", textContent: "Yes, I heard the alarm." });
+    if (hid) line.dataset.hid = hid;
+    const close = Object.assign(document.createElement("button"), { type: "button", textContent: "I heard you" });
     close.onclick = () => window.heardAlarm();
     line.append(close);
     box.append(line);
+    close.focus();
     // Gone by itself once it has stopped repeating.
     return () => line.remove();
   }
@@ -78,13 +80,38 @@
   // on when the tab moves to another page of the site.
   let stopRinging = null;
 
-  // "Yes, I heard the alarm.": silences this page's alarm, and the browser extension's.
-  window.heardAlarm = () => {
+  const shownIds = () => [...document.querySelectorAll("#alarm-banner p")].map(line => line.dataset.hid).filter(Boolean);
+  const silence = () => {
     stopRinging?.();
     document.querySelectorAll("#alarm-banner p").forEach(line => line.remove());
     window.speechSynthesis?.cancel();
+  };
+
+  // "I heard you": silences this page's alarm and the browser extension's, and tells the
+  // server, so that the same alarm stops on the user's other tabs, browsers and devices.
+  window.heardAlarm = () => {
+    const ids = shownIds();
+    silence();
+    if (ids.length) {
+      fetch("/api/heard", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) }).catch(() => {});
+    }
     window.postMessage({ from: "minclutter-page", type: "stop-alarm" }, location.origin);
   };
+
+  // The alarms heard on any of the user's devices lately (ids as "2026-12-10 wake").
+  async function heardElsewhere() {
+    try {
+      const reply = await fetch("/api/heard", { credentials: "same-origin" });
+      return reply.ok ? Object.keys((await reply.json()).ids || {}) : [];
+    } catch { return []; }
+  }
+  // While this page shows an alarm, it stops when another device says it was heard.
+  setInterval(async () => {
+    const mine = shownIds();
+    if (!mine.length) return;
+    const heard = await heardElsewhere();
+    if (mine.some(id => heard.includes(id))) silence();
+  }, 5000);
   // Whether an alarm is ringing, here or in the extension.
   window.alarmRinging = () => !!sessionStorage.getItem("ringing") || document.documentElement.dataset.ringing === "1";
 
@@ -93,7 +120,7 @@
     let timer;
     const stop = () => { clearInterval(timer); sessionStorage.removeItem("ringing"); stopRinging = null; };
     stopRinging = stop;
-    const gone = banner(alarm.text, stop);
+    const gone = banner(alarm.text, alarm.hid);
     timer = setInterval(() => {
       if (Date.now() - started >= REPEAT.cap * 1000) { stop(); gone(); return; }
       window.playAlarm(alarm.sound, alarm.text);
@@ -107,7 +134,7 @@
 
   // The alarms that have sounded today, so that each sounds once.
   const sounded = new Set();
-  function check() {
+  async function check() {
     const saved = store.get("routine");
     // The extension, if there is one, sounds them.
     if (!routineOf(saved).enabled || document.documentElement.dataset.alarmsBy === "extension") return;
@@ -120,12 +147,11 @@
       if (alarm.at > minutes || alarm.at < minutes - 1 || sounded.has(id)) continue;
       sounded.add(id);
       if (!claim(id)) continue;
+      // Already heard on another device: nothing to sound.
+      if ((await heardElsewhere()).includes(id)) continue;
       window.playAlarm(alarm.sound, alarm.text);
-      if (alarm.repeat) startRinging(alarm, Date.now());
-      else banner(alarm.text);
-      // The Shepherd page shows the morning's clock and steps; an alarm that is
-      // repeating carries on there (see the resume below).
-      if (location.pathname !== "/shepherd/") location.href = "/shepherd/";
+      if (alarm.repeat) startRinging({ ...alarm, hid: id }, Date.now());
+      else banner(alarm.text, id);
     }
   }
   setInterval(check, 15000);

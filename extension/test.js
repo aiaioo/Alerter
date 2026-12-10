@@ -461,19 +461,16 @@ console.log("ring tests passed");
 }
 console.log("lock tests passed");
 {
-  const { shepherdTarget } = require("./alarmsound.js");
-  const tab = (url, active = false, id = 1) => ({ id, url, active, windowId: 1 });
-  // A site tab is sent to the page, on its own address, so that no new tab is made.
-  let t = shepherdTarget([tab("https://goalshepherd.com/goals/", true)], "https://goalshepherd.com", "https://minclutter.com");
-  assert.strictEqual(t.url, "https://goalshepherd.com/shepherd/");
-  assert.strictEqual(t.tab.id, 1);
-  // One already on the page wins over the one in view.
-  t = shepherdTarget([tab("https://goalshepherd.com/plan/", true, 1), tab("https://goalshepherd.com/shepherd/", false, 2)], null, null);
-  assert.strictEqual(t.tab.id, 2);
-  // No site tab open: a new tab on the address last used, not the account's old one.
-  t = shepherdTarget([], "https://goalshepherd.com", "https://minclutter.com");
-  assert.deepStrictEqual(t, { url: "https://goalshepherd.com/shepherd/" });
-  assert.deepStrictEqual(shepherdTarget([], null, "https://minclutter.com"), { url: "https://minclutter.com/shepherd/" });
-  assert.strictEqual(shepherdTarget([], null, null), null);
+  const { withLine } = require("./alarmsound.js");
+  // Alarms that sound together share one popup; an old unanswered one starts afresh.
+  let popup = withLine(null, "Wake up!", 1000);
+  assert.deepStrictEqual(popup, { lines: ["Wake up!"], ids: [], at: 1000 });
+  popup = withLine(popup, "Brush your teeth.", 2000, "2026-12-10 stage0");
+  assert.deepStrictEqual(popup.lines, ["Wake up!", "Brush your teeth."]);
+  assert.deepStrictEqual(popup.ids, ["2026-12-10 stage0"]); // for telling the site it was heard
+  assert.deepStrictEqual(withLine(popup, "Later", 2000 + 600000).lines, ["Later"]);
+  let many = null;
+  for (let i = 0; i < 8; i++) many = withLine(many, String(i), 1000 + i);
+  assert.deepStrictEqual(many.lines, ["3", "4", "5", "6", "7"]); // the latest five
 }
-console.log("shepherd tab tests passed");
+console.log("popup tests passed");

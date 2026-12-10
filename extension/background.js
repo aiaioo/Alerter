@@ -154,7 +154,7 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "sync" || msg?.type === "link") {
     // The address comes from the browser, not from the page.
     const base = new URL(sender.url).origin;
-    // Where the site is signed in, for opening its pages (the account's address may be an old one).
+    // Where the site is signed in, for links to its pages (the account's address may be an old one).
     api.storage.local.set({ siteOrigin: base });
     sync(msg.type === "link" ? () => linkAccount(api, { base, token: msg.token, user: msg.user }) : undefined)
       .then(() => reply(true));
@@ -205,11 +205,18 @@ api.storage.onChanged.addListener(changes => { if (changes.instructions || chang
 updateLock().catch(console.error);
 
 api.alarms.onAlarm.addListener(({ name }) => {
-  if (name === "hours") { updateLock().catch(console.error); soundDueAlarms(api).catch(console.error); }
-  if (name === "ring") ringAgain(api).catch(console.error);
+  if (name === "hours") { updateLock().catch(console.error); soundDueAlarms(api).catch(console.error); expirePopup(api).catch(console.error); syncHeard(api).catch(console.error); }
+  if (name === "ring") { syncHeard(api).then(() => ringAgain(api)).catch(console.error); }
 });
-// "Yes, I heard the alarm." in the popup removes "ringing"; the sounds and the icon follow.
-api.storage.onChanged.addListener(changes => { if (changes.ringing && !changes.ringing.newValue) stopRinging(api); });
+// "I heard you" in a popup removes "ringing"; the sounds and the icon follow.
+api.storage.onChanged.addListener(changes => {
+  // "I heard you" removed the popup or the ringing state; the sounds and the icon follow.
+  const gone = [changes.alarmPopup, changes.ringing].filter(c => c && !c.newValue && c.oldValue);
+  if (!gone.length) return;
+  stopRinging(api);
+  // Tells the site, so that the user's other devices stop too.
+  tellHeard(api, gone.flatMap(c => [...(c.oldValue.ids || []), ...(c.oldValue.hid ? [c.oldValue.hid] : [])]));
+});
 soundDueAlarms(api).catch(console.error);
 api.storage.onChanged.addListener(changes => { if (changes.alarmsInBrowser) sync(); });
 schedule();

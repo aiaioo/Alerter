@@ -8,6 +8,7 @@ COOKIE_SECURE=1."""
 import os
 import re
 import secrets
+import time
 from pathlib import Path
 
 import click
@@ -254,6 +255,32 @@ def write(key):
     if row:
         return jsonify(version=row[0])
     return jsonify(documents(user, "all").get(key, {"value": None, "version": 0})), 409
+
+
+# Alarms the user has said they heard, { "2026-12-10|wake": time in ms }, so that
+# saying so on one device, browser or tab stops the alarm on all of them.
+HEARD_KEEP_MS = 3 * 24 * 60 * 60 * 1000
+
+
+@app.route("/api/heard", methods=["GET", "POST"])
+def heard():
+    """GET gives the alarms heard lately; POST {ids: [...]} adds some, as of now."""
+    user = api_user()
+    now = int(time.time() * 1000)
+    if request.method == "POST":
+        body = request.get_json(silent=True) if request.is_json else None
+        ids = body.get("ids") if isinstance(body, dict) else None
+        if not isinstance(ids, list) or len(ids) > 50 or not all(isinstance(i, str) and 0 < len(i) < 200 for i in ids):
+            abort(400)
+        with db().transaction():
+            row = one("SELECT value FROM documents WHERE user_id = %s AND key = 'heard' FOR UPDATE", user)
+            merged = {**((row[0] if row else {}).get("ids") or {}), **{i: now for i in ids}}
+            kept = {i: at for i, at in merged.items() if at >= now - HEARD_KEEP_MS}
+            db().execute("INSERT INTO documents (user_id, key, value) VALUES (%s, 'heard', %s) "
+                         "ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value, "
+                         "version = documents.version + 1, updated_at = now()", (user, Jsonb({"ids": kept})))
+    row = one("SELECT value FROM documents WHERE user_id = %s AND key = 'heard'", user)
+    return jsonify(ids=(row[0] if row else {}).get("ids") or {})
 
 
 @app.cli.command("init-db")

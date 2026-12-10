@@ -74,6 +74,21 @@ stale = put(ann, ["old"], 1)
 assert stale.status_code == 409 and stale.json == {"value": ["two"], "version": 2}
 assert put(ann, ["again"], 0).status_code == 409
 assert bob.get("/api/data").json == {}
+# Alarms heard: saying so anywhere is seen everywhere, by that user only.
+assert anonymous.get("/api/heard").status_code == 401
+assert anonymous.post("/api/heard", json={"ids": ["x"]}).status_code == 401
+assert ann.get("/api/heard").json == {"ids": {}}
+assert ann.post("/api/heard", json={"ids": ["2026-12-10|wake"]}).status_code == 200
+assert ann.post("/api/heard", json={"ids": ["2026-12-10|stage0", "2026-12-10|wake"]}).status_code == 200
+assert sorted(ann.get("/api/heard").json["ids"]) == ["2026-12-10|stage0", "2026-12-10|wake"]
+assert bob.get("/api/heard").json == {"ids": {}}
+assert ann.post("/api/heard", data="x").status_code == 400  # JSON only
+assert ann.post("/api/heard", json={"ids": "wake"}).status_code == 400
+assert ann.post("/api/heard", json={"ids": [1]}).status_code == 400
+with app.app_context():  # Old ones are forgotten.
+    db().execute("UPDATE documents SET value = '{\"ids\": {\"old\": 1}}' WHERE key = 'heard' AND user_id = (SELECT id FROM users WHERE email = 'ann@example.com')")
+assert ann.post("/api/heard", json={"ids": ["new"]}).status_code == 200
+assert list(ann.get("/api/heard").json["ids"]) == ["new"]
 assert ann.put("/api/data/other", json={"value": 1, "version": 0}).status_code == 404
 assert ann.put("/api/data/tasks", data="x").status_code == 415
 

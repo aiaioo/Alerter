@@ -3,7 +3,7 @@
 // to a few minutes after its time. Needs the "alarmsInBrowser" setting (on unless
 // switched off in the popup), which alerter.py reads from the instructions file.
 // No notifications are sent. An alarm set to repeat sounds again every 30 seconds,
-// for 10 minutes at most, until "Yes, I heard the alarm." is pressed in the popup or on the Shepherd page; the
+// for 10 minutes at most, until "I heard you" is pressed in the popup shown on the page you are on; the
 // icon shows "!" meanwhile.
 
 const ALARM_GRACE = 3; // minutes
@@ -55,39 +55,67 @@ async function ringAgain(api) {
   await makeSound(api, ringing).catch(console.error);
 }
 
-// The pages the site is served from.
-const SITE_PATTERNS = ["https://goalshepherd.com/*", "https://www.goalshepherd.com/*", "https://goalshepherd.in/*", "https://www.goalshepherd.in/*",
-  "https://minclutter.com/*", "https://www.minclutter.com/*", "http://localhost/*"];
+// The popup shown on every page while an alarm is heard-less: "alarmPopup" is
+// { lines: [what the alarms said], at (ms) }. alarmpopup.js draws it on each web page;
+// on a page it can't reach (the new-tab page, browser pages), a small window of
+// alarm.html is opened instead. "I heard you" removes it, and the alarm stops.
+const POPUP_LINES = 5;
 
-// Where to show the Shepherd page: a tab of the site already open, which goes to it (one
-// already there, or else the one in view) so that no new tab is made, on the address the
-// user is signed in at; otherwise a new tab on the address the site was last used at.
-function shepherdTarget(tabs, siteOrigin, base) {
-  const open = tabs.filter(t => t.url);
-  const best = open.find(t => new URL(t.url).pathname.startsWith("/shepherd"))
-    || open.find(t => t.active && t.url.startsWith(siteOrigin || "\0")) || open.find(t => t.active) || open[0];
-  if (best) return { tab: best, url: `${new URL(best.url).origin}/shepherd/` };
-  const origin = siteOrigin || base;
-  return origin ? { url: `${origin}/shepherd/` } : null;
+// The popup after an alarm says something: its lines added, the latest last.
+// "ids" are the alarms' names, for telling the site they were heard.
+function withLine(popup, text, now = Date.now(), id = null) {
+  const fresh = popup && now - popup.at < REPEAT.cap * 1000;
+  const old = fresh ? popup : { lines: [], ids: [] };
+  return { lines: [...old.lines, text].slice(-POPUP_LINES), ids: [...(old.ids || []), ...(id ? [id] : [])], at: now };
 }
 
-// Opens, or brings forward, the site's Shepherd page, which shows the morning's clock.
-async function showShepherd(api) {
-  const { account = null, siteOrigin = null } = await api.storage.local.get(["account", "siteOrigin"]);
-  const target = shepherdTarget(await api.tabs.query({ url: SITE_PATTERNS }), siteOrigin, account?.base);
-  if (!target) return;
-  if (!target.tab) {
-    await api.tabs.create({ url: target.url });
-    return;
-  }
-  // Already on the page: just bring it forward. Otherwise it goes to the page.
-  await api.tabs.update(target.tab.id, target.tab.url === target.url ? { active: true } : { url: target.url, active: true });
-  await api.windows?.update(target.tab.windowId, { focused: true });
+async function showPopup(api, alarm) {
+  const { alarmPopup = null } = await api.storage.local.get("alarmPopup");
+  await api.storage.local.set({ alarmPopup: withLine(alarmPopup, alarm.text, Date.now(), alarm.hid) });
+  const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true });
+  // Web pages show it themselves; anywhere else a window does.
+  if (/^https?:/.test(tab?.url || "")) return;
+  await api.windows.create({ url: api.runtime.getURL("alarm.html"), type: "popup", width: 440, height: 300, focused: true });
+}
+
+// "I heard you", from wherever, removes the popup and the ringing state (the sound and the
+// repeating follow). The site is told too, so the alarm stops on the user's other
+// browsers and devices; and what was heard there stops it here.
+async function siteRequest(api, path, options) {
+  const { account = null } = await api.storage.local.get("account");
+  if (!account?.token) return null;
+  try {
+    const reply = await request(account, path, options);
+    return reply.ok ? reply.json() : null;
+  } catch { return null; }
+}
+
+const tellHeard = (api, ids) => ids.length
+  ? siteRequest(api, "/api/heard", { method: "POST", body: JSON.stringify({ ids }) }) : null;
+
+async function heardElsewhere(api) {
+  const reply = await siteRequest(api, "/api/heard");
+  return reply ? Object.keys(reply.ids || {}) : [];
+}
+
+// Stops what the user has said they heard on another device, browser or tab.
+async function syncHeard(api) {
+  const { alarmPopup = null, ringing = null } = await api.storage.local.get(["alarmPopup", "ringing"]);
+  const mine = [...(alarmPopup?.ids || []), ...(ringing?.hid ? [ringing.hid] : [])];
+  if (!mine.length) return;
+  const heard = await heardElsewhere(api);
+  if (mine.some(id => heard.includes(id))) await api.storage.local.remove(["alarmPopup", "ringing"]);
+}
+
+// Takes away a popup nobody answered, after as long as an alarm may repeat.
+async function expirePopup(api, now = Date.now()) {
+  const { alarmPopup = null } = await api.storage.local.get("alarmPopup");
+  if (alarmPopup && now - alarmPopup.at >= REPEAT.cap * 1000) await api.storage.local.remove("alarmPopup");
 }
 
 async function playInBrowser(api, alarm) {
   await makeSound(api, alarm);
-  await showShepherd(api).catch(console.error);
+  await showPopup(api, alarm).catch(console.error);
   if (alarm.repeat) await startRinging(api, alarm);
 }
 
@@ -99,7 +127,11 @@ async function soundDueAlarms(api, now = new Date()) {
   if (!due.length) return;
   // Marked first, so that a slow sound can't be repeated by the next minute's check.
   await api.storage.local.set({ soundedAlarms: sounded });
-  for (const alarm of due) await playInBrowser(api, alarm).catch(console.error);
+  const heard = await heardElsewhere(api);
+  for (const alarm of due) {
+    const hid = `${alarm.date} ${alarm.id}`;
+    if (!heard.includes(hid)) await playInBrowser(api, { ...alarm, hid }).catch(console.error);
+  }
 }
 
-if (typeof module !== "undefined") module.exports = { alarmsDue, ringsAgain, shepherdTarget };
+if (typeof module !== "undefined") module.exports = { alarmsDue, ringsAgain, withLine };

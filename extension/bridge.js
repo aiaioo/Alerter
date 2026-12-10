@@ -53,8 +53,8 @@ window.addEventListener("message", async event => {
     return send();
   }
   if (msg.type === "goals") return api.runtime.sendMessage({ type: "sync" });
-  // "Yes, I heard the alarm." on the page silences the extension's alarm too.
-  if (msg.type === "stop-alarm") return api.storage.local.remove("ringing");
+  // "I heard you" on the page silences the extension's alarm too.
+  if (msg.type === "stop-alarm") return api.storage.local.remove(["ringing", "alarmPopup"]);
   if (!ready) return;
   if (msg.type === "save") await api.storage.local.set(cleanSettings(msg.settings));
   if (msg.type === "toggle") await api.storage.local.set({ enabled: msg.enabled === true });

@@ -1,0 +1,53 @@
+// Shows the alarm popup on a web page while an alarm has not been answered. The
+// background script keeps it in storage as "alarmPopup" ({ lines, at }); every open
+// page draws it, and "I heard you" on any of them removes it, which stops the alarm.
+(() => {
+  const api = globalThis.browser || globalThis.chrome;
+  if (window !== window.top) return;
+  const EXPIRES = 600000; // as long as an alarm may repeat (REPEAT.cap in routine-core.js)
+  let host = null;
+
+  const hide = () => { host?.remove(); host = null; };
+
+  function show({ lines }) {
+    hide();
+    host = document.createElement("div");
+    // In a shadow tree, so that neither the page's styles nor its scripts touch it.
+    const root = host.attachShadow({ mode: "closed" });
+    const style = document.createElement("style");
+    style.textContent = `
+      .back { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: rgba(0, 0, 0, .55); font: 18px system-ui, sans-serif; }
+      .box { box-sizing: border-box; width: min(26rem, calc(100vw - 32px)); padding: 28px; border-radius: 18px; background: #fff; color: #111; text-align: center; box-shadow: 0 12px 48px rgba(0, 0, 0, .5); }
+      h1 { margin: 0 0 12px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: #666; }
+      p { margin: 8px 0; font-size: 24px; font-weight: 700; line-height: 1.3; }
+      button { margin-top: 20px; padding: 14px 34px; border: 0; border-radius: 999px; background: #c00; color: #fff; font: 700 20px system-ui, sans-serif; cursor: pointer; }
+      button:focus-visible { outline: 3px solid #111; outline-offset: 3px; }`;
+    const box = document.createElement("div");
+    box.className = "box";
+    box.setAttribute("role", "alertdialog");
+    box.setAttribute("aria-label", "Alarm");
+    const title = document.createElement("h1");
+    title.textContent = "Goal Shepherd";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "I heard you";
+    button.onclick = () => api.storage.local.remove(["alarmPopup", "ringing"]);
+    box.append(title, ...lines.map(text => Object.assign(document.createElement("p"), { textContent: text })), button);
+    const back = document.createElement("div");
+    back.className = "back";
+    back.append(box);
+    root.append(style, back);
+    document.documentElement.append(host);
+    button.focus();
+  }
+
+  async function sync() {
+    if (!api.runtime?.id) return; // orphaned by an extension reload
+    const { alarmPopup = null } = await api.storage.local.get("alarmPopup");
+    if (alarmPopup && Date.now() - alarmPopup.at < EXPIRES) show(alarmPopup);
+    else hide();
+  }
+
+  api.storage.onChanged.addListener(changes => { if (changes.alarmPopup) sync(); });
+  sync();
+})();
