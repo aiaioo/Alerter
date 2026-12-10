@@ -394,10 +394,15 @@ const pickers = new Set();
 window.addEventListener("message", event => {
   const msg = event.data;
   if (event.source !== window || !msg || msg.from !== "minclutter-extension" || !msg.savedContent) return;
+  asked = true;
   savedContent = msg.savedContent.filter(item => /^https?:\/\//.test(item.url));
   pickers.forEach(fill => { if (fill.pick.isConnected) fill(); else pickers.delete(fill); });
 });
-window.postMessage({ from: "minclutter-page", type: "queue-get" }, location.origin);
+// The extension ignores requests until it has synced with the account, so ask again until it answers.
+let asked = false;
+for (let tries = 0; tries < 15; tries++) {
+  setTimeout(() => { if (!asked) window.postMessage({ from: "minclutter-page", type: "queue-get" }, location.origin); }, tries * 1000);
+}
 
 function linksPanel(goal, { key, noun, type, placeholder }) {
   const links = goal[key] || [];
