@@ -44,7 +44,7 @@ browsing history and alerts you to these patterns:
   recorded on the site (`/api/heard`), so the alarm stops on all your tabs,
   browsers and devices, and a device that was not running at the time does not
   sound it late. The website notices within about 5 seconds; the extension within
-  30 seconds. `alerter.py` sounds every alarm once.
+  about 3 seconds while its popup is on screen (30 otherwise). `alerter.py` sounds every alarm once.
   The site's routine replaces the fixed wake-up routine. Set `ALERTER_FOLDER` to use another folder
   (if the browser saves downloads elsewhere). The file covers today and
   tomorrow and is rewritten when the alarms change. Without it, `alerter.py`

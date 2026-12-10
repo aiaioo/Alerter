@@ -135,7 +135,15 @@ async function lookAhead() {
 // stay open for days. It does nothing until a look is due.
 api.alarms.onAlarm.addListener(() => lookAhead().catch(console.error));
 
+let lastHeardCheck = 0;
+const HEARD_EVERY = 3000;
 api.runtime.onMessage.addListener((msg, sender, reply) => {
+  // A popup on screen asks every few seconds whether the alarm was heard elsewhere; with
+  // several popups open, the site is asked once in that time.
+  if (msg?.type === "check-heard") {
+    if (Date.now() - lastHeardCheck >= HEARD_EVERY - 500) { lastHeardCheck = Date.now(); syncHeard(api).catch(console.error); }
+    return;
+  }
   if (msg?.type === "gcal-open" && sender.tab?.id !== worker) lookAhead().catch(console.error);
   if (msg?.type === "gcal-read" && sender.tab?.id === worker) reading?.();
   if (msg?.type === "gcal-open" || msg?.type === "gcal-read") return;
