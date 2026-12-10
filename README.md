@@ -33,7 +33,7 @@ browsing history and alerts you to these patterns:
 
 - **Website alarms** — the browser extension writes the alarms set on the
   website's Shepherd page (the Waker Shepherd's wake time, getting-ready
-  stages, and travel before goal hours, the Lull-to-sleep
+  stages, and travel before goal hours, the Sleep
   Shepherd's bed time, the Goal Shepherd's warnings before goals, and the Event
   Shepherd's warnings before calendar events; none during a meeting) to `~/Downloads/Alerter/instructions.json`. The extension sounds
   them itself (speech or a tone; no notifications), unless you switch "Sound
@@ -346,7 +346,7 @@ centered on its time), one for waking and one for each 15-minute step:
 
 | Stage | Time | Message |
 |---|---|---|
-| Wake | 5:30 | "It's 5:30. Wake up!" |
+| Wake | 5:30 | "Good morning. It's 5:30. Time to wake up, gently. There's no rush, but the day is waiting for you." (spoken slowly and softly) |
 | Brush your teeth | 5:30 | "It's time to go to work. Brush your teeth." |
 | Breakfast | 5:45 | Stop brushing, eat breakfast, put the bath water on to heat |
 | Bathe and shave | 6:00 | Finish breakfast, water should be hot — bathe and shave |

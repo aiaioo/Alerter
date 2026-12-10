@@ -1,4 +1,4 @@
-// The Lull-to-sleep Shepherd's card: when to go to bed, and how to be told. The bed time
+// The Sleep Shepherd's card: when to go to bed, and how to be told. The bed time
 // is drawn as a line on the calendars. Uses agentCard (agentcard.js) and routine.js.
 
 // How long until bed time, or that it has passed.
@@ -9,8 +9,8 @@ function untilBed(bed, now = new Date()) {
   return `Bed time is ${bed}, in ${hours ? `${hours} h ` : ""}${minutes} min.`;
 }
 
-const lull = agentCard({
-  id: "lull",
+const sleep = agentCard({
+  id: "sleep",
   keys: ["bed", "bedSound", "bedRepeat"],
   saveLabel: "Save bed time",
   summary: draft => untilBed(draft.bed),
@@ -21,4 +21,4 @@ const lull = agentCard({
     repeatBox("bed time", draft.bedRepeat, v => { draft.bedRepeat = v; mark(); }),
   ],
 });
-setInterval(lull.refresh, 30000);
+setInterval(sleep.refresh, 30000);

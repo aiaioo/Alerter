@@ -33,10 +33,19 @@
     alarm: () => { for (let i = 0; i < 8; i++) tone(i % 2 ? 880 : 1175, i * 0.25, 0.2); },
   };
 
-  window.playAlarm = (sound, text) => {
+  // The browser's voices, in the shape pickVoice takes. They may arrive a moment after the page.
+  const voices = () => (window.speechSynthesis?.getVoices() || []).map(v => ({ name: v.name, lang: v.lang, local: v.localService, voice: v }));
+  window.speechVoices = voices;
+  // "voiceName" is for trying one out; otherwise the routine's, else the best there is.
+  // "style" is how it is said (SPEECH_STYLES in routine-core.js): gentle, for waking up.
+  window.playAlarm = (sound, text, voiceName, style) => {
     if (sound === "voice" && window.speechSynthesis) {
       speechSynthesis.cancel();
-      speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+      const speech = new SpeechSynthesisUtterance(text);
+      const chosen = pickVoice(voices(), voiceName ?? routineOf(store.get("routine")).voice, navigator.language, style === "gentle");
+      if (chosen) { speech.voice = chosen.voice; speech.lang = chosen.lang; }
+      Object.assign(speech, SPEECH_STYLES[style] || {});
+      speechSynthesis.speak(speech);
     } else if (PATTERNS[sound]) {
       PATTERNS[sound]();
     } else if (sound === "voice") {
@@ -123,7 +132,7 @@
     const gone = banner(alarm.text, alarm.hid);
     timer = setInterval(() => {
       if (Date.now() - started >= REPEAT.cap * 1000) { stop(); gone(); return; }
-      window.playAlarm(alarm.sound, alarm.text);
+      window.playAlarm(alarm.sound, alarm.text, undefined, alarm.style);
     }, REPEAT.every * 1000);
   }
   try {
@@ -156,7 +165,7 @@
       if (!claim(id)) continue;
       // Already heard on another device: nothing to sound.
       if ((await heardElsewhere()).includes(id)) continue;
-      window.playAlarm(alarm.sound, alarm.text);
+      window.playAlarm(alarm.sound, alarm.text, undefined, alarm.style);
       const waking = /^(wake|stage\d+)$/.test(alarm.id) && location.pathname !== "/shepherd/";
       // While waking up, the Shepherd page (the clock, the steps) is where to be. The popup
       // follows: a repeating alarm resumes from the session, one that doesn't is handed on.

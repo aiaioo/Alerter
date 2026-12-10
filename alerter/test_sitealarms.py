@@ -28,6 +28,12 @@ milk = {**meeting, "title": "Buy milk\nfrom the shop"}
 assert len(s.alarms_for("2026-12-14", routine, [goal], [milk])) == len(plain) + 1
 warned = [a for a in s.alarms_for("2026-12-14", routine, [], [milk]) if a["id"] == "event m 09:00"][0]
 assert (warned["at"], warned["text"], warned["sound"]) == (530, "Buy milk starts in 10 minutes", "voice")
+# Waking up is kind and gentle, and can be put in the user's own words.
+wake = [x for x in s.alarms_for("2026-12-14", routine, [], []) if x["id"] == "wake"][0]
+assert wake["text"] == "Good morning. It's 6:00. Time to wake up, gently. There's no rush, but the day is waiting for you."
+assert wake["style"] == "gentle"
+assert "style" not in [x for x in s.alarms_for("2026-12-14", routine, [], []) if x["id"] == "stage0"][0]
+assert [x for x in s.alarms_for("2026-12-14", {**routine, "wakeSay": "Rise and shine."}, [], []) if x["id"] == "wake"][0]["text"] == "Rise and shine."
 no_event = lambda r, t: not any(a["id"].startswith("event ") for a in s.alarms_for("2026-12-14", r, [], t))
 assert no_event({**routine, "eventWarnMinutes": 0}, [milk])
 assert no_event(routine, [{**milk, "done": True}])

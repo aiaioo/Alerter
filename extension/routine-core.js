@@ -6,6 +6,7 @@
 // Sunday). With lockUntilReady, a browser extension allows only this site from
 // waking until the stages are over, on working days.
 // "say" is what the stage speaks; without it, the name and the minutes. An alarm
+// "wakeSay" is what the wake-up alarm says, if not the kind default (wakeText).
 // can also be set to repeat until it is turned off (wakeRepeat, bedRepeat, warnRepeat,
 // eventWarnRepeat and a stage's "repeat"); the wake-up one does unless switched off.
 // No page access, so test_routine.js can run it under Node. It uses the
@@ -31,6 +32,8 @@ const DEFAULT_ROUTINE = {
   },
   wake: "05:30", wakeRepeat: true, bed: "22:30", wakeSound: "voice", bedSound: "chime", warnSound: "voice", warnMinutes: 10,
   eventWarnSound: "voice", eventWarnMinutes: 10,
+  // The spoken voice, by name; empty is the best one the browser has (see pickVoice).
+  voice: "",
   stages: [
     { name: "Brush your teeth", minutes: 15, sound: "voice", say: "It's time to go to work. Brush your teeth." },
     { name: "Breakfast", minutes: 15, sound: "voice", say: "Stop brushing your teeth now. Time for breakfast! Put the water on to heat for your bath." },
@@ -53,8 +56,8 @@ const routineOf = saved => ({
 // whether it is a working day or a holiday.
 function profileOn(routine, weekday) {
   const off = routine.offDays.includes(weekday);
-  const { wake, wakeSound, wakeRepeat, stages } = off ? routine.off : routine;
-  return { kind: off ? "off" : "work", wake, wakeSound, wakeRepeat, stages };
+  const { wake, wakeSound, wakeRepeat, wakeSay, stages } = off ? routine.off : routine;
+  return { kind: off ? "off" : "work", wake, wakeSound, wakeRepeat, wakeSay, stages };
 }
 
 // When each step of a morning starts and ends, in minutes, and when it is over.
@@ -90,6 +93,44 @@ const REPEAT = { every: 30, cap: 600 };
 const spokenTime = time => `${Number(time.slice(0, 2)) % 12 || 12}:${time.slice(3, 5)}`;
 const stageText = stage => stage.say || `${stage.name}. ${stage.minutes} minutes.`;
 
+// Which voice speaks. Voices are { name, lang ("en-US"), local }, whatever the browser's
+// speech or the extension's tts gives. The one named is used if there is one. Otherwise
+// the best in the user's language: Premium, Enhanced, Natural or Neural ones first, then
+// Google's, then ones on this computer, and never the old novelty and robot voices. Gives
+// null when none suits, and the browser's own default is used then.
+// How an alarm is delivered, apart from its words: "gentle" is slower and softer, for
+// waking up. Rate and pitch are as the browser's speech and chrome.tts take them.
+const SPEECH_STYLES = { gentle: { rate: 0.85, pitch: 1.1 } };
+
+// What wakes the user: their own words (wakeSay), or a kind, unhurried default.
+const wakeText = (time, say) => say || `Good morning. It's ${spokenTime(time)}. Time to wake up, gently. There's no rush, but the day is waiting for you.`;
+
+// Voices that sound soft and warm, preferred (a little) for a gentle alarm.
+const SOFT_VOICES = /^(allison|ava|fiona|joana|karen|kate|moira|nicky|samantha|serena|siri|susan|tessa|victoria|zoe)\b/i;
+
+const ROBOT_VOICES = /^(agnes|albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|fred|good news|hysterical|jester|junior|kathy|organ|princess|ralph|superstar|trinoids|whisper|wobble|zarvox)\b/i;
+function voiceScore(voice, lang, soft) {
+  const want = String(lang || "en").toLowerCase().replace("_", "-"), have = String(voice.lang || "").toLowerCase().replace("_", "-");
+  if (have.slice(0, 2) !== want.slice(0, 2)) return -Infinity;
+  let score = have === want ? 5 : 0;
+  if (/premium|enhanced|natural|neural|siri/i.test(voice.name)) score += 20;
+  else if (/^google/i.test(voice.name)) score += 10;
+  if (voice.local) score += 2;
+  if (soft && SOFT_VOICES.test(voice.name)) score += 8;
+  if (ROBOT_VOICES.test(voice.name)) score -= 50;
+  return score;
+}
+function pickVoice(voices, wanted, lang, soft = false) {
+  const named = wanted && voices.find(v => v.name === wanted);
+  if (named) return named;
+  let best = null, top = -Infinity;
+  for (const voice of voices) {
+    const score = voiceScore(voice, lang, soft);
+    if (score > top) { best = voice; top = score; }
+  }
+  return top > -40 ? best : null;
+}
+
 // The minutes spent getting ready, from waking.
 const readyMinutes = profile => profile.stages.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
 
@@ -110,11 +151,11 @@ const travelOf = goal => ({ before: Number(goal.travelBefore) || 0, after: Numbe
 function alarmsFor(key, routine, goals, tasks) {
   if (!routine?.enabled) return [];
   const list = [];
-  const add = (id, at, text, sound, repeat) => { if (at >= 0 && at < 1440 && sound !== "none") list.push({ id, at, text, sound, repeat: !!repeat }); };
+  const add = (id, at, text, sound, repeat, style) => { if (at >= 0 && at < 1440 && sound !== "none") list.push({ id, at, text, sound, repeat: !!repeat, ...(style ? { style } : {}) }); };
   const day = weekdayOf(key);
   const morning = profileOn(routine, day);
   const wake = timeMinutes(morning.wake);
-  add("wake", wake, `It's ${spokenTime(morning.wake)}. Wake up!`, morning.wakeSound, morning.wakeRepeat);
+  add("wake", wake, wakeText(morning.wake, morning.wakeSay), morning.wakeSound, morning.wakeRepeat, "gentle");
   let at = wake;
   morning.stages.forEach((stage, i) => {
     add(`stage${i}`, at, stageText(stage), stage.sound, stage.repeat);
@@ -174,4 +215,4 @@ function routineLines(saved, weekday) {
   ];
 }
 
-if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, REPEAT, timeMinutes, readyMinutes, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };
+if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, REPEAT, timeMinutes, readyMinutes, pickVoice, wakeText, SPEECH_STYLES, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };

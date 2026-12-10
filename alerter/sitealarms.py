@@ -51,6 +51,8 @@ DEFAULT_OFF = {"wake": "07:00", "wakeSound": "voice", "wakeRepeat": True, "stage
     {"name": "Bathe", "minutes": 20, "sound": "voice", "say": "Time to bathe."},
     {"name": "Breakfast", "minutes": 30, "sound": "voice", "say": "Time for a relaxed breakfast."},
 ]}
+# What wakes the user, unless they have their own words (wakeSay); as in routine-core.js.
+WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush, but the day is waiting for you."
 DEFAULTS = {"enabled": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "chime",
             "warnSound": "voice", "warnMinutes": 10, "eventWarnSound": "voice", "eventWarnMinutes": 10}
 
@@ -172,13 +174,14 @@ def alarms_for(key, routine, goals, tasks):
     stages = morning.get("stages") or DEFAULT_STAGES
     alarms = []
 
-    def add(id, at, text, sound, repeat=False):
+    def add(id, at, text, sound, repeat=False, style=None):
         if 0 <= at < 1440 and sound != "none":
-            alarms.append({"id": id, "at": at, "text": text, "sound": sound, "repeat": bool(repeat)})
+            alarms.append({"id": id, "at": at, "text": text, "sound": sound, "repeat": bool(repeat), **({"style": style} if style else {})})
 
     wake = _minutes(morning["wake"])
-    add("wake", wake, f"It's {int(morning['wake'][:2]) % 12 or 12}:{morning['wake'][3:5]}. Wake up!",
-        morning["wakeSound"], morning.get("wakeRepeat"))
+    spoken = f"{int(morning['wake'][:2]) % 12 or 12}:{morning['wake'][3:5]}"
+    add("wake", wake, morning.get("wakeSay") or WAKE_TEXT.format(time=spoken),
+        morning["wakeSound"], morning.get("wakeRepeat"), "gentle")
     at = wake
     for i, stage in enumerate(stages):
         add(f"stage{i}", at, stage.get("say") or f"{stage['name']}. {stage['minutes']} minutes.", stage.get("sound", "voice"), stage.get("repeat"))

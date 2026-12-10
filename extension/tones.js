@@ -17,10 +17,16 @@ const ALARM_TONES = {
   bell: () => { alarmTone(880, 0, 1.6); alarmTone(1760, 0, 1.2, 0.08); },
   alarm: () => { for (let i = 0; i < 8; i++) alarmTone(i % 2 ? 880 : 1175, i * 0.25, 0.2); },
 };
-function playSound(sound, text) {
+// "voice" is the name of the voice the user chose, if any (see pickVoice in routine-core.js).
+function playSound(sound, text, voice = "", style = "") {
   if (sound === "voice" && globalThis.speechSynthesis) {
     speechSynthesis.cancel();
-    speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    const speech = new SpeechSynthesisUtterance(text);
+    const voices = speechSynthesis.getVoices().map(v => ({ name: v.name, lang: v.lang, local: v.localService, voice: v }));
+    const chosen = typeof pickVoice === "function" ? pickVoice(voices, voice, navigator.language, style === "gentle") : null;
+    if (chosen) { speech.voice = chosen.voice; speech.lang = chosen.lang; }
+    if (typeof SPEECH_STYLES !== "undefined") Object.assign(speech, SPEECH_STYLES[style] || {});
+    speechSynthesis.speak(speech);
   } else {
     (ALARM_TONES[sound] || ALARM_TONES.chime)();
   }

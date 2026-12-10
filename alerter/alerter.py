@@ -752,7 +752,7 @@ def _morning_stages(steps=None):
     and optional say. Each begins when the one before it ends, ending at leave_time."""
     steps = steps or sitealarms.DEFAULT_STAGES
     total = sum(int(step["minutes"]) for step in steps)
-    stages = [WakeUpStage("wake", timedelta(minutes=total), timedelta(minutes=5), False, "It's {wake_time}. Wake up!")]
+    stages = [WakeUpStage("wake", timedelta(minutes=total), timedelta(minutes=5), False, sitealarms.WAKE_TEXT.replace("{time}", "{wake_time}"))]
     start = 0
     for i, step in enumerate(steps):
         message = step.get("say") or f"{step['name']}. {step['minutes']} minutes."

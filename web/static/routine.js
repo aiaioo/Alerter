@@ -17,7 +17,7 @@ const button = (text, onclick, props = {}) => element("button", { type: "button"
 // What is on the card is a draft until "Save routine" is pressed.
 let routine = routineOf(store.get("routine"));
 let unsaved = false;
-// The fields of the other Shepherds' cards (lull.js, goalshepherd.js, eventshepherd.js).
+// The fields of the other Shepherds' cards (sleepshepherd.js, goalshepherd.js, eventshepherd.js).
 const OTHER_SHEPHERDS = ["bed", "bedSound", "bedRepeat", "warnMinutes", "warnSound", "warnRepeat",
   "eventWarnMinutes", "eventWarnSound", "eventWarnRepeat"];
 // Which morning is being edited: a working day's, or a holiday's.
@@ -51,10 +51,32 @@ function commitRoutine() {
 }
 
 // A choice of sound, with a button to hear it.
-function soundSelect(label, value, text, set) {
+function soundSelect(label, value, text, set, style) {
   const select = element("select", { ariaLabel: label }, ...SOUNDS.map(([v, name]) => new Option(name, v, false, v === value)));
   select.onchange = () => set(select.value);
-  const hear = button("Hear", () => playAlarm(select.value, typeof text === "function" ? text() : text), { ariaLabel: `Hear ${label}` });
+  const hear = button("Hear", () => playAlarm(select.value, typeof text === "function" ? text() : text, routine.voice, style), { ariaLabel: `Hear ${label}` });
+  return element("span", { className: "sound" }, select, hear);
+}
+
+// Which voice speaks the alarms: the best the browser has, or one of its voices by name.
+function voiceSelect() {
+  const select = element("select", { ariaLabel: "Voice for spoken alarms" });
+  const fill = () => {
+    const voices = window.speechVoices?.() || [];
+    const best = pickVoice(voices, "", navigator.language);
+    const mine = navigator.language.slice(0, 2).toLowerCase();
+    // Voices in the user's language first.
+    const sorted = [...voices].sort((a, b) => (b.lang.slice(0, 2).toLowerCase() === mine) - (a.lang.slice(0, 2).toLowerCase() === mine) || a.name.localeCompare(b.name));
+    select.replaceChildren(new Option(best ? `Automatic (${best.name})` : "Automatic", ""),
+      ...sorted.map(v => new Option(`${v.name} (${v.lang})`, v.name)));
+    // A saved voice this browser does not have stays chosen, as it may be there elsewhere.
+    if (routine.voice && !voices.some(v => v.name === routine.voice)) select.append(new Option(`${routine.voice} (not on this browser)`, routine.voice));
+    select.value = routine.voice || "";
+  };
+  fill();
+  if (window.speechSynthesis) speechSynthesis.onvoiceschanged = fill; // the list can arrive late
+  select.onchange = () => { routine.voice = select.value; saveRoutine(); };
+  const hear = button("Hear", () => playAlarm("voice", "Good morning. Time to get up and get ready.", select.value), { ariaLabel: "Hear this voice" });
   return element("span", { className: "sound" }, select, hear);
 }
 
@@ -84,6 +106,13 @@ function stageCard(stage, i) {
     say);
 }
 
+// What the wake-up alarm says, spoken gently; empty for the kind default.
+function wakeSay(m) {
+  const say = element("input", { value: m.wakeSay || "", placeholder: wakeText(m.wake), ariaLabel: "What the wake-up alarm says" });
+  say.onchange = () => { m.wakeSay = say.value.trim() || undefined; saveRoutine(); };
+  return say;
+}
+
 // Draws the card. The saved routine is shown again unless there are unsaved changes.
 function drawRoutine() {
   if (!unsaved) routine = routineOf(store.get("routine"));
@@ -103,15 +132,17 @@ function drawRoutine() {
     })));
   $("routine").replaceChildren(
     element("h2", { textContent: "Daily routine" }),
-    element("p", { className: "muted", textContent: "Change anything below, then press Save routine at the bottom. Wake and bed times are drawn as lines on the calendars (bed time is set under the Lull-to-sleep Shepherd, warnings before goals under the Goal Shepherd, and before events under the Event Shepherd). Alarms never sound during a meeting." }),
+    element("p", { className: "muted", textContent: "Change anything below, then press Save routine at the bottom. Wake and bed times are drawn as lines on the calendars (bed time is set under the Sleep Shepherd, warnings before goals under the Goal Shepherd, and before events under the Event Shepherd). Alarms never sound during a meeting." }),
     switchBox("Sound alarms", routine.enabled, v => { routine.enabled = v; saveRoutine(); }, { small: false }),
     switchBox("Allow only this site until I am ready for work", routine.lockUntilReady,
       v => { routine.lockUntilReady = v; saveRoutine(); }, { small: false }),
     element("p", { className: "muted", textContent: "On working days, from waking until the steps are over. Needs the browser extension." }),
     holidays, band,
+    row("Voice", voiceSelect()),
     row("Wake up", timeInput("Wake up time", m.wake, v => { m.wake = v; saveRoutine(); }),
-      soundSelect("wake-up sound", m.wakeSound, () => `It's ${spokenTime(m.wake)}. Wake up!`, v => { m.wakeSound = v; saveRoutine(); })),
+      soundSelect("wake-up sound", m.wakeSound, () => wakeText(m.wake, m.wakeSay), v => { m.wakeSound = v; saveRoutine(); }, "gentle")),
     repeatBox("wake up", m.wakeRepeat, v => { m.wakeRepeat = v; saveRoutine(); }),
+    wakeSay(m),
     element("h3", { id: "routine-total" }),
     element("ul", { className: "items stages" }, ...m.stages.map(stageCard)),
     button("Add a step", () => { m.stages.push({ name: "New step", minutes: 10, sound: "voice" }); saveRoutine(true); }),

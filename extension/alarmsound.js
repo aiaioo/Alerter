@@ -22,9 +22,21 @@ function alarmsDue(instructions, sounded, now = new Date()) {
 // Whether a repeating alarm that began at "started" (ms) should sound again.
 const ringsAgain = (started, now = Date.now()) => now - started < REPEAT.cap * 1000;
 
+// The voice the user chose, by name, or "" for the best there is.
+async function chosenVoice(api) {
+  const { instructions = null } = await api.storage.local.get("instructions");
+  return instructions?.voice || "";
+}
+
 async function makeSound(api, alarm) {
-  if (typeof document !== "undefined") return playSound(alarm.sound, alarm.text); // Firefox: the background page plays it
-  if (alarm.sound === "voice" && api.tts) return api.tts.speak(alarm.text);
+  const voice = alarm.sound === "voice" ? await chosenVoice(api) : "";
+  if (typeof document !== "undefined") return playSound(alarm.sound, alarm.text, voice, alarm.style); // Firefox: the background page plays it
+  if (alarm.sound === "voice" && api.tts) {
+    // The best voice the browser has, unless the user chose one.
+    const voices = ((await api.tts.getVoices?.()) || []).map(v => ({ name: v.voiceName, lang: v.lang || "", local: !v.remote }));
+    const chosen = pickVoice(voices, voice, api.i18n?.getUILanguage?.() || "en", alarm.style === "gentle");
+    return api.tts.speak(alarm.text, { ...(chosen ? { voiceName: chosen.name } : {}), ...(SPEECH_STYLES[alarm.style] || {}) });
+  }
   if (!api.offscreen) return;
   if (!(await api.runtime.getContexts?.({ contextTypes: ["OFFSCREEN_DOCUMENT"] }))?.length) {
     await api.offscreen.createDocument({ url: "offscreen.html", reasons: ["AUDIO_PLAYBACK"], justification: "Sounds the alarms you set up" });

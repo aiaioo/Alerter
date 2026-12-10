@@ -412,7 +412,8 @@ for (const text of ["Diwali All day, Holidays, December 12, 2026", "Diwali, All 
   assert.strictEqual(alarmInstructions({ routine: doc({ enabled: false }) }, now), null);
   assert.strictEqual(alarmInstructions({}, now).alarms[0].id, "wake"); // on unless switched off
   assert.deepStrictEqual(alarmInstructions({}, now).locks, []); // the lock is off unless chosen
-  const routine = { enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10, stages: [{ name: "Wash", minutes: 15, sound: "voice" }] };
+  assert.strictEqual(alarmInstructions({}, now).voice, ""); // the best voice, unless one is chosen
+  assert.strictEqual(alarmInstructions({ routine: doc({ voice: "Daniel" }) }, now).voice, "Daniel");  const routine = { enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10, stages: [{ name: "Wash", minutes: 15, sound: "voice" }] };
   const out = alarmInstructions({ routine: doc(routine), goals: doc([goal]), tasks: doc([meeting]) }, now);
   assert.strictEqual(out.through, "2026-12-15");
   assert.deepStrictEqual(out.alarms.filter(a => a.date === "2026-12-14").map(a => a.id), ["wake", "stage0", "event m 09:00", "g 0 start", "bed"]); // none in the meeting; the meeting itself is warned of ahead

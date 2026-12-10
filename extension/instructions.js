@@ -19,7 +19,7 @@ function alarmInstructions(docs, now = new Date()) {
     const window = lockWindow(routine, weekdayOf(date));
     return window ? [{ date, from: window.from, until: window.until }] : [];
   });
-  return { version: 1, through: tomorrow, alarms, locks };
+  return { version: 1, through: tomorrow, alarms, locks, voice: routine.voice || "" };
 }
 
 // Saves the file, unless it is already as it should be. A download that

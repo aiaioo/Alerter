@@ -44,6 +44,38 @@ assert(noEventWarn([routine, [], [{ ...milk, places: [{ ...milk.places[0], time:
 assert.equal(r.alarmsFor("2026-12-14", { ...routine, eventWarnMinutes: 15, eventWarnSound: "chime", eventWarnRepeat: true }, [], [milk])
   .find(a => a.id.startsWith("event ")).repeat, true);
 
+// Which voice speaks: the one named; else the best in the user's language, never a novelty voice.
+{
+  const v = (name, lang, local = true) => ({ name, lang, local });
+  const voices = [v("Fred", "en-US"), v("Zarvox", "en-US"), v("Daniel", "en-GB"), v("Samantha (Enhanced)", "en-US"), v("Google US English", "en-US", false), v("Thomas", "fr-FR")];
+  assert.equal(r.pickVoice(voices, "Daniel", "en-US").name, "Daniel");            // the one named
+  assert.equal(r.pickVoice(voices, "", "en-US").name, "Samantha (Enhanced)");      // best quality first
+  assert.equal(r.pickVoice(voices, "Nobody", "en-US").name, "Samantha (Enhanced)"); // a name this browser lacks
+  assert.equal(r.pickVoice(voices.filter(x => x.name !== "Samantha (Enhanced)"), "", "en-US").name, "Google US English");
+  assert.equal(r.pickVoice([v("Fred", "en-US"), v("Daniel", "en-GB"), v("Alice", "it-IT")], "", "en-US").name, "Daniel"); // same language, not the robot
+  assert.equal(r.pickVoice(voices, "", "fr-CA").name, "Thomas");                   // the user's language
+  assert.equal(r.pickVoice([v("Fred", "en-US"), v("Zarvox", "en-US")], "", "en-US"), null); // only novelty voices: the default
+  assert.equal(r.pickVoice(voices, "", "de-DE"), null);                            // none in the language
+  assert.equal(r.pickVoice([], "", "en-US"), null);
+  assert.equal(r.routineOf(null).voice, "");
+  // A gentle alarm leans to soft voices; the quality tier still comes first.
+  const soft = [v("Daniel", "en-GB"), v("Samantha", "en-US"), v("Alex", "en-US")];
+  assert.equal(r.pickVoice(soft, "", "en-US", true).name, "Samantha");
+  assert.equal(r.pickVoice([v("Daniel", "en-GB"), v("Tom (Premium)", "en-US")], "", "en-US", true).name, "Tom (Premium)");
+  assert.deepEqual(r.SPEECH_STYLES.gentle, { rate: 0.85, pitch: 1.1 });
+}
+
+// Waking up is kind and gentle, and can be put in the user's own words.
+{
+  const wake = r.alarmsFor("2026-12-14", routine, [], []).find(a => a.id === "wake");
+  assert.equal(wake.text, "Good morning. It's 6:00. Time to wake up, gently. There's no rush, but the day is waiting for you.");
+  assert.equal(wake.style, "gentle");
+  assert.equal(r.alarmsFor("2026-12-14", routine, [], []).find(a => a.id === "stage0").style, undefined); // only waking is gentle
+  assert.equal(r.alarmsFor("2026-12-14", { ...routine, wakeSay: "Rise and shine, love." }, [], []).find(a => a.id === "wake").text, "Rise and shine, love.");
+  const holiday = r.alarmsFor("2026-12-13", { ...routine, off: { wake: "08:00", wakeSound: "voice", wakeSay: "Sleep in a little more.", stages: [] } }, [], []);
+  assert.equal(holiday.find(a => a.id === "wake").text, "Sleep in a little more."); // a holiday has its own words
+}
+
 assert.equal(r.routineLines(null, 1).length, 2); // on unless switched off
 assert.deepEqual(r.routineLines({ enabled: false }, 1), []);
 {
