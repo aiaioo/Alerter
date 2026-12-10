@@ -17,6 +17,7 @@ $("s-defer").onclick = async () => { await window.deferAlarm(); draw(); };
 // in (as on the calendar), the wake-up and bed lines, and the red line for now. The strip
 // above it shows the sixteen, with the current one shaded.
 const EIGHTH = 90, PX_PER_MIN = 6;
+const DONE_SHOWN = 15; // minutes that "The steps are done" stays, once the last step ends
 let drawnEighth = "";
 
 // What else is on today, as { start, end, kind, label, colour }: the hours given to goals,
@@ -167,7 +168,9 @@ function draw() {
     $("s-status").textContent = `Now: ${step.name}`;
     $("s-count").textContent = countdown(state.left);
   } else {
-    $("s-status").textContent = times.kind === "off" ? "The steps are done." : "The steps are done. Time to leave for work!";
+    // The steps being done is said for a while, and then it is gone.
+    const gone = seconds >= (times.ready + DONE_SHOWN) * 60;
+    $("s-status").textContent = gone ? "" : times.kind === "off" ? "The steps are done." : "The steps are done. Time to leave for work!";
     $("s-count").textContent = "";
   }
 
