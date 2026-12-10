@@ -39,6 +39,19 @@ async function setAutoplay(restricted) {
   }
 }
 
+// The channel of the video being watched, as the address of its page, read off the watch page (a
+// video's address does not say whose it is). Empty until the page has it for this video: YouTube
+// reuses the elements, so one that still names the last video's channel is not taken.
+const OWNER = "ytd-watch-metadata ytd-channel-name a[href], #owner ytd-channel-name a[href], ytd-video-owner-renderer a[href], " +
+  "#upload-info a[href], ytm-slim-owner-renderer a[href], .slim-owner-icon-and-title a[href]";
+function ownerOf(id) {
+  const shown = document.querySelector("ytd-watch-flexy")?.getAttribute("video-id");
+  if (shown && shown !== id) return "";
+  return document.querySelector(OWNER)?.href || "";
+}
+let lastId = "", since = 0;
+const OWNER_WAIT = 6000; // how long a video waits to learn whose it is, before it is counted
+
 async function check() {
   // Reloading or removing the extension orphans this copy of the script: stop it.
   if (!api.runtime?.id) return clearInterval(timer);
@@ -59,8 +72,15 @@ async function check() {
     const short = location.pathname.match(/^\/shorts\/([^/]+)/)?.[1];
     const long = location.pathname === "/watch" ? new URLSearchParams(location.search).get("v") : null;
     const id = short || long;
-    // A goal's learning resources are neither limited nor counted.
+    if (id !== lastId) { lastId = id || ""; since = Date.now(); }
+    // A goal's learning resources are neither limited nor counted. With a channel among them, a video
+    // waits a moment to be seen to be the channel's.
     if (!id || excepted(state, location.href)) return;
+    if (channelsListed(state)) {
+      const owner = ownerOf(id);
+      if (owner && excepted(state, owner)) return;
+      if (!owner && Date.now() - since < OWNER_WAIT) return;
+    }
     const watched = short ? seen : seenLong;
     const block = (short ? shortsBlock : longBlock)(state, watched, id);
     if (block) {

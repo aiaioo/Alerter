@@ -424,8 +424,10 @@ function renderActualBar() {
   toggle.setAttribute("aria-pressed", painting);
   const parts = [toggle];
   if (painting) {
-    if (!brush || !allGoals().some(g => g.id === brush && !g.met)) brush = allGoals().find(g => !g.met)?.id ?? null;
-    const swatches = allGoals().filter(g => !g.met).map(g => {
+    // Only active goals are listed to paint with.
+    const paintable = allGoals().filter(g => !g.met && !g.inactive);
+    if (!brush || !paintable.some(g => g.id === brush)) brush = paintable[0]?.id ?? null;
+    const swatches = paintable.map(g => {
       const b = button(g.name, () => { brush = g.id; tool = "goal"; render(); }, { className: "swatch", title: `Paint with ${g.name}` });
       b.style.setProperty("--c", g.colour);
       b.setAttribute("aria-pressed", tool === "goal" && g.id === brush);

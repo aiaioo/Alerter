@@ -174,11 +174,20 @@ function track(goal, today) {
 const daysActive = (goal, today) => (goal.activity || []).reduce((sum, p) =>
   sum + (Date.parse(p.to || today) - Date.parse(p.from)) / 86400000 + 1, 0);
 
+// The goal with its work websites moved into its learning resources, which hold videos, channels,
+// playlists, creators' pages, websites and PDFs. The same goal if it has none.
+function mergeWork(goal) {
+  if (!("work" in goal)) return goal;
+  const { work, ...rest } = goal;
+  const links = [...new Set([...(goal.videos || []), ...(Array.isArray(work) ? work : [])])];
+  return links.length ? { ...rest, videos: links } : rest;
+}
+
 // A typed address with "https://" added if it was left out.
 const webAddress = text => (text.includes("://") ? text.trim() : `https://${text.trim()}`);
 
 // What a link allows, in words, or "" if it can't be a learning resource. On
-// YouTube that takes a video or playlist; elsewhere any website, page or PDF.
+// YouTube that takes a video, playlist or channel (a creator's page); elsewhere any website, page or PDF.
 // The extension reads links the same way (videoKeys and pageOf in rules.js).
 function resourceLabel(link) {
   let url;
@@ -197,10 +206,13 @@ function resourceLabel(link) {
     : url.pathname === "/watch" ? url.searchParams.get("v") : url.pathname.match(/^\/shorts\/([^/]+)/)?.[1];
   const playlist = url.searchParams.get("list");
   const id = /^[\w-]+$/;
+  let channel = host === "youtube.com" && url.pathname.match(/^\/(@[^/]+|channel\/[\w-]+|c\/[^/]+|user\/[^/]+)(?:\/|$)/)?.[1];
+  try { channel = channel && decodeURIComponent(channel); } catch {}
   const names = [id.test(video || "") && `video ${video}`,
-    id.test(playlist || "") && !playlist.startsWith("RD") && `playlist ${playlist}`].filter(Boolean);
+    id.test(playlist || "") && !playlist.startsWith("RD") && `playlist ${playlist}`,
+    channel && `channel ${channel.replace(/^(channel|c|user)\//, "")}`].filter(Boolean);
   const text = names.join(" and ");
   return text && text[0].toUpperCase() + text.slice(1);
 }
 
-if (typeof module !== "undefined") module.exports = { CELL, cellOf, cellSlot, paint, erase, GOAL_TYPES, typeOf, webAddress, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };
+if (typeof module !== "undefined") module.exports = { CELL, cellOf, cellSlot, paint, erase, GOAL_TYPES, typeOf, webAddress, mergeWork, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };

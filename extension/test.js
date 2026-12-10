@@ -31,6 +31,23 @@ const assert = require("assert");
   assert.deepStrictEqual(videoKeys(link), ["v:7UJ4CFRGd-U", "list:PL221E2BBF13BECF6C"]);
   assert.deepStrictEqual(videoKeys("https://youtu.be/abc?list=RDabc"), ["v:abc"]);
   assert.deepStrictEqual(videoKeys("https://evil.com/watch?v=abc"), []);
+  // A channel's pages name it; so do the older forms of its address.
+  assert.deepStrictEqual(videoKeys("https://www.youtube.com/@SomeOne/videos"), ["ch:@someone"]);
+  assert.deepStrictEqual(videoKeys("https://m.youtube.com/channel/UCabc-1"), ["ch:channel/ucabc-1"]);
+  assert.deepStrictEqual(videoKeys("https://www.youtube.com/c/Name"), ["ch:c/name"]);
+  assert.deepStrictEqual(videoKeys("https://www.youtube.com/user/old/featured"), ["ch:user/old"]);
+  assert.deepStrictEqual(videoKeys("https://evil.com/@someone"), []);
+  assert.deepStrictEqual(videoKeys("https://www.youtube.com/feed/subscriptions"), []);
+  {
+    const { channelsListed, excepted: allowedPage, blockedPath: blocked2, blockingRules: rules2 } = require("./rules.js");
+    const chState = { enabled: true, groups: [{ allowOnly: true, allowed: ["a.com"], windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: "00:00", end: "23:59" }] }],
+      goalHours: [{ id: "g", videos: ["https://www.youtube.com/@Creator"], windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: "00:00", end: "23:59" }] }], goalLimits: {} };
+    assert(channelsListed(chState) && !channelsListed({ goalHours: [{ videos: ["https://a.com/"] }] }));
+    assert(allowedPage(chState, "https://www.youtube.com/@creator/videos") && allowedPage(chState, "https://youtube.com/@CREATOR"));
+    assert(!allowedPage(chState, "https://www.youtube.com/@creatorsfan") && !allowedPage(chState, "https://www.youtube.com/@other"));
+    const now2 = new Date(2026, 11, 14, 10, 0);
+    assert(rules2(chState, now2).some(r => r.action.type === "allow" && /youtube/.test(r.condition.regexFilter || "") && r.condition.isUrlFilterCaseSensitive === false));
+  }
   const goalHours = goalWindows([{ id: "g", slots: [], videos: [link] }]);
   const state = { enabled: true, breaks: [], goalHours, groups: [{ windows: [], sites: [], topics: [], allowOnly: true, allowed: ["a.com"] }] };
   const other = "https://www.youtube.com/watch?v=other&list=PL221E2BBF13BECF6C";

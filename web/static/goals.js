@@ -163,7 +163,7 @@ function startDrawing(event, column, day) {
 // hours. It is shown as it goes and saved when the pointer is let go.
 function startPainting(event) {
   const goal = goalOf(current);
-  if (event.button !== 0 || (!erasing && (!goal || goal.met))) return;
+  if (event.button !== 0 || (!erasing && (!goal || !isActive(goal)))) return;
   event.preventDefault();
   const before = goals;
   let last = "";
@@ -199,7 +199,8 @@ function modeBar() {
     return b;
   });
   $("modes").replaceChildren(...modes);
-  const swatches = goals.filter(g => !g.met).map(g => {
+  // Only active goals can be painted with; a goal that is inactive or completed is made active on its card.
+  const swatches = goals.filter(isActive).map(g => {
     const b = button(g.name, () => pick(g.id), { className: "swatch", title: `Paint with ${g.name}` });
     b.style.setProperty("--c", g.colour);
     b.setAttribute("aria-pressed", !erasing && g.id === current);
@@ -356,11 +357,11 @@ function hoursSection(goal) {
   return section;
 }
 
-// The links a goal lets past every limit. Learning resources are saved as
-// "videos", which is all they once were.
+// The links a goal lets past every limit: the web resources it needs, which can be videos, channels,
+// playlists, video creators' pages, websites or PDF pages. They are saved as "videos", which is all
+// they once were. (Websites needed for work were a list of their own, now merged into this one; "Learning resources" is the old name.)
 const LINKS = [
-  { key: "videos", title: "Learning resources", noun: "Learning resource", type: "url", placeholder: "Video, playlist, website or PDF link" },
-  { key: "work", title: "Websites needed for work", noun: "Work website", type: "text", placeholder: "Website, such as github.com" },
+  { key: "videos", title: "Web resources needed", noun: "Web resource", type: "text", placeholder: "Video, channel, playlist, creator's page, website or PDF link" },
 ];
 
 function linksPanel(goal, { key, noun, type, placeholder }) {
@@ -378,12 +379,12 @@ function linksPanel(goal, { key, noun, type, placeholder }) {
   form.onsubmit = event => {
     event.preventDefault();
     const url = webAddress(input.value);
-    input.setCustomValidity(resourceLabel(url) ? "" : "Enter a web address. On YouTube, link to a video or playlist.");
+    input.setCustomValidity(resourceLabel(url) ? "" : "Enter a web address. On YouTube, link to a video, playlist or channel.");
     if (!input.reportValidity()) return;
     // Adding a link puts the goal to use, so it becomes active.
     change(goal.id, g => ({ ...reopened(goals, g), [key]: [...new Set([...(g[key] || []), url])] }));
   };
-  return [element("p", { className: "muted", textContent: "While this goal is active, allowed at any time and not counted in your daily limits. Adding one makes the goal active. A website also allows the pages under it." }),
+  return [element("p", { className: "muted", textContent: "While this goal is active, allowed at any time and not counted in your daily limits. Adding one makes the goal active. A website also allows the pages under it, and a YouTube channel (a creator's page) all its videos." }),
     element("ul", { className: "items hour-list" }, ...rows), form];
 }
 
@@ -621,7 +622,8 @@ function render() {
   $("finished").hidden = !goals.some(g => g.met);
   $("how").textContent = painting
     ? (erasing ? "Sweep over the calendar to erase hours, three hours at a time."
-      : current ? `Sweep over the calendar to paint “${goalOf(current).name}”, three hours at a time. Choose another goal in the palette or on its card.`
+      : current && isActive(goalOf(current)) ? `Sweep over the calendar to paint “${goalOf(current).name}”, three hours at a time. Choose another goal in the palette or on its card.`
+      : current ? "Choose an active goal in the palette to paint with. A goal that is not active is made active on its card."
       : "Create a goal, then paint its hours on the calendar.")
     : current
     ? `Drag on the calendar to give hours to “${goalOf(current).name}” (on a touchscreen, tap). Drag a block to move it, or its edge to resize it.`
@@ -643,7 +645,9 @@ addEventListener("store", event => {
   // The wake and bed lines come from the routine, which is edited on the Shepherd page.
   if (event.detail === "routine") $("week").replaceChildren(weekGrid());
 });
+// Websites needed for work are web resources needed now.
+if (goals.some(g => mergeWork(g) !== g)) goals = goals.map(mergeWork);
 render();
 keepHistory(dayKey(new Date()));
 // Goals already active when tracking began are counted from the first visit.
-if (goals.some(g => track(g, dayKey(new Date())) !== g)) save();
+if (goals.some(g => track(g, dayKey(new Date())) !== g || "work" in g)) save();

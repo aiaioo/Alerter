@@ -33,8 +33,21 @@ assert.deepEqual(g.reopened(goals, old).slots, [slot(1, 600, 630), slot(2, 600, 
   assert.strictEqual(resourceLabel("https://www.youtube.com/watch?v=abc&list=PLx"), "Video abc and playlist PLx");
   assert.strictEqual(resourceLabel("https://www.example.com/"), "All of example.com");
   assert.strictEqual(resourceLabel("https://a.com/x/My%20Book.pdf"), "PDF My Book.pdf on a.com");
-  assert.strictEqual(resourceLabel("https://www.youtube.com/@someone"), "");
+  assert.strictEqual(resourceLabel("https://www.youtube.com/@someone"), "Channel @someone");
+  assert.strictEqual(resourceLabel("https://www.youtube.com/@someone/videos"), "Channel @someone");
+  assert.strictEqual(resourceLabel("https://youtube.com/channel/UCabc_123"), "Channel UCabc_123");
+  assert.strictEqual(resourceLabel("https://www.youtube.com/c/SomeName"), "Channel SomeName");
+  assert.strictEqual(resourceLabel("https://www.youtube.com/user/old"), "Channel old");
+  assert.strictEqual(resourceLabel("https://www.youtube.com/"), ""); // the home page is not a resource
+  assert.strictEqual(resourceLabel("https://www.youtube.com/feed/subscriptions"), "");
   assert.strictEqual(resourceLabel("file:///tmp/a.pdf"), "");
+  // Websites needed for work are merged into the learning resources.
+  const { mergeWork } = require("./static/goals-core.js");
+  const plain = { id: "g", videos: ["https://a.com/"] };
+  assert.strictEqual(mergeWork(plain), plain);
+  assert.deepStrictEqual(mergeWork({ id: "g", videos: ["https://a.com/", "https://b.com/"], work: ["https://b.com/", "https://c.com/"] }), { id: "g", videos: ["https://a.com/", "https://b.com/", "https://c.com/"] });
+  assert.deepStrictEqual(mergeWork({ id: "g", work: ["https://c.com/"] }), { id: "g", videos: ["https://c.com/"] });
+  assert.deepStrictEqual(mergeWork({ id: "g", work: [] }), { id: "g" });
   assert.strictEqual(resourceLabel(webAddress(" github.com ")), "All of github.com");
   assert.strictEqual(resourceLabel(webAddress("github")), "");
 }

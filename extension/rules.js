@@ -326,7 +326,8 @@ function goalWindows(goals) {
   const clock = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   return list(goals).filter(g => g && typeof g.id === "string" && !g.met && !g.inactive).map(g => ({
     id: g.id,
-    // Work websites are let through exactly as learning resources are.
+    // Work websites were a list of their own, now part of the learning resources: those not yet moved
+    // (the Goals page does that when it is opened) are let through the same way.
     ...((list(g.videos).length || list(g.work).length) && { videos: [...list(g.videos), ...list(g.work)] }),
     // A goal with no type, or one not known, counts as work, as on the Goals page.
     work: ![...GOAL_TYPES, ...Object.keys(RENAMED)].includes(g.type) || g.type === "Work",
@@ -334,8 +335,9 @@ function goalWindows(goals) {
   }));
 }
 
-// The video and playlist a YouTube address names, as "v:ID" and "list:ID".
-// Mixes (RD...) are endless and made up by YouTube, so they are not playlists.
+// The video, playlist and channel a YouTube address names, as "v:ID", "list:ID" and "ch:@handle" (or
+// "ch:channel/ID", "ch:c/name", "ch:user/name"). A channel's own pages (its videos, shorts, playlists)
+// name it too. Mixes (RD...) are endless and made up by YouTube, so they are not playlists.
 function videoKeys(url) {
   let address;
   try { address = new URL(url); } catch { return []; }
@@ -346,8 +348,11 @@ function videoKeys(url) {
     : pathname === "/watch" ? searchParams.get("v") : pathname.match(/^\/shorts\/([^/]+)/)?.[1];
   const playlist = searchParams.get("list");
   const id = /^[\w-]+$/;
+  let channel = host === "youtube.com" && pathname.match(/^\/(@[^/]+|channel\/[\w-]+|c\/[^/]+|user\/[^/]+)(?:\/|$)/)?.[1];
+  try { channel = channel && decodeURIComponent(channel).toLowerCase(); } catch { channel = channel && channel.toLowerCase(); }
   return [...(id.test(video || "") ? [`v:${video}`] : []),
-    ...(id.test(playlist || "") && !playlist.startsWith("RD") ? [`list:${playlist}`] : [])];
+    ...(id.test(playlist || "") && !playlist.startsWith("RD") ? [`list:${playlist}`] : []),
+    ...(channel ? [`ch:${channel}`] : [])];
 }
 
 // A learning resource other than a YouTube one: a website, page or PDF. Null for
@@ -371,10 +376,14 @@ function covers(resource, page) {
   return page.path === base || page.path.startsWith(`${base}/`);
 }
 
-// What active goals are learnt from ("videos" also holds websites and PDFs, as it
-// began with videos only). No limit applies to any of it.
+// What active goals are learnt from: a goal's learning resources ("videos" also holds channels,
+// websites and PDFs, as it began with videos only). No limit applies to any of it.
 const resources = state => (state.goalHours || []).flatMap(g => list(g.videos));
 const learning = state => new Set(resources(state).flatMap(videoKeys));
+
+// Whether any learning resource is a YouTube channel. A video's page doesn't say whose it is, so
+// youtube.js reads the channel off the page.
+const channelsListed = state => resources(state).some(r => videoKeys(r).some(key => key.startsWith("ch:")));
 
 function excepted(state, url) {
   const keys = learning(state);
@@ -387,6 +396,8 @@ function excepted(state, url) {
 function passConditions(state) {
   const videos = [...learning(state)].map(key => {
     const [kind, id] = key.split(":");
+    // A channel's own pages, whatever the case of its name.
+    if (kind === "ch") return { regexFilter: `^https://(www\\.|m\\.)?youtube\\.com/${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([/?#]|$)`, isUrlFilterCaseSensitive: false };
     return { regexFilter: kind === "list" ? `^https://(www\\.|m\\.)?youtube\\.com/.*[?&]list=${id}([&#]|$)`
       : `^https://((www\\.|m\\.)?youtube\\.com/(watch\\?(.*&)?v=|shorts/)|youtu\\.be/)${id}([?&#/]|$)` };
   });
@@ -706,4 +717,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { BREAKS_PER_DAY, breakLimit, maxBreaks, dayIn, visibleDays, missingEvents, READER, guestsInText, unwrapLink, videoLinksIn, cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { BREAKS_PER_DAY, breakLimit, maxBreaks, dayIn, visibleDays, missingEvents, READER, guestsInText, unwrapLink, videoLinksIn, cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, channelsListed, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
