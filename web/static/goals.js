@@ -46,7 +46,21 @@ function save() {
 function keep() {
   const today = dayKey(new Date());
   goals = goals.map(g => track(g, today));
+  keepHistory(today);
   store.set("goals", goals).then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
+}
+
+// Goals deleted since the history was last brought up to date.
+const removed = [];
+
+// Brings the history of the week's calendar up to date. Deleted goals stay in it
+// only if they were ever given hours in a saved week.
+function keepHistory(today) {
+  const before = store.get(HISTORY_KEY);
+  let history = before;
+  for (const goal of removed.splice(0)) history = forget(history, goal, today);
+  history = advance(history, goals, new Date(), store.get("routine")?.offDays);
+  if (history !== before) store.set(HISTORY_KEY, history);
 }
 
 function change(id, edit) {
@@ -403,7 +417,7 @@ const stateOf = goal => goal.met ? "completed" : goal.inactive ? "inactive" : "a
 function setState(id, state) {
   if (state !== "completed") current = id;
   change(id, g => state === "active" ? reopened(goals, g)
-    : { ...g, met: state === "completed", inactive: state === "inactive" });
+    : { ...g, met: state === "completed", inactive: state === "inactive", metOn: state === "completed" ? dayKey(new Date()) : null });
 }
 
 // Shows which state a goal is in; pressing another part switches to it.
@@ -420,6 +434,7 @@ function stateBand(goal) {
 // A deleted goal's sub-goals move up to the goals it was under, so that their
 // hours may still overlap.
 function deleteGoal(goal) {
+  removed.push(goal);
   goals = goals.filter(g => g !== goal).map(g => g.subgoals?.includes(goal.id)
     ? { ...g, subgoals: [...new Set([...g.subgoals.filter(v => v !== goal.id), ...(goal.subgoals || [])])] } : g);
 }
@@ -597,5 +612,6 @@ addEventListener("store", event => {
   if (event.detail === "routine") $("week").replaceChildren(weekGrid());
 });
 render();
+keepHistory(dayKey(new Date()));
 // Goals already active when tracking began are counted from the first visit.
 if (goals.some(g => track(g, dayKey(new Date())) !== g)) save();

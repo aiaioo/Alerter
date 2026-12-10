@@ -110,7 +110,7 @@ const erase = (goals, day, cell) => cleared(goals, cellSlot(day, cell), () => fa
 function reopened(goals, goal) {
   if (isActive(goal)) return goal;
   const used = blocking(goals, goal.id).filter(other => other.goal.id !== goal.id);
-  return { ...goal, met: false, inactive: false, slots: goal.slots.flatMap(slot => without(slot, used)) };
+  return { ...goal, met: false, metOn: null, inactive: false, slots: goal.slots.flatMap(slot => without(slot, used)) };
 }
 
 // The goals that may be marked as a goal's subgoals: any but itself and those it

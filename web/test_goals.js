@@ -42,7 +42,7 @@ assert.deepEqual(g.reopened(goals, old).slots, [slot(1, 600, 630), slot(2, 600, 
   const idle = { id: "i", met: false, inactive: true, slots: [slot(1, 600, 660), slot(2, 600, 660)] };
   const others = [idle, { id: "b", met: false, slots: [slot(1, 630, 690)] }];
   assert.equal(g.taken(others).length, 1);
-  assert.deepEqual(g.reopened(others, idle), { ...idle, inactive: false, slots: [slot(1, 600, 630), slot(2, 600, 660)] });
+  assert.deepEqual(g.reopened(others, idle), { ...idle, inactive: false, metOn: null, slots: [slot(1, 600, 630), slot(2, 600, 660)] });
 }
 {
   const family = [{ id: "a", subgoals: ["b"] }, { id: "b", subgoals: ["c"] }, { id: "c" }, { id: "d" }];
