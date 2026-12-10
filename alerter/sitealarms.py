@@ -172,8 +172,13 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
     bed_tag = f"+{later_bed}" if later_bed else ""
     wake = _minutes(morning["wake"]) + later_wake
     spoken = f"{wake // 60 % 12 or 12}:{wake % 60:02d}"
+    # Once the wake-up is heard (and not deferred), it tells the day's events: all the timed ones not done.
+    todays = sorted(((o["time"], ((task.get("title") or "An event").split("\n")[0])[:60]) for task in tasks or []
+                     for o in _occurrences(task, key) if o["time"] and not o["done"]), key=lambda e: e[0])
+    n = len(todays)
+    events_today = {"afterHeard": f"Today you have {'one event' if n == 1 else f'{n} events'}: " + ", ".join(f"{title} at {time}" for time, title in todays) + "."} if n else {}
     add(f"wake{wake_tag}", wake, morning.get("wakeSay") or WAKE_TEXT.format(time=spoken),
-        morning["wakeSound"], morning.get("wakeRepeat"), "gentle", {"defer": "wake"})
+        morning["wakeSound"], morning.get("wakeRepeat"), "gentle", {"defer": "wake", **events_today})
     at = wake
     for i, stage in enumerate(stages):
         add(f"stage{i}{wake_tag}", at, stage.get("say") or f"{stage['name']}. {stage['minutes']} minutes.", stage.get("sound", "voice"), stage.get("repeat"))

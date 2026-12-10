@@ -231,7 +231,7 @@
   try {
     const handed = JSON.parse(sessionStorage.getItem("popup") || "null");
     sessionStorage.removeItem("popup");
-    if (handed && Date.now() - handed.at < 30000) addEventListener("DOMContentLoaded", () => banner(handed.text, handed.hid, undefined, handed.defer));
+    if (handed && Date.now() - handed.at < 30000) addEventListener("DOMContentLoaded", () => banner(handed.text, handed.hid, handed.after, handed.defer));
   } catch { sessionStorage.removeItem("popup"); }
 
   // When the week that next week's calendar was made for begins, that calendar becomes this week's
@@ -269,7 +269,7 @@
       const waking = /^(wake|stage\d+)(\+\d+)?$/.test(alarm.id) && location.pathname !== "/shepherd/";
       // While waking up, the Shepherd page (the clock, the steps) is where to be. The popup
       // follows: a repeating alarm resumes from the session, one that doesn't is handed on.
-      if (waking && !alarm.repeat) sessionStorage.setItem("popup", JSON.stringify({ text: alarm.text, hid: id, defer: alarm.defer, at: Date.now() }));
+      if (waking && !alarm.repeat) sessionStorage.setItem("popup", JSON.stringify({ text: alarm.text, hid: id, defer: alarm.defer, after: alarm.afterHeard, at: Date.now() }));
       if (alarm.repeat) startRinging({ ...alarm, hid: id }, Date.now());
       else if (!waking) banner(alarm.text, id, alarm.afterHeard, alarm.defer, alarm.delay);
       if (waking) { location.href = "/shepherd/"; return; }

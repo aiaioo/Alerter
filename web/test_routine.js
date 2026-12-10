@@ -170,6 +170,19 @@ assert.deepEqual(r.routineLines({ wake: "07:00", bed: "23:30" }).map(l => l.at),
   assert.deepEqual(r.routineLines({}, 1).map(l => l.kind), ["wake", "bed"]);
   assert.ok(r.canDefer(mine, "wake", { wake: 600 }) && r.canDefer(mine, "sleep", { sleep: 0 }) && !r.canDefer(r.routineOf({ bed: "23:45" }), "sleep", { sleep: 0 }));
 }
+// Once the wake-up is heard it tells the day's events (every timed one not done, in order); a deferral doesn't.
+{
+  const ev = (id, title, time, done = false) => ({ id, title, repeat: "once", done, due: null, dueTime: null, places: [{ id: "p", date: "2026-12-14", time, length: 30, moved: {}, done: {} }] });
+  const wakeOf = (tasks, shift) => r.alarmsFor("2026-12-14", routine, [], tasks, shift).find(a => a.id.startsWith("wake"));
+  const day = [ev("b", "Dentist\nbring forms", "11:30"), ev("a", "Standup", "09:00"), ev("c", "Done thing", "10:00", true), ev("d", "No time", null)];
+  assert.equal(wakeOf(day).afterHeard, "Today you have 2 events: Standup at 09:00, Dentist at 11:30.");
+  assert.equal(wakeOf([ev("a", "Standup", "09:00")]).afterHeard, "Today you have one event: Standup at 09:00.");
+  assert.equal("afterHeard" in wakeOf([]), false);
+  assert.equal("afterHeard" in wakeOf([ev("c", "Done thing", "10:00", true)]), false);
+  // Deferred, the wake-up that follows says it too.
+  const later = wakeOf(day, { wake: 30, sleep: 0 });
+  assert.deepEqual([later.id, later.defer, later.afterHeard], ["wake+30", "wake", "Today you have 2 events: Standup at 09:00, Dentist at 11:30."]);
+}
 // Something in the night, past bed time (22:00): one alarm an hour before bed says what.
 {
   const night = { id: "n", name: "Night shift", slots: [{ day: 1, start: 1410, end: 1439 }, { day: 2, start: 90, end: 150 }] };

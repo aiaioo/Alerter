@@ -210,7 +210,11 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
   const wakeTag = shift?.wake ? `+${shift.wake}` : "", bedTag = shift?.sleep ? `+${shift.sleep}` : "";
   const morning = profileOn(routine, day);
   const wake = timeMinutes(morning.wake);
-  add(`wake${wakeTag}`, wake, wakeText(morning.wake, morning.wakeSay), morning.wakeSound, morning.wakeRepeat, "gentle", { defer: "wake" });
+  // Once the wake-up is heard (and not deferred), it tells the day's events: all the timed ones not done.
+  const todays = dayPlan(tasks, key).filter(o => o.time && !o.done).sort((a, b) => minutesOf(a.time) - minutesOf(b.time))
+    .map(o => `${(o.task.title || "An event").split("\n")[0].slice(0, 60)} at ${o.time}`);
+  const eventsToday = todays.length ? { afterHeard: `Today you have ${todays.length === 1 ? "one event" : `${todays.length} events`}: ${todays.join(", ")}.` } : {};
+  add(`wake${wakeTag}`, wake, wakeText(morning.wake, morning.wakeSay), morning.wakeSound, morning.wakeRepeat, "gentle", { defer: "wake", ...eventsToday });
   let at = wake;
   morning.stages.forEach((stage, i) => {
     add(`stage${i}${wakeTag}`, at, stageText(stage), stage.sound, stage.repeat);
