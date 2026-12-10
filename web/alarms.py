@@ -250,6 +250,26 @@ def goals_for(goals, nextweek, key, today):
     return goals
 
 
+def goals_for_alarms(goals, nextweek, actuals, key, today):
+    """The goals as the Plan page shows the hours of day "key": goals_for, and where that week was painted
+    over (the "actuals" document, { week's Monday: { slots: [[goal id, day, start, end]] } }) the painted
+    hours, for today and for a later day painted differently from what the Goals page intends.
+    As goalsForAlarms in routine-core.js."""
+    intended = goals_for(goals, nextweek, key, today)
+    kept = actuals.get(_monday(key)) if isinstance(actuals, dict) else None
+    if not isinstance(kept, dict) or not isinstance(kept.get("slots"), list) or key < today:
+        return intended
+    day = _js_weekday(key)
+    painted = [s for s in kept["slots"] if isinstance(s, list) and len(s) == 4 and s[1] == day]
+    mine = sorted([g.get("id"), s["start"], s["end"]] for g in intended if not g.get("met") and not g.get("inactive")
+                  for s in g.get("slots", []) if s.get("day") == day)
+    if key > today and sorted([s[0], s[2], s[3]] for s in painted) == mine:
+        return intended
+    ids = {s[0] for s in painted}
+    return [{**g, "slots": [{"day": d, "start": a, "end": b} for i, d, a, b in painted if i == g.get("id")] if g.get("id") in ids
+             else [s for s in g.get("slots", []) if s.get("day") != day]} for g in intended]
+
+
 def shift_of(shifts, key):
     """The minutes deferred on a day, {"wake": n, "sleep": n}, from the "shifts" document
     ({ "2026-12-10": { "wake": { "by": 30, ... }, "sleep": { ... } } }), as shiftOf in routine-core.js."""
@@ -287,6 +307,7 @@ def instructions_for(docs, today):
     days = [today, _add_days(today, 1)]
     shifts = docs.get("shifts") if isinstance(docs.get("shifts"), dict) else {}
     nextweek = docs.get("nextweek") if isinstance(docs.get("nextweek"), dict) else {}
+    actuals = docs.get("actuals") if isinstance(docs.get("actuals"), dict) else {}
     locks = []
     for day in days:
         window = lock_window(routine, _js_weekday(day))
@@ -294,7 +315,7 @@ def instructions_for(docs, today):
             later = shift_of(shifts, day)["wake"]  # a deferred wake-up moves the lock too
             locks.append({"date": day, "from": window["from"] + later, "until": window["until"] + later})
     return {"version": 1, "through": days[1],
-            "alarms": [{"date": day, **alarm} for day in days for alarm in alarms_for(day, saved, goals_for(goals, nextweek, day, today), tasks, shift_of(shifts, day))],
+            "alarms": [{"date": day, **alarm} for day in days for alarm in alarms_for(day, saved, goals_for_alarms(goals, nextweek, actuals, day, today), tasks, shift_of(shifts, day))],
             "locks": locks, "voice": routine.get("voice") or ""}
 
 

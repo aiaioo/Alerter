@@ -280,7 +280,7 @@ def alarms_for_extension():
     except (ValueError, AssertionError):
         abort(400)
     docs = documents(user)
-    return jsonify(instructions=alarms.instructions_for({k: (docs.get(k) or {}).get("value") for k in ("routine", "goals", "tasks", "shifts", "nextweek")}, today))
+    return jsonify(instructions=alarms.instructions_for({k: (docs.get(k) or {}).get("value") for k in ("routine", "goals", "tasks", "shifts", "nextweek", "actuals")}, today))
 
 
 @app.route("/api/data/<key>")

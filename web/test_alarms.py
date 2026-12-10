@@ -158,3 +158,10 @@ assert alarms.goals_for(gs, nw, "2026-12-21", "2026-12-14")[0]["slots"][0]["day"
 assert gs[0]["slots"][0]["day"] == 1
 sat_alarms = [a["id"] for a in alarms.instructions_for({"goals": [{**gs[0], "id": "a", "slots": [{"day": 0, "start": 540, "end": 600}]}], "nextweek": {"week": "2026-12-14", "slots": {}}}, "2026-12-13")["alarms"] if a["date"] == "2026-12-13"]
 assert any(i.startswith("a ") for i in sat_alarms)  # Sunday the 13th is in this week: its hours (Sunday 09:00) stay
+
+# Alarms follow hours painted on the Plan page (as goalsForAlarms in routine-core.js).
+_g = [{"id": "g", "name": "AI", "slots": [{"day": 4, "start": 255, "end": 300}, {"day": 5, "start": 255, "end": 300}]}]
+_a = {"2026-12-07": {"slots": [["g", 4, 360, 420], ["g", 5, 255, 300]]}}
+assert alarms.goals_for_alarms(_g, None, _a, "2026-12-10", "2026-12-10")[0]["slots"] == [{"day": 4, "start": 360, "end": 420}, {"day": 5, "start": 255, "end": 300}][:1]
+assert alarms.goals_for_alarms(_g, None, _a, "2026-12-11", "2026-12-10") is _g  # not painted differently
+assert alarms.goals_for_alarms(_g, None, {}, "2026-12-10", "2026-12-10") is _g
