@@ -56,7 +56,7 @@ const store = (() => {
 
   // Picks up changes made on other devices and tabs.
   async function refresh() {
-    if (document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible" && !arguments[0]) return;
     const response = await fetch("/api/data").catch(() => null);
     if (!response?.ok) return;
     for (const [key, doc] of Object.entries(await response.json())) {
@@ -94,5 +94,5 @@ const store = (() => {
     window.postMessage({ from: "minclutter-page", type: "link", token, user }, location.origin);
   });
 
-  return { get, set };
+  return { get, set, refresh };
 })();

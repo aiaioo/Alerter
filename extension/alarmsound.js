@@ -76,16 +76,18 @@ const POPUP_LINES = 5;
 // The popup after an alarm says something: its lines added, the latest last.
 // "ids" are the alarms' names, for telling the site they were heard.
 // "after" is what is said once it is heard.
-function withLine(popup, text, now = Date.now(), id = null, after = null) {
+// "defer" is "wake" or "sleep" if the alarm can be put off 30 minutes.
+function withLine(popup, text, now = Date.now(), id = null, after = null, defer = null) {
   const fresh = popup && now - popup.at < REPEAT.cap * 1000;
   const old = fresh ? popup : { lines: [], ids: [], after: [] };
+  const deferring = defer || old.defer;
   return { lines: [...old.lines, text].slice(-POPUP_LINES), ids: [...(old.ids || []), ...(id ? [id] : [])],
-    after: [...(old.after || []), ...(after ? [after] : [])], at: now };
+    after: [...(old.after || []), ...(after ? [after] : [])], ...(deferring ? { defer: deferring } : {}), at: now };
 }
 
 async function showPopup(api, alarm) {
   const { alarmPopup = null } = await api.storage.local.get("alarmPopup");
-  await api.storage.local.set({ alarmPopup: withLine(alarmPopup, alarm.text, Date.now(), alarm.hid, alarm.afterHeard) });
+  await api.storage.local.set({ alarmPopup: withLine(alarmPopup, alarm.text, Date.now(), alarm.hid, alarm.afterHeard, alarm.defer) });
   const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true });
   // Web pages show it themselves; anywhere else a window does.
   if (/^https?:/.test(tab?.url || "")) return;
@@ -98,12 +100,29 @@ async function showPopup(api, alarm) {
 async function heardHere(api) {
   const { alarmPopup = null, ringing = null } = await api.storage.local.get(["alarmPopup", "ringing"]);
   const after = [...new Set([...(alarmPopup?.after || []), ...(ringing?.afterHeard ? [ringing.afterHeard] : [])])];
+  const now = new Date(), pad = n => String(n).padStart(2, "0");
+  const ids = [...new Set([...(alarmPopup?.ids || []), ...(ringing?.hid ? [ringing.hid] : [])])];
+  await tellHeard(api, ids, `${pad(now.getHours())}:${pad(now.getMinutes())}`);
   await api.storage.local.remove(["alarmPopup", "ringing"]);
   // After the sound has been stopped, which the removal does.
   if (after.length) {
     await new Promise(done => setTimeout(done, 400));
     await makeSound(api, { sound: "voice", text: after.join(" ") }).catch(console.error);
   }
+}
+
+// "Defer 30 minutes" pressed in a popup: the alarm stops, as if heard, but without saying what is said
+// once heard, and the site puts waking up, or going to bed, 30 minutes later. The site is not told
+// the alarm was heard at a time, since the user was not up. The alarms are fetched afresh at once.
+async function deferHere(api, now = new Date()) {
+  const { alarmPopup = null, ringing = null } = await api.storage.local.get(["alarmPopup", "ringing"]);
+  const kind = ringing?.defer || alarmPopup?.defer;
+  await api.storage.local.remove(["alarmPopup", "ringing"]);
+  if (!kind) return;
+  const pad = n => String(n).padStart(2, "0");
+  await siteRequest(api, "/api/defer", { method: "POST",
+    body: JSON.stringify({ kind, date: localDateKey(now), time: `${pad(now.getHours())}:${pad(now.getMinutes())}` }) });
+  return true;
 }
 
 // ("I heard you", from wherever, removes the popup and the ringing state (the sound and the
@@ -118,8 +137,9 @@ async function siteRequest(api, path, options) {
   } catch { return null; }
 }
 
-const tellHeard = (api, ids) => ids.length
-  ? siteRequest(api, "/api/heard", { method: "POST", body: JSON.stringify({ ids }) }) : null;
+// "time" is the time of day it was heard ("HH:MM"), if it should be kept as when the user was up.
+const tellHeard = (api, ids, time = null) => ids.length
+  ? siteRequest(api, "/api/heard", { method: "POST", body: JSON.stringify({ ids, ...(time ? { time } : {}) }) }) : null;
 
 async function heardElsewhere(api) {
   const reply = await siteRequest(api, "/api/heard");
@@ -172,7 +192,7 @@ async function showShepherd(api) {
 }
 
 // The alarms of the waking-up process: the wake-up one, and the start of each getting-ready step.
-const wakingUp = alarm => /^(wake|stage\d+)$/.test(alarm.id || "");
+const wakingUp = alarm => /^(wake|stage\d+)(\+\d+)?$/.test(alarm.id || "");
 
 async function playInBrowser(api, alarm) {
   await makeSound(api, alarm);
@@ -199,4 +219,4 @@ async function soundDueAlarms(api, now = new Date()) {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { alarmsDue, ringsAgain, withLine, shepherdTarget, wakingUp };
+if (typeof module !== "undefined") module.exports = { deferHere, alarmsDue, ringsAgain, withLine, shepherdTarget, wakingUp };

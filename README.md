@@ -70,6 +70,16 @@ browsing history and alerts you to these patterns:
   you" (in the popup, the extension's toolbar popup, or the big button on the
   Shepherd page). The icon shows "!" meanwhile.
 
+  *Deferring.* The wake-up alarm and the first step of getting ready for bed
+  also offer "Defer 30 minutes" (in the website's popup, the Shepherd page and
+  the extension's popup). The whole flow then comes 30 minutes later: the
+  wake-up and its steps, or the bed time and its steps (and the browser lock
+  on working days). It can be repeated, but going to bed can't be put off past
+  midnight. Each day's deferrals, the time each was asked for and the time the
+  final alarm was heard (when you were up) are kept in the `shifts` document
+  (`POST /api/defer`) and drawn on the calendar as dotted lines, with the
+  wake and bed lines at their new times.
+
   *All devices.* Pressing "I heard you" is recorded on the site (`/api/heard`),
   so the alarm stops in all your tabs, browsers and devices, and a device that
   was not running at the time does not sound it late. This is polling, not a

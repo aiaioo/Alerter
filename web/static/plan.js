@@ -341,7 +341,7 @@ function travelHours(key, from, to) {
 // The time spent waking and getting ready, shaded differently from travel.
 function routineHours(key, from, to) {
   if (key < todayKey()) return [];
-  const band = routineBand(store.get("routine"), weekdayOf(key));
+  const band = routineBand(store.get("routine"), weekdayOf(key), shiftOf(store.get("shifts"), key));
   if (!band || band.start >= to || band.end <= from) return [];
   const top = Math.max(band.start, from), bottom = Math.min(band.end, to);
   const node = element("div", { className: "routine-hours", title: band.label }, element("span", { textContent: band.label }));
@@ -351,7 +351,7 @@ function routineHours(key, from, to) {
 
 // Lines across the day at the wake-up and bed times.
 function lifeLines(key, from, to) {
-  return routineLines(store.get("routine"), weekdayOf(key)).filter(l => l.at >= from && l.at <= to).map(l => {
+  return routineLines(store.get("routine"), weekdayOf(key), (store.get("shifts") || {})[key]).filter(l => l.at >= from && l.at <= to).map(l => {
     const node = element("div", { className: `life-line ${l.kind}`, title: l.label }, element("span", { textContent: l.label }));
     node.style.top = `${(l.at - from) / 60 * HOUR}px`;
     return node;
@@ -824,7 +824,7 @@ function importCalendar() {
     .filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) || "Updated events from Google Calendar");
 }
 addEventListener("store", event => { if (event.detail === "gcal") importCalendar(); });
-addEventListener("store", event => { if (event.detail === "goals" || event.detail === "routine") render(); });
+addEventListener("store", event => { if (event.detail === "goals" || event.detail === "routine" || event.detail === "shifts") render(); });
 addEventListener("store", event => { if (event.detail === "tasks") { tasks = load(); previous = null; $("status").hidden = true; render(); } });
 // Move the "now" line along, but never in the middle of a drag.
 setInterval(() => { if (!picked && !resizing) render(); }, 60000);

@@ -10,7 +10,7 @@
 
   const hide = () => { host?.remove(); host = null; clearInterval(asking); asking = null; };
 
-  function show({ lines }) {
+  function show({ lines, defer }) {
     hide();
     host = document.createElement("div");
     // In a shadow tree, so that neither the page's styles nor its scripts touch it.
@@ -22,6 +22,7 @@
       h1 { margin: 0 0 12px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: #666; }
       p { margin: 8px 0; font-size: 24px; font-weight: 700; line-height: 1.3; }
       button { margin-top: 20px; padding: 14px 34px; border: 0; border-radius: 999px; background: #c00; color: #fff; font: 700 20px system-ui, sans-serif; cursor: pointer; }
+      button.later { margin-left: 12px; background: #fff; color: #111; border: 2px solid #111; }
       button:focus-visible { outline: 3px solid #111; outline-offset: 3px; }`;
     const box = document.createElement("div");
     box.className = "box";
@@ -34,6 +35,15 @@
     button.textContent = "I heard you";
     button.onclick = () => api.runtime.sendMessage({ type: "heard" }).catch(() => {});
     box.append(title, ...lines.map(text => Object.assign(document.createElement("p"), { textContent: text })), button);
+    // Waking up and going to bed can be put off 30 minutes.
+    if (defer) {
+      const later = document.createElement("button");
+      later.type = "button";
+      later.className = "later";
+      later.textContent = "Defer 30 minutes";
+      later.onclick = () => api.runtime.sendMessage({ type: "defer" }).catch(() => {});
+      box.append(later);
+    }
     const back = document.createElement("div");
     back.className = "back";
     back.append(box);

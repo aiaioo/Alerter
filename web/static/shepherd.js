@@ -10,6 +10,7 @@ const countdown = seconds => {
 };
 
 $("s-heard").onclick = () => { window.heardAlarm(); draw(); };
+$("s-defer").onclick = async () => { await window.deferAlarm(); draw(); };
 
 // The day is sixteen cells of an hour and a half (half an eighth). The one we are in is
 // blown up to fill a tall cell: half-hours down the side, the getting-ready steps shaded
@@ -141,8 +142,11 @@ function drawEighth(routine, times, state, now) {
 
 function draw() {
   const now = new Date();
-  const routine = routineOf(store.get("routine"));
-  const weekday = now.getDay(), seconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  const weekday = now.getDay();
+  // What was deferred today puts the wake-up, and the steps after it, later.
+  const shift = shiftOf(store.get("shifts"), keyOf(now));
+  const routine = withShift(routineOf(store.get("routine")), weekday, shift);
+  const seconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
   const times = stageTimes(routine, weekday);
   const state = morningState(routine, weekday, seconds);
 
@@ -179,7 +183,7 @@ function draw() {
 
   // What sounds next today, from the routine and the goals' hours.
   const tasks = (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
-  const next = alarmsFor(keyOf(now), routine, store.get("goals") || [], tasks).find(a => a.at * 60 > seconds);
+  const next = alarmsFor(keyOf(now), routineOf(store.get("routine")), store.get("goals") || [], tasks, shift).find(a => a.at * 60 > seconds);
   $("s-next").textContent = next ? `Next alarm: ${hhmm(next.at)}, ${next.text}` : "No more alarms today.";
 
   const lock = lockWindow(routine, weekday);
@@ -187,8 +191,11 @@ function draw() {
   if (lock) $("s-lock").textContent = seconds >= lock.until * 60 ? "Other sites are open." : `Other sites stay closed until ${hhmm(lock.until)} (needs the browser extension).`;
   // Large and first, for as long as an alarm is ringing.
   $("s-heard").hidden = !window.alarmRinging();
+  const kind = window.alarmRinging() ? window.deferrable() : "";
+  $("s-defer").hidden = !kind;
+  if (kind) $("s-defer").textContent = `Defer ${DEFER_MINUTES} minutes`;
 }
 
-addEventListener("store", event => { if (event.detail === "routine" || event.detail === "goals" || event.detail === "tasks") draw(); });
+addEventListener("store", event => { if (event.detail === "routine" || event.detail === "shifts" || event.detail === "goals" || event.detail === "tasks") draw(); });
 setInterval(draw, 1000);
 draw();

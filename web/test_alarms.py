@@ -62,8 +62,11 @@ routines = [
 dates = ["2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-21", "2026-12-22", "2027-01-31"]
 
 
-def python_alarms(routine, goals, today_tasks, day):
-    return json.loads(json.dumps(alarms.alarms_for(day, routine, goals, [alarms.upgrade(t) for t in today_tasks])))
+SHIFTS = [None, {"wake": 30, "sleep": 0}, {"wake": 0, "sleep": 60}, {"wake": 90, "sleep": 30}]
+
+
+def python_alarms(routine, goals, today_tasks, day, shift=None):
+    return json.loads(json.dumps(alarms.alarms_for(day, routine, goals, [alarms.upgrade(t) for t in today_tasks], shift)))
 
 
 # ---- It makes the same alarms as routine-core.js ----
@@ -74,21 +77,54 @@ Object.assign(globalThis, require("./static/plan-core.js"));
 const r = require("./static/routine-core.js");
 const { cases } = JSON.parse(fs.readFileSync(0, "utf8"));
 console.log(JSON.stringify(cases.map(c => c.dates.map(d =>
-  r.alarmsFor(d, r.routineOf(c.routine), c.goals, c.tasks.map(t => upgrade(t, () => "x")))))));
+  r.alarmsFor(d, r.routineOf(c.routine), c.goals, c.tasks.map(t => upgrade(t, () => "x")), c.shift || undefined)))));
 """
-    cases = [{"routine": r, "goals": g, "tasks": tasks, "dates": dates} for r in routines for g in ([], [goal], [goal, other])]
+    cases = [{"routine": r, "goals": g, "tasks": tasks, "dates": dates, "shift": s}
+             for r in routines for g in ([], [goal], [goal, other]) for s in SHIFTS]
     done = subprocess.run(["node", "-e", script], input=json.dumps({"cases": cases}), cwd=HERE, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     expected = json.loads(done.stdout)
     count = 0
     for case, per_day in zip(cases, expected):
         for day, js in zip(case["dates"], per_day):
-            py = python_alarms(case["routine"], case["goals"], case["tasks"], day)
+            py = python_alarms(case["routine"], case["goals"], case["tasks"], day, case["shift"])
             assert py == js, f"{day} {json.dumps(case['routine'])[:80]} goals={len(case['goals'])}:\n python {py}\n js     {js}"
             count += 1
-    assert count == len(routines) * 3 * len(dates)
+    assert count == len(routines) * 3 * len(SHIFTS) * len(dates)
 else:
     print("(node not found: not comparing with routine-core.js)")
+
+# ---- Deferring waking up and going to bed ----
+base = {"enabled": True, "wake": "05:30", "bed": "22:30", "stages": [{"name": "A", "minutes": 15}]}
+plain = {a["id"]: a for a in alarms.alarms_for("2026-12-14", base, [], [])}
+late = {a["id"]: a for a in alarms.alarms_for("2026-12-14", base, [], [], {"wake": 30, "sleep": 30})}
+assert plain["wake"]["defer"] == "wake" and plain["sleepBefore0"]["defer"] == "sleep" and "defer" not in plain["stage0"]
+# The whole flow comes 30 minutes later, under new names, so that each sounds afresh.
+assert [(i, a["at"]) for i, a in late.items() if i.startswith(("wake", "stage"))] == [("wake+30", 360), ("stage0+30", 360)]
+assert late["sleepBefore0+30"]["at"] == plain["sleepBefore0"]["at"] + 30 and late["bed+30"]["at"] == 22 * 60 + 60 and late["sleepAfter0+30"]["at"] == plain["sleepAfter0"]["at"] + 30
+assert "6:00" in late["wake+30"]["text"] and "5:30" in plain["wake"]["text"]
+# What the extension is given follows the deferral, the lock too.
+deferred = alarms.instructions_for({"routine": {**base, "lockUntilReady": True}, "shifts": {"2026-12-14": {"wake": {"by": 30}}}}, "2026-12-14")
+assert {a["id"] for a in deferred["alarms"] if a["date"] == "2026-12-14"} >= {"wake+30", "stage0+30", "sleepBefore0"}
+assert {a["id"] for a in deferred["alarms"] if a["date"] == "2026-12-15"} >= {"wake", "stage0"}
+assert deferred["locks"][0] == {"date": "2026-12-14", "from": 360, "until": 375} and deferred["locks"][1]["from"] == 330
+assert alarms.shift_of({"2026-12-14": {"wake": {"by": "x"}, "sleep": {"by": 60}}}, "2026-12-14") == {"wake": 0, "sleep": 60}
+assert alarms.shift_of(None, "2026-12-14") == {"wake": 0, "sleep": 0}
+# Each deferral is kept with the time it was asked for; hearing the alarm that finally sounds is when the user was up.
+one = alarms.defer({}, "wake", "2026-12-14", "05:31")
+two = alarms.defer(one, "wake", "2026-12-14", "06:01")
+assert two["2026-12-14"]["wake"] == {"by": 60, "deferrals": [{"at": "05:31", "by": 30}, {"at": "06:01", "by": 30}]}
+assert alarms.note_heard(two, ["2026-12-14 wake"], "06:02") == two  # the first alarm was not the last
+heard = alarms.note_heard(two, ["2026-12-14 wake+60"], "06:33")
+assert heard["2026-12-14"]["wake"]["heard"] == "06:33"
+assert alarms.note_heard(heard, ["2026-12-14 wake+60"], "07:00")["2026-12-14"]["wake"]["heard"] == "06:33"  # the first time counts
+assert alarms.note_heard({}, ["2026-12-14 wake"], "05:31")["2026-12-14"]["wake"] == {"heard": "05:31", "by": 0, "deferrals": []}
+assert alarms.note_heard({}, ["2026-12-14 stage0"], "05:31") == {} and alarms.note_heard({}, ["2026-12-14 wake"], "late") == {}
+# A deferral can be done again, which clears a time heard; going to bed cannot be put off past midnight.
+assert "heard" not in alarms.defer(heard, "wake", "2026-12-14", "07:00")["2026-12-14"]["wake"]
+assert alarms.defer({}, "wake", "tomorrow", "05:31") is None and alarms.defer({}, "nap", "2026-12-14", "05:31") is None
+assert alarms.defer({}, "sleep", "2026-12-14", "22:40", {"bed": "23:15"}) is not None
+assert alarms.defer({"2026-12-14": {"sleep": {"by": 30}}}, "sleep", "2026-12-14", "22:40", {"bed": "23:15"}) is None
 
 # ---- What the extension is given ----
 docs = {"routine": {"enabled": True, "wake": "06:00", "lockUntilReady": True, "voice": "Daniel", "stages": [{"name": "A", "minutes": 20}, {"name": "B", "minutes": 10}]},

@@ -144,9 +144,12 @@ def meeting_times(tasks, key):
 
 # ---- Alarms, as in routine-core.js ----
 
-def alarms_for(key, routine, goals, tasks):
+def alarms_for(key, routine, goals, tasks, shift=None):
     """Every alarm of one day, in order, as dicts with id, at (minutes), text and
-    sound. Nothing is left that falls inside a meeting."""
+    sound. Nothing is left that falls inside a meeting. "shift" is how many minutes the
+    user deferred waking ("wake") and going to bed ("sleep") that day: the wake-up and its
+    steps, or the bed time and its steps, come that much later, and their ids end "+30" so
+    that they sound afresh. The first alarm of each says that it can be deferred ("defer")."""
     routine = {**DEFAULTS, **(routine or {})}
     if not routine["enabled"]:
         return []
@@ -161,28 +164,32 @@ def alarms_for(key, routine, goals, tasks):
             alarms.append({"id": id, "at": at, "text": text, "sound": sound, "repeat": bool(repeat),
                            **({"style": style} if style else {}), **(extra or {})})
 
-    wake = _minutes(morning["wake"])
-    spoken = f"{int(morning['wake'][:2]) % 12 or 12}:{morning['wake'][3:5]}"
-    add("wake", wake, morning.get("wakeSay") or WAKE_TEXT.format(time=spoken),
-        morning["wakeSound"], morning.get("wakeRepeat"), "gentle")
+    shift = shift or {}
+    later_wake, later_bed = int(shift.get("wake") or 0), int(shift.get("sleep") or 0)
+    wake_tag = f"+{later_wake}" if later_wake else ""
+    bed_tag = f"+{later_bed}" if later_bed else ""
+    wake = _minutes(morning["wake"]) + later_wake
+    spoken = f"{wake // 60 % 12 or 12}:{wake % 60:02d}"
+    add(f"wake{wake_tag}", wake, morning.get("wakeSay") or WAKE_TEXT.format(time=spoken),
+        morning["wakeSound"], morning.get("wakeRepeat"), "gentle", {"defer": "wake"})
     at = wake
     for i, stage in enumerate(stages):
-        add(f"stage{i}", at, stage.get("say") or f"{stage['name']}. {stage['minutes']} minutes.", stage.get("sound", "voice"), stage.get("repeat"))
+        add(f"stage{i}{wake_tag}", at, stage.get("say") or f"{stage['name']}. {stage['minutes']} minutes.", stage.get("sound", "voice"), stage.get("repeat"))
         at += int(stage.get("minutes") or 0)
     # The sleep routine: only the first step asks for an answer; the rest are quiet.
-    bed = _minutes(routine["bed"])
+    bed = _minutes(routine["bed"]) + later_bed
     before = routine.get("sleepBefore") if routine.get("sleepBefore") is not None else DEFAULT_SLEEP_BEFORE
     after = routine.get("sleepAfter") if routine.get("sleepAfter") is not None else DEFAULT_SLEEP_AFTER
     sleep_text = lambda st: st.get("say") or f"{st['name']}. {st['minutes']} minutes."
     at = bed - sum(int(st.get("minutes") or 0) for st in before)
     for i, st in enumerate(before):
-        add(f"sleepBefore{i}", at, sleep_text(st), st.get("sound", "voice"), i == 0 and st.get("repeat"), None,
-            {"afterHeard": st["afterHeard"]} if i == 0 and st.get("afterHeard") else ({} if i == 0 else {"quiet": True}))
+        add(f"sleepBefore{i}{bed_tag}", at, sleep_text(st), st.get("sound", "voice"), i == 0 and st.get("repeat"), None,
+            {"defer": "sleep", **({"afterHeard": st["afterHeard"]} if st.get("afterHeard") else {})} if i == 0 else {"quiet": True})
         at += int(st.get("minutes") or 0)
-    add("bed", bed, routine.get("bedSay") or BED_SAY, routine["bedSound"], False, None, {"quiet": True})
+    add(f"bed{bed_tag}", bed, routine.get("bedSay") or BED_SAY, routine["bedSound"], False, None, {"quiet": True})
     at = bed + int(routine.get("bedMinutes") if routine.get("bedMinutes") is not None else 5)
     for i, st in enumerate(after):
-        add(f"sleepAfter{i}", at, sleep_text(st), st.get("sound", "voice"), False, None,
+        add(f"sleepAfter{i}{bed_tag}", at, sleep_text(st), st.get("sound", "voice"), False, None,
             {"quiet": True, **({"minutes": int(st.get("minutes") or 0)} if st.get("sound") == "lullaby" else {})})
         at += int(st.get("minutes") or 0)
     warn = int(routine["warnMinutes"] or 0)
@@ -245,6 +252,17 @@ def upgrade(task):
     return upgraded
 
 
+def shift_of(shifts, key):
+    """The minutes deferred on a day, {"wake": n, "sleep": n}, from the "shifts" document
+    ({ "2026-12-10": { "wake": { "by": 30, ... }, "sleep": { ... } } }), as shiftOf in routine-core.js."""
+    day = shifts.get(key) if isinstance(shifts, dict) else None
+    day = day if isinstance(day, dict) else {}
+    def by(kind):
+        n = (day.get(kind) or {}).get("by") if isinstance(day.get(kind), dict) else 0
+        return n if type(n) is int and 0 <= n <= 1440 else 0
+    return {"wake": by("wake"), "sleep": by("sleep")}
+
+
 def lock_window(routine, weekday):
     """The stretch of a working day when only the site is allowed, as {"from", "until"} in
     minutes, or None (as lockWindow in routine-core.js)."""
@@ -269,13 +287,15 @@ def instructions_for(docs, today):
     goals = [g for g in docs.get("goals") or [] if isinstance(g, dict) and isinstance(g.get("slots", []), list)]
     tasks = [upgrade(t) for t in docs.get("tasks") or [] if isinstance(t, dict)]
     days = [today, _add_days(today, 1)]
+    shifts = docs.get("shifts") if isinstance(docs.get("shifts"), dict) else {}
     locks = []
     for day in days:
         window = lock_window(routine, _js_weekday(day))
         if window:
-            locks.append({"date": day, **window})
+            later = shift_of(shifts, day)["wake"]  # a deferred wake-up moves the lock too
+            locks.append({"date": day, "from": window["from"] + later, "until": window["until"] + later})
     return {"version": 1, "through": days[1],
-            "alarms": [{"date": day, **alarm} for day in days for alarm in alarms_for(day, saved, goals, tasks)],
+            "alarms": [{"date": day, **alarm} for day in days for alarm in alarms_for(day, saved, goals, tasks, shift_of(shifts, day))],
             "locks": locks, "voice": routine.get("voice") or ""}
 
 

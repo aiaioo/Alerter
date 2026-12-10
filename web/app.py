@@ -21,7 +21,7 @@ import auth
 from db import close_db, db, one
 
 HERE = Path(__file__).parent
-KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions", "routine", "goal-history"}
+KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions", "routine", "goal-history", "shifts"}
 
 
 def secret_key():
@@ -241,7 +241,7 @@ def alarms_for_extension():
     except (ValueError, AssertionError):
         abort(400)
     docs = documents(user)
-    return jsonify(instructions=alarms.instructions_for({k: (docs.get(k) or {}).get("value") for k in ("routine", "goals", "tasks")}, today))
+    return jsonify(instructions=alarms.instructions_for({k: (docs.get(k) or {}).get("value") for k in ("routine", "goals", "tasks", "shifts")}, today))
 
 
 @app.route("/api/data/<key>")
@@ -291,6 +291,9 @@ def heard():
         if not isinstance(ids, list) or len(ids) > 50 or not all(isinstance(i, str) and 0 < len(i) < 200 for i in ids):
             abort(400)
         with db().transaction():
+            # Hearing the wake-up, or getting ready for bed, is when the user was up, or going to bed.
+            if isinstance(body.get("time"), str):
+                saved = update_shifts(user, lambda shifts, routine: alarms.note_heard(shifts, ids, body["time"]))
             row = one("SELECT value FROM documents WHERE user_id = %s AND key = 'heard' FOR UPDATE", user)
             merged = {**((row[0] if row else {}).get("ids") or {}), **{i: now for i in ids}}
             kept = {i: at for i, at in merged.items() if at >= now - HEARD_KEEP_MS}
@@ -299,6 +302,36 @@ def heard():
                          "version = documents.version + 1, updated_at = now()", (user, Jsonb({"ids": kept})))
     row = one("SELECT value FROM documents WHERE user_id = %s AND key = 'heard'", user)
     return jsonify(ids=(row[0] if row else {}).get("ids") or {})
+
+
+def update_shifts(user, change):
+    """Saves what change(shifts, routine) makes of the user's "shifts" document, the minutes
+    deferred and when alarms were heard, if it makes something different. Returns it, or None."""
+    with db().transaction():
+        rows = {k: (v, ver) for k, v, ver in db().execute(
+            "SELECT key, value, version FROM documents WHERE user_id = %s AND key IN ('shifts', 'routine') FOR UPDATE", (user,)).fetchall()}
+        shifts = rows["shifts"][0] if "shifts" in rows else {}
+        made = change(shifts, rows["routine"][0] if "routine" in rows else None)
+        if made is None or made == shifts:
+            return made
+        db().execute("INSERT INTO documents (user_id, key, value) VALUES (%s, 'shifts', %s) "
+                     "ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value, "
+                     "version = documents.version + 1, updated_at = now()", (user, Jsonb(made)))
+        return made
+
+
+@app.route("/api/defer", methods=["POST"])
+def defer():
+    """POST {kind: "wake" or "sleep", date, time}: puts off waking, or going to bed, by 30 minutes
+    more, so the whole wake-up or sleep flow comes that much later. date and time are the user's own."""
+    user = api_user()
+    body = request.get_json(silent=True) if request.is_json else None
+    if not isinstance(body, dict):
+        abort(400)
+    made = update_shifts(user, lambda shifts, routine: alarms.defer(shifts, body.get("kind"), body.get("date"), body.get("time"), routine))
+    if made is None:
+        abort(400)
+    return jsonify(shifts=made)
 
 
 @app.cli.command("init-db")

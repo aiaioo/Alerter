@@ -140,4 +140,26 @@ assert.deepEqual(r.routineLines({ wake: "07:00", bed: "23:30" }).map(l => l.at),
   assert.deepEqual(r.lockWindow({ ...mine, lockUntilReady: true }, 1), { from: 330, until: 405 });
   assert.equal(r.lockWindow({ ...mine, lockUntilReady: true }, 6), null);
 }
+// Deferring waking up, or going to bed, 30 minutes at a time.
+{
+  const mine = r.routineOf({});
+  const day = "2026-12-14"; // a Monday
+  const shifts = { [day]: { wake: { by: 60, deferrals: [{ at: "05:30", by: 30 }, { at: "06:00", by: 30 }], heard: "06:31" }, sleep: { by: 30, deferrals: [{ at: "22:15", by: 30 }] } } };
+  assert.deepEqual(r.shiftOf(shifts, day), { wake: 60, sleep: 30 });
+  assert.deepEqual(r.shiftOf(shifts, "2026-12-15"), { wake: 0, sleep: 0 });
+  assert.deepEqual(r.shiftOf(undefined, day), { wake: 0, sleep: 0 });
+  assert.equal(r.laterBy("05:30", 30), "06:00");
+  const late = r.alarmsFor(day, mine, [], [], r.shiftOf(shifts, day));
+  assert.deepEqual(late.filter(a => a.id.startsWith("wake") || a.id.startsWith("stage")).slice(0, 2).map(a => [a.id, a.at, a.defer]), [["wake+60", 390, "wake"], ["stage0+60", 390, undefined]]);
+  assert.ok(late.some(a => a.id === "bed+30" && a.at === 22 * 60 + 60) && late.some(a => a.id === "sleepBefore0+30" && a.defer === "sleep"));
+  assert.ok(r.alarmsFor(day, mine, [], []).every(a => !a.id.includes("+")));
+  // Holidays move their own wake time.
+  assert.equal(r.alarmsFor("2026-12-19", mine, [], [], { wake: 30, sleep: 0 }).find(a => a.id.startsWith("wake")).at, 450);
+  // The calendar: the band and the lines follow the deferral, and the log marks each deferral and the time up.
+  assert.deepEqual(r.routineBand({}, 1, r.shiftOf(shifts, day)), { start: 390, end: 465, label: "Getting ready" });
+  assert.deepEqual(r.routineLines({}, 1, shifts[day]).map(l => [l.kind, l.at]),
+    [["wake", 390], ["bed", 1380], ["deferred", 330], ["deferred", 360], ["was-up", 391], ["deferred", 1335]]);
+  assert.deepEqual(r.routineLines({}, 1).map(l => l.kind), ["wake", "bed"]);
+  assert.ok(r.canDefer(mine, "wake", { wake: 600 }) && r.canDefer(mine, "sleep", { sleep: 0 }) && !r.canDefer(r.routineOf({ bed: "23:45" }), "sleep", { sleep: 0 }));
+}
 console.log("routine tests passed");

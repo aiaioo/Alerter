@@ -107,6 +107,19 @@ assert [(x["id"], x["at"]) for x in made["alarms"] if x["date"] == "2026-12-14" 
 # Junk in saved data (not the right shape) is skipped, not an error.
 assert ann.get("/api/alarms?date=2026-12-14").status_code == 200 and bob.get("/api/alarms?date=2026-12-14").status_code == 200
 assert "Dentist" not in str(ann.get("/api/alarms?date=2026-12-14").json) + str(bob.get("/api/alarms?date=2026-12-14").json)  # only the user's own data
+# Deferring waking up by 30 minutes: the flow comes later, and the deferrals and the time up are kept.
+assert anonymous.post("/api/defer", json={"kind": "wake", "date": "2026-12-14", "time": "06:00"}).status_code == 401
+for bad in ({}, {"kind": "nap", "date": "2026-12-14", "time": "06:00"}, {"kind": "wake", "date": "2026-12-14", "time": "6:00"}, {"kind": "wake", "date": "x", "time": "06:00"}):
+    assert cy.post("/api/defer", json=bad).status_code == 400, bad
+assert cy.post("/api/defer", json={"kind": "wake", "date": "2026-12-14", "time": "06:00"}).json["shifts"]["2026-12-14"]["wake"]["by"] == 30
+assert cy.post("/api/defer", json={"kind": "wake", "date": "2026-12-14", "time": "06:30"}).json["shifts"]["2026-12-14"]["wake"]["by"] == 60
+later = cy.get("/api/alarms?date=2026-12-14").json["instructions"]
+assert [(x["id"], x["at"]) for x in later["alarms"] if x["date"] == "2026-12-14"][:2] == [("wake+60", 420), ("stage0+60", 420)]
+assert later["locks"][0] == {"date": "2026-12-14", "from": 420, "until": 450}
+assert cy.post("/api/heard", json={"ids": ["2026-12-14 wake+60"], "time": "07:02"}).status_code == 200
+kept = cy.get("/api/data/shifts").json
+assert kept["value"]["2026-12-14"]["wake"] == {"by": 60, "heard": "07:02", "deferrals": [{"at": "06:00", "by": 30}, {"at": "06:30", "by": 30}]}
+assert ann.get("/api/data/shifts").status_code == 404  # only the user's own
 assert cy.put("/api/data/routine", json={"value": {"enabled": False}, "version": 1}).status_code == 200
 assert cy.get("/api/alarms?date=2026-12-14").json == {"instructions": None}
 assert ann.put("/api/data/other", json={"value": 1, "version": 0}).status_code == 404

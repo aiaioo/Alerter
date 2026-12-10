@@ -159,27 +159,62 @@ function meetingTimes(tasks, key) {
 // A goal's travel to and from its hours, in minutes.
 const travelOf = goal => ({ before: Number(goal.travelBefore) || 0, after: Number(goal.travelAfter) || 0 });
 
+// Waking and going to bed can each be deferred, 30 minutes at a time, when their alarms sound.
+// The deferrals are kept per day, in the "shifts" document:
+//   { "2026-12-10": { wake: { by: 30, deferrals: [{ at: "05:30", by: 30 }], heard: "06:02" }, sleep: { ... } } }
+// "by" is the minutes deferred in all, "at" the time of day each was asked for, and "heard" the time
+// of day the alarm that finally started the flow was heard, when the user was up (or going to bed).
+const DEFER_MINUTES = 30;
+const DEFER_KINDS = { wake: "waking up", sleep: "going to bed" };
+
+// The minutes deferred on a day: { wake, sleep }.
+function shiftOf(shifts, key) {
+  const day = shifts?.[key] || {};
+  const by = kind => { const n = day[kind]?.by; return Number.isInteger(n) && n >= 0 && n <= 1440 ? n : 0; };
+  return { wake: by("wake"), sleep: by("sleep") };
+}
+
+// A time "HH:MM" put later by some minutes; it may pass 24:00, which no alarm sounds at.
+const laterBy = (time, minutes) => { const m = timeMinutes(time) + minutes; return `${sleepPad2(Math.floor(m / 60))}:${sleepPad2(m % 60)}`; };
+const sleepPad2 = n => String(n).padStart(2, "0");
+
+// The routine with a weekday's wake time, and the bed time, put later by what was deferred: all
+// that follows from them (the steps) comes later too.
+function withShift(routine, weekday, shift) {
+  if (!shift || (!shift.wake && !shift.sleep)) return routine;
+  const off = routine.offDays.includes(weekday);
+  const wake = shift.wake ? (off ? { off: { ...routine.off, wake: laterBy(routine.off.wake, shift.wake) } } : { wake: laterBy(routine.wake, shift.wake) }) : {};
+  return { ...routine, ...wake, ...(shift.sleep ? { bed: laterBy(routine.bed, shift.sleep) } : {}) };
+}
+
+// Whether waking, or going to bed, can be deferred 30 minutes more: not past midnight.
+const canDefer = (routine, kind, shift) => kind === "wake" || timeMinutes(routine.bed) + (shift?.sleep || 0) + DEFER_MINUTES < 1440;
+
 // Every alarm for one day, in order: { id, at (minutes), text, sound }. Alarms
-// that fall inside a meeting are left out.
-function alarmsFor(key, routine, goals, tasks) {
+// that fall inside a meeting are left out. "shift" is what was deferred that day (shiftOf): the
+// wake-up and its steps, or the bed time and its steps, come that much later and their ids end
+// "+30", so that they sound afresh. The first alarm of each says that it can be deferred ("defer").
+function alarmsFor(key, routine, goals, tasks, shift) {
   if (!routine?.enabled) return [];
   const list = [];
   const add = (id, at, text, sound, repeat, style, extra = {}) => { if (at >= 0 && at < 1440 && sound !== "none") list.push({ id, at, text, sound, repeat: !!repeat, ...(style ? { style } : {}), ...extra }); };
   const day = weekdayOf(key);
+  routine = withShift(routine, day, shift);
+  const wakeTag = shift?.wake ? `+${shift.wake}` : "", bedTag = shift?.sleep ? `+${shift.sleep}` : "";
   const morning = profileOn(routine, day);
   const wake = timeMinutes(morning.wake);
-  add("wake", wake, wakeText(morning.wake, morning.wakeSay), morning.wakeSound, morning.wakeRepeat, "gentle");
+  add(`wake${wakeTag}`, wake, wakeText(morning.wake, morning.wakeSay), morning.wakeSound, morning.wakeRepeat, "gentle", { defer: "wake" });
   let at = wake;
   morning.stages.forEach((stage, i) => {
-    add(`stage${i}`, at, stageText(stage), stage.sound, stage.repeat);
+    add(`stage${i}${wakeTag}`, at, stageText(stage), stage.sound, stage.repeat);
     at += Number(stage.minutes) || 0;
   });
   // The sleep routine: only the first step asks for an answer; the rest are quiet.
   const sleep = sleepTimes(routine);
-  sleep.getReady.forEach((stage, i) => add(`sleepBefore${i}`, stage.start, stageText(stage), stage.sound, i === 0 && stage.repeat, undefined, i === 0 ? {
-    ...(stage.afterHeard ? { afterHeard: stage.afterHeard } : {}) } : { quiet: true }));
-  add("bed", sleep.goToBed.start, routine.bedSay || "Time to get into bed", routine.bedSound, false, undefined, { quiet: true });
-  sleep.then.forEach((stage, i) => add(`sleepAfter${i}`, stage.start, stageText(stage), stage.sound, false, undefined, { quiet: true, ...(stage.sound === "lullaby" ? { minutes: Number(stage.minutes) || 0 } : {}) }));
+  sleep.getReady.forEach((stage, i) => add(`sleepBefore${i}${bedTag}`, stage.start, stageText(stage), stage.sound, i === 0 && stage.repeat, undefined, i === 0 ? {
+    defer: "sleep", ...(stage.afterHeard ? { afterHeard: stage.afterHeard } : {}) } : { quiet: true }));
+  add(`bed${bedTag}`, sleep.goToBed.start, routine.bedSay || "Time to get into bed", routine.bedSound, false, undefined, { quiet: true });
+  sleep.then.forEach((stage, i) => add(`sleepAfter${i}${bedTag}`, stage.start, stageText(stage), stage.sound, false, undefined, { quiet: true, ...(stage.sound === "lullaby" ? { minutes: Number(stage.minutes) || 0 } : {}) }));
   const warn = Number(routine.warnMinutes) || 0;
   for (const goal of goals.filter(g => !g.met && !g.inactive)) {
     const { before } = travelOf(goal);
@@ -216,21 +251,33 @@ function travelBands(goals, weekday) {
 }
 
 // The stretch of a weekday spent waking and getting ready, { start, end, label }, or null.
-function routineBand(saved, weekday) {
+function routineBand(saved, weekday, shift) {
   const routine = routineOf(saved);
   if (!routine.enabled) return null;
-  const { kind, wake, ready } = stageTimes(routine, weekday);
+  const { kind, wake, ready } = stageTimes(withShift(routine, weekday, shift), weekday);
   return ready > wake ? { start: wake, end: Math.min(1440, ready), label: kind === "off" ? "Getting ready (holiday)" : "Getting ready" } : null;
 }
 
 // The lines the calendars draw across a weekday: waking and bed time, unless alarms are off.
-function routineLines(saved, weekday) {
+// For a day on which waking or going to bed was deferred ("shifts" is that day's record), they are
+// where the flow now begins, and each deferral is marked at the time it was asked for, with the
+// time the alarm was finally heard, when the user was up or going to bed.
+function routineLines(saved, weekday, record) {
   if (!routineOf(saved).enabled) return [];
-  const routine = routineOf(saved), { wake } = profileOn(routine, weekday);
-  return [
+  const shift = { wake: record?.wake?.by || 0, sleep: record?.sleep?.by || 0 };
+  const routine = withShift(routineOf(saved), weekday, shift), { wake } = profileOn(routine, weekday);
+  const lines = [
     { at: timeMinutes(wake), kind: "wake", label: `Wake ${wake}` },
     { at: timeMinutes(routine.bed), kind: "bed", label: `Bed ${routine.bed}` },
   ];
+  for (const [kind, said] of [["wake", "waking"], ["sleep", "going to bed"]]) {
+    for (const d of record?.[kind]?.deferrals || []) {
+      lines.push({ at: timeMinutes(d.at), kind: "deferred", label: `Deferred ${said} ${d.by} min (${d.at})` });
+    }
+    const heard = record?.[kind]?.heard;
+    if (heard) lines.push({ at: timeMinutes(heard), kind: "was-up", label: `${kind === "wake" ? "Up" : "Getting ready for bed"} ${heard}` });
+  }
+  return lines;
 }
 
-if (typeof module !== "undefined") module.exports = { SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };
+if (typeof module !== "undefined") module.exports = { DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };

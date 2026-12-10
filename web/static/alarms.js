@@ -67,7 +67,8 @@
   // even if the browser would not play its sound.
   // "hid" names the alarm, for telling the server it was heard.
   // "after" is what is said once it is heard.
-  function banner(text, hid, after) {
+  // "defer" says that waking up or going to bed can be put off ("wake" or "sleep").
+  function banner(text, hid, after, defer) {
     let box = document.getElementById("alarm-banner");
     if (!box) {
       box = Object.assign(document.createElement("div"), { id: "alarm-banner", role: "alertdialog", ariaLabel: "Alarm" });
@@ -76,9 +77,15 @@
     const line = Object.assign(document.createElement("p"), { textContent: text });
     if (hid) line.dataset.hid = hid;
     if (after) line.dataset.after = after;
+    if (defer) line.dataset.defer = defer;
     const close = Object.assign(document.createElement("button"), { type: "button", textContent: "I heard you" });
     close.onclick = () => window.heardAlarm();
     line.append(close);
+    if (defer) {
+      const later = Object.assign(document.createElement("button"), { type: "button", className: "defer", textContent: `Defer ${DEFER_MINUTES} minutes` });
+      later.onclick = () => window.deferAlarm();
+      line.append(later);
+    }
     box.append(line);
     close.focus();
     // Gone by itself once it has stopped repeating.
@@ -117,9 +124,40 @@
     // What an alarm says once it is heard, such as that the rest need no answer.
     if (after.length) window.playAlarm("voice", after.join(" "));
     if (ids.length) {
-      fetch("/api/heard", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) }).catch(() => {});
+      // The time of day is the user's own, which the server can't know: it is when they were up.
+      fetch("/api/heard", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, time: clockNow() }) })
+        .then(() => store.refresh()).catch(() => {});
     }
     window.postMessage({ from: "minclutter-page", type: "stop-alarm" }, location.origin);
+  };
+
+  const clockNow = (now = new Date()) => `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+  // What the alarm on show can defer, "wake" or "sleep", or "".
+  window.deferrable = () => {
+    const line = [...document.querySelectorAll("#alarm-banner p")].find(l => l.dataset.defer);
+    if (line) return line.dataset.defer;
+    try { return JSON.parse(sessionStorage.getItem("ringing") || "null")?.alarm?.defer || document.documentElement.dataset.defer || ""; } catch { return ""; }
+  };
+
+  // "Defer 30 minutes": silences the alarm, as if heard (without saying when the user was up), and
+  // puts the whole wake-up or sleep flow 30 minutes later. The server keeps the deferral and the time
+  // it was asked for; the alarms then sound again at the new times.
+  window.deferAlarm = async () => {
+    const kind = window.deferrable();
+    if (!kind) return;
+    const now = new Date();
+    const ids = shownIds();
+    const ringing = (() => { try { return JSON.parse(sessionStorage.getItem("ringing") || "null")?.alarm?.hid; } catch { return null; } })();
+    silence();
+    window.postMessage({ from: "minclutter-page", type: "defer-alarm", kind, date: keyOf(now), time: clockNow(now) }, location.origin);
+    const headers = { "Content-Type": "application/json" };
+    // Not "heard" without a time, so that the deferral is not taken for waking up.
+    if (ids.length || ringing) fetch("/api/heard", { method: "POST", credentials: "same-origin", headers, body: JSON.stringify({ ids: ids.length ? ids : [ringing] }) }).catch(() => {});
+    try {
+      const reply = await fetch("/api/defer", { method: "POST", credentials: "same-origin", headers, body: JSON.stringify({ kind, date: keyOf(now), time: clockNow(now) }) });
+      if (reply.ok) { window.speechSynthesis && window.playAlarm("voice", `Deferred ${DEFER_MINUTES} minutes.`); await store.refresh(true); }
+    } catch {}
   };
 
   // The alarms heard on any of the user's devices lately (ids as "2026-12-10 wake").
@@ -144,7 +182,7 @@
     let timer;
     const stop = () => { clearInterval(timer); sessionStorage.removeItem("ringing"); stopRinging = null; };
     stopRinging = stop;
-    const gone = banner(alarm.text, alarm.hid, alarm.afterHeard);
+    const gone = banner(alarm.text, alarm.hid, alarm.afterHeard, alarm.defer);
     timer = setInterval(() => {
       if (Date.now() - started >= REPEAT.cap * 1000) { stop(); gone(); return; }
       window.playAlarm(alarm.sound, alarm.text, undefined, alarm.style);
@@ -160,7 +198,7 @@
   try {
     const handed = JSON.parse(sessionStorage.getItem("popup") || "null");
     sessionStorage.removeItem("popup");
-    if (handed && Date.now() - handed.at < 30000) addEventListener("DOMContentLoaded", () => banner(handed.text, handed.hid));
+    if (handed && Date.now() - handed.at < 30000) addEventListener("DOMContentLoaded", () => banner(handed.text, handed.hid, undefined, handed.defer));
   } catch { sessionStorage.removeItem("popup"); }
 
   // The alarms that have sounded today, so that each sounds once.
@@ -172,7 +210,7 @@
     const now = new Date(), key = keyOf(now);
     const minutes = now.getHours() * 60 + now.getMinutes();
     const tasks = (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
-    for (const alarm of alarmsFor(key, routineOf(saved), store.get("goals") || [], tasks)) {
+    for (const alarm of alarmsFor(key, routineOf(saved), store.get("goals") || [], tasks, shiftOf(store.get("shifts"), key))) {
       const id = `${key} ${alarm.id}`;
       // An alarm is still due for two minutes, in case the page was busy.
       if (alarm.at > minutes || alarm.at < minutes - 1 || sounded.has(id)) continue;
@@ -183,12 +221,12 @@
       window.playAlarm(alarm.sound, alarm.text, undefined, alarm.style, alarm.minutes);
       // A quiet alarm is only heard: no popup, and nothing to answer.
       if (alarm.quiet) continue;
-      const waking = /^(wake|stage\d+)$/.test(alarm.id) && location.pathname !== "/shepherd/";
+      const waking = /^(wake|stage\d+)(\+\d+)?$/.test(alarm.id) && location.pathname !== "/shepherd/";
       // While waking up, the Shepherd page (the clock, the steps) is where to be. The popup
       // follows: a repeating alarm resumes from the session, one that doesn't is handed on.
-      if (waking && !alarm.repeat) sessionStorage.setItem("popup", JSON.stringify({ text: alarm.text, hid: id, at: Date.now() }));
+      if (waking && !alarm.repeat) sessionStorage.setItem("popup", JSON.stringify({ text: alarm.text, hid: id, defer: alarm.defer, at: Date.now() }));
       if (alarm.repeat) startRinging({ ...alarm, hid: id }, Date.now());
-      else if (!waking) banner(alarm.text, id, alarm.afterHeard);
+      else if (!waking) banner(alarm.text, id, alarm.afterHeard, alarm.defer);
       if (waking) { location.href = "/shepherd/"; return; }
     }
   }

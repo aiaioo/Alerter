@@ -469,6 +469,9 @@ footer { margin-top: 64px; text-align: center; }
 /* Wake and bed times: a line across the day, with its label above it. */
 .life-line { position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; border-top: 2px dashed var(--accent); }
 .life-line.bed { border-top-color: var(--danger); }
+/* A wake-up or bedtime that was put off, and when it was finally heard. */
+.life-line.deferred { border-top: 2px dotted var(--muted); }
+.life-line.was-up { border-top: 2px solid var(--accent); }
 .life-line span { position: absolute; right: 2px; bottom: 1px; padding: 0 3px; border-radius: 4px; background: var(--card);
   color: var(--muted); font-size: 0.6875rem; line-height: 13px; }
 #routine h3 { margin: 16px 0 4px; font-size: 1rem; }
@@ -492,6 +495,7 @@ footer { margin-top: 64px; text-align: center; }
   background: rgba(0, 0, 0, .55); padding: 16px; }
 #alarm-banner p { display: grid; gap: 16px; justify-items: center; width: min(26rem, 100%); margin: 0; padding: 28px; text-align: center;
   border-radius: 18px; background: var(--card); box-shadow: 0 12px 48px rgba(0, 0, 0, .5); font-size: 1.5rem; font-weight: 700; line-height: 1.3; }
+#alarm-banner p button.defer { background: transparent; color: inherit; border: 2px solid currentColor; font-size: 1.05rem; }
 #alarm-banner p button { padding: 14px 34px; border: 0; border-radius: 999px; background: var(--danger); color: #fff; font-size: 1.25rem; font-weight: 700; cursor: pointer; }
 .routine-save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -566,3 +570,4 @@ footer { margin-top: 64px; text-align: center; }
 .shepherd .today-title { margin: 20px 0 0; }
 .shepherd .steps.today { margin-top: 8px; }
 .shepherd .today .step.current { font-size: 1rem; }
+.shepherd .defer { padding: 14px 24px; border: 2px solid var(--muted); border-radius: 16px; background: transparent; color: var(--ink); font-size: 1.15rem; font-weight: 700; cursor: pointer; }

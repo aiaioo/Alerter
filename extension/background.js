@@ -141,6 +141,9 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
   // A popup on screen asks every few seconds whether the alarm was heard elsewhere; with
   // several popups open, the site is asked once in that time.
   if (msg?.type === "heard") { heardHere(api).catch(console.error); return; }
+  // The alarm was put off, here (deferHere asks the site to) or on a page of the site, which asks it itself.
+  if (msg?.type === "defer") { deferHere(api).then(done => done && sync()).catch(console.error); return; }
+  if (msg?.type === "defer-stop") { api.storage.local.remove(["alarmPopup", "ringing"]).then(() => sync()).catch(console.error); return; }
   if (msg?.type === "check-heard") {
     if (Date.now() - lastHeardCheck >= HEARD_EVERY - 500) { lastHeardCheck = Date.now(); syncHeard(api).catch(console.error); }
     return;
