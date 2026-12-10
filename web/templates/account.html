@@ -67,7 +67,7 @@
     {% for d in devices %}<li class="item">{{ d.label }}: seen {{ d.seen }}{% if d.sounds %}, sounds the alarms{% elif not d.active %}, not seen lately{% endif %}</li>{% endfor %}
   </ul>
   {% else %}<p class="muted">No browser with the extension has checked in yet.</p>{% endif %}
-  <p class="muted">Each browser with the extension checks in about once an hour. Of those seen in the last two and a half hours, the one that checked in first sounds the alarms; the others stay quiet. A device that hasn't been seen lately no longer counts, so another one takes over.</p>
+  <p class="muted">Of the devices seen lately, the one that checked in first sounds the alarms; the others stay quiet. That one checks in every 15 minutes, the others every 30 minutes with a small request. If it stops checking in, the next one takes over.</p>
 </section>
 <form method="post" action="{{ url_for('account') }}" class="card account">
   <h2>Delete account</h2>

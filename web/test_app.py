@@ -79,14 +79,20 @@ assert anonymous.get("/api/heard").status_code == 401
 assert anonymous.post("/api/devices/heartbeat", json={"id": "laptop-0001"}).status_code == 401
 assert ann.post("/api/devices/heartbeat", json={"id": "x"}).status_code == 400
 assert ann.post("/api/devices/heartbeat", data="x").status_code == 400
-assert ann.post("/api/devices/heartbeat", json={"id": "laptop-0001", "label": "Chrome"}).json == {"alerter": True, "devices": 1}
-assert ann.post("/api/devices/heartbeat", json={"id": "phone-00002"}).json == {"alerter": False, "devices": 2}
+assert ann.post("/api/devices/heartbeat", json={"id": "laptop-0001", "label": "Chrome"}).json == {"alerter": True, "devices": 1, "every": 15}
+assert ann.post("/api/devices/heartbeat", json={"id": "phone-00002"}).json == {"alerter": False, "devices": 2, "every": 30}
 assert ann.post("/api/devices/heartbeat", json={"id": "laptop-0001"}).json["alerter"] is True
-assert bob.post("/api/devices/heartbeat", json={"id": "phone-00002"}).json == {"alerter": True, "devices": 1}  # per user
+assert bob.post("/api/devices/heartbeat", json={"id": "phone-00002"}).json == {"alerter": True, "devices": 1, "every": 15}  # per user
 with app.app_context():  # the laptop goes quiet: the phone takes over
     db().execute("UPDATE devices SET last_seen = now() - interval '3 hours' WHERE device_id = 'laptop-0001'")
-assert ann.post("/api/devices/heartbeat", json={"id": "phone-00002"}).json == {"alerter": True, "devices": 1}
-assert ann.post("/api/devices/heartbeat", json={"id": "laptop-0001"}).json == {"alerter": True, "devices": 2}  # back: the lowest id again
+assert ann.post("/api/devices/heartbeat", json={"id": "phone-00002"}).json == {"alerter": True, "devices": 1, "every": 15}
+assert ann.post("/api/devices/heartbeat", json={"id": "laptop-0001"}).json == {"alerter": True, "devices": 2, "every": 15}  # back: the lowest id again
+# The one that sounds the alarms checks in every 15 minutes, so 40 minutes of silence is enough to lose its place; the others are given 75.
+with app.app_context():
+    db().execute("UPDATE devices SET last_seen = now() - interval '40 minutes' WHERE device_id = 'laptop-0001'")
+assert ann.post("/api/devices/heartbeat", json={"id": "phone-00002"}).json == {"alerter": True, "devices": 1, "every": 15}
+assert ann.post("/api/devices/heartbeat", json={"id": "laptop-0001"}).json == {"alerter": True, "devices": 2, "every": 15}  # back
+assert ann.post("/api/devices/heartbeat", json={"id": "phone-00002"}).json == {"alerter": False, "devices": 2, "every": 30}
 page = ann.get("/account/").get_data(as_text=True)
 assert "Chrome: seen just now, sounds the alarms" in page and "Unnamed device: seen just now</li>" in page
 assert "phone" not in page and "Chrome" not in bob.get("/account/").get_data(as_text=True)

@@ -69,3 +69,7 @@ CREATE TABLE IF NOT EXISTS devices (
   last_seen TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (user_id, device_id)
 );
+
+-- How often the device is expected to check in: the one that sounds the alarms every 15 minutes, so
+-- that when it goes away another takes over quickly; the others hourly.
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS every_minutes INTEGER NOT NULL DEFAULT 60;

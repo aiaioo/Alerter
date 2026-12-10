@@ -28,16 +28,38 @@ const sync = (before = () => {}) => (syncing = syncing.then(before).then(() => s
 api.storage.onChanged.addListener(changes => {
   if (SYNCED.some(key => changes[key])) sync();
 });
-// Changes made here sync at once (above); changes made on the site are fetched about once an hour,
-// which is also when this device checks in with the site. The time is an hour from the last, give or
-// take up to 15 minutes, so that devices don't all call together.
-const SYNC_EVERY = 60, SYNC_SPREAD = 15; // minutes
-const nextSync = (now = Date.now()) => now + (SYNC_EVERY + (Math.random() * 2 - 1) * SYNC_SPREAD) * 60000;
-api.alarms.get("sync").then(set => { if (!set || set.periodInMinutes) api.alarms.create("sync", { when: nextSync() }); });
+// Changes made here sync at once (above); changes made on the site are fetched on a timer, which is
+// also when this device checks in with the site. The device that sounds the alarms does so every 15
+// minutes; the others every 30, with just the check-in (a small request) unless an hour has passed
+// since a full sync. An other takes over as soon as it sees the first has stopped checking in. Each
+// time is the interval from the last, give or take a quarter of it, so that devices don't all call together.
+const FULL_SYNC_EVERY = 55 * 60000;
+const nextSync = (mine, now = Date.now()) => {
+  const minutes = mine ? 15 : 30;
+  return now + (minutes + (Math.random() * 2 - 1) * minutes / 4) * 60000;
+};
+async function scheduleSync(replace) {
+  const { alerter = null } = await api.storage.local.get("alerter");
+  const set = await api.alarms.get("sync");
+  // An old version made this alarm repeat every few minutes.
+  if (!set || set.periodInMinutes || replace) api.alarms.create("sync", { when: nextSync(alerter?.mine === true) });
+}
+scheduleSync();
 api.alarms.onAlarm.addListener(({ name }) => {
   if (name !== "sync") return;
-  api.alarms.create("sync", { when: nextSync() }); // before the sync, so a failing one can't end the hourly calls
-  sync();
+  scheduleSync(true).catch(console.error); // before the sync, so a failing one can't end the calls
+  checkIn().catch(console.error);
+});
+async function checkIn() {
+  const { alerter = null, fullSyncAt = 0 } = await api.storage.local.get(["alerter", "fullSyncAt"]);
+  if (!alerter || alerter.mine || Date.now() - fullSyncAt >= FULL_SYNC_EVERY) return sync();
+  // Having become the one that sounds the alarms, it takes the site's latest instructions first.
+  syncing = syncing.then(() => beat(api)).then(mine => mine && syncNow(api)).catch(console.error);
+}
+// Learning that this device now sounds the alarms (or no longer does) changes how soon it calls next.
+api.storage.onChanged.addListener(changes => {
+  const [was, now] = [changes.alerter?.oldValue?.mine === true, changes.alerter?.newValue?.mine === true];
+  if (changes.alerter && was !== now) scheduleSync(true).catch(console.error);
 });
 sync();
 

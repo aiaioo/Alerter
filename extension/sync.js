@@ -141,6 +141,15 @@ async function heartbeat(api, account) {
   }
 }
 
+// Only the check-in, which is small: for a device that isn't the one sounding the alarms, to find out
+// whether it has become that one. Returns whether it is.
+async function beat(api) {
+  const { account } = await api.storage.local.get({ account: null });
+  if (!account?.token) return false;
+  await heartbeat(api, account).catch(() => {});
+  return (await api.storage.local.get({ alerter: null })).alerter?.mine === true;
+}
+
 async function syncNow(api, tries = 3) {
   const { account } = await api.storage.local.get({ account: null });
   if (!account?.token) return;
@@ -182,6 +191,7 @@ async function syncNow(api, tries = 3) {
   // alarms stay.
   await writeInstructions(api, account).catch(console.error);
   if (await syncSaves(api, account, docs)) stale = true;
+  await api.storage.local.set({ fullSyncAt: Date.now() });
   if (stale && tries > 1) return syncNow(api, tries - 1);
 }
 

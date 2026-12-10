@@ -239,7 +239,7 @@ async function playInBrowser(api, alarm) {
 // The site names one device to sound the alarms (see the heartbeat in sync.js). Another one is
 // silent only while that answer is recent; once it is older than a missed check-in or two, or has
 // never come, this device sounds them, so that no alarm is lost to a device that has gone away.
-const ANSWER_GOOD_FOR = 2.5 * 60 * 60 * 1000;
+const ANSWER_GOOD_FOR = 75 * 60 * 1000; // two and a half of the 30 minutes between the others' check-ins
 const someoneElseSounds = (alerter, now) => !!alerter && alerter.mine === false && now - alerter.at < ANSWER_GOOD_FOR;
 
 async function soundDueAlarms(api, now = new Date()) {

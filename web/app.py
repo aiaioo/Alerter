@@ -166,8 +166,8 @@ def terms():
 def user_devices(user):
     """The user's devices, for the account page: [{label, seen, active, sounds}], oldest first. seen is
     how long ago it checked in, in words; sounds marks the active one that sounds the alarms."""
-    rows = db().execute("SELECT label, extract(epoch FROM now() - last_seen), last_seen > now() - %s::interval "
-                        "FROM devices WHERE user_id = %s ORDER BY id", (DEVICE_ACTIVE, user.id)).fetchall()
+    rows = db().execute(f"SELECT label, extract(epoch FROM now() - last_seen), {ACTIVE} "
+                        "FROM devices WHERE user_id = %s ORDER BY id", (user.id,)).fetchall()
     out = []
     for label, age, active in rows:
         minutes = int(age // 60)
@@ -297,15 +297,17 @@ def alarms_for_extension():
     return jsonify(instructions=alarms.instructions_for({k: (docs.get(k) or {}).get("value") for k in ("routine", "goals", "tasks", "shifts", "nextweek", "actuals")}, today))
 
 
-# A device checks in about once an hour (an hour, give or take 15 minutes), so it is active
-# if it was seen within two and a half hours: it can miss one check-in.
-DEVICE_ACTIVE = "2 hours 30 minutes"
+# The device that sounds the alarms checks in every 15 minutes, the others every 30. A
+# device is active if it was seen within two and a half of its check-in intervals: it can miss one.
+ALERTER_EVERY, OTHERS_EVERY = 15, 30
+ACTIVE = "last_seen > now() - every_minutes * interval '2.5 minutes'"
 
 
 @app.route("/api/devices/heartbeat", methods=["POST"])
 def device_heartbeat():
     """POST {id, label}: registers this device, or notes that it is still there. Answers which
-    active device sounds the alarms, the one registered first, and whether that is this one."""
+    active device sounds the alarms, the one registered first, and whether that is this one;
+    the one that does checks in more often (see ALERTER_EVERY)."""
     user = api_user()
     body = request.get_json(silent=True) if request.is_json else None
     device, label = (body or {}).get("id"), (body or {}).get("label", "")
@@ -314,10 +316,11 @@ def device_heartbeat():
     mine = one("INSERT INTO devices (user_id, device_id, label) VALUES (%s, %s, %s) "
                "ON CONFLICT (user_id, device_id) DO UPDATE SET last_seen = now(), label = COALESCE(NULLIF(EXCLUDED.label, ''), devices.label) RETURNING id",
                user, device, label[:100])[0]
-    chosen = one("SELECT id FROM devices WHERE user_id = %s AND last_seen > now() - %s::interval ORDER BY id LIMIT 1",
-                 user, DEVICE_ACTIVE)[0]
-    return jsonify(alerter=chosen == mine, devices=one(
-        "SELECT count(*) FROM devices WHERE user_id = %s AND last_seen > now() - %s::interval", user, DEVICE_ACTIVE)[0])
+    chosen = one(f"SELECT id FROM devices WHERE user_id = %s AND {ACTIVE} ORDER BY id LIMIT 1", user)[0]
+    every = ALERTER_EVERY if chosen == mine else OTHERS_EVERY
+    db().execute("UPDATE devices SET every_minutes = %s WHERE id = %s AND every_minutes <> %s", (every, mine, every))
+    return jsonify(alerter=chosen == mine, devices=one(f"SELECT count(*) FROM devices WHERE user_id = %s AND {ACTIVE}", user)[0],
+                   every=every)
 
 
 @app.route("/api/data/<key>")
