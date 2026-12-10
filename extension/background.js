@@ -230,6 +230,8 @@ api.storage.onChanged.addListener(changes => {
   tellHeard(api, gone.flatMap(c => [...(c.oldValue.ids || []), ...(c.oldValue.hid ? [c.oldValue.hid] : [])]));
 });
 soundDueAlarms(api).catch(console.error);
+showAccountBadge(api).catch(console.error);
+api.storage.onChanged.addListener(changes => { if (changes.alarmsStatus) showAccountBadge(api).catch(console.error); });
 api.storage.onChanged.addListener(changes => { if (changes.alarmsInBrowser) sync(); });
 schedule();
 // Registering these wakes the script when the browser starts or the extension updates.

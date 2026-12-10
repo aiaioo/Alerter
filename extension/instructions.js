@@ -9,13 +9,17 @@
 // website can't be asked. "ask" is how, for the tests.
 async function fetchInstructions(account, now = new Date(), ask = request) {
   const response = await ask(account, `/api/alarms?date=${localDateKey(now)}`);
-  if (!response.ok) throw new Error(`Couldn't get the alarms: ${response.status}`);
+  if (!response.ok) throw Object.assign(new Error(`Couldn't get the alarms: ${response.status}`), { status: response.status });
   return (await response.json()).instructions;
 }
 
 // Keeps the latest alarms in the extension's storage, where alarmsound.js reads them.
 async function writeInstructions(api, account) {
-  await api.storage.local.set({ instructions: await fetchInstructions(account) });
+  await api.storage.local.set({ instructions: await fetchInstructions(account), alarmsStatus: "ok" });
 }
+
+// Alarms sound only while the account is signed in: when it isn't, the alarms are forgotten, the icon
+// and the popup say so, and the website's own page sounds them while it is open (see bridge.js).
+const signedOutOf = api => api.storage.local.set({ alarmsStatus: "signedout" }).then(() => api.storage.local.remove("instructions"));
 
 if (typeof module !== "undefined") module.exports = { fetchInstructions };

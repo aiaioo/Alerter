@@ -97,13 +97,18 @@ api.storage.onChanged.addListener(changes => {
 connect();
 
 // Tells the page that the extension sounds the alarms, so that it doesn't sound them too.
+// Only while it is signed in and has alarms that reach today: otherwise the page sounds them itself,
+// while it is open (and signed in, as it has to be to have them).
 const markAlarms = async () => {
-  const { alarmsInBrowser = true, ringing = null, alarmPopup = null } = await api.storage.local.get({ alarmsInBrowser: true, ringing: null, alarmPopup: null });
-  document.documentElement.dataset.alarmsBy = alarmsInBrowser ? "extension" : "";
+  const { alarmsInBrowser = true, instructions = null, account = null, ringing = null, alarmPopup = null } = await api.storage.local.get({ alarmsInBrowser: true, instructions: null, account: null, ringing: null, alarmPopup: null });
+  const now = new Date(), pad = n => String(n).padStart(2, "0");
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  document.documentElement.dataset.alarmsBy = alarmsInBrowser && account?.token && instructions && instructions.through >= today ? "extension" : "";
   // So that the page can show a button to say the alarm was heard.
   document.documentElement.dataset.ringing = ringing ? "1" : "";
   // Whether the alarm that is ringing can be deferred: "wake" or "sleep".
   document.documentElement.dataset.defer = ringing?.defer || alarmPopup?.defer || "";
 };
 markAlarms();
-api.storage.onChanged.addListener(changes => { if (changes.alarmsInBrowser || changes.ringing || changes.alarmPopup) markAlarms(); });
+api.storage.onChanged.addListener(changes => { if (changes.alarmsInBrowser || changes.instructions || changes.account || changes.ringing || changes.alarmPopup) markAlarms(); });
+setInterval(() => { if (api.runtime?.id) markAlarms(); }, 60000); // midnight can pass with the page open

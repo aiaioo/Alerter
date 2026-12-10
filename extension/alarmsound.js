@@ -57,10 +57,21 @@ async function startRinging(api, alarm) {
   api.action.setBadgeBackgroundColor?.({ color: "#c00" });
 }
 
+// The icon says when the account is signed out, so that no alarms sound from here, unless an alarm
+// is ringing ("!").
+async function showAccountBadge(api) {
+  const { alarmsStatus = "ok", ringing = null } = await api.storage.local.get(["alarmsStatus", "ringing"]);
+  if (ringing) return;
+  const out = alarmsStatus === "signedout";
+  api.action.setBadgeText({ text: out ? "×" : "" });
+  if (out) api.action.setBadgeBackgroundColor?.({ color: "#d9822b" });
+  api.action.setTitle?.({ title: out ? "Goal Shepherd: signed out, so no alarms sound from here. Sign in at goalshepherd.com." : "" });
+}
+
 async function stopRinging(api) {
   await api.storage.local.remove("ringing");
   api.alarms.clear("ring");
-  api.action.setBadgeText({ text: "" });
+  await showAccountBadge(api);
   if (typeof document === "undefined") api.tts?.stop();
   else globalThis.speechSynthesis?.cancel();
 }
@@ -211,9 +222,10 @@ async function playInBrowser(api, alarm) {
 }
 
 async function soundDueAlarms(api, now = new Date()) {
-  const { alarmsInBrowser = true, instructions = null, soundedAlarms = {} } =
-    await api.storage.local.get(["alarmsInBrowser", "instructions", "soundedAlarms"]);
-  if (!alarmsInBrowser || !instructions) return;
+  const { alarmsInBrowser = true, instructions = null, soundedAlarms = {}, account = null } =
+    await api.storage.local.get(["alarmsInBrowser", "instructions", "soundedAlarms", "account"]);
+  // Only while signed in: signed out, the website's page sounds them instead.
+  if (!alarmsInBrowser || !instructions || !account?.token) return;
   const { due, sounded } = alarmsDue(instructions, soundedAlarms, now);
   if (!due.length) return;
   // Marked first, so that a slow sound can't be repeated by the next minute's check.
@@ -225,4 +237,4 @@ async function soundDueAlarms(api, now = new Date()) {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { deferHere, alarmsDue, ringsAgain, withLine, shepherdTarget, wakingUp };
+if (typeof module !== "undefined") module.exports = { soundDueAlarms, deferHere, alarmsDue, ringsAgain, withLine, shepherdTarget, wakingUp };

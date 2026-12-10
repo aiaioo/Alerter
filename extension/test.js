@@ -528,3 +528,21 @@ console.log("lock tests passed");
   assert.strictEqual(shepherdTarget([], null, null), null);
 }
 console.log("popup tests passed");
+
+// Signed out, nothing sounds from the extension.
+{
+  const { soundDueAlarms } = require("./alarmsound.js");
+  const instructions = { through: "2026-12-15", alarms: [{ date: "2026-12-14", id: "a", at: 400, text: "x", sound: "none" }] };
+  const run = async state => {
+    const store = { ...state };
+    const api = { storage: { local: { get: async () => store, set: async o => Object.assign(store, o) } } };
+    await soundDueAlarms(api, new Date(2026, 11, 14, 6, 41)).catch(() => {});
+    return store.soundedAlarms;
+  };
+  (async () => {
+    assert(await run({ instructions, account: { token: "t" } }), "signed in: it sounds");
+    assert.strictEqual(await run({ instructions, account: { token: null } }), undefined);
+    assert.strictEqual(await run({ instructions }), undefined);
+    console.log("signed-out alarm tests passed");
+  })().catch(e => { console.error(e); process.exit(1); });
+}

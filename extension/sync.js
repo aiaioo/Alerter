@@ -130,8 +130,11 @@ async function syncNow(api, tries = 3) {
   const { account } = await api.storage.local.get({ account: null });
   if (!account?.token) return;
   const response = await request(account, "/api/data?saves=versions");
-  // The token no longer works: signing in on the site gives a new one.
-  if (response.status === 401) return api.storage.local.set({ account: { ...account, token: null } });
+  // The token no longer works: signing in on the site gives a new one. Until then no alarms sound here.
+  if (response.status === 401) {
+    await api.storage.local.set({ account: { ...account, token: null } });
+    return signedOutOf(api);
+  }
   if (!response.ok) throw new Error(`Sync failed: ${response.status}`);
   const docs = await response.json();
   let stale = false;

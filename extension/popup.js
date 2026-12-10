@@ -14,6 +14,12 @@ async function render() {
     : "";
 }
 
+// Whether no alarms sound from here, because the account is signed out.
+const outBox = document.getElementById("signedout");
+const showSignedOut = async () => { outBox.hidden = (await api.storage.local.get({ alarmsStatus: "ok" })).alarmsStatus !== "signedout"; };
+showSignedOut();
+api.storage.onChanged.addListener(changes => { if (changes.alarmsStatus) showSignedOut(); });
+
 // A repeating alarm that is ringing is turned off here.
 const ringingBox = document.getElementById("ringing");
 const showRinging = async () => { ringingBox.hidden = !(await api.storage.local.get("ringing")).ringing; };
