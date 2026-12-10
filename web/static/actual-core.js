@@ -1,0 +1,156 @@
+// What was actually done, week by week, against what was intended. The intended calendar is
+// the Goals page's (saved week by week in the goal history, history-core.js). The actual one is
+// painted on the Plan page, in half hours, over the intended one, and kept per week in the
+// "actuals" document, named by the week's Sunday ("2026-12-06"):
+//   { "2026-12-06": { week, slots: [[goalId, day, start, end]], goals: { id: { name, colour } },
+//                     life: [{ day, wake: {...}, sleep: {...} }], undo: [{ at, slots }, ...] } }
+// A week starts as a copy of its intended calendar, so that later changes to the goals leave it
+// as it was, and each stroke of paint is one step that can be undone. "life" is the wake and bed
+// times of each day, planned and actual (the deferrals and when the user was up, from the
+// "shifts" document of routine-core.js). No page access, so test_actual.js can run it under Node;
+// it uses the date helpers of plan-core.js and routine-core.js, which the page loads first.
+
+const ACTUAL_KEY = "actuals";
+const ACTUAL_CELL = 30; // minutes
+const UNDO_STEPS = 30;
+
+// The Sunday that begins the week a day ("YYYY-MM-DD") is in.
+const sundayOf = key => addDays(key, -weekdayOf(key));
+
+// The intended calendar of a week, as [{ id, name, colour, slots: [[day, start, end]] }]. A week
+// saved in the history is as saved; one after the last saved is the one before it, as the goals
+// stand now if it is this week or later (the draft).
+function intendedFor(history, goals, week) {
+  const saved = (history?.weeks || []).filter(w => w.week <= week);
+  const draft = history?.draft;
+  if (draft && draft.week <= week) return fromEntries(draft.goals);
+  if (!draft && !history?.weeks?.length) return fromGoals(goals);
+  if (saved.length) return fromEntries(saved[saved.length - 1].goals);
+  return [];
+}
+
+const fromEntries = entries => entries.filter(e => e.state === "active" && e.slots.length)
+  .map(e => ({ id: e.id, name: e.name, colour: e.colour, slots: e.slots.map(s => [...s]) }));
+const fromGoals = goals => goals.filter(g => !g.met && !g.inactive && g.slots.length)
+  .map(g => ({ id: g.id, name: g.name, colour: g.colour, slots: g.slots.map(s => [s.day, s.start, s.end]) }));
+
+// The current goals are the draft's up-to-date form, so for this week they are used as they stand.
+function intendedNow(history, goals, week, today) {
+  return week >= sundayOf(today) ? fromGoals(goals) : intendedFor(history, goals, week);
+}
+
+// A week's actual calendar as it is shown: the painted one, or else the intended one as it stands
+// (which is what is taken to have happened until some of it is painted over).
+function actualOf(actuals, week, intended) {
+  const kept = actuals?.[week];
+  if (kept) return { slots: kept.slots.map(s => [...s]), goals: kept.goals || {}, painted: true, undo: kept.undo?.length || 0 };
+  const goals = Object.fromEntries(intended.map(g => [g.id, { name: g.name, colour: g.colour }]));
+  return { slots: intended.flatMap(g => g.slots.map(([day, start, end]) => [g.id, day, start, end])), goals, painted: false, undo: 0 };
+}
+
+// Slots with the stretch [start, end) of a day given to a goal (null: to nothing). Whatever was
+// there is cut away; the goal's own touching stretches join.
+function paintSlots(slots, goalId, day, start, end) {
+  const kept = slots.flatMap(([id, d, s, e]) => d !== day || e <= start || s >= end ? [[id, d, s, e]]
+    : [s < start && [id, d, s, start], e > end && [id, d, end, e]].filter(Boolean));
+  if (goalId) kept.push([goalId, day, start, end]);
+  const out = [];
+  for (const slot of kept.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3])) {
+    const last = out[out.length - 1];
+    if (last && last[0] === slot[0] && last[1] === slot[1] && last[3] >= slot[2]) last[3] = Math.max(last[3], slot[3]);
+    else out.push([...slot]);
+  }
+  return out;
+}
+
+// A change that puts back what was intended, not a goal's own id.
+const RESTORE = "\u0000intended";
+
+// Slots with the stretch [start, end) of a day put back as the intended calendar has it.
+function restoreSlots(slots, intendedSlots, day, start, end) {
+  let out = paintSlots(slots, null, day, start, end);
+  for (const [id, d, s, e] of intendedSlots) {
+    if (d === day && s < end && e > start) out = paintSlots(out, id, day, Math.max(s, start), Math.min(e, end));
+  }
+  return out;
+}
+
+const sameSlots = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// The actuals document after one stroke of paint: "changes" is [[goalId or null, day, start, end]].
+// The first stroke of a week copies the intended calendar; each stroke keeps what it replaced, to
+// undo. "names" says what the goals are called now, for a week to be read when they are gone.
+// Unchanged if the strokes change nothing.
+function paintWeek(actuals, week, intended, changes, names, life, at = Date.now()) {
+  const now = actualOf(actuals, week, intended);
+  let slots = now.slots;
+  const intendedSlots = intended.flatMap(g => g.slots.map(([day, start, end]) => [g.id, day, start, end]));
+  for (const [id, day, start, end] of changes) {
+    slots = id === RESTORE ? restoreSlots(slots, intendedSlots, day, start, end) : paintSlots(slots, id, day, start, end);
+  }
+  if (sameSlots(slots, now.slots)) return actuals || {};
+  const goals = { ...now.goals, ...Object.fromEntries(Object.entries(names).filter(([id]) => slots.some(s => s[0] === id))) };
+  const undo = [...(actuals?.[week]?.undo || []), { at, slots: now.slots }].slice(-UNDO_STEPS);
+  return { ...(actuals || {}), [week]: { week, slots, goals, life: life || actuals?.[week]?.life || [], undo } };
+}
+
+// The actuals document with the last stroke of a week taken back; unchanged if there is none.
+function undoWeek(actuals, week) {
+  const kept = actuals?.[week];
+  if (!kept?.undo?.length) return actuals || {};
+  const undo = kept.undo.slice(0, -1);
+  return { ...actuals, [week]: { ...kept, slots: kept.undo[kept.undo.length - 1].slots.map(s => [...s]), undo } };
+}
+
+// Of some weeks, the one whose latest stroke of paint is the newest: what an undo takes back. Null if none.
+function lastPainted(actuals, weeks) {
+  const newest = week => actuals?.[week]?.undo?.at(-1)?.at ?? -1;
+  const best = weeks.reduce((a, b) => newest(b) > newest(a) ? b : a, weeks[0]);
+  return best && newest(best) >= 0 ? best : null;
+}
+
+// The hours given to each goal in a week's slots, { id: hours }.
+function hoursByGoal(slots) {
+  const hours = {};
+  for (const [id, , start, end] of slots) hours[id] = (hours[id] || 0) + (end - start) / 60;
+  return hours;
+}
+
+// The wake and bed time of each day of a week, planned and actual, for keeping with the week:
+// [{ day, date, wake: { planned, by, heard, deferrals }, sleep: { ... } }]. "planned" is the time
+// the routine sets, "by" the minutes deferred, "heard" the time of day the user was up (or getting
+// ready for bed), and "deferrals" the times of day each deferral was asked for.
+function lifeOf(routine, shifts, week) {
+  const saved = routineOf(routine);
+  return [0, 1, 2, 3, 4, 5, 6].map(day => {
+    const date = addDays(week, day), record = shifts?.[date] || {};
+    const part = (kind, planned) => ({ planned, by: record[kind]?.by || 0, heard: record[kind]?.heard || null,
+      deferrals: (record[kind]?.deferrals || []).map(d => d.at) });
+    return { day, date, wake: part("wake", profileOn(saved, day).wake), sleep: part("sleep", saved.bed) };
+  });
+}
+
+// The actuals with each painted week's wake and bed times brought up to date with the "shifts"
+// document, since the user may be up (and say so) after the week was painted. The same object if
+// nothing changes.
+function refreshLife(actuals, routine, shifts) {
+  let next = actuals;
+  for (const [week, kept] of Object.entries(actuals || {})) {
+    const life = lifeOf(routine, shifts, week);
+    if (JSON.stringify(life) !== JSON.stringify(kept.life)) next = { ...next, [week]: { ...kept, life } };
+  }
+  return next;
+}
+
+// A day's wake and bed time in words: "Up 06:12 (planned 05:30, deferred 30 min)". The time is when
+// the user was up (or getting ready for bed) if known, else the time the routine now sets.
+function lifeText(day) {
+  const say = (name, p) => {
+    const time = p.heard || (p.by ? laterBy(p.planned, p.by) : p.planned);
+    const notes = [time !== p.planned && `planned ${p.planned}`, p.by && `deferred ${p.by} min`].filter(Boolean);
+    return `${name} ${time}${notes.length ? ` (${notes.join(", ")})` : ""}`;
+  };
+  return `${say("Up", day.wake)}; ${say("To bed", day.sleep)}`;
+}
+
+if (typeof module !== "undefined") module.exports = { RESTORE, ACTUAL_KEY, ACTUAL_CELL, sundayOf, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, lastPainted, lifeOf, refreshLife, lifeText };

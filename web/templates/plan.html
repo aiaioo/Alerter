@@ -13,6 +13,7 @@
         <button type="button" id="next" aria-label="Later">›</button>
       </div>
     </div>
+    <div id="actual-bar" class="actual-bar" hidden></div>
     <h2 id="range"></h2>
     <div id="picked" class="picked" role="status" hidden></div>
     <div id="grid"></div>
@@ -84,5 +85,6 @@
 <div id="status" role="status" hidden><span id="message"></span> <button type="button" id="undo">Undo</button></div>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='actual-core.js') }}"></script>
 <script src="{{ url_for('static', filename='plan.js') }}"></script>
 {% endblock %}

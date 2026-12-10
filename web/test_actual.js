@@ -1,0 +1,101 @@
+// Run with: node web/test_actual.js
+const assert = require("node:assert");
+Object.assign(globalThis, require("./static/plan-core.js"), require("./static/routine-core.js"));
+const a = require("./static/actual-core.js");
+
+const goal = (id, slots, extra = {}) => ({ id, name: id.toUpperCase(), colour: "#123", met: false, inactive: false, slots, ...extra });
+const goals = [goal("a", [{ day: 1, start: 540, end: 720 }]), goal("b", [{ day: 2, start: 600, end: 660 }]), goal("c", [], { inactive: true })];
+const week = "2026-12-06"; // a Sunday
+assert.equal(a.sundayOf("2026-12-09"), week);
+assert.equal(a.sundayOf(week), week);
+
+// The intended week: the goals as they stand for this week, the history's for earlier ones.
+const entry = (id, state, slots) => ({ id, name: id, colour: "#000", state, slots });
+const history = { weeks: [{ week: "2026-11-29", goals: [entry("a", "active", [[1, 480, 600]]), entry("b", "inactive", [])] },
+  { week: "2026-12-06", goals: [entry("a", "active", [[1, 540, 720]])] }], draft: { week: "2026-12-13", goals: [entry("a", "active", [[3, 60, 120]])] } };
+assert.deepEqual(a.intendedFor(history, goals, "2026-12-02").map(g => g.slots), [[[1, 480, 600]]]); // an earlier week than the second
+assert.deepEqual(a.intendedFor(history, goals, "2026-12-08").map(g => g.slots), [[[1, 540, 720]]]);
+assert.deepEqual(a.intendedFor(history, goals, "2026-12-13").map(g => g.slots), [[[3, 60, 120]]]);
+assert.deepEqual(a.intendedFor(history, goals, "2026-11-01"), []); // before anything was saved
+assert.deepEqual(a.intendedNow(history, goals, "2026-12-13", "2026-12-14").map(g => g.id), ["a", "b"]);
+assert.deepEqual(a.intendedNow(history, goals, "2026-12-06", "2026-12-14")[0].slots, [[1, 540, 720]]);
+assert.deepEqual(a.intendedFor(null, goals, week).map(g => g.id), ["a", "b"]); // no history yet
+
+const intended = a.intendedNow(null, goals, week, "2026-12-08");
+// Until something is painted, the week is taken to have gone as intended.
+let now = a.actualOf({}, week, intended);
+assert.deepEqual(now.slots, [["a", 1, 540, 720], ["b", 2, 600, 660]]);
+assert.equal(now.painted, false);
+
+// Painting cuts away what was there and joins touching stretches of the same goal.
+assert.deepEqual(a.paintSlots([["a", 1, 540, 720]], "b", 1, 600, 630), [["a", 1, 540, 600], ["b", 1, 600, 630], ["a", 1, 630, 720]]);
+assert.deepEqual(a.paintSlots([["a", 1, 540, 720]], "a", 1, 720, 750), [["a", 1, 540, 750]]);
+assert.deepEqual(a.paintSlots([["a", 1, 540, 720]], null, 1, 500, 560), [["a", 1, 560, 720]]); // nothing: what was done is erased
+assert.deepEqual(a.paintSlots([["a", 1, 540, 720]], "b", 2, 540, 570), [["a", 1, 540, 720], ["b", 2, 540, 570]]);
+
+// A stroke is kept with the week, with the goals' names, and can be undone; each stroke is a step.
+const names = { b: { name: "B", colour: "#456" }, c: { name: "C", colour: "#789" } };
+let doc = a.paintWeek({}, week, intended, [["b", 1, 600, 630]], names, null, 100);
+assert.deepEqual(doc[week].slots, [["a", 1, 540, 600], ["b", 1, 600, 630], ["a", 1, 630, 720], ["b", 2, 600, 660]]);
+assert.equal(doc[week].goals.b.name, "B");
+assert.ok(!("c" in doc[week].goals)); // not used, so not kept
+assert.equal(doc[week].undo.length, 1);
+doc = a.paintWeek(doc, week, intended, [[null, 2, 600, 660]], names, null, 200);
+assert.equal(doc[week].undo.length, 2);
+// An undo takes back the newest stroke of the weeks in view.
+const other = a.paintWeek(doc, "2026-12-13", intended, [["b", 1, 0, 30]], names, null, 300);
+assert.equal(a.lastPainted(other, [week, "2026-12-13"]), "2026-12-13");
+assert.equal(a.lastPainted(other, [week]), week);
+assert.equal(a.lastPainted(other, ["2026-12-20"]), null);
+assert.equal(a.lastPainted({}, [week]), null);
+assert.equal(a.paintWeek(doc, week, intended, [[null, 2, 600, 660]], names), doc); // nothing changes: nothing is kept
+doc = a.undoWeek(doc, week);
+assert.deepEqual(doc[week].slots.at(-1), ["b", 2, 600, 660]);
+doc = a.undoWeek(doc, week);
+assert.deepEqual(doc[week].slots, [["a", 1, 540, 720], ["b", 2, 600, 660]]); // as intended again
+assert.equal(doc[week].undo.length, 0);
+assert.equal(a.undoWeek(doc, week), doc); // no more to undo
+assert.deepEqual(a.undoWeek({}, week), {});
+// The actual week is its own copy: changing the goals later leaves it.
+assert.deepEqual(a.actualOf(doc, week, []).slots, [["a", 1, 540, 720], ["b", 2, 600, 660]]);
+// Only so many steps are kept.
+let many = {};
+for (let i = 0; i < 40; i++) many = a.paintWeek(many, week, intended, [[i % 2 ? "b" : null, 4, 0, 30 + i * 30]], names);
+assert.equal(many[week].undo.length, 30);
+
+assert.deepEqual(a.hoursByGoal([["a", 1, 0, 90], ["a", 2, 0, 30], ["b", 1, 90, 120]]), { a: 2, b: 0.5 });
+
+// The wake and bed times of the week, planned and actual.
+const shifts = { "2026-12-08": { wake: { by: 30, heard: "06:05", deferrals: [{ at: "05:30", by: 30 }] }, sleep: { by: 0, deferrals: [] } } };
+const life = a.lifeOf({}, shifts, week);
+assert.equal(life.length, 7);
+assert.deepEqual(life[2], { day: 2, date: "2026-12-08", wake: { planned: "05:30", by: 30, heard: "06:05", deferrals: ["05:30"] }, sleep: { planned: "22:30", by: 0, heard: null, deferrals: [] } });
+assert.equal(life[0].wake.planned, "07:00"); // a Sunday is a holiday
+assert.equal(a.lifeText(life[2]), "Up 06:05 (planned 05:30, deferred 30 min); To bed 22:30");
+assert.equal(a.lifeText(life[3]), "Up 05:30; To bed 22:30");
+assert.equal(a.lifeText({ wake: { planned: "05:30", by: 30, heard: null }, sleep: { planned: "22:30", by: 60, heard: "23:40" } }), "Up 06:00 (planned 05:30, deferred 30 min); To bed 23:40 (planned 22:30, deferred 60 min)");
+doc = a.paintWeek({}, week, intended, [["b", 1, 0, 30]], names, life);
+assert.equal(doc[week].life.length, 7);
+assert.equal(a.refreshLife(doc, {}, shifts)[week].life[2].wake.heard, "06:05"); // up since it was painted
+const fresh = a.refreshLife(doc, {}, shifts);
+assert.equal(a.refreshLife(fresh, {}, shifts), fresh);
+assert.deepEqual(a.refreshLife({}, {}, shifts), {});
+// The eraser puts back what was intended; "nothing" (null) leaves the time empty.
+{
+  let d = a.paintWeek({}, week, intended, [["b", 1, 540, 600], [null, 1, 600, 630], [null, 2, 600, 630]], names, null, 1);
+  assert.deepEqual(d[week].slots, [["b", 1, 540, 600], ["a", 1, 630, 720], ["b", 2, 630, 660]]);
+  d = a.paintWeek(d, week, intended, [[a.RESTORE, 1, 540, 570], [a.RESTORE, 1, 570, 600], [a.RESTORE, 1, 600, 630], [a.RESTORE, 2, 600, 630]], names, null, 2);
+  assert.deepEqual(d[week].slots, [["a", 1, 540, 720], ["b", 2, 600, 660]]); // as intended again
+  assert.deepEqual(a.paintWeek({}, week, intended, [[a.RESTORE, 4, 0, 30]], names), {}); // nothing was painted, so nothing changes
+}
+// Wake and bed times are measured, not painted: neither the eraser, nothing nor undo touches them.
+{
+  let d = a.paintWeek({}, week, intended, [["b", 1, 0, 30]], names, life, 1);
+  const before = JSON.stringify(d[week].life);
+  d = a.paintWeek(d, week, intended, [[a.RESTORE, 1, 0, 30], [null, 2, 600, 660]], names, null, 2);
+  assert.equal(JSON.stringify(d[week].life), before);
+  d = a.undoWeek(a.undoWeek(d, week), week);
+  assert.equal(JSON.stringify(d[week].life), before);
+  assert.equal(d[week].life[2].wake.heard, "06:05");
+}
+console.log("actual tests passed");

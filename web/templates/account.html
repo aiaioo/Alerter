@@ -25,6 +25,11 @@
     </div>
   </div>
 </section>
+<section class="card score" id="weeks" hidden>
+  <h2>Weeks: intended and actual</h2>
+  <p class="muted">For each week, the goal calendar you intended (from the Goals page) beside the one you actually did, painted on the Plan page, with the week's wake and bed times.</p>
+  <ul class="items" id="week-pairs"></ul>
+</section>
 <section class="card score" id="goal-history" hidden>
   <h2>Goal history</h2>
   <p class="muted">Each week's goals calendar is saved at the end of your last working day (or of Saturday, if that is earlier), if it changed since the week saved before. These are kept for as long as the account lasts, even for goals you have deleted.</p>
@@ -70,6 +75,8 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='goals-core.js') }}"></script>
 <script src="{{ url_for('static', filename='history-core.js') }}"></script>
+<script src="{{ url_for('static', filename='actual-core.js') }}"></script>
+<script src="{{ url_for('static', filename='weekpairs.js') }}"></script>
 <script>
   // Google Calendar copying is the extension's setting, so it is asked for and changed by message.
   const gcalSwitch = document.getElementById("gcal-sync");
@@ -212,6 +219,14 @@
       return item;
     }));
     document.getElementById("goal-history").hidden = false;
+    // Each week's intended calendar beside the one that was actually done. Opening this page also
+    // brings the wake and bed times kept with a painted week up to date.
+    const before2 = store.get(ACTUAL_KEY) || {};
+    const actuals = refreshLife(before2, store.get("routine"), store.get("shifts"));
+    if (actuals !== before2) store.set(ACTUAL_KEY, actuals);
+    document.getElementById("week-pairs").replaceChildren(...weekPairs({ history, actuals, goals: store.get("goals") || [],
+      routine: store.get("routine"), shifts: store.get("shifts"), today: keyOf(new Date()), say }));
+    document.getElementById("weeks").hidden = false;
   })();
   // A last chance to turn back.
   document.querySelector("button.danger").form.onsubmit = () => confirm("Delete your account for good? This can't be undone.");

@@ -80,6 +80,14 @@ browsing history and alerts you to these patterns:
   (`POST /api/defer`) and drawn on the calendar as dotted lines, with the
   wake and bed lines at their new times.
 
+  *Actual weeks.* On the Plan page, "Paint what I did" paints the goals you
+  actually worked on over the calendar in half hours (a goal's colour, or the
+  eraser), with Undo for the last stroke. The Goals page keeps the intended
+  hours. Each week (Sunday to Saturday) starts as a copy of its intended
+  calendar and is kept in the `actuals` document with that week's wake and bed
+  times, planned and actual. The Account page shows each week's intended and
+  actual calendars side by side.
+
   *All devices.* Pressing "I heard you" is recorded on the site (`/api/heard`),
   so the alarm stops in all your tabs, browsers and devices, and a device that
   was not running at the time does not sound it late. This is polling, not a

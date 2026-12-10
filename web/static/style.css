@@ -571,3 +571,21 @@ footer { margin-top: 64px; text-align: center; }
 .shepherd .steps.today { margin-top: 8px; }
 .shepherd .today .step.current { font-size: 1rem; }
 .shepherd .defer { padding: 14px 24px; border: 2px solid var(--muted); border-radius: 16px; background: transparent; color: var(--ink); font-size: 1.15rem; font-weight: 700; cursor: pointer; }
+
+/* Painting what was actually done over the Plan calendar. */
+.actual-bar[hidden] { display: none; }
+.actual-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.actual-bar p { flex-basis: 100%; margin: 0; font-size: 0.85rem; }
+.goal-hours.actual { background: color-mix(in srgb, var(--c) 35%, transparent); font-style: normal; color: var(--ink); }
+.actual-paint .col.times { touch-action: none; cursor: crosshair; user-select: none; }
+.actual-paint .col.times > * { pointer-events: none; }
+
+/* The Account page's weeks: the intended calendar beside the actual one. */
+.mini-pair { display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0; }
+.mini-week { margin: 0; flex: 1 1 14rem; max-width: 22rem; }
+.mini-week figcaption { font-size: 0.85rem; font-weight: 600; margin-bottom: 2px; }
+.mini-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.mini-days small { color: var(--muted); }
+.mini-day { position: relative; height: 120px; border: 1px solid var(--muted); border-radius: 3px; background: var(--inset); }
+.mini-block { position: absolute; left: 0; right: 0; opacity: .85; }
+.pair-hours { margin: 4px 0; padding-left: 1.2rem; font-size: 0.85rem; }
