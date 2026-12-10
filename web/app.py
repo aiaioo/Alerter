@@ -163,8 +163,22 @@ def terms():
     return render_template("terms.html")
 
 
+def user_devices(user):
+    """The user's devices, for the account page: [{label, seen, active, sounds}], oldest first. seen is
+    how long ago it checked in, in words; sounds marks the active one that sounds the alarms."""
+    rows = db().execute("SELECT label, extract(epoch FROM now() - last_seen), last_seen > now() - %s::interval "
+                        "FROM devices WHERE user_id = %s ORDER BY id", (DEVICE_ACTIVE, user.id)).fetchall()
+    out = []
+    for label, age, active in rows:
+        minutes = int(age // 60)
+        seen = "just now" if minutes < 2 else f"{minutes} minutes ago" if minutes < 120 else f"{minutes // 60} hours ago" if minutes < 2880 else f"{minutes // 1440} days ago"
+        out.append({"label": label or "Unnamed device", "seen": seen, "active": active,
+                    "sounds": active and not any(d["sounds"] for d in out)})
+    return out
+
+
 def account_page(user, status=200, **context):
-    return render_template("account.html", user=user.id, docs=documents(user.id, "all"), email=user.email, password_captcha=auth.new_captcha(),
+    return render_template("account.html", user=user.id, devices=user_devices(user), docs=documents(user.id, "all"), email=user.email, password_captcha=auth.new_captcha(),
                            delete_captcha=auth.new_captcha(), **context), status
 
 
@@ -298,7 +312,7 @@ def device_heartbeat():
     if not isinstance(device, str) or not 8 <= len(device) <= 100 or not isinstance(label, str):
         abort(400)
     mine = one("INSERT INTO devices (user_id, device_id, label) VALUES (%s, %s, %s) "
-               "ON CONFLICT (user_id, device_id) DO UPDATE SET last_seen = now(), label = EXCLUDED.label RETURNING id",
+               "ON CONFLICT (user_id, device_id) DO UPDATE SET last_seen = now(), label = COALESCE(NULLIF(EXCLUDED.label, ''), devices.label) RETURNING id",
                user, device, label[:100])[0]
     chosen = one("SELECT id FROM devices WHERE user_id = %s AND last_seen > now() - %s::interval ORDER BY id LIMIT 1",
                  user, DEVICE_ACTIVE)[0]

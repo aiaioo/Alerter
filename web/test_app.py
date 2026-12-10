@@ -87,6 +87,9 @@ with app.app_context():  # the laptop goes quiet: the phone takes over
     db().execute("UPDATE devices SET last_seen = now() - interval '3 hours' WHERE device_id = 'laptop-0001'")
 assert ann.post("/api/devices/heartbeat", json={"id": "phone-00002"}).json == {"alerter": True, "devices": 1}
 assert ann.post("/api/devices/heartbeat", json={"id": "laptop-0001"}).json == {"alerter": True, "devices": 2}  # back: the lowest id again
+page = ann.get("/account/").get_data(as_text=True)
+assert "Chrome: seen just now, sounds the alarms" in page and "Unnamed device: seen just now</li>" in page
+assert "phone" not in page and "Chrome" not in bob.get("/account/").get_data(as_text=True)
 assert anonymous.post("/api/heard", json={"ids": ["x"]}).status_code == 401
 assert ann.get("/api/heard").json == {"ids": {}}
 assert ann.post("/api/heard", json={"ids": ["2026-12-10|wake"]}).status_code == 200
