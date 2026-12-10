@@ -5,9 +5,9 @@
 
 // The kinds of goal, which only the website's Goals page needs to know (so that they can change
 // without the browser extension, which keeps no copy of this file, needing an update).
-const GOAL_TYPES = ["Work", "Health", "Study", "Research", "Personal", "Building", "Collaborating", "Relaxation", "Socializing"];
+const GOAL_TYPES = ["Work", "Health", "Study", "Research", "Personal", "Building", "Filing", "Social Cause", "Relaxation", "Socializing", "Exploration"];
 // Goals saved under these earlier names keep their type.
-const RENAMED = { Build: "Building", Help: "Collaborating", Relax: "Relaxation" };
+const RENAMED = { Build: "Building", Help: "Social Cause", Collaborating: "Social Cause", Relax: "Relaxation" };
 const typeOf = goal => GOAL_TYPES.includes(RENAMED[goal.type] || goal.type) ? RENAMED[goal.type] || goal.type : "Work";
 
 const STEP = 15;
