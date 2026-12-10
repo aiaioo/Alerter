@@ -71,7 +71,8 @@
   // "hid" names the alarm, for telling the server it was heard.
   // "after" is what is said once it is heard.
   // "defer" says that waking up or going to bed can be put off ("wake" or "sleep").
-  function banner(text, hid, after, defer) {
+  // "delay" says that the next goal can be started later, so that the goal under way goes on ("goal").
+  function banner(text, hid, after, defer, delay) {
     let box = document.getElementById("alarm-banner");
     if (!box) {
       box = Object.assign(document.createElement("div"), { id: "alarm-banner", role: "alertdialog", ariaLabel: "Alarm" });
@@ -81,6 +82,7 @@
     if (hid) line.dataset.hid = hid;
     if (after) line.dataset.after = after;
     if (defer) line.dataset.defer = defer;
+    if (delay) line.dataset.delay = delay;
     const close = Object.assign(document.createElement("button"), { type: "button", textContent: "I heard you" });
     close.onclick = () => window.heardAlarm();
     line.append(close);
@@ -88,6 +90,11 @@
       const later = Object.assign(document.createElement("button"), { type: "button", className: "defer", textContent: `Defer ${DEFER_MINUTES} minutes` });
       later.onclick = () => window.deferAlarm();
       line.append(later);
+    }
+    if (delay) {
+      const delayed = Object.assign(document.createElement("button"), { type: "button", className: "defer", textContent: `Delay next goal ${DELAY_GOAL_MINUTES} minutes` });
+      delayed.onclick = () => window.delayGoal();
+      line.append(delayed);
     }
     box.append(line);
     close.focus();
@@ -135,6 +142,25 @@
   };
 
   const clockNow = (now = new Date()) => `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+  // "Delay next goal": silences the alarm, as if heard (without saying when the user was up), and has the
+  // server start the next goal 30 minutes later, so that the goal under way goes on (it paints today's hours
+  // on the Plan page). The alarms for the goal then sound afresh, at its new time.
+  const DELAY_GOAL_MINUTES = 30;
+  window.delayGoal = async () => {
+    const now = new Date();
+    const ids = shownIds();
+    const ringing = (() => { try { return JSON.parse(sessionStorage.getItem("ringing") || "null")?.alarm?.hid; } catch { return null; } })();
+    silence();
+    // The extension's alarm stops too.
+    window.postMessage({ from: "minclutter-page", type: "defer-alarm", kind: "goal", date: keyOf(now), time: clockNow(now) }, location.origin);
+    const headers = { "Content-Type": "application/json" };
+    if (ids.length || ringing) fetch("/api/heard", { method: "POST", credentials: "same-origin", headers, body: JSON.stringify({ ids: ids.length ? ids : [ringing] }) }).catch(() => {});
+    try {
+      const reply = await fetch("/api/delay-goal", { method: "POST", credentials: "same-origin", headers, body: JSON.stringify({ date: keyOf(now), time: clockNow(now) }) });
+      if (reply.ok) { window.speechSynthesis && window.playAlarm("voice", `The next goal is delayed ${DELAY_GOAL_MINUTES} minutes.`); await store.refresh(true); }
+    } catch {}
+  };
 
   // What the alarm on show can defer, "wake" or "sleep", or "".
   window.deferrable = () => {
@@ -185,7 +211,7 @@
     let timer;
     const stop = () => { clearInterval(timer); sessionStorage.removeItem("ringing"); stopRinging = null; };
     stopRinging = stop;
-    const gone = banner(alarm.text, alarm.hid, alarm.afterHeard, alarm.defer);
+    const gone = banner(alarm.text, alarm.hid, alarm.afterHeard, alarm.defer, alarm.delay);
     timer = setInterval(() => {
       if (Date.now() - started >= REPEAT.cap * 1000) { stop(); gone(); return; }
       window.playAlarm(alarm.sound, alarm.text, undefined, alarm.style);
@@ -241,7 +267,7 @@
       // follows: a repeating alarm resumes from the session, one that doesn't is handed on.
       if (waking && !alarm.repeat) sessionStorage.setItem("popup", JSON.stringify({ text: alarm.text, hid: id, defer: alarm.defer, at: Date.now() }));
       if (alarm.repeat) startRinging({ ...alarm, hid: id }, Date.now());
-      else if (!waking) banner(alarm.text, id, alarm.afterHeard, alarm.defer);
+      else if (!waking) banner(alarm.text, id, alarm.afterHeard, alarm.defer, alarm.delay);
       if (waking) { location.href = "/shepherd/"; return; }
     }
   }

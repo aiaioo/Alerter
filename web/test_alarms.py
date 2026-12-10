@@ -168,3 +168,53 @@ _a = {"2026-12-07": {"slots": [["g", 4, 360, 420], ["g", 5, 255, 300]]}}
 assert alarms.goals_for_alarms(_g, None, _a, "2026-12-10", "2026-12-10")[0]["slots"] == [{"day": 4, "start": 360, "end": 420}, {"day": 5, "start": 255, "end": 300}][:1]
 assert alarms.goals_for_alarms(_g, None, _a, "2026-12-11", "2026-12-10") is _g  # not painted differently
 assert alarms.goals_for_alarms(_g, None, {}, "2026-12-10", "2026-12-10") is _g
+
+# ---- Delaying the next goal: the same as actual-core.js ----
+def goal_of(id, name, slots, **more):
+    return {"id": id, "name": name, "colour": "#123", "met": False, "inactive": False, "slots": [{"day": d, "start": a, "end": b} for d, a, b in slots], **more}
+
+
+delay_goals = [goal_of("a", "A", [(1, 540, 600)]), goal_of("b", "B", [(1, 600, 720), (2, 600, 660)]), goal_of("c", "C", [(1, 780, 800)]),
+               goal_of("d", "D", [], ), goal_of("e", "E", [(1, 900, 960)], inactive=True)]
+painted = {"2026-12-14": {"week": "2026-12-14", "slots": [["a", 1, 540, 630], ["b", 1, 660, 720]], "goals": {"a": {"name": "A", "colour": "#123"}, "b": {"name": "B", "colour": "#123"}},
+                          "life": [], "undo": [{"at": 1, "slots": []}], "edits": [{"at": 1, "on": "2026-12-14", "dates": ["2026-12-14"]}]}}
+delay_cases = [(None, "2026-12-14", "09:30"), (None, "2026-12-14", "10:15"), (None, "2026-12-14", "12:50"), (None, "2026-12-14", "13:30"),
+               (painted, "2026-12-14", "09:45"), (painted, "2026-12-14", "10:30"), (None, "2026-12-15", "09:00"), (None, "2026-12-16", "09:00")]
+# Mondays: the week of 2026-12-14 is the one that "painted" is kept for.
+delayed = [alarms.delay_next_goal(a, delay_goals, None, key, clock, 1000) for a, key, clock in delay_cases]
+assert delayed[0]["2026-12-14"]["slots"] == [["a", 1, 540, 630], ["b", 1, 630, 720], ["c", 1, 780, 800], ["b", 2, 600, 660]]  # a goes on, b starts later
+assert delayed[0]["2026-12-14"]["undo"] == [{"at": 1000, "slots": [["a", 1, 540, 600], ["b", 1, 600, 720], ["b", 2, 600, 660], ["c", 1, 780, 800]]}]
+assert delayed[3] is None and delayed[7] is None and alarms.delay_next_goal(None, delay_goals, None, "nonsense", "09:00", 1) is None
+if shutil.which("node"):
+    script = """
+const fs = require("fs");
+Object.assign(globalThis, require("./static/plan-core.js"), require("./static/routine-core.js"), require("./static/weeks-core.js"));
+const a = require("./static/actual-core.js");
+const { goals, cases } = JSON.parse(fs.readFileSync(0, "utf8"));
+console.log(JSON.stringify(cases.map(([actuals, key, clock]) => {
+  const week = mondayOf(key), minutes = Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
+  const intended = a.intendedNow(null, goalsFor(goals, {}, key, key), week, key);
+  const found = a.delayNext(a.actualOf(actuals || {}, week, intended).slots, weekdayOf(key), minutes, 30);
+  if (!found) return null;
+  const names = Object.fromEntries(goals.map(g => [g.id, { name: g.name, colour: g.colour }]));
+  return a.paintWeek(actuals || {}, week, intended, found.changes, names, undefined, 1000);
+})));
+"""
+    done = subprocess.run(["node", "-e", script], input=json.dumps({"goals": delay_goals, "cases": delay_cases}), cwd=HERE, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    for case, js, py in zip(delay_cases, json.loads(done.stdout), delayed):
+        if js is None or py is None:
+            assert js is None and py is None, case
+            continue
+        week = alarms._monday(case[1])
+        for part in ("slots", "undo", "week"):
+            assert js[week][part] == py[week][part], (case, part, js[week][part], py[week][part])
+        # "on" is the date of the time it was made: the JS reads it from the timestamp, here the user's own date.
+        strip = lambda edits: [{k: v for k, v in e.items() if k != "on"} for e in edits]
+        assert strip(js[week]["edits"]) == strip(py[week]["edits"]), case
+        assert js[week]["goals"] == py[week]["goals"], (case, js[week]["goals"], py[week]["goals"])
+# The alarms before a goal can delay it; its start can't.
+flags = {a["id"].split(" ", 2)[2]: a.get("delay") for a in alarms.alarms_for("2026-12-14", {"enabled": True, "warnMinutes": 15, "warnAgain": 5},
+                                                                          [goal_of("g", "G", [(1, 700, 760)])], []) if a["id"].startswith("g ")}
+assert flags == {"warn": "goal", "again": "goal", "start": None}, flags
+print("delay tests passed")

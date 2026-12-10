@@ -10,7 +10,7 @@
 
   const hide = () => { host?.remove(); host = null; clearInterval(asking); asking = null; };
 
-  function show({ lines, defer }) {
+  function show({ lines, defer, delay }) {
     hide();
     host = document.createElement("div");
     // In a shadow tree, so that neither the page's styles nor its scripts touch it.
@@ -42,6 +42,15 @@
       later.className = "later";
       later.textContent = "Defer 30 minutes";
       later.onclick = () => api.runtime.sendMessage({ type: "defer" }).catch(() => {});
+      box.append(later);
+    }
+    // The next goal can be started 30 minutes later, so that the goal under way goes on.
+    if (delay) {
+      const later = document.createElement("button");
+      later.type = "button";
+      later.className = "later";
+      later.textContent = "Delay next goal 30 minutes";
+      later.onclick = () => api.runtime.sendMessage({ type: "delay-goal" }).catch(() => {});
       box.append(later);
     }
     const back = document.createElement("div");

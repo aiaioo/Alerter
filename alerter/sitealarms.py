@@ -190,6 +190,8 @@ def alarms_for(key, routine, goals, tasks, shift=None):
         add(f"sleepAfter{i}{bed_tag}", at, sleep_text(st), st.get("sound", "voice"), False, None,
             {"quiet": True, **({"minutes": int(st.get("minutes") or 0)} if st.get("sound") == "lullaby" else {})})
         at += int(st.get("minutes") or 0)
+    # The warnings before a goal can put it off 30 minutes (the popup's "Delay next goal"); its start can't.
+    DELAYABLE = {"delay": "goal"}
     warn, warn_again = int(routine["warnMinutes"] or 0), int(routine.get("warnAgain") or 0)
     for goal in goals or []:
         if goal.get("met") or goal.get("inactive"):
@@ -202,12 +204,12 @@ def alarms_for(key, routine, goals, tasks, shift=None):
             name = goal["name"]
             if warn:
                 add(f"{id} warn", slot["start"] - before - warn,
-                    f"{name} {'needs you to leave' if before else 'starts'} in {warn} minutes", routine["warnSound"], routine.get("warnRepeat"))
+                    f"{name} {'needs you to leave' if before else 'starts'} in {warn} minutes", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
             if warn_again and warn_again != warn:
                 add(f"{id} again", slot["start"] - before - warn_again,
-                    f"{name} {'needs you to leave' if before else 'starts'} in {warn_again} minutes", routine["warnSound"], routine.get("warnRepeat"))
+                    f"{name} {'needs you to leave' if before else 'starts'} in {warn_again} minutes", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
             if before:
-                add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"], routine.get("warnRepeat"))
+                add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
             add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"], routine.get("warnRepeat"))
     # A warning before each timed event that is not done, from the calendar.
     # The first, and then a closer one ("eventWarnAgain"), unless it is the same time.

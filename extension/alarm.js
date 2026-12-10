@@ -7,10 +7,12 @@ async function draw() {
   const { alarmPopup = null } = await api.storage.local.get("alarmPopup");
   if (!alarmPopup) return window.close();
   document.getElementById("defer").hidden = !alarmPopup.defer;
+  document.getElementById("delay").hidden = !alarmPopup.delay;
   document.getElementById("lines").replaceChildren(...alarmPopup.lines.map(text => Object.assign(document.createElement("p"), { textContent: text })));
 }
 
 document.getElementById("defer").onclick = () => api.runtime.sendMessage({ type: "defer" });
+document.getElementById("delay").onclick = () => api.runtime.sendMessage({ type: "delay-goal" });
 document.getElementById("heard").onclick = () => api.runtime.sendMessage({ type: "heard" });
 api.storage.onChanged.addListener(changes => { if (changes.alarmPopup) draw(); });
 // Has the extension look for "I heard you" on the user's other devices.

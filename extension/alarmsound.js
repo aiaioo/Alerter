@@ -93,18 +93,18 @@ const POPUP_LINES = 5;
 // The popup after an alarm says something: its lines added, the latest last.
 // "ids" are the alarms' names, for telling the site they were heard.
 // "after" is what is said once it is heard.
-// "defer" is "wake" or "sleep" if the alarm can be put off 30 minutes.
-function withLine(popup, text, now = Date.now(), id = null, after = null, defer = null) {
+// "defer" is "wake" or "sleep" if the alarm can be put off 30 minutes; "delay" is "goal" if the next goal can be started 30 minutes later.
+function withLine(popup, text, now = Date.now(), id = null, after = null, defer = null, delay = null) {
   const fresh = popup && now - popup.at < REPEAT.cap * 1000;
   const old = fresh ? popup : { lines: [], ids: [], after: [] };
-  const deferring = defer || old.defer;
+  const deferring = defer || old.defer, delaying = delay || old.delay;
   return { lines: [...old.lines, text].slice(-POPUP_LINES), ids: [...(old.ids || []), ...(id ? [id] : [])],
-    after: [...(old.after || []), ...(after ? [after] : [])], ...(deferring ? { defer: deferring } : {}), at: now };
+    after: [...(old.after || []), ...(after ? [after] : [])], ...(deferring ? { defer: deferring } : {}), ...(delaying ? { delay: delaying } : {}), at: now };
 }
 
 async function showPopup(api, alarm) {
   const { alarmPopup = null } = await api.storage.local.get("alarmPopup");
-  await api.storage.local.set({ alarmPopup: withLine(alarmPopup, alarm.text, Date.now(), alarm.hid, alarm.afterHeard, alarm.defer) });
+  await api.storage.local.set({ alarmPopup: withLine(alarmPopup, alarm.text, Date.now(), alarm.hid, alarm.afterHeard, alarm.defer, alarm.delay) });
   const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true });
   // Web pages show it themselves; anywhere else a window does.
   if (/^https?:/.test(tab?.url || "")) return;
@@ -140,6 +140,18 @@ async function deferHere(api, now = new Date()) {
   await siteRequest(api, "/api/defer", { method: "POST",
     body: JSON.stringify({ kind, date: localDateKey(now), time: `${pad(now.getHours())}:${pad(now.getMinutes())}` }) });
   return true;
+}
+
+// "Delay next goal" pressed in a popup: the alarm stops, as if heard, and the site starts the next goal 30
+// minutes later, so that the goal under way goes on. The alarms are fetched afresh at once, and sound again at
+// the goal's new time.
+async function delayHere(api, now = new Date()) {
+  const { alarmPopup = null, ringing = null } = await api.storage.local.get(["alarmPopup", "ringing"]);
+  if (!(ringing?.delay || alarmPopup?.delay)) return;
+  await api.storage.local.remove(["alarmPopup", "ringing"]);
+  const pad = n => String(n).padStart(2, "0");
+  return !!(await siteRequest(api, "/api/delay-goal", { method: "POST",
+    body: JSON.stringify({ date: localDateKey(now), time: `${pad(now.getHours())}:${pad(now.getMinutes())}` }) }));
 }
 
 // ("I heard you", from wherever, removes the popup and the ringing state (the sound and the
@@ -237,4 +249,4 @@ async function soundDueAlarms(api, now = new Date()) {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { soundDueAlarms, deferHere, alarmsDue, ringsAgain, withLine, shepherdTarget, wakingUp };
+if (typeof module !== "undefined") module.exports = { soundDueAlarms, deferHere, delayHere, alarmsDue, ringsAgain, withLine, shepherdTarget, wakingUp };

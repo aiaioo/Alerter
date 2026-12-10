@@ -382,6 +382,26 @@ def defer():
     return jsonify(shifts=made)
 
 
+@app.route("/api/delay-goal", methods=["POST"])
+def delay_goal():
+    """POST {date, time}: starts the next goal of today (the user's own date and "HH:MM") 30 minutes
+    later, and lets what was under way go on, by painting the Plan page's hours (alarms.delay_next_goal).
+    409 if no goal starts later today."""
+    user = api_user()
+    body = request.get_json(silent=True) if request.is_json else None
+    if not isinstance(body, dict):
+        abort(400)
+    with db().transaction():
+        rows = dict(db().execute("SELECT key, value FROM documents WHERE user_id = %s AND key IN ('goals', 'nextweek', 'actuals') FOR UPDATE", (user,)).fetchall())
+        made = alarms.delay_next_goal(rows.get("actuals"), rows.get("goals"), rows.get("nextweek"), body.get("date"), body.get("time"), int(time.time() * 1000))
+        if made is None:
+            abort(409)
+        db().execute("INSERT INTO documents (user_id, key, value) VALUES (%s, 'actuals', %s) "
+                     "ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value, "
+                     "version = documents.version + 1, updated_at = now()", (user, Jsonb(made)))
+    return jsonify(ok=True)
+
+
 GOAL_STATES = {None, "inactive", "active", "completed", "deleted"}
 GOAL_EVENTS_KEEP = 10000
 

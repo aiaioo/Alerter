@@ -143,6 +143,7 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "heard") { heardHere(api).catch(console.error); return; }
   // The alarm was put off, here (deferHere asks the site to) or on a page of the site, which asks it itself.
   if (msg?.type === "defer") { deferHere(api).then(done => done && sync()).catch(console.error); return; }
+  if (msg?.type === "delay-goal") { delayHere(api).then(() => sync()).catch(console.error); return; }
   if (msg?.type === "defer-stop") { api.storage.local.remove(["alarmPopup", "ringing"]).then(() => sync()).catch(console.error); return; }
   if (msg?.type === "check-heard") {
     if (Date.now() - lastHeardCheck >= HEARD_EVERY - 500) { lastHeardCheck = Date.now(); syncHeard(api).catch(console.error); }

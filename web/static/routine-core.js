@@ -217,6 +217,8 @@ function alarmsFor(key, routine, goals, tasks, shift) {
     defer: "sleep", ...(stage.afterHeard ? { afterHeard: stage.afterHeard } : {}) } : { quiet: true }));
   add(`bed${bedTag}`, sleep.goToBed.start, routine.bedSay || "Time to get into bed", routine.bedSound, false, undefined, { quiet: true });
   sleep.then.forEach((stage, i) => add(`sleepAfter${i}${bedTag}`, stage.start, stageText(stage), stage.sound, false, undefined, { quiet: true, ...(stage.sound === "lullaby" ? { minutes: Number(stage.minutes) || 0 } : {}) }));
+  // The warnings before a goal can put it off 30 minutes (the popup's "Delay next goal"); its start can't.
+  const DELAYABLE = { delay: "goal" };
   const warn = Number(routine.warnMinutes) || 0, warnAgain = Number(routine.warnAgain) || 0;
   for (const goal of goals.filter(g => !g.met && !g.inactive)) {
     const { before } = travelOf(goal);
@@ -224,9 +226,9 @@ function alarmsFor(key, routine, goals, tasks, shift) {
       // The start is in the id, so that a goal moved to another time (on the Plan page) sounds afresh and
       // isn't taken for one already heard at its old time.
       const id = `${goal.id} ${i}@${s.start}`;
-      if (warn) add(`${id} warn`, s.start - before - warn, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warn} minutes`, routine.warnSound, routine.warnRepeat);
-      if (warnAgain && warnAgain !== warn) add(`${id} again`, s.start - before - warnAgain, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warnAgain} minutes`, routine.warnSound, routine.warnRepeat);
-      if (before) add(`${id} leave`, s.start - before, `Leave now for ${goal.name}. Travel takes ${before} minutes.`, routine.warnSound, routine.warnRepeat);
+      if (warn) add(`${id} warn`, s.start - before - warn, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warn} minutes`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
+      if (warnAgain && warnAgain !== warn) add(`${id} again`, s.start - before - warnAgain, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warnAgain} minutes`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
+      if (before) add(`${id} leave`, s.start - before, `Leave now for ${goal.name}. Travel takes ${before} minutes.`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
       add(`${id} start`, s.start, `Time to start ${goal.name}`, routine.warnSound, routine.warnRepeat);
     });
   }

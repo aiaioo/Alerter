@@ -169,6 +169,8 @@ def alarms_for(key, routine, goals, tasks, shift=None):
         add(f"sleepAfter{i}{bed_tag}", at, sleep_text(st), st.get("sound", "voice"), False, None,
             {"quiet": True, **({"minutes": int(st.get("minutes") or 0)} if st.get("sound") == "lullaby" else {})})
         at += int(st.get("minutes") or 0)
+    # The warnings before a goal can put it off 30 minutes (the popup's "Delay next goal"); its start can't.
+    DELAYABLE = {"delay": "goal"}
     warn, warn_again = int(routine["warnMinutes"] or 0), int(routine.get("warnAgain") or 0)
     for goal in goals or []:
         if goal.get("met") or goal.get("inactive"):
@@ -181,12 +183,12 @@ def alarms_for(key, routine, goals, tasks, shift=None):
             name = goal["name"]
             if warn:
                 add(f"{id} warn", slot["start"] - before - warn,
-                    f"{name} {'needs you to leave' if before else 'starts'} in {warn} minutes", routine["warnSound"], routine.get("warnRepeat"))
+                    f"{name} {'needs you to leave' if before else 'starts'} in {warn} minutes", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
             if warn_again and warn_again != warn:
                 add(f"{id} again", slot["start"] - before - warn_again,
-                    f"{name} {'needs you to leave' if before else 'starts'} in {warn_again} minutes", routine["warnSound"], routine.get("warnRepeat"))
+                    f"{name} {'needs you to leave' if before else 'starts'} in {warn_again} minutes", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
             if before:
-                add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"], routine.get("warnRepeat"))
+                add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
             add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"], routine.get("warnRepeat"))
     # A warning before each timed event that is not done, from the calendar.
     # The first, and then a closer one ("eventWarnAgain"), unless it is the same time.
@@ -331,6 +333,87 @@ def instructions_for(docs, today):
 
 
 # ---- End of the shared part ----
+
+
+# ---- Delaying the next goal, which only the website needs ----
+# As delayNext, paintSlots and paintWeek in web/static/actual-core.js (test_alarms.py compares them), for
+# the popups of the extension, which can't paint the Plan page's hours themselves.
+
+DELAY_GOAL_MINUTES = 30
+UNDO_STEPS = 30
+EDIT_LOG = 500
+
+
+def _paint_slots(slots, goal_id, day, start, end):
+    """The slots [[goal id, day, start, end]] with [start, end) of a day given to a goal (None: to
+    nothing); what was there is cut away, and the goal's own touching stretches join."""
+    kept = []
+    for gid, d, s, e in slots:
+        if d != day or e <= start or s >= end:
+            kept.append([gid, d, s, e])
+        else:
+            if s < start:
+                kept.append([gid, d, s, start])
+            if e > end:
+                kept.append([gid, d, end, e])
+    if goal_id:
+        kept.append([goal_id, day, start, end])
+    out = []
+    for slot in sorted(kept, key=lambda x: (x[1], x[2], x[3])):
+        if out and out[-1][0] == slot[0] and out[-1][1] == slot[1] and out[-1][3] >= slot[2]:
+            out[-1][3] = max(out[-1][3], slot[3])
+        else:
+            out.append(list(slot))
+    return out
+
+
+def delay_next(slots, day, now, by=DELAY_GOAL_MINUTES):
+    """The strokes of paint that start the next goal of a day (the one that starts after minute "now")
+    "by" minutes later, its end staying, and let whatever came right up to its start, the goal under way
+    or nothing, go on for those minutes: {"goal": id, "start", "changes": [[goal id or None, day, start, end]]},
+    or None if no goal starts later that day."""
+    today = [s for s in slots if s[1] == day]
+    later = [s for s in today if s[2] > now]
+    if not later:
+        return None
+    nxt = min(later, key=lambda s: s[2])
+    before = next((s for s in today if s[3] == nxt[2]), None)
+    return {"goal": nxt[0], "start": nxt[2], "changes": [[before[0] if before else None, day, nxt[2], min(nxt[2] + by, nxt[3])]]}
+
+
+def delay_next_goal(actuals, goals, nextweek, key, clock, at, by=DELAY_GOAL_MINUTES):
+    """The "actuals" document with the next goal of day "key" (the user's own date) delayed from "clock"
+    (their "HH:MM"), as one stroke of paint that can be undone on the Plan page; "at" is when, in ms.
+    None if the date or time is not one, or no goal starts later that day."""
+    if not DAY.fullmatch(key or "") or not CLOCK.fullmatch(clock or ""):
+        return None
+    actuals = actuals if isinstance(actuals, dict) else {}
+    goals = [g for g in goals or [] if isinstance(g, dict) and isinstance(g.get("slots", []), list)]
+    current = goals_for(goals, nextweek if isinstance(nextweek, dict) else {}, key, key)
+    week, day = _monday(key), _js_weekday(key)
+    intended = [g for g in current if not g.get("met") and not g.get("inactive") and g.get("slots")]
+    kept = actuals.get(week) if isinstance(actuals.get(week), dict) and isinstance(actuals[week].get("slots"), list) else None
+    names = {g["id"]: {"name": g.get("name"), "colour": g.get("colour")} for g in current if "id" in g}
+    if kept:
+        before, known = [list(s) for s in kept["slots"]], dict(kept.get("goals") or {})
+    else:
+        before = [[g["id"], s["day"], s["start"], s["end"]] for g in intended for s in g["slots"]]
+        known = {g["id"]: {"name": g.get("name"), "colour": g.get("colour")} for g in intended}
+    found = delay_next(before, day, _minutes(clock), by)
+    if not found:
+        return None
+    slots = before
+    for goal_id, d, start, end in found["changes"]:
+        slots = _paint_slots(slots, goal_id, d, start, end)
+    if slots == before:
+        return None
+    goals_known = {**known, **{i: v for i, v in names.items() if any(s[0] == i for s in slots)}}
+    own = lambda lst, d: [s for s in lst if s[1] == d]
+    dates = [_add_days(week, i) for i, d in enumerate([1, 2, 3, 4, 5, 6, 0]) if own(slots, d) != own(before, d)]
+    old = kept or {}
+    undo = [*(old.get("undo") or []), {"at": at, "slots": before}][-UNDO_STEPS:]
+    edits = [*(old.get("edits") or []), {"at": at, "on": key, "dates": dates}][-EDIT_LOG:]
+    return {**actuals, week: {**old, "week": week, "slots": slots, "goals": goals_known, "life": old.get("life") or [], "undo": undo, "edits": edits}}
 
 
 # ---- Deferring, which only the website needs ----
