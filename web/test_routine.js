@@ -13,6 +13,9 @@ const goal = { id: "g", name: "Study", met: false, inactive: false, travelBefore
 const plain = r.alarmsFor("2026-12-14", routine, [goal], []);
 assert.deepEqual(plain.map(a => [a.id, a.at]),
   [["wake", 360], ["stage0", 360], ["stage1", 375], ["g 0 warn", 560], ["g 0 leave", 570], ["g 0 start", 600], ["sleepBefore0", 1305], ["bed", 1320], ["sleepAfter0", 1325]]);
+const twice = r.alarmsFor("2026-12-14", { ...routine, warnAgain: 20 }, [goal], []).filter(a => a.id.startsWith("g "));
+assert.deepEqual(twice.map(a => [a.id, a.at]), [["g 0 warn", 560], ["g 0 again", 550], ["g 0 leave", 570], ["g 0 start", 600]].sort((a, b) => a[1] - b[1]));
+assert.equal(r.alarmsFor("2026-12-14", { ...routine, warnAgain: 10 }, [goal], []).filter(a => a.id.startsWith("g ")).length, 3);
 assert.equal(r.alarmsFor("2026-12-15", routine, [goal], []).some(a => a.id.startsWith("g ")), false);
 assert.equal(r.alarmsFor("2026-12-14", routine, [{ ...goal, inactive: true }], []).some(a => a.id.startsWith("g ")), false);
 assert.equal(r.alarmsFor("2026-12-14", { ...routine, wakeSound: "none" }, [], []).some(a => a.id === "wake"), false);

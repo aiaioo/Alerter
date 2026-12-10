@@ -27,7 +27,7 @@ const DEFAULT_ROUTINE = {
       { name: "Breakfast", minutes: 30, sound: "voice", say: "Time for a relaxed breakfast." },
     ],
   },
-  wake: "05:30", wakeRepeat: true, bed: "22:30", wakeSound: "voice", bedSound: "voice", warnSound: "voice", warnMinutes: 10,
+  wake: "05:30", wakeRepeat: true, bed: "22:30", wakeSound: "voice", bedSound: "voice", warnSound: "voice", warnMinutes: 10, warnAgain: 0,
   eventWarnSound: "voice", eventWarnMinutes: 10, eventWarnAgain: 5,
   // The sleep routine. Getting ready for bed ends at the bed time (the first step repeats until
   // the user says they heard it, and then says "afterHeard" once); then going to bed, which takes
@@ -217,12 +217,13 @@ function alarmsFor(key, routine, goals, tasks, shift) {
     defer: "sleep", ...(stage.afterHeard ? { afterHeard: stage.afterHeard } : {}) } : { quiet: true }));
   add(`bed${bedTag}`, sleep.goToBed.start, routine.bedSay || "Time to get into bed", routine.bedSound, false, undefined, { quiet: true });
   sleep.then.forEach((stage, i) => add(`sleepAfter${i}${bedTag}`, stage.start, stageText(stage), stage.sound, false, undefined, { quiet: true, ...(stage.sound === "lullaby" ? { minutes: Number(stage.minutes) || 0 } : {}) }));
-  const warn = Number(routine.warnMinutes) || 0;
+  const warn = Number(routine.warnMinutes) || 0, warnAgain = Number(routine.warnAgain) || 0;
   for (const goal of goals.filter(g => !g.met && !g.inactive)) {
     const { before } = travelOf(goal);
     goal.slots.filter(s => s.day === day).forEach((s, i) => {
       const id = `${goal.id} ${i}`;
       if (warn) add(`${id} warn`, s.start - before - warn, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warn} minutes`, routine.warnSound, routine.warnRepeat);
+      if (warnAgain && warnAgain !== warn) add(`${id} again`, s.start - before - warnAgain, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warnAgain} minutes`, routine.warnSound, routine.warnRepeat);
       if (before) add(`${id} leave`, s.start - before, `Leave now for ${goal.name}. Travel takes ${before} minutes.`, routine.warnSound, routine.warnRepeat);
       add(`${id} start`, s.start, `Time to start ${goal.name}`, routine.warnSound, routine.warnRepeat);
     });

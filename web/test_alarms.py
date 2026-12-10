@@ -56,7 +56,7 @@ routines = [
      "sleepAfter": [{"name": "Music", "minutes": 20, "sound": "lullaby", "repeat": True}, {"name": "Hush", "minutes": 5, "sound": "none"}]},
     {"enabled": True, "eventWarnMinutes": 0, "eventWarnAgain": 15, "warnMinutes": 0, "wakeSound": "none", "bedSound": "none",
      "offDays": [1, 2], "off": {"wake": "07:30", "wakeRepeat": False, "stages": [{"name": "Only", "minutes": 30, "sound": "bell", "say": "Go."}]}},
-    {"enabled": True, "eventWarnMinutes": 5, "eventWarnAgain": 5, "warnMinutes": 20, "warnRepeat": True, "lockUntilReady": True},
+    {"enabled": True, "eventWarnMinutes": 5, "eventWarnAgain": 5, "warnMinutes": 20, "warnAgain": 5, "warnRepeat": True, "lockUntilReady": True},
     {"enabled": False},
 ]
 dates = ["2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-21", "2026-12-22", "2027-01-31"]

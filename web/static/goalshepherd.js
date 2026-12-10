@@ -4,18 +4,27 @@
 
 agentCard({
   id: "goalcard",
-  keys: ["warnMinutes", "warnSound", "warnRepeat"],
+  keys: ["warnMinutes", "warnAgain", "warnSound", "warnRepeat"],
   saveLabel: "Save warning",
-  summary: draft => Number(draft.warnMinutes) > 0
-    ? `Warns ${draft.warnMinutes} minutes before a goal's hours start (before you must leave, if it needs travel).`
-    : "No warning before a goal's hours.",
+  summary: draft => {
+    const warnings = [draft.warnMinutes, draft.warnAgain].map(Number).filter((m, i, all) => m > 0 && all.indexOf(m) === i);
+    return warnings.length
+      ? `Warns ${warnings.join(" and ")} minutes before a goal's hours start (before you must leave, if it needs travel).`
+      : "No warning before a goal's hours.";
+  },
   build: (draft, mark, redraw) => {
-    const minutes = element("input", { type: "number", min: 0, max: 180, value: draft.warnMinutes, ariaLabel: "Minutes of warning before a goal" });
-    minutes.onchange = () => { draft.warnMinutes = Math.max(0, Number(minutes.value) || 0); redraw(); };
+    const minutes = (field, label) => {
+      const input = element("input", { type: "number", min: 0, max: 180, value: draft[field], ariaLabel: label });
+      input.onchange = () => { draft[field] = Math.max(0, Number(input.value) || 0); redraw(); };
+      return input;
+    };
     return [
       element("div", { className: "routine-row" }, element("span", { textContent: "Warn before a goal" }),
-        element("span", {}, minutes, " min"),
+        element("span", {}, minutes("warnMinutes", "Minutes of warning before a goal"), " min"),
         soundSelect("warning sound", draft.warnSound, "Your goal starts in 10 minutes", v => { draft.warnSound = v; mark(); })),
+      element("div", { className: "routine-row" }, element("span", { textContent: "And again" }),
+        element("span", {}, minutes("warnAgain", "Minutes before a goal for the second warning"), " min")),
+      element("p", { className: "muted", textContent: "Set a time to 0 for no warning at that time." }),
       repeatBox("goal warnings", draft.warnRepeat, v => { draft.warnRepeat = v; mark(); }),
     ];
   },

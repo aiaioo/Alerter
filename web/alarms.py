@@ -47,7 +47,7 @@ BED_SAY = "Time for bed. Pull the covers over you, and turn off the lights."
 # What wakes the user, unless they have their own words (wakeSay); as in routine-core.js.
 WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush, but the day is waiting for you."
 DEFAULTS = {"enabled": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
-            "warnSound": "voice", "warnMinutes": 10, "eventWarnSound": "voice", "eventWarnMinutes": 10, "eventWarnAgain": 5, "bedName": "Get into bed"}
+            "warnSound": "voice", "warnMinutes": 10, "warnAgain": 0, "eventWarnSound": "voice", "eventWarnMinutes": 10, "eventWarnAgain": 5, "bedName": "Get into bed"}
 
 
 
@@ -171,7 +171,7 @@ def alarms_for(key, routine, goals, tasks, shift=None):
         add(f"sleepAfter{i}{bed_tag}", at, sleep_text(st), st.get("sound", "voice"), False, None,
             {"quiet": True, **({"minutes": int(st.get("minutes") or 0)} if st.get("sound") == "lullaby" else {})})
         at += int(st.get("minutes") or 0)
-    warn = int(routine["warnMinutes"] or 0)
+    warn, warn_again = int(routine["warnMinutes"] or 0), int(routine.get("warnAgain") or 0)
     for goal in goals or []:
         if goal.get("met") or goal.get("inactive"):
             continue
@@ -182,6 +182,9 @@ def alarms_for(key, routine, goals, tasks, shift=None):
             if warn:
                 add(f"{id} warn", slot["start"] - before - warn,
                     f"{name} {'needs you to leave' if before else 'starts'} in {warn} minutes", routine["warnSound"], routine.get("warnRepeat"))
+            if warn_again and warn_again != warn:
+                add(f"{id} again", slot["start"] - before - warn_again,
+                    f"{name} {'needs you to leave' if before else 'starts'} in {warn_again} minutes", routine["warnSound"], routine.get("warnRepeat"))
             if before:
                 add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"], routine.get("warnRepeat"))
             add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"], routine.get("warnRepeat"))
