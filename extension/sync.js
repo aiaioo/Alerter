@@ -126,9 +126,25 @@ async function request(account, path, options = {}) {
     headers: { Authorization: `Bearer ${account.token}`, "Content-Type": "application/json" } });
 }
 
+// Registers this device with the site, or says it is still there, and keeps the answer: whether this is
+// the device that sounds the alarms. Failing to reach the site is not an error here; the last answer stays.
+async function heartbeat(api, account) {
+  let { deviceId = null } = await api.storage.local.get("deviceId");
+  if (!deviceId) await api.storage.local.set({ deviceId: (deviceId = crypto.randomUUID()) });
+  const agent = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+  const label = `${/Firefox/.test(agent) ? "Firefox" : /Edg\//.test(agent) ? "Edge" : /Chrome/.test(agent) ? "Chrome" : "Browser"} on ${
+    /Windows/.test(agent) ? "Windows" : /Mac/.test(agent) ? "Mac" : /Android/.test(agent) ? "Android" : /Linux/.test(agent) ? "Linux" : "a device"}`;
+  const reply = await request(account, "/api/devices/heartbeat", { method: "POST", body: JSON.stringify({ id: deviceId, label }) }).catch(() => null);
+  if (reply?.ok) {
+    const { alerter, devices } = await reply.json();
+    await api.storage.local.set({ alerter: { mine: !!alerter, devices, at: Date.now() } });
+  }
+}
+
 async function syncNow(api, tries = 3) {
   const { account } = await api.storage.local.get({ account: null });
   if (!account?.token) return;
+  if (tries === 3) await heartbeat(api, account).catch(() => {});
   const response = await request(account, "/api/data?saves=versions");
   // The token no longer works: signing in on the site gives a new one. Until then no alarms sound here.
   if (response.status === 401) {

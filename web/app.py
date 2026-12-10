@@ -283,6 +283,29 @@ def alarms_for_extension():
     return jsonify(instructions=alarms.instructions_for({k: (docs.get(k) or {}).get("value") for k in ("routine", "goals", "tasks", "shifts", "nextweek", "actuals")}, today))
 
 
+# A device checks in about once an hour (an hour, give or take 15 minutes), so it is active
+# if it was seen within two and a half hours: it can miss one check-in.
+DEVICE_ACTIVE = "2 hours 30 minutes"
+
+
+@app.route("/api/devices/heartbeat", methods=["POST"])
+def device_heartbeat():
+    """POST {id, label}: registers this device, or notes that it is still there. Answers which
+    active device sounds the alarms, the one registered first, and whether that is this one."""
+    user = api_user()
+    body = request.get_json(silent=True) if request.is_json else None
+    device, label = (body or {}).get("id"), (body or {}).get("label", "")
+    if not isinstance(device, str) or not 8 <= len(device) <= 100 or not isinstance(label, str):
+        abort(400)
+    mine = one("INSERT INTO devices (user_id, device_id, label) VALUES (%s, %s, %s) "
+               "ON CONFLICT (user_id, device_id) DO UPDATE SET last_seen = now(), label = EXCLUDED.label RETURNING id",
+               user, device, label[:100])[0]
+    chosen = one("SELECT id FROM devices WHERE user_id = %s AND last_seen > now() - %s::interval ORDER BY id LIMIT 1",
+                 user, DEVICE_ACTIVE)[0]
+    return jsonify(alerter=chosen == mine, devices=one(
+        "SELECT count(*) FROM devices WHERE user_id = %s AND last_seen > now() - %s::interval", user, DEVICE_ACTIVE)[0])
+
+
 @app.route("/api/data/<key>")
 def read_one(key):
     user = api_user()

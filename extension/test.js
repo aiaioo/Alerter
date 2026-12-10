@@ -542,6 +542,11 @@ console.log("popup tests passed");
   (async () => {
     assert(await run({ instructions, account: { token: "t" } }), "signed in: it sounds");
     assert.strictEqual(await run({ instructions, account: { token: null } }), undefined);
+    // Another device is named to sound them: silent while that answer is recent, not once it is old.
+    const at = new Date(2026, 11, 14, 6, 41).getTime(), token = { token: "t" };
+    assert.strictEqual(await run({ instructions, account: token, alerter: { mine: false, devices: 2, at: at - 60 * 60000 } }), undefined);
+    assert(await run({ instructions, account: token, alerter: { mine: false, devices: 2, at: at - 3 * 60 * 60000 } }), "old answer: it sounds");
+    assert(await run({ instructions, account: token, alerter: { mine: true, devices: 2, at: at - 60000 } }), "chosen: it sounds");
     assert.strictEqual(await run({ instructions }), undefined);
     console.log("signed-out alarm tests passed");
   })().catch(e => { console.error(e); process.exit(1); });

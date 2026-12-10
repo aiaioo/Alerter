@@ -5,7 +5,7 @@
   const api = globalThis.browser || globalThis.chrome;
   if (window !== window.top) return;
   const EXPIRES = 600000; // as long as an alarm may repeat (REPEAT.cap in playback-core.js)
-  const ASK_EVERY = 3000; // how often the popup has the extension look for "I heard you" on other devices
+  const ASK_EVERY = 3000; // how often the popup checks that its extension is still there; it asks no one else
   let host = null, asking = null;
 
   const hide = () => { host?.remove(); host = null; clearInterval(asking); asking = null; };
@@ -59,7 +59,7 @@
     root.append(style, back);
     document.documentElement.append(host);
     button.focus();
-    asking = setInterval(() => { if (api.runtime?.id) api.runtime.sendMessage({ type: "check-heard" }).catch(() => {}); else hide(); }, ASK_EVERY);
+    asking = setInterval(() => { if (!api.runtime?.id) hide(); }, ASK_EVERY);
   }
 
   async function sync() {

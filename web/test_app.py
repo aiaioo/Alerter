@@ -8,7 +8,7 @@ os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "dbname=minclut
 from app import app, db
 
 with app.app_context():
-    db().execute("DROP TABLE IF EXISTS signup_captchas, documents, email_tokens, user_sessions, users")
+    db().execute("DROP TABLE IF EXISTS devices, signup_captchas, documents, email_tokens, user_sessions, users")
 assert app.test_cli_runner().invoke(args=["init-db"]).exit_code == 0
 
 
@@ -76,6 +76,17 @@ assert put(ann, ["again"], 0).status_code == 409
 assert bob.get("/api/data").json == {}
 # Alarms heard: saying so anywhere is seen everywhere, by that user only.
 assert anonymous.get("/api/heard").status_code == 401
+assert anonymous.post("/api/devices/heartbeat", json={"id": "laptop-0001"}).status_code == 401
+assert ann.post("/api/devices/heartbeat", json={"id": "x"}).status_code == 400
+assert ann.post("/api/devices/heartbeat", data="x").status_code == 400
+assert ann.post("/api/devices/heartbeat", json={"id": "laptop-0001", "label": "Chrome"}).json == {"alerter": True, "devices": 1}
+assert ann.post("/api/devices/heartbeat", json={"id": "phone-00002"}).json == {"alerter": False, "devices": 2}
+assert ann.post("/api/devices/heartbeat", json={"id": "laptop-0001"}).json["alerter"] is True
+assert bob.post("/api/devices/heartbeat", json={"id": "phone-00002"}).json == {"alerter": True, "devices": 1}  # per user
+with app.app_context():  # the laptop goes quiet: the phone takes over
+    db().execute("UPDATE devices SET last_seen = now() - interval '3 hours' WHERE device_id = 'laptop-0001'")
+assert ann.post("/api/devices/heartbeat", json={"id": "phone-00002"}).json == {"alerter": True, "devices": 1}
+assert ann.post("/api/devices/heartbeat", json={"id": "laptop-0001"}).json == {"alerter": True, "devices": 2}  # back: the lowest id again
 assert anonymous.post("/api/heard", json={"ids": ["x"]}).status_code == 401
 assert ann.get("/api/heard").json == {"ids": {}}
 assert ann.post("/api/heard", json={"ids": ["2026-12-10|wake"]}).status_code == 200

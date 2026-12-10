@@ -57,3 +57,15 @@ CREATE TABLE IF NOT EXISTS page_previews (
   picture BYTEA,
   fetched_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- The browsers and devices a user has signed in on, which check in about once an hour. Of those
+-- seen lately the one with the lowest id (the one registered first) is the one that sounds alarms.
+CREATE TABLE IF NOT EXISTS devices (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  device_id TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, device_id)
+);

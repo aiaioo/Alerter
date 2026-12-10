@@ -236,11 +236,18 @@ async function playInBrowser(api, alarm) {
   if (alarm.repeat) await startRinging(api, alarm);
 }
 
+// The site names one device to sound the alarms (see the heartbeat in sync.js). Another one is
+// silent only while that answer is recent; once it is older than a missed check-in or two, or has
+// never come, this device sounds them, so that no alarm is lost to a device that has gone away.
+const ANSWER_GOOD_FOR = 2.5 * 60 * 60 * 1000;
+const someoneElseSounds = (alerter, now) => !!alerter && alerter.mine === false && now - alerter.at < ANSWER_GOOD_FOR;
+
 async function soundDueAlarms(api, now = new Date()) {
-  const { alarmsInBrowser = true, instructions = null, soundedAlarms = {}, account = null } =
-    await api.storage.local.get(["alarmsInBrowser", "instructions", "soundedAlarms", "account"]);
+  const { alarmsInBrowser = true, instructions = null, soundedAlarms = {}, account = null, alerter = null } =
+    await api.storage.local.get(["alarmsInBrowser", "instructions", "soundedAlarms", "account", "alerter"]);
   // Only while signed in: signed out, the website's page sounds them instead.
   if (!alarmsInBrowser || !instructions || !account?.token) return;
+  if (someoneElseSounds(alerter, now.getTime())) return;
   const { due, sounded } = alarmsDue(instructions, soundedAlarms, now);
   if (!due.length) return;
   // Marked first, so that a slow sound can't be repeated by the next minute's check.
@@ -252,4 +259,4 @@ async function soundDueAlarms(api, now = new Date()) {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { soundDueAlarms, deferHere, delayHere, alarmsDue, ringsAgain, withLine, shepherdTarget, wakingUp };
+if (typeof module !== "undefined") module.exports = { soundDueAlarms, someoneElseSounds, deferHere, delayHere, alarmsDue, ringsAgain, withLine, shepherdTarget, wakingUp };

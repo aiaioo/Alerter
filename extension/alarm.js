@@ -15,6 +15,4 @@ document.getElementById("defer").onclick = () => api.runtime.sendMessage({ type:
 document.getElementById("delay").onclick = () => api.runtime.sendMessage({ type: "delay-goal" });
 document.getElementById("heard").onclick = () => api.runtime.sendMessage({ type: "heard" });
 api.storage.onChanged.addListener(changes => { if (changes.alarmPopup) draw(); });
-// Has the extension look for "I heard you" on the user's other devices.
-setInterval(() => api.runtime.sendMessage({ type: "check-heard" }).catch(() => {}), 3000);
 draw();

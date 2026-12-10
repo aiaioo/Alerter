@@ -28,7 +28,17 @@ const sync = (before = () => {}) => (syncing = syncing.then(before).then(() => s
 api.storage.onChanged.addListener(changes => {
   if (SYNCED.some(key => changes[key])) sync();
 });
-api.alarms.onAlarm.addListener(() => sync());
+// Changes made here sync at once (above); changes made on the site are fetched about once an hour,
+// which is also when this device checks in with the site. The time is an hour from the last, give or
+// take up to 15 minutes, so that devices don't all call together.
+const SYNC_EVERY = 60, SYNC_SPREAD = 15; // minutes
+const nextSync = (now = Date.now()) => now + (SYNC_EVERY + (Math.random() * 2 - 1) * SYNC_SPREAD) * 60000;
+api.alarms.get("sync").then(set => { if (!set || set.periodInMinutes) api.alarms.create("sync", { when: nextSync() }); });
+api.alarms.onAlarm.addListener(({ name }) => {
+  if (name !== "sync") return;
+  api.alarms.create("sync", { when: nextSync() }); // before the sync, so a failing one can't end the hourly calls
+  sync();
+});
 sync();
 
 // Looks ahead on Google Calendar. When a calendar page is open, one tab is opened
@@ -135,20 +145,12 @@ async function lookAhead() {
 // stay open for days. It does nothing until a look is due.
 api.alarms.onAlarm.addListener(() => lookAhead().catch(console.error));
 
-let lastHeardCheck = 0;
-const HEARD_EVERY = 3000;
 api.runtime.onMessage.addListener((msg, sender, reply) => {
-  // A popup on screen asks every few seconds whether the alarm was heard elsewhere; with
-  // several popups open, the site is asked once in that time.
   if (msg?.type === "heard") { heardHere(api).catch(console.error); return; }
   // The alarm was put off, here (deferHere asks the site to) or on a page of the site, which asks it itself.
   if (msg?.type === "defer") { deferHere(api).then(done => done && sync()).catch(console.error); return; }
   if (msg?.type === "delay-goal") { delayHere(api).then(() => sync()).catch(console.error); return; }
   if (msg?.type === "defer-stop") { api.storage.local.remove(["alarmPopup", "ringing"]).then(() => sync()).catch(console.error); return; }
-  if (msg?.type === "check-heard") {
-    if (Date.now() - lastHeardCheck >= HEARD_EVERY - 500) { lastHeardCheck = Date.now(); syncHeard(api).catch(console.error); }
-    return;
-  }
   if (msg?.type === "gcal-open" && sender.tab?.id !== worker) lookAhead().catch(console.error);
   if (msg?.type === "gcal-read" && sender.tab?.id === worker) reading?.();
   if (msg?.type === "gcal-open" || msg?.type === "gcal-read") return;
@@ -218,7 +220,7 @@ api.storage.onChanged.addListener(changes => { if (changes.instructions || chang
 updateLock().catch(console.error);
 
 api.alarms.onAlarm.addListener(({ name }) => {
-  if (name === "hours") { updateLock().catch(console.error); soundDueAlarms(api).catch(console.error); expirePopup(api).catch(console.error); syncHeard(api).catch(console.error); }
+  if (name === "hours") { updateLock().catch(console.error); soundDueAlarms(api).catch(console.error); expirePopup(api).catch(console.error); }
   if (name === "ring") { syncHeard(api).then(() => ringAgain(api)).catch(console.error); }
 });
 // "I heard you" in a popup removes "ringing"; the sounds and the icon follow.
