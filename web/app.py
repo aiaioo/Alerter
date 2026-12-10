@@ -224,27 +224,42 @@ def new_token():
     return jsonify(token=auth.create_session(user, auth.EXTENSION_LIFETIME), user=user)
 
 
-@app.route("/api/preview")
-def page_preview():
-    """The hero image and title of a web page, for a preview card."""
+def stored_preview(url, picture=False):
+    """What is known of the page at url: {"title", "image"}, and with picture=True also the PDF's
+    first page as PNG bytes. Looked up in page_previews, else found, and kept there."""
+    row = one("SELECT title, image, picture, fetched_at > now() - (CASE WHEN title IS NULL AND image IS NULL THEN interval '1 day' ELSE interval '30 days' END) "
+              "FROM page_previews WHERE url = %s", url)
+    if not row or not row[3]:
+        found = preview.find(url)
+        png = preview.first_page(url) if found["image"] and found["image"].startswith("/api/") else None
+        db().execute("INSERT INTO page_previews (url, title, image, picture, fetched_at) VALUES (%s, %s, %s, %s, now()) "
+                     "ON CONFLICT (url) DO UPDATE SET title = EXCLUDED.title, image = EXCLUDED.image, picture = EXCLUDED.picture, fetched_at = now()",
+                     (url, found["title"], found["image"], png))
+        row = (found["title"], found["image"], png, True)
+    return {"title": row[0], "image": row[1], **({"picture": row[2]} if picture else {})}
+
+
+def preview_url():
     api_user()
     url = request.args.get("url", "")
     if len(url) > 2000 or not re.match(r"https?://", url):
         abort(400)
-    return jsonify(preview.preview(url))
+    return url
+
+
+@app.route("/api/preview")
+def page_preview():
+    """The hero image and title of a web page, for a preview card."""
+    return jsonify(stored_preview(preview_url()))
 
 
 @app.route("/api/preview-image")
 def preview_image():
     """The first page of a PDF, as a picture."""
-    api_user()
-    url = request.args.get("url", "")
-    if len(url) > 2000 or not re.match(r"https?://", url):
-        abort(400)
-    png = preview.first_page(url)
+    png = stored_preview(preview_url(), picture=True).get("picture")
     if not png:
         abort(404)
-    return app.response_class(png, mimetype="image/png", headers={"Cache-Control": "private, max-age=86400"})
+    return app.response_class(bytes(png), mimetype="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.route("/api/data")
@@ -412,6 +427,35 @@ def init_db():
     """Creates any missing tables."""
     db().execute((HERE / "schema.sql").read_text())
     click.echo("Database ready.")
+
+
+@app.cli.command("backfill-previews")
+@click.option("--limit", default=0, help="Stop after this many pages (0 for all).")
+def backfill_previews(limit):
+    """Finds the title and image of every web page that goals and saved Content already link to."""
+    urls = {}
+    for key, value in db().execute("SELECT key, value FROM documents WHERE key IN ('goals', 'queue')").fetchall():
+        for item in value if isinstance(value, list) else []:
+            if not isinstance(item, dict):
+                continue
+            found = [item.get("url")] if key == "queue" else item.get("videos") or []
+            for url in found:
+                if isinstance(url, str) and re.match(r"https?://", url) and len(url) <= 2000:
+                    urls[url] = True
+    todo = [u for u in urls if not one("SELECT 1 FROM page_previews WHERE url = %s AND fetched_at > now() - interval '30 days'", u)]
+    if limit:
+        todo = todo[:limit]
+    click.echo(f"{len(urls)} addresses, {len(todo)} to look up.")
+    done = 0
+    for url in todo:
+        try:
+            got = stored_preview(url)
+            done += 1
+            click.echo(f"{'ok  ' if got['title'] or got['image'] else 'none'} {url}")
+        except Exception as error:  # one bad page must not stop the rest
+            click.echo(f"fail {url}: {error}")
+        time.sleep(0.5)
+    click.echo(f"Looked up {done}.")
 
 
 @app.cli.command("alerter-token")

@@ -46,3 +46,14 @@ CREATE TABLE IF NOT EXISTS signup_captchas (
   answer TEXT NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL
 );
+
+-- What was found of each web page for its preview card (title, hero image, or a PDF's first
+-- page as a picture), shared by all users because it is about the page. A page that gave
+-- nothing is tried again after a day.
+CREATE TABLE IF NOT EXISTS page_previews (
+  url TEXT PRIMARY KEY,
+  title TEXT,
+  image TEXT,
+  picture BYTEA,
+  fetched_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
