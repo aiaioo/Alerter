@@ -30,6 +30,9 @@ let goals = load();
 let current = goals.find(g => !g.met)?.id;
 // The goal whose deletion is being confirmed.
 let doomed;
+// Paint mode: the pointer is a brush with the current goal's paint, or an eraser.
+let painting = false;
+let erasing = false;
 
 const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const goalOf = id => goals.find(g => g.id === id);
@@ -53,6 +56,7 @@ function change(id, edit) {
 
 function pick(id) {
   current = id;
+  erasing = false;
   render();
 }
 
@@ -124,6 +128,58 @@ function startDrawing(event, column, day) {
     if (ok) addHours(goal.id, slot);
     else render();
   });
+}
+
+// Paint mode: sweeping over the calendar paints or erases whole cells of three
+// hours. It is shown as it goes and saved when the pointer is let go.
+function startPainting(event) {
+  const goal = goalOf(current);
+  if (event.button !== 0 || (!erasing && (!goal || goal.met))) return;
+  event.preventDefault();
+  const before = goals;
+  let last = "";
+  const stroke = e => {
+    const column = document.elementFromPoint(e.clientX, e.clientY)?.closest("#week .times");
+    if (!column) return;
+    const day = Number(column.dataset.day);
+    const cell = cellOf(minutesAt(column, e.clientY));
+    if (`${day} ${cell}` === last) return;
+    last = `${day} ${cell}`;
+    goals = erasing ? erase(goals, day, cell) : paint(goals, goal.id, day, cell);
+    redrawWeek();
+  };
+  stroke(event);
+  follow(stroke, ok => {
+    if (ok) save();
+    else { goals = before; render(); }
+  });
+}
+
+// Redraws the week alone, keeping how far it is scrolled.
+function redrawWeek() {
+  const top = $("week").querySelector(".scroll")?.scrollTop ?? weekTop;
+  $("week").replaceChildren(weekGrid());
+  $("week").querySelector(".scroll").scrollTop = top;
+}
+
+// Calendar mode or paint mode, and in paint mode the brush's goals and the eraser.
+function modeBar() {
+  const modes = [[false, "Calendar"], [true, "Paint"]].map(([on, label]) => {
+    const b = button(label, () => { painting = on; render(); });
+    b.setAttribute("aria-pressed", painting === on);
+    return b;
+  });
+  $("modes").replaceChildren(...modes);
+  const swatches = goals.filter(g => !g.met).map(g => {
+    const b = button(g.name, () => pick(g.id), { className: "swatch", title: `Paint with ${g.name}` });
+    b.style.setProperty("--c", g.colour);
+    b.setAttribute("aria-pressed", !erasing && g.id === current);
+    return b;
+  });
+  const eraser = button("Eraser", () => { erasing = true; render(); }, { className: "swatch eraser" });
+  eraser.setAttribute("aria-pressed", erasing);
+  $("palette").hidden = !painting;
+  $("palette").replaceChildren(...swatches, eraser);
 }
 
 // Moves a slot, even to another day, or drags one of its edges. It never goes
@@ -214,7 +270,7 @@ function weekGrid() {
     column.append(...travelBands(goals.filter(isActive), day).map(b => bandNode(b, "travel-hours")));
     column.append(...routineLines(store.get("routine"), day).map(line => lineNode(line, 1)));
     column.append(...beside(used.filter(s => s.day === day)).map(block));
-    column.onpointerdown = event => startDrawing(event, column, day);
+    column.onpointerdown = event => painting ? startPainting(event) : startDrawing(event, column, day);
     body.append(column);
   }
   return element("div", { className: "timegrid days-7" }, head, element("div", { className: "scroll" }, body));
@@ -509,12 +565,18 @@ function render() {
   $("overview").hidden = !!goal;
   $("goal-page").hidden = !goal;
   if (goal) showGoal(goal);
+  $("week").classList.toggle("painting", painting);
   $("week").replaceChildren(weekGrid());
   $("week").querySelector(".scroll").scrollTop = weekTop;
+  modeBar();
   $("goal-list").replaceChildren(...goals.filter(g => !g.met).map(card));
   $("done-list").replaceChildren(...goals.filter(g => g.met).map(card));
   $("finished").hidden = !goals.some(g => g.met);
-  $("how").textContent = current
+  $("how").textContent = painting
+    ? (erasing ? "Sweep over the calendar to erase hours, three hours at a time."
+      : current ? `Sweep over the calendar to paint “${goalOf(current).name}”, three hours at a time. Choose another goal in the palette or on its card.`
+      : "Create a goal, then paint its hours on the calendar.")
+    : current
     ? `Drag on the calendar to give hours to “${goalOf(current).name}” (on a touchscreen, tap). Drag a block to move it, or its edge to resize it.`
     : "Create a goal, then give it hours on the calendar.";
 }

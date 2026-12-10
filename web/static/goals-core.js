@@ -85,6 +85,27 @@ const without = (slot, used) => used.filter(other => clashes(slot, other)).reduc
   parts.flatMap(part => [{ ...part, end: Math.min(part.end, other.start) }, { ...part, start: Math.max(part.start, other.end) }]
     .filter(piece => piece.start < piece.end)), [slot]);
 
+// Paint mode works in cells of an eighth of a day: 0 is midnight to 03:00.
+const CELL = 180;
+const cellOf = minutes => Math.max(0, Math.min(1440 / CELL - 1, Math.floor(minutes / CELL)));
+const cellSlot = (day, cell) => ({ day, start: cell * CELL, end: (cell + 1) * CELL });
+
+// Cuts a cell out of the hours of every active goal that "keep" does not exempt.
+const cleared = (goals, target, keep) => goals.map(g => isActive(g) && !keep(g)
+  ? { ...g, slots: g.slots.flatMap(s => without(s, [target])) } : g);
+
+// Paints a cell with a goal: it takes the cell from unrelated goals, then joins
+// the goal's own hours, so that touching cells merge.
+function paint(goals, id, day, cell) {
+  const target = cellSlot(day, cell);
+  const next = cleared(goals, target, g => g.id === id || related(goals, id, g.id));
+  const goal = reopened(next, next.find(g => g.id === id));
+  return next.map(g => g.id === id ? { ...goal, slots: join(goal.slots, target) } : g);
+}
+
+// Erases a cell: every active goal gives up its hours there.
+const erase = (goals, day, cell) => cleared(goals, cellSlot(day, cell), () => false);
+
 // A met or inactive goal made active keeps only the hours nobody else has since taken.
 function reopened(goals, goal) {
   if (isActive(goal)) return goal;
@@ -182,4 +203,4 @@ function resourceLabel(link) {
   return text && text[0].toUpperCase() + text.slice(1);
 }
 
-if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, webAddress, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };
+if (typeof module !== "undefined") module.exports = { CELL, cellOf, cellSlot, paint, erase, GOAL_TYPES, typeOf, webAddress, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };

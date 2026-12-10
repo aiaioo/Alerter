@@ -97,3 +97,28 @@ assert.deepEqual(g.reopened(goals, old).slots, [slot(1, 600, 630), slot(2, 600, 
   assert.equal(g.dayKey(new Date(2027, 0, 2)), "2027-01-02");
 }
 console.log("goal tests passed");
+
+// Paint mode: cells of three hours, the brush replaces other goals, the eraser clears, touching cells merge.
+{
+  const mk = (id, slots, extra = {}) => ({ id, met: false, inactive: false, slots, ...extra });
+  assert.equal(g.cellOf(0), 0);
+  assert.equal(g.cellOf(179), 0);
+  assert.equal(g.cellOf(180), 1);
+  assert.equal(g.cellOf(5000), 7);
+  let gs = [mk("a", []), mk("b", [slot(1, 360, 540)], { inactive: true })];
+  gs = g.paint(gs, "a", 1, 2);
+  gs = g.paint(gs, "a", 1, 3);
+  assert.deepEqual(gs[0].slots, [slot(1, 360, 720)]);
+  // Painting over another goal takes the cell from it.
+  gs = [mk("a", [slot(1, 360, 720)]), mk("b", [])];
+  gs = g.paint(gs, "b", 1, 2);
+  assert.deepEqual(gs[0].slots, [slot(1, 540, 720)]);
+  assert.deepEqual(gs[1].slots, [slot(1, 360, 540)]);
+  // An inactive goal becomes active when painted.
+  assert.equal(g.paint([mk("c", [], { inactive: true })], "c", 0, 0)[0].inactive, false);
+  // The eraser removes the cell from whoever holds it.
+  gs = g.erase(gs, 1, 3);
+  assert.deepEqual(gs[0].slots, []);
+  assert.deepEqual(gs[1].slots, [slot(1, 360, 540)]);
+}
+console.log("paint ok");

@@ -352,6 +352,11 @@ button.close:hover { color: var(--danger); }
 .block { position: absolute; left: 1px; right: 3px; overflow: hidden; padding: 0 4px; border: 1px solid var(--c); border-left-width: 4px;
   border-radius: 6px; background: color-mix(in srgb, var(--c) 22%, var(--card)); font-size: 0.8125rem; line-height: 13px;
   cursor: grab; touch-action: none; }
+#week.painting .times { touch-action: none; cursor: cell; }
+#week.painting .block, #week.painting .block * { pointer-events: none; }
+#modes, #palette { margin-bottom: 8px; }
+.swatch { border-left: 8px solid var(--c, var(--muted)); }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--c, var(--accent)); font-weight: 600; }
 .block.other { opacity: .45; cursor: pointer; touch-action: auto; }
 .block span, .block small { display: block; overflow-wrap: anywhere; }
 .block button { position: absolute; top: 0; right: 0; padding: 0 4px; border: 0; line-height: 15px; }
