@@ -53,8 +53,6 @@ window.addEventListener("message", async event => {
     return send();
   }
   if (msg.type === "goals") return api.runtime.sendMessage({ type: "sync" });
-  // "I'm ready for work" on the Shepherd page ends the morning lock for the day.
-  if (msg.type === "ready") return api.storage.local.set({ readyAt: Date.now() });
   // "Yes, I heard the alarm." on the page silences the extension's alarm too.
   if (msg.type === "stop-alarm") return api.storage.local.remove("ringing");
   if (!ready) return;

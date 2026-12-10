@@ -103,7 +103,7 @@ function drawRoutine() {
     switchBox("Sound alarms", routine.enabled, v => { routine.enabled = v; saveRoutine(); }, { small: false }),
     switchBox("Allow only this site until I am ready for work", routine.lockUntilReady,
       v => { routine.lockUntilReady = v; saveRoutine(); }, { small: false }),
-    element("p", { className: "muted", textContent: "On working days, from waking until the steps are over or you press \"I'm ready for work\". Needs the browser extension." }),
+    element("p", { className: "muted", textContent: "On working days, from waking until the steps are over. Needs the browser extension." }),
     holidays, band,
     row("Wake up", timeInput("Wake up time", m.wake, v => { m.wake = v; saveRoutine(); }),
       soundSelect("wake-up sound", m.wakeSound, () => `It's ${spokenTime(m.wake)}. Wake up!`, v => { m.wakeSound = v; saveRoutine(); })),

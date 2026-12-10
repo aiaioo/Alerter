@@ -4,7 +4,7 @@
 // lockUntilReady }, times "HH:MM". The wake time and stages are for working days;
 // "off" holds the same for holidays, which are the weekdays in "offDays" (0 is
 // Sunday). With lockUntilReady, a browser extension allows only this site from
-// waking until the stages are over or "I'm ready" is pressed, on working days.
+// waking until the stages are over, on working days.
 // "say" is what the stage speaks; without it, the name and the minutes. An alarm
 // can also be set to repeat until it is turned off (wakeRepeat, bedRepeat, warnRepeat
 // and a stage's "repeat"); the wake-up one does unless switched off.

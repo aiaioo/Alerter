@@ -154,6 +154,8 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "sync" || msg?.type === "link") {
     // The address comes from the browser, not from the page.
     const base = new URL(sender.url).origin;
+    // Where the site is signed in, for opening its pages (the account's address may be an old one).
+    api.storage.local.set({ siteOrigin: base });
     sync(msg.type === "link" ? () => linkAccount(api, { base, token: msg.token, user: msg.user }) : undefined)
       .then(() => reply(true));
     return true;
@@ -187,7 +189,7 @@ watchBreak();
 api.alarms.onAlarm.addListener(schedule);
 api.alarms.create("hours", { periodInMinutes: 1 });
 // Alarms of the daily routine sound from here, once a minute.
-// The morning lock turns on and off with the clock, and with "I'm ready". When it
+// The morning lock turns on and off with the clock. When it
 // turns on, tabs already open on other sites are sent to the blocked page too.
 async function updateLock() {
   if (!(await refreshLock(api))) return;
@@ -199,7 +201,7 @@ async function updateLock() {
     if (path) await api.tabs.update(tab.id, { url: api.runtime.getURL(path) }).catch(() => {});
   }
 }
-api.storage.onChanged.addListener(changes => { if (changes.instructions || changes.readyAt || changes.account) updateLock().catch(console.error); });
+api.storage.onChanged.addListener(changes => { if (changes.instructions || changes.account) updateLock().catch(console.error); });
 updateLock().catch(console.error);
 
 api.alarms.onAlarm.addListener(({ name }) => {

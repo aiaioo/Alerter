@@ -18,7 +18,8 @@ if (params.get("reason") === "morning") {
   const back = document.getElementById("back");
   back.textContent = "Go to Shepherd";
   back.href = "https://goalshepherd.com/shepherd/";
-  (globalThis.browser || globalThis.chrome).storage.local.get("account").then(({ account }) => { if (account?.base) back.href = `${account.base}/shepherd/`; }).catch(() => {});
+  (globalThis.browser || globalThis.chrome).storage.local.get(["account", "siteOrigin"])
+    .then(({ account, siteOrigin }) => { const base = siteOrigin || account?.base; if (base) back.href = `${base}/shepherd/`; }).catch(() => {});
 }
 if (params.get("reason") === "long") {
   document.getElementById("heading").textContent = "Your long video budget is used up";

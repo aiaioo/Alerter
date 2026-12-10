@@ -442,13 +442,12 @@ console.log("ring tests passed");
   const { lockNow } = require("./morninglock.js");
   const instructions = { locks: [{ date: "2026-12-14", from: 330, until: 405 }] };
   const at = (h, m) => new Date(2026, 11, 14, h, m);
-  assert.strictEqual(lockNow(instructions, null, ["x.com"], at(5, 29)), null); // before waking
-  const on = lockNow(instructions, null, ["x.com"], at(5, 30));
+  assert.strictEqual(lockNow(instructions, ["x.com"], at(5, 29)), null); // before waking
+  const on = lockNow(instructions, ["x.com"], at(5, 30));
   assert.strictEqual(on.until, at(6, 45).getTime());
   assert.deepStrictEqual(on.hosts, ["x.com"]);
-  assert.strictEqual(lockNow(instructions, null, [], at(6, 45)), null); // steps over
-  assert.strictEqual(lockNow(instructions, at(6, 0).getTime(), [], at(6, 10)), null); // "I'm ready" pressed
-  assert(lockNow(instructions, new Date(2026, 11, 13, 6).getTime(), [], at(6, 10))); // yesterday's doesn't count
+  assert.strictEqual(lockNow(instructions, [], at(6, 45)), null); // steps over
+  assert(lockNow(instructions, [], at(6, 44))); // still on until then
   // The lock blocks every other page, whatever else is allowed, and keeps the site open.
   const { blockingRules, blockedPath } = require("./rules.js");
   const state = { enabled: false, morningLock: on };
@@ -461,3 +460,20 @@ console.log("ring tests passed");
   assert.strictEqual(blockedPath("https://news.example.com/a", state, at(7, 0)), null); // after it ends
 }
 console.log("lock tests passed");
+{
+  const { shepherdTarget } = require("./alarmsound.js");
+  const tab = (url, active = false, id = 1) => ({ id, url, active, windowId: 1 });
+  // A site tab is sent to the page, on its own address, so that no new tab is made.
+  let t = shepherdTarget([tab("https://goalshepherd.com/goals/", true)], "https://goalshepherd.com", "https://minclutter.com");
+  assert.strictEqual(t.url, "https://goalshepherd.com/shepherd/");
+  assert.strictEqual(t.tab.id, 1);
+  // One already on the page wins over the one in view.
+  t = shepherdTarget([tab("https://goalshepherd.com/plan/", true, 1), tab("https://goalshepherd.com/shepherd/", false, 2)], null, null);
+  assert.strictEqual(t.tab.id, 2);
+  // No site tab open: a new tab on the address last used, not the account's old one.
+  t = shepherdTarget([], "https://goalshepherd.com", "https://minclutter.com");
+  assert.deepStrictEqual(t, { url: "https://goalshepherd.com/shepherd/" });
+  assert.deepStrictEqual(shepherdTarget([], null, "https://minclutter.com"), { url: "https://minclutter.com/shepherd/" });
+  assert.strictEqual(shepherdTarget([], null, null), null);
+}
+console.log("shepherd tab tests passed");

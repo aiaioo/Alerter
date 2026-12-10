@@ -8,17 +8,8 @@ const countdown = seconds => {
   const s = Math.max(0, Math.ceil(seconds));
   return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(pad2).join(":");
 };
-const readyKey = () => `shepherd-ready ${keyOf(new Date())}`;
 
 $("s-heard").onclick = () => { window.heardAlarm(); draw(); };
-
-$("s-ready").onclick = () => {
-  window.heardAlarm();
-  localStorage.setItem(readyKey(), "1");
-  // The extension, if there is one, lets other sites open again.
-  window.postMessage({ from: "minclutter-page", type: "ready" }, location.origin);
-  draw();
-};
 
 function draw() {
   const now = new Date();
@@ -26,16 +17,12 @@ function draw() {
   const weekday = now.getDay(), seconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
   const times = stageTimes(routine, weekday);
   const state = morningState(routine, weekday, seconds);
-  const ready = !!localStorage.getItem(readyKey());
 
   $("s-clock").textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
   $("s-date").textContent = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   $("s-kind").textContent = times.kind === "off" ? "Holiday morning" : "Working-day morning";
 
-  if (ready) {
-    $("s-status").textContent = "You are ready. Have a good day!";
-    $("s-count").textContent = "";
-  } else if (state.phase === "before") {
+  if (state.phase === "before") {
     $("s-status").textContent = `Wake-up is at ${hhmm(times.wake)}`;
     $("s-count").textContent = countdown(state.wait);
   } else if (state.phase === "step") {
@@ -49,7 +36,7 @@ function draw() {
 
   // Each step, with its times; the one under way is marked, those over are ticked.
   $("s-steps").replaceChildren(...times.steps.map((step, i) => {
-    const mark = ready || state.phase === "after" || (state.phase === "step" && i < state.index) ? "done"
+    const mark = state.phase === "after" || (state.phase === "step" && i < state.index) ? "done"
       : state.phase === "step" && i === state.index ? "now" : "later";
     const li = document.createElement("li");
     li.className = `step ${mark}`;
@@ -67,8 +54,7 @@ function draw() {
 
   const lock = lockWindow(routine, weekday);
   $("s-lock").hidden = !lock;
-  if (lock) $("s-lock").textContent = ready || seconds >= lock.until * 60 ? "Other sites are open." : `Other sites stay closed until ${hhmm(lock.until)}, or until you press "I'm ready for work" (needs the browser extension).`;
-  $("s-ready").disabled = ready;
+  if (lock) $("s-lock").textContent = seconds >= lock.until * 60 ? "Other sites are open." : `Other sites stay closed until ${hhmm(lock.until)} (needs the browser extension).`;
   // Large and first, for as long as an alarm is ringing.
   $("s-heard").hidden = !window.alarmRinging();
 }
