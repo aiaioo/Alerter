@@ -232,7 +232,7 @@
     const saved2 = store.get(ACTUAL_KEY) || {}, before2 = mondayWeeks(saved2);
     const actuals = refreshLife(before2, store.get("routine"), store.get("shifts"));
     if (actuals !== saved2) store.set(ACTUAL_KEY, actuals);
-    document.getElementById("week-pairs").replaceChildren(...weekPairs({ history, actuals, goals: store.get("goals") || [],
+    document.getElementById("week-pairs").replaceChildren(...weekPairs({ history, actuals, goalEdits: store.get("goal-edits"), goals: store.get("goals") || [],
       routine: store.get("routine"), shifts: store.get("shifts"), today: keyOf(new Date()), say }));
     document.getElementById("weeks").hidden = false;
   })();

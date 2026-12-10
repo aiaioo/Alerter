@@ -126,3 +126,15 @@ console.log("actual tests passed");
   assert.deepEqual(a.sameDayEdits(doc[week]), { "2026-12-10": 2 });
   assert.deepEqual(a.sameDayEdits(a.undoWeek(doc, week)[week]), { "2026-12-10": 2 });
 }
+
+// Changes to hours on the Goals page are logged by date, and counted when made on that date.
+{
+  const a = require("./static/actual-core.js");
+  const at = new Date("2026-12-10T09:00:00").getTime();
+  const before = { g: [{ day: 4, start: 255, end: 300 }] };
+  const edit = a.goalEdit(before, { g: [{ day: 4, start: 270, end: 300 }] }, "2026-12-07", at);
+  assert.deepEqual(edit, { at, on: "2026-12-10", week: "2026-12-07", dates: ["2026-12-10"] });
+  assert.equal(a.goalEdit(before, before, "2026-12-07", at), null);
+  assert.deepEqual(a.sameDayEdits({}, [edit]), { "2026-12-10": 1 });
+  assert.deepEqual(a.sameDayEdits({}, [a.goalEdit(before, { g: [] }, "2026-12-14", at)]), {});
+}

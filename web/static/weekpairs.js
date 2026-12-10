@@ -31,7 +31,7 @@ function miniWeek(slots, names, label) {
 }
 
 // The pairs, newest week first, as nodes. "say" turns a day into words.
-function weekPairs({ history, actuals, goals, routine, shifts, today, say }) {
+function weekPairs({ history, actuals, goalEdits, goals, routine, shifts, today, say }) {
   const here = mondayOf(today);
   const weeks = [...new Set([here, ...(history?.weeks || []).map(w => w.week), ...Object.keys(actuals || {})])].sort().reverse();
   return weeks.map(week => {
@@ -43,7 +43,7 @@ function weekPairs({ history, actuals, goals, routine, shifts, today, say }) {
     const total = id => `${names[id]?.name || "Goal"}: intended ${+(hoursPlanned[id] || 0).toFixed(2)} h, actual ${+(hoursDone[id] || 0).toFixed(2)} h`;
     const ids = [...new Set([...Object.keys(hoursPlanned), ...Object.keys(hoursDone)])];
     const life = actual.painted && actuals[week].life?.length ? actuals[week].life : lifeOf(routine, shifts, week);
-    const edited = sameDayEdits(actuals?.[week]);
+    const edited = sameDayEdits(actuals?.[week], (goalEdits?.edits || []).filter(e => e.week === week));
     const item = pairNode("li", { className: "item week-pair" },
       pairNode("strong", { textContent: `${week === here ? "This week, from" : "Week of"} ${say(week)}` }),
       pairNode("div", { className: "mini-pair" }, miniWeek(planned, names, "Intended"),

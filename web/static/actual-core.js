@@ -99,10 +99,21 @@ function paintWeek(actuals, week, intended, changes, names, life, at = Date.now(
 
 // How many strokes of paint changed each date on that same date, { "2026-12-10": 3 }: hours changed
 // as the day was under way, which means the day's goals were not being kept to as intended.
-function sameDayEdits(record) {
+function sameDayEdits(record, more = []) {
   const counts = {};
-  for (const { on, dates } of record?.edits || []) if (dates?.includes(on)) counts[on] = (counts[on] || 0) + 1;
+  for (const { on, dates } of [...(record?.edits || []), ...more]) if (dates?.includes(on)) counts[on] = (counts[on] || 0) + 1;
   return counts;
+}
+
+// A change made to the goals' hours on the Goals page (dragging a block or its edges, painting,
+// adding, removing), as a log entry { at, on, week, dates } for the "goal-edits" document, or null if
+// no hours differ. "before" and "after" are { goalId: [{ day, start, end }] } for the week named
+// by its Monday, "at" when it was made.
+function goalEdit(before, after, week, at = Date.now()) {
+  const mine = (slots, d) => JSON.stringify((slots || []).filter(s => s.day === d).map(s => [s.start, s.end]).sort());
+  const ids = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  const dates = [1, 2, 3, 4, 5, 6, 0].map((d, i) => ids.some(id => mine(before[id], d) !== mine(after[id], d)) && addDays(week, i)).filter(Boolean);
+  return dates.length ? { at, on: keyOf(new Date(at)), week, dates } : null;
 }
 
 // The actuals document with the last stroke of a week taken back; unchanged if there is none.
@@ -187,4 +198,4 @@ function lifeText(day) {
   return `${say("Up", day.wake)}; ${say("To bed", day.sleep)}`;
 }
 
-if (typeof module !== "undefined") module.exports = { sameDayEdits, RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };
+if (typeof module !== "undefined") module.exports = { goalEdit, sameDayEdits, RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };

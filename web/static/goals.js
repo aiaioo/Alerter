@@ -78,6 +78,11 @@ function keep() {
   const saved = store.get("goals") || [];
   const mine = viewNext ? goals.map(g => ({ ...g, slots: saved.find(s => s.id === g.id)?.slots ?? [] })) : goals;
   keepHistory(today, mine);
+  // A change to a day's hours is logged, so that changes made on the day itself can be told.
+  const week = viewNext ? nextMondayOf(today) : mondayOf(today);
+  const was = Object.fromEntries(goals.map(g => [g.id, viewNext ? nextWeekDoc()?.slots?.[g.id] ?? saved.find(s => s.id === g.id)?.slots : saved.find(s => s.id === g.id)?.slots]));
+  const edit = goalEdit(was, Object.fromEntries(goals.map(g => [g.id, g.slots])), week);
+  if (edit) store.set("goal-edits", { edits: [...(store.get("goal-edits")?.edits || []), edit].slice(-EDIT_LOG) });
   // Next week has a calendar of its own from the first time its hours are changed.
   if (viewNext && (nextWeekDoc() || goals.some((g, i) => JSON.stringify(g.slots) !== JSON.stringify(mine[i].slots)))) {
     store.set(NEXT_KEY, nextWeekOf(goals, keyOf(new Date())));
