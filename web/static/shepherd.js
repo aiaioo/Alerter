@@ -56,10 +56,17 @@ function todayList(now) {
   return [...goals, ...events].sort((a, b) => a.start - b.start || b.end - a.end);
 }
 
+// The day's goals and its events, each in a list of its own (the events are those the wake-up alarm tells of,
+// and those already done are ticked).
 function drawToday(now) {
-  const list = todayList(now);
-  $("s-today").previousElementSibling.hidden = !list.length;
-  $("s-today").replaceChildren(...list.map(item => {
+  const all = todayList(now);
+  drawList("s-today", all.filter(item => !item.event));
+  drawList("s-events", all.filter(item => item.event));
+}
+
+function drawList(id, list) {
+  $(id).previousElementSibling.hidden = !list.length;
+  $(id).replaceChildren(...list.map(item => {
     const percent = Math.floor(item.done * 100);
     const mark = percent >= 100 ? "✓" : item.event ? "" : percent > 0 ? `${percent}%` : "";
     const li = element("li", { className: `step ${percent >= 100 ? "done" : percent > 0 ? "current" : "later"}` },
