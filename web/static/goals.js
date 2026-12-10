@@ -290,7 +290,11 @@ function weekGrid() {
   const body = element("div", { className: "line" }, hours);
   const used = taken(goals);
   for (const day of WEEK) {
-    head.append(element("span", { className: "col", textContent: DAYS[day] }));
+    // The day and its date, as on the Plan page, in the week shown: this week's, or next week's.
+    const key = addDays(addDays(mondayOf(keyOf(new Date())), viewNext ? 7 : 0), WEEK.indexOf(day));
+    head.append(element("span", { className: `col${key === keyOf(new Date()) ? " is-today" : ""}`,
+      textContent: dateOf(key).toLocaleDateString(undefined, { weekday: "short", day: "numeric" }),
+      title: dateOf(key).toLocaleDateString(undefined, { dateStyle: "full" }) }));
     const column = element("div", { className: "col times" });
     column.dataset.day = day;
     for (let h = 0; h < 24; h++) column.append(element("div", { className: "slot", style: `height:${HOUR}px` }));

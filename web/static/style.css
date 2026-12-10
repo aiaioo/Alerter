@@ -203,7 +203,7 @@ small { color: var(--muted); font-size: 0.8125rem; }
 /* The day names are tinted, to set them apart from the places a to-do can go. */
 .head { background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
 .head button { border: 0; border-radius: 0; padding: 6px; font-weight: 600; }
-.head button.is-today { background: color-mix(in srgb, var(--accent) 32%, var(--card)); }
+.head button.is-today, .head span.is-today { background: color-mix(in srgb, var(--accent) 32%, var(--card)); }
 .anytime > .col { padding: 2px; }
 /* Blank, but still tall enough to click. */
 .anytime .slot { height: 24px; }
@@ -355,7 +355,7 @@ button.close:hover { color: var(--danger); }
 #week.painting .times { touch-action: none; cursor: cell; }
 #week.painting .block, #week.painting .block * { pointer-events: none; }
 #modes, #palette { margin-bottom: 8px; }
-#modes button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: default; }
+#modes button[aria-pressed="true"], #which-week button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: default; }
 .swatch { border-left: 8px solid var(--c, var(--muted)); }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--c, var(--accent)); font-weight: 600; }
 .block.other { opacity: .45; cursor: pointer; touch-action: auto; }
