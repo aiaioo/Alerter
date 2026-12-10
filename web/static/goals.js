@@ -31,7 +31,7 @@ let current = goals.find(g => !g.met)?.id;
 // The goal whose deletion is being confirmed.
 let doomed;
 // Paint mode: the pointer is a brush with the current goal's paint, or an eraser.
-let painting = false;
+let painting = true;
 let erasing = false;
 
 const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -164,7 +164,7 @@ function redrawWeek() {
 
 // Calendar mode or paint mode, and in paint mode the brush's goals and the eraser.
 function modeBar() {
-  const modes = [[false, "Calendar"], [true, "Paint"]].map(([on, label]) => {
+  const modes = [[true, "Paint"], [false, "Adjust"]].map(([on, label]) => {
     const b = button(label, () => { painting = on; render(); });
     b.setAttribute("aria-pressed", painting === on);
     return b;
