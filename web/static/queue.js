@@ -28,7 +28,47 @@ function card({ url, title, added, image, done }) {
       element("div", { className: "row" }, element("span", { className: "details" }, meta), remove));
   };
   show();
+  item.draggable = true;
+  item.ondragstart = event => {
+    event.dataTransfer.setData("text/uri-list", url);
+    event.dataTransfer.setData("text/plain", url);
+    event.dataTransfer.effectAllowed = "copy";
+    $("goal-drops").classList.add("dragging");
+  };
+  item.ondragend = () => $("goal-drops").classList.remove("dragging");
   return item;
+}
+
+// Goals to drop a card on. A goal's resources are allowed while it is active.
+function showDrops() {
+  const goals = (store.get("goals") || []).filter(goal => !goal.met);
+  $("goal-drops").hidden = !goals.length;
+  $("drop-goals").replaceChildren(...goals.map(goal => {
+    const chip = element("li", { className: goal.inactive ? "drop inactive" : "drop", textContent: goal.name,
+      title: goal.inactive ? "Not active: its resources are allowed once it is" : "" });
+    chip.style.setProperty("--goal", goal.colour || "var(--accent)");
+    chip.ondragover = event => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; chip.classList.add("over"); };
+    chip.ondragleave = () => chip.classList.remove("over");
+    chip.ondrop = event => {
+      event.preventDefault();
+      chip.classList.remove("over");
+      $("goal-drops").classList.remove("dragging");
+      const url = event.dataTransfer.getData("text/uri-list") || event.dataTransfer.getData("text/plain");
+      if (!/^https?:\/\//.test(url)) return;
+      const latest = store.get("goals") || [];
+      if (latest.find(g => g.id === goal.id)?.videos?.includes(url)) return flash(chip, "Already there");
+      store.set("goals", latest.map(g => g.id === goal.id ? { ...g, videos: [...(g.videos || []), url] } : g));
+      showGoalResources();
+      flash(chip, "Added");
+    };
+    return chip;
+  }));
+}
+
+function flash(chip, text) {
+  const was = chip.textContent;
+  chip.textContent = `${was} · ${text}`;
+  setTimeout(() => { chip.textContent = was; }, 1500);
 }
 
 // Resources attached to goals, from the account, so they show whether or not the extension answers.
@@ -44,7 +84,8 @@ function showGoalResources() {
   $("from-goals").hidden = !items.length;
 }
 showGoalResources();
-addEventListener("store", event => { if (event.detail === "goals") showGoalResources(); });
+showDrops();
+addEventListener("store", event => { if (event.detail === "goals") { showGoalResources(); showDrops(); } });
 
 function show() {
   const list = items().filter(item => /^https?:\/\//.test(item.url)).sort((a, b) => b.added - a.added);

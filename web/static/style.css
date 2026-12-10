@@ -612,3 +612,13 @@ footer { margin-top: 64px; text-align: center; }
 .preview { position: fixed; z-index: 50; width: min(17rem, calc(100vw - 16px)); display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 12px;
   background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); pointer-events: none; }
 .preview .name { flex: none; color: var(--ink); font-weight: 600; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+/* Content page: goals to drop a card on. */
+.goal-drops { position: sticky; top: 0; z-index: 5; margin: 0 0 12px; padding: 8px 0; background: var(--bg, Canvas); }
+.goal-drops p { margin: 0 0 6px; }
+.goal-drops ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.drop { padding: 6px 12px; border: 2px dashed var(--goal); border-radius: 999px; }
+.drop.inactive { opacity: .6; }
+.goal-drops.dragging .drop { background: color-mix(in srgb, var(--goal) 15%, transparent); }
+.drop.over { background: var(--goal); color: #fff; border-style: solid; }
+.cards > .item[draggable=true] { cursor: grab; }
