@@ -27,7 +27,7 @@ const DEFAULT_ROUTINE = {
       { name: "Breakfast", minutes: 30, sound: "voice", say: "Time for a relaxed breakfast." },
     ],
   },
-  wake: "05:30", wakeRepeat: true, bed: "22:30", wakeSound: "voice", bedSound: "voice", warnSound: "voice", warnMinutes: 10, warnAgain: 0,
+  wake: "05:30", wakeRepeat: true, bed: "22:30", wakeSound: "voice", bedSound: "voice", warnSound: "voice", warnMinutes: 15, warnAgain: 5,
   eventWarnSound: "voice", eventWarnMinutes: 10, eventWarnAgain: 5,
   // The sleep routine. Getting ready for bed ends at the bed time (the first step repeats until
   // the user says they heard it, and then says "afterHeard" once); then going to bed, which takes

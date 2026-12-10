@@ -6,7 +6,7 @@ from pathlib import Path
 
 import sitealarms as s
 
-routine = {"enabled": True, "wake": "06:00", "bed": "22:00", "warnMinutes": 10,
+routine = {"enabled": True, "wake": "06:00", "bed": "22:00", "warnMinutes": 10, "warnAgain": 0,
            "stages": [{"name": "Wash", "minutes": 15, "sound": "voice"}, {"name": "Dress", "minutes": 5, "sound": "chime"}]}
 goal = {"id": "g", "name": "Study", "slots": [{"day": 1, "start": 600, "end": 660}], "travelBefore": 30}
 ids = lambda alarms: [a["id"] for a in alarms]

@@ -47,7 +47,7 @@ tasks = [
 routines = [
     None,
     {},
-    {"enabled": True, "wake": "06:00", "bed": "22:00", "warnMinutes": 10,
+    {"enabled": True, "wake": "06:00", "bed": "22:00", "warnMinutes": 10, "warnAgain": 0,
      "stages": [{"name": "Wash", "minutes": 15, "sound": "voice"}, {"name": "Dress", "minutes": 5, "sound": "chime"}]},
     {"enabled": True, "stages": [], "off": {"wake": "08:15", "stages": []}, "wakeSay": "Rise and shine.", "voice": "Daniel",
      "bed": "23:10", "bedMinutes": 10, "bedName": "Settle", "bedSay": "Lie down.", "bedRepeat": True,

@@ -3,7 +3,7 @@ const assert = require("node:assert");
 Object.assign(globalThis, require("./static/plan-core.js"));
 const r = require("./static/routine-core.js");
 
-const routine = r.routineOf({ enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10,
+const routine = r.routineOf({ enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10, warnAgain: 0,
   stages: [{ name: "Wash", minutes: 15, sound: "voice" }, { name: "Dress", minutes: 5, sound: "chime" }] });
 assert.equal(r.readyMinutes(routine), 20);
 assert.deepEqual(r.alarmsFor("2026-12-14", { ...routine, enabled: false }, [], []), []);

@@ -68,7 +68,7 @@ BED_SAY = "Time for bed. Pull the covers over you, and turn off the lights."
 # What wakes the user, unless they have their own words (wakeSay); as in routine-core.js.
 WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush, but the day is waiting for you."
 DEFAULTS = {"enabled": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
-            "warnSound": "voice", "warnMinutes": 10, "warnAgain": 0, "eventWarnSound": "voice", "eventWarnMinutes": 10, "eventWarnAgain": 5, "bedName": "Get into bed"}
+            "warnSound": "voice", "warnMinutes": 15, "warnAgain": 5, "eventWarnSound": "voice", "eventWarnMinutes": 10, "eventWarnAgain": 5, "bedName": "Get into bed"}
 
 
 
