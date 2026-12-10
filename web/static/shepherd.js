@@ -32,6 +32,39 @@ function otherThings(now) {
   return [...hours, ...travel, ...events].sort((a, b) => a.start - b.start || b.end - a.end);
 }
 
+// Today's events and goals for the checklist: { start, end, label, done (0 to 1), colour }.
+// An event is done when it has been ticked off on the plan. A goal has no ticks, so how
+// far it is done is how much of its hours today have gone by.
+function todayList(now) {
+  const key = keyOf(now), weekday = now.getDay();
+  const minutes = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  const goals = (store.get("goals") || []).filter(g => !g.met && !g.inactive).map(goal => {
+    const slots = goal.slots.filter(s => s.day === weekday);
+    if (!slots.length) return null;
+    const total = slots.reduce((sum, s) => sum + s.end - s.start, 0);
+    const spent = slots.reduce((sum, s) => sum + Math.max(0, Math.min(s.end, minutes) - s.start), 0);
+    return { start: Math.min(...slots.map(s => s.start)), end: Math.max(...slots.map(s => s.end)), label: goal.name, done: total ? spent / total : 0, colour: goal.colour };
+  }).filter(Boolean);
+  const tasks = (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
+  const events = dayPlan(tasks, key).filter(o => o.time).map(o => ({ start: minutesOf(o.time), end: minutesOf(o.time) + o.length,
+    label: o.task.title.split("\n")[0], done: o.done ? 1 : 0, event: true }));
+  return [...goals, ...events].sort((a, b) => a.start - b.start || b.end - a.end);
+}
+
+function drawToday(now) {
+  const list = todayList(now);
+  $("s-today").previousElementSibling.hidden = !list.length;
+  $("s-today").replaceChildren(...list.map(item => {
+    const percent = Math.floor(item.done * 100);
+    const mark = percent >= 100 ? "✓" : item.event ? "" : percent > 0 ? `${percent}%` : "";
+    const li = element("li", { className: `step ${percent >= 100 ? "done" : percent > 0 ? "current" : "later"}` },
+      element("strong", { textContent: item.label }),
+      element("span", { textContent: `${hhmm(item.start)} to ${hhmm(item.end)}${mark ? ` ${mark}` : ""}` }));
+    if (item.colour) li.style.borderLeft = `6px solid ${item.colour}`;
+    return li;
+  }));
+}
+
 // Things that overlap share the width, side by side: each gets { lane, of }.
 function sideBySide(list) {
   const placed = [];
@@ -116,6 +149,7 @@ function draw() {
   $("s-clock").textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
   $("s-date").textContent = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   drawEighth(routine, times, state, now);
+  drawToday(now);
   $("s-kind").textContent = times.kind === "off" ? "Holiday morning" : "Working-day morning";
 
   if (state.phase === "before") {
@@ -155,6 +189,6 @@ function draw() {
   $("s-heard").hidden = !window.alarmRinging();
 }
 
-addEventListener("store", event => { if (event.detail === "routine" || event.detail === "goals") draw(); });
+addEventListener("store", event => { if (event.detail === "routine" || event.detail === "goals" || event.detail === "tasks") draw(); });
 setInterval(draw, 1000);
 draw();

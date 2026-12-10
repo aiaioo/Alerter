@@ -110,12 +110,35 @@ function occasionCard(record, today) {
       remove.disabled = true;
       cancel.focus();
     } });
+    // Changing the sort corrects an entry Google's title gave the wrong one.
+    const current = record.what === "death" ? "death" : record.kind;
+    const change = element("select", { ariaLabel: `Change the sort of ${record.name}'s ${record.kind}`, title: "Change the sort", onchange: () => changeOccasion(record, change.value) },
+      element("option", { value: "", textContent: "Change to…" }),
+      ...Object.entries(SORTS).filter(([value]) => value !== current).map(([value, text]) => element("option", { value, textContent: text })));
     item.replaceChildren(element("span", { className: "thumb", ariaHidden: "true" }, element("span", { className: "letter", textContent: glyphOf(record.kind, record.what === "death") })),
       element("span", { className: "name", textContent: record.name }), element("span", { className: "muted", textContent: when }),
-      element("span", { className: "notch right" }, remove));
+      change, element("span", { className: "notch right" }, remove));
   };
   show();
   return item;
+}
+
+const SORTS = { birthday: "Birthday", anniversary: "Wedding anniversary", death: "Death anniversary" };
+
+// An entry made another sort: the same person and day, under a new id. The old id is
+// ignored from now on, so that Google's event with the old reading doesn't bring it back
+// as a second entry. If the new sort is already listed, the old one just goes.
+function changeOccasion(record, sort) {
+  if (!SORTS[sort]) return;
+  const kind = sort === "birthday" ? "birthday" : "anniversary";
+  const what = sort === "death" ? "death" : "";
+  const id = `${what || kind}|${record.name.toLowerCase()}|${String(record.month).padStart(2, "0")}-${String(record.day).padStart(2, "0")}`;
+  const { what: _old, ...rest } = record;
+  const prefs = store.get("prefs") || {};
+  store.set("prefs", { ...prefs, occasionsIgnored: [...new Set([...(prefs.occasionsIgnored || []).filter(i => i !== id), record.id])] });
+  const others = (store.get("occasions") || []).filter(r => r.id !== record.id);
+  store.set("occasions", others.some(r => r.id === id) ? others : [...others, { ...rest, id, kind, ...(what && { what }) }]);
+  renderPeople();
 }
 
 // Taken off the list, never put back by Google Calendar, and off the calendar too.

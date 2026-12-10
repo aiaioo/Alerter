@@ -5,8 +5,6 @@
 {% block content %}
 {# Each shepherd is an agent of its own, with its own cards. More will follow the Waker Shepherd. #}
 <div class="agent" id="waker-shepherd">
-<h2 class="agent-name">Waker Shepherd</h2>
-<p class="muted">Wakes you up and walks you through getting ready.</p>
 <section class="card shepherd" aria-live="off">
   <p class="muted" id="s-kind"></p>
   <p class="clock" id="s-clock" aria-label="Time now"></p>
@@ -16,10 +14,14 @@
   <div class="eighth-days" id="s-days" aria-hidden="true"></div>
   <div class="eighth" id="s-eighth" role="img" aria-label="The hour and a half we are in, with the getting-ready steps"></div>
   <ol class="steps" id="s-steps"></ol>
+  <h3 class="today-title">Today</h3>
+  <ul class="steps today" id="s-today"></ul>
   <p class="muted" id="s-next"></p>
   <p class="muted" id="s-lock" hidden></p>
   <div class="actions"><button type="button" id="s-heard" class="heard" hidden>I heard you</button></div>
 </section>
+<h2 class="agent-name">Waker Shepherd</h2>
+<p class="muted">Wakes you up and walks you through getting ready.</p>
 <section class="card" id="routine"></section>
 </div>
 

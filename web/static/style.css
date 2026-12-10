@@ -555,3 +555,8 @@ footer { margin-top: 64px; text-align: center; }
 .eighth-cell.asleep { color: var(--ink); font-weight: 600; }
 .eighth-cell .sleep-fill { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 35%, transparent); }
 #sleep > input { box-sizing: border-box; width: 100%; margin: 4px 0 8px; }
+
+/* The day's events and goals under the clock: done ticked, partly done with a percentage. */
+.shepherd .today-title { margin: 20px 0 0; }
+.shepherd .steps.today { margin-top: 8px; }
+.shepherd .today .step.current { font-size: 1rem; }
