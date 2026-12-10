@@ -13,8 +13,8 @@ ids = lambda alarms: [a["id"] for a in alarms]
 
 assert s.alarms_for("2026-12-14", {**routine, "enabled": False}, [], []) == []
 plain = s.alarms_for("2026-12-14", routine, [goal], [])  # a Monday
-assert [(a["id"], a["at"]) for a in plain] == [("wake", 360), ("stage0", 360), ("stage1", 375), ("g 0 warn", 560),
-                                                ("g 0 leave", 570), ("g 0 start", 600), ("sleepBefore0", 1305), ("bed", 1320), ("sleepAfter0", 1325)], plain
+assert [(a["id"], a["at"]) for a in plain] == [("wake", 360), ("stage0", 360), ("stage1", 375), ("g 0@600 warn", 560),
+                                                ("g 0@600 leave", 570), ("g 0@600 start", 600), ("sleepBefore0", 1305), ("bed", 1320), ("sleepAfter0", 1325)], plain
 assert not any(a["id"].startswith("g ") for a in s.alarms_for("2026-12-15", routine, [goal], []))
 assert not any(a["id"].startswith("g ") for a in s.alarms_for("2026-12-14", routine, [{**goal, "inactive": True}], []))
 
@@ -22,7 +22,7 @@ meeting = {"title": "Team meeting", "repeat": "once", "length": 60, "done": Fals
            "places": [{"id": "p", "date": "2026-12-14", "time": "09:00", "length": 60, "moved": {}, "done": {}}]}
 # (the warning before the meeting itself comes just ahead of it, so it stays)
 meeting["id"] = "m"
-assert ids(s.alarms_for("2026-12-14", routine, [goal], [meeting])) == ["wake", "stage0", "stage1", "event m 09:00", "event m 09:00 again", "g 0 start", "sleepBefore0", "bed", "sleepAfter0"]
+assert ids(s.alarms_for("2026-12-14", routine, [goal], [meeting])) == ["wake", "stage0", "stage1", "event m 09:00", "event m 09:00 again", "g 0@600 start", "sleepBefore0", "bed", "sleepAfter0"]
 # An ordinary event does not silence anything, and has its own warning.
 milk = {**meeting, "title": "Buy milk\nfrom the shop"}
 assert len(s.alarms_for("2026-12-14", routine, [goal], [milk])) == len(plain) + 2
@@ -62,7 +62,7 @@ assert [a["repeat"] for a in s.alarms_for("2026-12-14", {**routine, "eventWarnMi
         if a["id"].startswith("event ")] == [True, True]
 # A weekly meeting on the following Monday, and a moved one.
 weekly = {**meeting, "repeat": "weekly"}
-assert "g 0 warn" not in ids(s.alarms_for("2026-12-21", routine, [goal], [weekly]))
+assert "g 0@600 warn" not in ids(s.alarms_for("2026-12-21", routine, [goal], [weekly]))
 assert s._falls_on("monthly", {"date": "2026-01-31"}, "2026-02-28")
 
 # A Saturday is a holiday: its own wake time and steps (the default 07:00, three steps).

@@ -175,7 +175,9 @@ def alarms_for(key, routine, goals, tasks, shift=None):
             continue
         before = int(goal.get("travelBefore") or 0)
         for i, slot in enumerate(s for s in goal.get("slots", []) if s["day"] == day):
-            id = f"{goal['id']} {i}"
+            # The start is in the id, so that a goal moved to another time sounds afresh and isn't taken
+            # for one already heard at its old time.
+            id = f"{goal['id']} {i}@{slot['start']}"
             name = goal["name"]
             if warn:
                 add(f"{id} warn", slot["start"] - before - warn,

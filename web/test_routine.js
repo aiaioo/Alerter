@@ -12,10 +12,14 @@ assert.deepEqual(r.alarmsFor("2026-12-14", { ...routine, enabled: false }, [], [
 const goal = { id: "g", name: "Study", met: false, inactive: false, travelBefore: 30, slots: [{ day: 1, start: 600, end: 660 }] };
 const plain = r.alarmsFor("2026-12-14", routine, [goal], []);
 assert.deepEqual(plain.map(a => [a.id, a.at]),
-  [["wake", 360], ["stage0", 360], ["stage1", 375], ["g 0 warn", 560], ["g 0 leave", 570], ["g 0 start", 600], ["sleepBefore0", 1305], ["bed", 1320], ["sleepAfter0", 1325]]);
+  [["wake", 360], ["stage0", 360], ["stage1", 375], ["g 0@600 warn", 560], ["g 0@600 leave", 570], ["g 0@600 start", 600], ["sleepBefore0", 1305], ["bed", 1320], ["sleepAfter0", 1325]]);
 const twice = r.alarmsFor("2026-12-14", { ...routine, warnAgain: 20 }, [goal], []).filter(a => a.id.startsWith("g "));
-assert.deepEqual(twice.map(a => [a.id, a.at]), [["g 0 warn", 560], ["g 0 again", 550], ["g 0 leave", 570], ["g 0 start", 600]].sort((a, b) => a[1] - b[1]));
+assert.deepEqual(twice.map(a => [a.id, a.at]), [["g 0@600 warn", 560], ["g 0@600 again", 550], ["g 0@600 leave", 570], ["g 0@600 start", 600]].sort((a, b) => a[1] - b[1]));
 assert.equal(r.alarmsFor("2026-12-14", { ...routine, warnAgain: 10 }, [goal], []).filter(a => a.id.startsWith("g ")).length, 3);
+// A goal moved to another time has alarms of its own, so that ones heard at the old time don't silence them.
+const moved = { ...goal, slots: [{ day: 1, start: 630, end: 690 }] };
+const idsOf = g => r.alarmsFor("2026-12-14", routine, [g], []).filter(a => a.id.startsWith("g ")).map(a => a.id);
+assert(idsOf(goal).every(id => !idsOf(moved).includes(id)));
 assert.equal(r.alarmsFor("2026-12-15", routine, [goal], []).some(a => a.id.startsWith("g ")), false);
 assert.equal(r.alarmsFor("2026-12-14", routine, [{ ...goal, inactive: true }], []).some(a => a.id.startsWith("g ")), false);
 assert.equal(r.alarmsFor("2026-12-14", { ...routine, wakeSound: "none" }, [], []).some(a => a.id === "wake"), false);
@@ -25,7 +29,7 @@ const meeting = { id: "m", title: "Team meeting", repeat: "once", length: 60, do
   places: [{ id: "p", date: "2026-12-14", time: "09:00", length: 60, moved: {}, done: {} }] };
 const quiet = r.alarmsFor("2026-12-14", routine, [goal], [meeting]);
 // (the warning before the meeting itself comes just ahead of it, so it stays)
-assert.deepEqual(quiet.map(a => a.id), ["wake", "stage0", "stage1", "event m 09:00", "event m 09:00 again", "g 0 start", "sleepBefore0", "bed", "sleepAfter0"]);
+assert.deepEqual(quiet.map(a => a.id), ["wake", "stage0", "stage1", "event m 09:00", "event m 09:00 again", "g 0@600 start", "sleepBefore0", "bed", "sleepAfter0"]);
 assert.equal(r.isMeeting({ title: "Buy milk" }), false);
 assert.equal(r.isMeeting({ title: "Call", link: "https://zoom.us/j/1" }), true);
 // An ordinary event does not silence anything, and has its own warning.

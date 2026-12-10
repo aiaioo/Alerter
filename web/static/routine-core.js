@@ -221,7 +221,9 @@ function alarmsFor(key, routine, goals, tasks, shift) {
   for (const goal of goals.filter(g => !g.met && !g.inactive)) {
     const { before } = travelOf(goal);
     goal.slots.filter(s => s.day === day).forEach((s, i) => {
-      const id = `${goal.id} ${i}`;
+      // The start is in the id, so that a goal moved to another time (on the Plan page) sounds afresh and
+      // isn't taken for one already heard at its old time.
+      const id = `${goal.id} ${i}@${s.start}`;
       if (warn) add(`${id} warn`, s.start - before - warn, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warn} minutes`, routine.warnSound, routine.warnRepeat);
       if (warnAgain && warnAgain !== warn) add(`${id} again`, s.start - before - warnAgain, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warnAgain} minutes`, routine.warnSound, routine.warnRepeat);
       if (before) add(`${id} leave`, s.start - before, `Leave now for ${goal.name}. Travel takes ${before} minutes.`, routine.warnSound, routine.warnRepeat);
