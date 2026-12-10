@@ -27,7 +27,7 @@ const DEFAULT_ROUTINE = {
       { name: "Breakfast", minutes: 30, sound: "voice", say: "Time for a relaxed breakfast." },
     ],
   },
-  wake: "05:30", wakeRepeat: true, bed: "22:30", wakeSound: "voice", bedSound: "voice", warnSound: "voice", warnMinutes: 15, warnAgain: 5,
+  wake: "05:30", wakeRepeat: true, bed: "22:30", wakeSound: "voice", bedSound: "voice", warnSound: "voice", warnMinutes: 15, warnAgain: 5, nightWarnMinutes: 60,
   eventWarnSound: "voice", eventWarnMinutes: 10, eventWarnAgain: 5,
   // The sleep routine. Getting ready for bed ends at the bed time (the first step repeats until
   // the user says they heard it, and then says "afterHeard" once); then going to bed, which takes
@@ -196,11 +196,13 @@ const canDefer = (routine, kind, shift) => kind === "wake" || timeMinutes(routin
 // that fall inside a meeting are left out. "shift" is what was deferred that day (shiftOf): the
 // wake-up and its steps, or the bed time and its steps, come that much later and their ids end
 // "+30", so that they sound afresh. The first alarm of each says that it can be deferred ("defer").
-function alarmsFor(key, routine, goals, tasks, shift) {
+// "nextGoals" are the goals as they stand the next day (goalsForAlarms), for what that morning holds.
+function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
   if (!routine?.enabled) return [];
   const list = [];
   const add = (id, at, text, sound, repeat, style, extra = {}) => { if (at >= 0 && at < 1440 && sound !== "none") list.push({ id, at, text, sound, repeat: !!repeat, ...(style ? { style } : {}), ...extra }); };
   const day = weekdayOf(key);
+  const saved = routine; // tomorrow's wake-up is not what today's deferral put later
   routine = withShift(routine, day, shift);
   const wakeTag = shift?.wake ? `+${shift.wake}` : "", bedTag = shift?.sleep ? `+${shift.sleep}` : "";
   const morning = profileOn(routine, day);
@@ -231,6 +233,28 @@ function alarmsFor(key, routine, goals, tasks, shift) {
       if (before) add(`${id} leave`, s.start - before, `Leave now for ${goal.name}. Travel takes ${before} minutes.`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
       add(`${id} start`, s.start, `Time to start ${goal.name}`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
     });
+  }
+  // Something scheduled in the night, past bed time: an hour before bed (nightWarnMinutes), one alarm says
+  // what, so that the user can set an alarm to wake up for it. Tonight's things from bed time to midnight,
+  // and tomorrow's before the wake-up (a bed time after midnight has today's, from then until waking).
+  const nightWarn = Number(routine.nightWarnMinutes) || 0;
+  if (nightWarn) {
+    const bedAt = sleep.goToBed.start, tomorrow = addDays(key, 1);
+    const thingsOn = (dayKey, dayGoals) => [
+      ...dayGoals.filter(g => !g.met && !g.inactive).flatMap(g => g.slots.filter(s => s.day === weekdayOf(dayKey)).map(s => ({ at: s.start, title: g.name }))),
+      ...dayPlan(tasks, dayKey).filter(o => o.time && !o.done).map(o => ({ at: minutesOf(o.time), title: (o.task.title || "An event").split("\n")[0].slice(0, 60) })),
+    ];
+    const night = bedAt >= 720
+      ? [...thingsOn(key, goals).filter(t => t.at >= bedAt).map(t => ({ ...t, next: 0 })),
+         ...thingsOn(tomorrow, nextGoals).filter(t => t.at < timeMinutes(profileOn(saved, weekdayOf(tomorrow)).wake)).map(t => ({ ...t, next: 1 }))]
+      : thingsOn(key, goals).filter(t => t.at >= bedAt && t.at < wake).map(t => ({ ...t, next: 0 }));
+    night.sort((a, b) => a.next - b.next || a.at - b.at);
+    if (night.length) {
+      const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+      const said = night.slice(0, 3).map(t => `${t.title} at ${clock(t.at)}${t.next ? " after midnight" : ""}`).join(", ");
+      add(`night ${night.map(t => `${t.next}:${t.at}`).join(",")}`, bedAt - nightWarn,
+        `You have ${said}${night.length > 3 ? ` and ${night.length - 3} more` : ""} scheduled in your sleeping hours. Set an alarm to wake up in time.`, routine.bedSound, false);
+    }
   }
   // A warning before each timed event that is not done, from the calendar.
   // The first, and then a closer one ("eventWarnAgain"), unless it is the same time.

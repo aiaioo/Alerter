@@ -6,7 +6,7 @@
 
 const sleepPad = n => String(n).padStart(2, "0");
 const sleepClock = m => `${sleepPad(Math.floor(m / 60) % 24)}:${sleepPad(m % 60)}`;
-const SLEEP_KEYS = ["bed", "bedSound", "bedName", "bedSay", "bedMinutes", "sleepBefore", "sleepAfter"];
+const SLEEP_KEYS = ["bed", "bedSound", "bedName", "bedSay", "bedMinutes", "sleepBefore", "sleepAfter", "nightWarnMinutes"];
 
 // The routine as the card has it: the saved one with the card's own changes.
 const withDraft = draft => ({ ...routineOf(store.get("routine")), ...draft });
@@ -89,8 +89,13 @@ const sleep = agentCard({
     bedSay.onchange = () => { draft.bedSay = bedSay.value.trim() || undefined; mark(); };
     const addBefore = button("Add a step", () => { draft.sleepBefore.push({ name: "New step", minutes: 5, sound: "voice" }); redraw(); });
     const addAfter = button("Add a step", () => { draft.sleepAfter.push({ name: "New step", minutes: 10, sound: "voice" }); redraw(); });
+    // An hour before bed, if a goal or an event is scheduled in the night, past bed time.
+    const nightWarn = element("input", { type: "number", min: 0, max: 360, value: draft.nightWarnMinutes, ariaLabel: "Minutes before bed to warn of a goal or event in the night" });
+    nightWarn.onchange = () => { draft.nightWarnMinutes = Math.max(0, Number(nightWarn.value) || 0); redraw(); };
     return [
       eighthsStrip(draft),
+      row("Warn about the night", element("span", {}, nightWarn, " min before bed")),
+      element("p", { className: "muted", textContent: "If a goal or an event is scheduled between bed time and waking, you are told about it then, so that you can set an alarm to wake up for it. 0 for no warning." }),
       element("h3", { textContent: `1. Get ready for bed: ${times.getReady.length ? `from ${sleepClock(times.getReady[0].start)}` : "no steps"}` }),
       element("ul", { className: "items stages" }, ...draft.sleepBefore.map((_, i) => sleepStage(draft.sleepBefore, i, { first: i === 0, mark, redraw }))),
       addBefore,

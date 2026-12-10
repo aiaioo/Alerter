@@ -255,7 +255,7 @@
     const now = new Date(), key = keyOf(now);
     const minutes = now.getHours() * 60 + now.getMinutes();
     const tasks = (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
-    for (const alarm of alarmsFor(key, routineOf(saved), goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), key, key), tasks, shiftOf(store.get("shifts"), key))) {
+    for (const alarm of alarmsFor(key, routineOf(saved), goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), key, key), tasks, shiftOf(store.get("shifts"), key), goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), addDays(key, 1), key))) {
       const id = `${key} ${alarm.id}`;
       // An alarm is still due for two minutes, in case the page was busy.
       if (alarm.at > minutes || alarm.at < minutes - 1 || sounded.has(id)) continue;

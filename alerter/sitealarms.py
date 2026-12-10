@@ -66,7 +66,7 @@ BED_SAY = "Time for bed. Pull the covers over you, and turn off the lights."
 # What wakes the user, unless they have their own words (wakeSay); as in routine-core.js.
 WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush, but the day is waiting for you."
 DEFAULTS = {"enabled": True, "lockUntilReady": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
-            "warnSound": "voice", "warnMinutes": 15, "warnAgain": 5, "eventWarnSound": "voice", "eventWarnMinutes": 10, "eventWarnAgain": 5, "bedName": "Get into bed"}
+            "warnSound": "voice", "warnMinutes": 15, "warnAgain": 5, "nightWarnMinutes": 60, "eventWarnSound": "voice", "eventWarnMinutes": 10, "eventWarnAgain": 5, "bedName": "Get into bed"}
 
 
 
@@ -142,12 +142,13 @@ def meeting_times(tasks, key):
 
 # ---- Alarms, as in routine-core.js ----
 
-def alarms_for(key, routine, goals, tasks, shift=None):
+def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
     """Every alarm of one day, in order, as dicts with id, at (minutes), text and
     sound. Nothing is left that falls inside a meeting. "shift" is how many minutes the
     user deferred waking ("wake") and going to bed ("sleep") that day: the wake-up and its
     steps, or the bed time and its steps, come that much later, and their ids end "+30" so
-    that they sound afresh. The first alarm of each says that it can be deferred ("defer")."""
+    that they sound afresh. The first alarm of each says that it can be deferred ("defer"). "next_goals" are the goals as they stand the next day (goals_for_alarms),
+    for what that morning holds."""
     routine = {**DEFAULTS, **(routine or {})}
     if not routine["enabled"]:
         return []
@@ -211,6 +212,36 @@ def alarms_for(key, routine, goals, tasks, shift=None):
             if before:
                 add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
             add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
+    # Something scheduled in the night, past bed time: an hour before bed (nightWarnMinutes), one alarm says
+    # what, so that the user can set an alarm to wake up for it. Tonight's things from bed time to midnight,
+    # and tomorrow's before the wake-up (a bed time after midnight has today's, from then until waking).
+    night_warn = int(routine.get("nightWarnMinutes") or 0)
+    if night_warn:
+        bed_at, tomorrow = bed, _add_days(key, 1)
+
+        def things_on(day_key, day_goals):
+            weekday = _js_weekday(day_key)
+            out = [{"at": s["start"], "title": g.get("name")} for g in day_goals or [] if not g.get("met") and not g.get("inactive")
+                   for s in g.get("slots", []) if s["day"] == weekday]
+            for task in tasks or []:
+                for o in _occurrences(task, day_key):
+                    if o["time"] and not o["done"]:
+                        out.append({"at": _minutes(o["time"]), "title": ((task.get("title") or "An event").split("\n")[0])[:60]})
+            return out
+
+        if bed_at >= 720:
+            wake_tomorrow = _minutes(({**DEFAULT_OFF, **(routine.get("off") or {})} if _js_weekday(tomorrow) in routine["offDays"] else routine)["wake"])
+            night = [{**t, "next": 0} for t in things_on(key, goals) if t["at"] >= bed_at] + \
+                    [{**t, "next": 1} for t in things_on(tomorrow, goals if next_goals is None else next_goals) if t["at"] < wake_tomorrow]
+        else:
+            night = [{**t, "next": 0} for t in things_on(key, goals) if bed_at <= t["at"] < wake]
+        night.sort(key=lambda t: (t["next"], t["at"]))
+        if night:
+            clock = lambda m: f"{m // 60:02d}:{m % 60:02d}"
+            said = ", ".join(f"{t['title']} at {clock(t['at'])}{' after midnight' if t['next'] else ''}" for t in night[:3])
+            more = f" and {len(night) - 3} more" if len(night) > 3 else ""
+            add("night " + ",".join(f"{t['next']}:{t['at']}" for t in night), bed_at - night_warn,
+                f"You have {said}{more} scheduled in your sleeping hours. Set an alarm to wake up in time.", routine["bedSound"], False)
     # A warning before each timed event that is not done, from the calendar.
     # The first, and then a closer one ("eventWarnAgain"), unless it is the same time.
     event_warn, event_again = int(routine["eventWarnMinutes"] or 0), int(routine["eventWarnAgain"] or 0)
@@ -349,7 +380,7 @@ def instructions_for(docs, today):
             later = shift_of(shifts, day)["wake"]  # a deferred wake-up moves the lock too
             locks.append({"date": day, "from": window["from"] + later, "until": window["until"] + later})
     return {"version": 1, "through": days[1],
-            "alarms": [{"date": day, **alarm} for day in days for alarm in alarms_for(day, saved, goals_for_alarms(goals, nextweek, actuals, day, today), tasks, shift_of(shifts, day))],
+            "alarms": [{"date": day, **alarm} for day in days for alarm in alarms_for(day, saved, goals_for_alarms(goals, nextweek, actuals, day, today), tasks, shift_of(shifts, day), goals_for_alarms(goals, nextweek, actuals, _add_days(day, 1), today))],
             "locks": locks, "voice": routine.get("voice") or "", "volume": _volume(routine.get("volume"))}
 
 

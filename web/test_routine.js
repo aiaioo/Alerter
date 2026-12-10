@@ -170,6 +170,27 @@ assert.deepEqual(r.routineLines({ wake: "07:00", bed: "23:30" }).map(l => l.at),
   assert.deepEqual(r.routineLines({}, 1).map(l => l.kind), ["wake", "bed"]);
   assert.ok(r.canDefer(mine, "wake", { wake: 600 }) && r.canDefer(mine, "sleep", { sleep: 0 }) && !r.canDefer(r.routineOf({ bed: "23:45" }), "sleep", { sleep: 0 }));
 }
+// Something in the night, past bed time (22:00): one alarm an hour before bed says what.
+{
+  const night = { id: "n", name: "Night shift", slots: [{ day: 1, start: 1410, end: 1439 }, { day: 2, start: 90, end: 150 }] };
+  const call = { id: "c", title: "Late call\nnotes", repeat: "once", done: false, due: null, dueTime: null, places: [{ id: "p", date: "2026-12-14", time: "23:45", length: 30, moved: {}, done: {} }], done: false };
+  const found = (goals, tasks, next, shift) => r.alarmsFor("2026-12-14", routine, goals, tasks, shift, next).filter(a => a.id.startsWith("night"));
+  let [heads] = found([night], [], [night]);
+  assert.deepEqual([heads.id, heads.at, heads.sound, heads.repeat], ["night 0:1410,1:90", 1260, "voice", false]);
+  assert.equal(heads.text, "You have Night shift at 23:30, Night shift at 01:30 after midnight scheduled in your sleeping hours. Set an alarm to wake up in time.");
+  assert.equal(found([], [], []).length, 0); // nothing in the night, no alarm
+  assert.match(found([], [call], [])[0].text, /^You have Late call at 23:45 scheduled/); // an event too, by its first line
+  assert.equal(found([], [{ ...call, places: [{ ...call.places[0], time: "21:30" }] }], []).length, 0); // before bed time
+  assert.equal(found([], [{ ...call, done: true }], []).length, 0); // done
+  assert.equal(found([night], [], [{ ...night, slots: [{ day: 2, start: 400, end: 450 }] }]).length, 1); // tomorrow's 06:40 is after waking at 06:00: only tonight's
+  assert.equal(found([{ ...night, slots: [] }], [], [{ ...night, slots: [{ day: 2, start: 400, end: 450 }] }]).length, 0);
+  assert.equal(found([night], [], [night], undefined).length, 1);
+  assert.equal(r.alarmsFor("2026-12-14", { ...routine, nightWarnMinutes: 0 }, [night], [], undefined, [night]).filter(a => a.id.startsWith("night")).length, 0); // switched off
+  // Done events and goals that are met or inactive don't count; events do.
+  assert.equal(found([{ ...night, met: true }], [], [{ ...night, met: true }]).length, 0);
+  // The deferral of today's waking does not move tomorrow's wake-up, nor does it hide tonight.
+  assert.equal(found([night], [], [{ ...night, slots: [{ day: 2, start: 370, end: 450 }] }], { wake: 30, sleep: 0 }).length, 1);
+}
 console.log("routine tests passed");
 
 // Alarms follow the hours painted on the Plan page for today, and the Goals page's for other days.

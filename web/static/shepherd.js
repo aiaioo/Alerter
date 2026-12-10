@@ -189,7 +189,7 @@ function draw() {
 
   // What sounds next today, from the routine and the goals' hours.
   const tasks = (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
-  const next = alarmsFor(keyOf(now), routineOf(store.get("routine")), goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), keyOf(now), keyOf(now)), tasks, shift).find(a => a.at * 60 > seconds);
+  const next = alarmsFor(keyOf(now), routineOf(store.get("routine")), goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), keyOf(now), keyOf(now)), tasks, shift, goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), addDays(keyOf(now), 1), keyOf(now))).find(a => a.at * 60 > seconds);
   $("s-next").textContent = next ? `Next alarm: ${hhmm(next.at)}, ${next.text}` : "No more alarms today.";
 
   const lock = lockWindow(routine, weekday);

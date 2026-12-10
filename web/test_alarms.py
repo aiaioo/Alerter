@@ -29,6 +29,7 @@ assert shared(HERE / "alarms.py") == shared(HERE.parent / "alerter" / "sitealarm
 # ---- Fixtures: routines, goals and tasks that exercise the rules ----
 goal = {"id": "g", "name": "Study", "slots": [{"day": 1, "start": 600, "end": 660}, {"day": 4, "start": 420, "end": 540}],
         "travelBefore": 30, "travelAfter": 20}
+late = {"id": "n", "name": "Night shift", "slots": [{"day": 1, "start": 1410, "end": 1439}, {"day": 2, "start": 90, "end": 150}, {"day": 0, "start": 1200, "end": 1300}]}
 other = {"id": "h", "name": "Run", "slots": [{"day": 2, "start": 360, "end": 420}], "met": False, "inactive": False}
 place = lambda date, time, length=60, **more: {"id": "p", "date": date, "time": time, "length": length, "moved": {}, "done": {}, **more}
 task = lambda id, title, repeat, *places, **more: {"id": id, "title": title, "repeat": repeat, "done": False, "due": None, "dueTime": None, "places": list(places), **more}
@@ -36,6 +37,7 @@ tasks = [
     task("m", "Team meeting", "once", place("2026-12-14", "09:00")),
     task("w", "Weekly review", "weekly", place("2026-12-15", "10:30", 45)),
     task("milk", "Buy milk\nfrom the shop", "once", place("2026-12-16", "17:00", 30)),
+    task("late", "Late call", "once", place("2026-12-15", "23:15", 30), place("2026-12-18", "00:45", 30)),
     task("done", "Done thing", "once", place("2026-12-16", "12:00"), done=True),
     task("any", "No time", "once", place("2026-12-16", None)),
     task("moved", "Moved one", "weekly", place("2026-12-14", "08:00", 30, moved={"2026-12-21": {"date": "2026-12-22", "time": "13:00", "length": 30}})),
@@ -80,7 +82,7 @@ console.log(JSON.stringify(cases.map(c => c.dates.map(d =>
   r.alarmsFor(d, r.routineOf(c.routine), c.goals, c.tasks.map(t => upgrade(t, () => "x")), c.shift || undefined)))));
 """
     cases = [{"routine": r, "goals": g, "tasks": tasks, "dates": dates, "shift": s}
-             for r in routines for g in ([], [goal], [goal, other]) for s in SHIFTS]
+             for r in routines for g in ([], [goal], [goal, other], [late, goal]) for s in SHIFTS]
     done = subprocess.run(["node", "-e", script], input=json.dumps({"cases": cases}), cwd=HERE, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     expected = json.loads(done.stdout)
@@ -90,7 +92,7 @@ console.log(JSON.stringify(cases.map(c => c.dates.map(d =>
             py = python_alarms(case["routine"], case["goals"], case["tasks"], day, case["shift"])
             assert py == js, f"{day} {json.dumps(case['routine'])[:80]} goals={len(case['goals'])}:\n python {py}\n js     {js}"
             count += 1
-    assert count == len(routines) * 3 * len(SHIFTS) * len(dates)
+    assert count == len(routines) * 4 * len(SHIFTS) * len(dates)
 else:
     print("(node not found: not comparing with routine-core.js)")
 
