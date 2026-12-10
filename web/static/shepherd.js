@@ -17,6 +17,7 @@ $("s-defer").onclick = async () => { await window.deferAlarm(); draw(); };
 // in (as on the calendar), the wake-up and bed lines, and the red line for now. The strip
 // above it shows the sixteen, with the current one shaded.
 const EIGHTH = 90, PX_PER_MIN = 6;
+const EVENING_FROM = 17 * 60; // minutes: from when the evening begins, the Shepherd page tells of the night ahead
 const DONE_SHOWN = 15; // minutes that "The steps are done" stays, once the last step ends
 let drawnEighth = "";
 
@@ -206,10 +207,10 @@ function draw() {
   const next = alarmsOn(keyOf(now)).find(a => a.at * 60 > seconds);
   $("s-next").textContent = next ? `Next alarm: ${hhmm(next.at)}, ${next.text}` : "No more alarms today.";
 
-  // The night warning, once it is due, and until you wake: from the evening, and after midnight last evening's.
+  // The night warning, from the evening (or when it is due, if that is earlier) until you wake: after midnight, last evening's.
   const tonight = alarmsOn(keyOf(now)).find(a => a.id.startsWith("night"));
   const last = seconds < times.wake * 60 ? alarmsOn(addDays(keyOf(now), -1)).find(a => a.id.startsWith("night")) : null;
-  const night = tonight && seconds >= tonight.at * 60 ? tonight : last;
+  const night = tonight && seconds >= Math.min(tonight.at, EVENING_FROM) * 60 ? tonight : last;
   $("s-night").hidden = !night;
   if (night) $("s-night").textContent = night.text;
 
