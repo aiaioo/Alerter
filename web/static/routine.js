@@ -1,4 +1,4 @@
-// The Waker Shepherd's daily routine, on the Shepherd page: when to wake (on working days and on
+// The Waker Shepherd's wake routine, on the Shepherd page: when to wake (on working days and on
 // holidays), the steps of getting ready, bed time and warnings before a goal, each
 // with a sound. Kept in the user's account (store.js) as "routine"; its rules are
 // in routine-core.js. Edits are a draft until "Save routine" is pressed.
@@ -18,7 +18,7 @@ const button = (text, onclick, props = {}) => element("button", { type: "button"
 let routine = routineOf(store.get("routine"));
 let unsaved = false;
 // The fields of the other Shepherds' cards (sleepshepherd.js, goalshepherd.js, eventshepherd.js).
-const OTHER_SHEPHERDS = ["bed", "bedSound", "bedRepeat", "warnMinutes", "warnSound", "warnRepeat",
+const OTHER_SHEPHERDS = ["bed", "bedSound", "bedRepeat", "bedSay", "bedMinutes", "sleepBefore", "sleepAfter", "warnMinutes", "warnSound", "warnRepeat",
   "eventWarnMinutes", "eventWarnAgain", "eventWarnSound", "eventWarnRepeat"];
 // Which morning is being edited: a working day's, or a holiday's.
 let editing = "work";
@@ -54,7 +54,7 @@ function commitRoutine() {
 function soundSelect(label, value, text, set, style) {
   const select = element("select", { ariaLabel: label }, ...SOUNDS.map(([v, name]) => new Option(name, v, false, v === value)));
   select.onchange = () => set(select.value);
-  const hear = button("Hear", () => playAlarm(select.value, typeof text === "function" ? text() : text, routine.voice, style), { ariaLabel: `Hear ${label}` });
+  const hear = button("Hear", () => playAlarm(select.value, typeof text === "function" ? text() : text, routine.voice, style, 0.17), { ariaLabel: `Hear ${label}` });
   return element("span", { className: "sound" }, select, hear);
 }
 
@@ -131,7 +131,7 @@ function drawRoutine() {
       saveRoutine(true);
     })));
   $("routine").replaceChildren(
-    element("h2", { textContent: "Daily routine" }),
+    element("h2", { textContent: "Wake routine" }),
     element("p", { className: "muted", textContent: "Change anything below, then press Save routine at the bottom. Wake and bed times are drawn as lines on the calendars (bed time is set under the Sleep Shepherd, warnings before goals under the Goal Shepherd, and before events under the Event Shepherd). Alarms never sound during a meeting." }),
     switchBox("Sound alarms", routine.enabled, v => { routine.enabled = v; saveRoutine(); }, { small: false }),
     switchBox("Allow only this site until I am ready for work", routine.lockUntilReady,

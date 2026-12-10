@@ -51,9 +51,19 @@ DEFAULT_OFF = {"wake": "07:00", "wakeSound": "voice", "wakeRepeat": True, "stage
     {"name": "Bathe", "minutes": 20, "sound": "voice", "say": "Time to bathe."},
     {"name": "Breakfast", "minutes": 30, "sound": "voice", "say": "Time for a relaxed breakfast."},
 ]}
+# The sleep routine, as in routine-core.js: getting ready for bed ends at the bed time, then going
+# to bed (bedMinutes, saying bedSay), then the steps after. Only the first step asks for an answer.
+DEFAULT_SLEEP_BEFORE = [
+    {"name": "Get ready for bed", "minutes": 15, "sound": "voice", "repeat": True,
+     "say": "Time to get ready for bed. Put any devices that need charging on their chargers.",
+     "afterHeard": "You don't have to respond to the rest."},
+]
+DEFAULT_SLEEP_AFTER = [{"name": "Music", "minutes": 15, "sound": "lullaby", "say": "Soft music to help you sleep."}]
+BED_SAY = "Time for bed. Pull the covers over you, and turn off the lights."
+
 # What wakes the user, unless they have their own words (wakeSay); as in routine-core.js.
 WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush, but the day is waiting for you."
-DEFAULTS = {"enabled": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "chime",
+DEFAULTS = {"enabled": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
             "warnSound": "voice", "warnMinutes": 10, "eventWarnSound": "voice", "eventWarnMinutes": 10, "eventWarnAgain": 5}
 
 
@@ -174,9 +184,10 @@ def alarms_for(key, routine, goals, tasks):
     stages = morning.get("stages") or DEFAULT_STAGES
     alarms = []
 
-    def add(id, at, text, sound, repeat=False, style=None):
+    def add(id, at, text, sound, repeat=False, style=None, extra=None):
         if 0 <= at < 1440 and sound != "none":
-            alarms.append({"id": id, "at": at, "text": text, "sound": sound, "repeat": bool(repeat), **({"style": style} if style else {})})
+            alarms.append({"id": id, "at": at, "text": text, "sound": sound, "repeat": bool(repeat),
+                           **({"style": style} if style else {}), **(extra or {})})
 
     wake = _minutes(morning["wake"])
     spoken = f"{int(morning['wake'][:2]) % 12 or 12}:{morning['wake'][3:5]}"
@@ -186,7 +197,22 @@ def alarms_for(key, routine, goals, tasks):
     for i, stage in enumerate(stages):
         add(f"stage{i}", at, stage.get("say") or f"{stage['name']}. {stage['minutes']} minutes.", stage.get("sound", "voice"), stage.get("repeat"))
         at += int(stage.get("minutes") or 0)
-    add("bed", _minutes(routine["bed"]), "Time to go to bed", routine["bedSound"], routine.get("bedRepeat"))
+    # The sleep routine: only the first step asks for an answer; the rest are quiet.
+    bed = _minutes(routine["bed"])
+    before = routine.get("sleepBefore") if routine.get("sleepBefore") is not None else DEFAULT_SLEEP_BEFORE
+    after = routine.get("sleepAfter") if routine.get("sleepAfter") is not None else DEFAULT_SLEEP_AFTER
+    sleep_text = lambda st: st.get("say") or f"{st['name']}. {st['minutes']} minutes."
+    at = bed - sum(int(st.get("minutes") or 0) for st in before)
+    for i, st in enumerate(before):
+        add(f"sleepBefore{i}", at, sleep_text(st), st.get("sound", "voice"), i == 0 and st.get("repeat"), None,
+            {"afterHeard": st["afterHeard"]} if i == 0 and st.get("afterHeard") else ({} if i == 0 else {"quiet": True}))
+        at += int(st.get("minutes") or 0)
+    add("bed", bed, routine.get("bedSay") or BED_SAY, routine["bedSound"], False, None, {"quiet": True})
+    at = bed + int(routine.get("bedMinutes") if routine.get("bedMinutes") is not None else 5)
+    for i, st in enumerate(after):
+        add(f"sleepAfter{i}", at, sleep_text(st), st.get("sound", "voice"), False, None,
+            {"quiet": True, **({"minutes": int(st.get("minutes") or 0)} if st.get("sound") == "lullaby" else {})})
+        at += int(st.get("minutes") or 0)
     warn = int(routine["warnMinutes"] or 0)
     for goal in goals or []:
         if goal.get("met") or goal.get("inactive"):

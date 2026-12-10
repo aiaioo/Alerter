@@ -37,9 +37,19 @@
   const voices = () => (window.speechSynthesis?.getVoices() || []).map(v => ({ name: v.name, lang: v.lang, local: v.localService, voice: v }));
   window.speechVoices = voices;
   // "voiceName" is for trying one out; otherwise the routine's, else the best there is.
+  // Soft music, which plays for a while, and can be stopped.
+  let stopMusic = null;
+  window.stopMusic = () => { stopMusic?.(); stopMusic = null; };
+
   // "style" is how it is said (SPEECH_STYLES in routine-core.js): gentle, for waking up.
-  window.playAlarm = (sound, text, voiceName, style) => {
-    if (sound === "voice" && window.speechSynthesis) {
+  // "minutes" is how long soft music plays.
+  window.playAlarm = (sound, text, voiceName, style, minutes) => {
+    if (sound === "lullaby") {
+      window.stopMusic();
+      audio ??= new AudioContext();
+      audio.resume();
+      stopMusic = playLullaby(audio, minutes || 15);
+    } else if (sound === "voice" && window.speechSynthesis) {
       speechSynthesis.cancel();
       const speech = new SpeechSynthesisUtterance(text);
       const chosen = pickVoice(voices(), voiceName ?? routineOf(store.get("routine")).voice, navigator.language, style === "gentle");
@@ -56,7 +66,8 @@
   // A banner on the page that stays until it is dismissed, so that an alarm is seen
   // even if the browser would not play its sound.
   // "hid" names the alarm, for telling the server it was heard.
-  function banner(text, hid) {
+  // "after" is what is said once it is heard.
+  function banner(text, hid, after) {
     let box = document.getElementById("alarm-banner");
     if (!box) {
       box = Object.assign(document.createElement("div"), { id: "alarm-banner", role: "alertdialog", ariaLabel: "Alarm" });
@@ -64,6 +75,7 @@
     }
     const line = Object.assign(document.createElement("p"), { textContent: text });
     if (hid) line.dataset.hid = hid;
+    if (after) line.dataset.after = after;
     const close = Object.assign(document.createElement("button"), { type: "button", textContent: "I heard you" });
     close.onclick = () => window.heardAlarm();
     line.append(close);
@@ -100,7 +112,10 @@
   // server, so that the same alarm stops on the user's other tabs, browsers and devices.
   window.heardAlarm = () => {
     const ids = shownIds();
+    const after = [...document.querySelectorAll("#alarm-banner p")].map(line => line.dataset.after).filter(Boolean);
     silence();
+    // What an alarm says once it is heard, such as that the rest need no answer.
+    if (after.length) window.playAlarm("voice", after.join(" "));
     if (ids.length) {
       fetch("/api/heard", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) }).catch(() => {});
     }
@@ -129,7 +144,7 @@
     let timer;
     const stop = () => { clearInterval(timer); sessionStorage.removeItem("ringing"); stopRinging = null; };
     stopRinging = stop;
-    const gone = banner(alarm.text, alarm.hid);
+    const gone = banner(alarm.text, alarm.hid, alarm.afterHeard);
     timer = setInterval(() => {
       if (Date.now() - started >= REPEAT.cap * 1000) { stop(); gone(); return; }
       window.playAlarm(alarm.sound, alarm.text, undefined, alarm.style);
@@ -165,13 +180,15 @@
       if (!claim(id)) continue;
       // Already heard on another device: nothing to sound.
       if ((await heardElsewhere()).includes(id)) continue;
-      window.playAlarm(alarm.sound, alarm.text, undefined, alarm.style);
+      window.playAlarm(alarm.sound, alarm.text, undefined, alarm.style, alarm.minutes);
+      // A quiet alarm is only heard: no popup, and nothing to answer.
+      if (alarm.quiet) continue;
       const waking = /^(wake|stage\d+)$/.test(alarm.id) && location.pathname !== "/shepherd/";
       // While waking up, the Shepherd page (the clock, the steps) is where to be. The popup
       // follows: a repeating alarm resumes from the session, one that doesn't is handed on.
       if (waking && !alarm.repeat) sessionStorage.setItem("popup", JSON.stringify({ text: alarm.text, hid: id, at: Date.now() }));
       if (alarm.repeat) startRinging({ ...alarm, hid: id }, Date.now());
-      else if (!waking) banner(alarm.text, id);
+      else if (!waking) banner(alarm.text, id, alarm.afterHeard);
       if (waking) { location.href = "/shepherd/"; return; }
     }
   }

@@ -416,8 +416,8 @@ for (const text of ["Diwali All day, Holidays, December 12, 2026", "Diwali, All 
   assert.strictEqual(alarmInstructions({ routine: doc({ voice: "Daniel" }) }, now).voice, "Daniel");  const routine = { enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10, stages: [{ name: "Wash", minutes: 15, sound: "voice" }] };
   const out = alarmInstructions({ routine: doc(routine), goals: doc([goal]), tasks: doc([meeting]) }, now);
   assert.strictEqual(out.through, "2026-12-15");
-  assert.deepStrictEqual(out.alarms.filter(a => a.date === "2026-12-14").map(a => a.id), ["wake", "stage0", "event m 09:00", "event m 09:00 again", "g 0 start", "bed"]); // none in the meeting; the meeting itself is warned of ahead
-  assert.deepStrictEqual(out.alarms.filter(a => a.date === "2026-12-15").map(a => a.id), ["wake", "stage0", "bed"]); // Tuesday: no goal hours
+  assert.deepStrictEqual(out.alarms.filter(a => a.date === "2026-12-14").map(a => a.id), ["wake", "stage0", "event m 09:00", "event m 09:00 again", "g 0 start", "sleepBefore0", "bed", "sleepAfter0"]); // none in the meeting; the meeting itself is warned of ahead
+  assert.deepStrictEqual(out.alarms.filter(a => a.date === "2026-12-15").map(a => a.id), ["wake", "stage0", "sleepBefore0", "bed", "sleepAfter0"]); // Tuesday: no goal hours
 }
 console.log("extension instruction tests passed");
 {
@@ -465,10 +465,13 @@ console.log("lock tests passed");
   const { withLine } = require("./alarmsound.js");
   // Alarms that sound together share one popup; an old unanswered one starts afresh.
   let popup = withLine(null, "Wake up!", 1000);
-  assert.deepStrictEqual(popup, { lines: ["Wake up!"], ids: [], at: 1000 });
+  assert.deepStrictEqual(popup, { lines: ["Wake up!"], ids: [], after: [], at: 1000 });
   popup = withLine(popup, "Brush your teeth.", 2000, "2026-12-10 stage0");
   assert.deepStrictEqual(popup.lines, ["Wake up!", "Brush your teeth."]);
   assert.deepStrictEqual(popup.ids, ["2026-12-10 stage0"]); // for telling the site it was heard
+  // What an alarm says once it is heard goes with it.
+  const charging = withLine(popup, "Charge your devices.", 3000, "2026-12-10 sleepBefore0", "You don't have to respond to the rest.");
+  assert.deepStrictEqual(charging.after, ["You don't have to respond to the rest."]);
   assert.deepStrictEqual(withLine(popup, "Later", 2000 + 600000).lines, ["Later"]);
   let many = null;
   for (let i = 0; i < 8; i++) many = withLine(many, String(i), 1000 + i);

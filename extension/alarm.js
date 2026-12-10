@@ -9,7 +9,7 @@ async function draw() {
   document.getElementById("lines").replaceChildren(...alarmPopup.lines.map(text => Object.assign(document.createElement("p"), { textContent: text })));
 }
 
-document.getElementById("heard").onclick = () => api.storage.local.remove(["alarmPopup", "ringing"]);
+document.getElementById("heard").onclick = () => api.runtime.sendMessage({ type: "heard" });
 api.storage.onChanged.addListener(changes => { if (changes.alarmPopup) draw(); });
 // Has the extension look for "I heard you" on the user's other devices.
 setInterval(() => api.runtime.sendMessage({ type: "check-heard" }).catch(() => {}), 3000);

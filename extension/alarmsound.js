@@ -30,7 +30,7 @@ async function chosenVoice(api) {
 
 async function makeSound(api, alarm) {
   const voice = alarm.sound === "voice" ? await chosenVoice(api) : "";
-  if (typeof document !== "undefined") return playSound(alarm.sound, alarm.text, voice, alarm.style); // Firefox: the background page plays it
+  if (typeof document !== "undefined") return playSound(alarm.sound, alarm.text, voice, alarm.style, alarm.minutes); // Firefox: the background page plays it
   if (alarm.sound === "voice" && api.tts) {
     // The best voice the browser has, unless the user chose one.
     const voices = ((await api.tts.getVoices?.()) || []).map(v => ({ name: v.voiceName, lang: v.lang || "", local: !v.remote }));
@@ -41,7 +41,7 @@ async function makeSound(api, alarm) {
   if (!(await api.runtime.getContexts?.({ contextTypes: ["OFFSCREEN_DOCUMENT"] }))?.length) {
     await api.offscreen.createDocument({ url: "offscreen.html", reasons: ["AUDIO_PLAYBACK"], justification: "Sounds the alarms you set up" });
   }
-  await api.runtime.sendMessage({ type: "play-alarm", sound: alarm.sound, text: alarm.text });
+  await api.runtime.sendMessage({ type: "play-alarm", sound: alarm.sound, text: alarm.text, style: alarm.style, minutes: alarm.minutes });
 }
 
 async function startRinging(api, alarm) {
@@ -75,22 +75,38 @@ const POPUP_LINES = 5;
 
 // The popup after an alarm says something: its lines added, the latest last.
 // "ids" are the alarms' names, for telling the site they were heard.
-function withLine(popup, text, now = Date.now(), id = null) {
+// "after" is what is said once it is heard.
+function withLine(popup, text, now = Date.now(), id = null, after = null) {
   const fresh = popup && now - popup.at < REPEAT.cap * 1000;
-  const old = fresh ? popup : { lines: [], ids: [] };
-  return { lines: [...old.lines, text].slice(-POPUP_LINES), ids: [...(old.ids || []), ...(id ? [id] : [])], at: now };
+  const old = fresh ? popup : { lines: [], ids: [], after: [] };
+  return { lines: [...old.lines, text].slice(-POPUP_LINES), ids: [...(old.ids || []), ...(id ? [id] : [])],
+    after: [...(old.after || []), ...(after ? [after] : [])], at: now };
 }
 
 async function showPopup(api, alarm) {
   const { alarmPopup = null } = await api.storage.local.get("alarmPopup");
-  await api.storage.local.set({ alarmPopup: withLine(alarmPopup, alarm.text, Date.now(), alarm.hid) });
+  await api.storage.local.set({ alarmPopup: withLine(alarmPopup, alarm.text, Date.now(), alarm.hid, alarm.afterHeard) });
   const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true });
   // Web pages show it themselves; anywhere else a window does.
   if (/^https?:/.test(tab?.url || "")) return;
   await api.windows.create({ url: api.runtime.getURL("alarm.html"), type: "popup", width: 440, height: 300, focused: true });
 }
 
-// "I heard you", from wherever, removes the popup and the ringing state (the sound and the
+// "I heard you" pressed here removes the popup and the ringing state (the sound and the
+// repeating follow), and says what the alarms say once heard. Heard on another device, it
+// only stops (see syncHeard).
+async function heardHere(api) {
+  const { alarmPopup = null, ringing = null } = await api.storage.local.get(["alarmPopup", "ringing"]);
+  const after = [...new Set([...(alarmPopup?.after || []), ...(ringing?.afterHeard ? [ringing.afterHeard] : [])])];
+  await api.storage.local.remove(["alarmPopup", "ringing"]);
+  // After the sound has been stopped, which the removal does.
+  if (after.length) {
+    await new Promise(done => setTimeout(done, 400));
+    await makeSound(api, { sound: "voice", text: after.join(" ") }).catch(console.error);
+  }
+}
+
+// ("I heard you", from wherever, removes the popup and the ringing state (the sound and the
 // repeating follow). The site is told too, so the alarm stops on the user's other
 // browsers and devices; and what was heard there stops it here.
 async function siteRequest(api, path, options) {
@@ -160,6 +176,8 @@ const wakingUp = alarm => /^(wake|stage\d+)$/.test(alarm.id || "");
 
 async function playInBrowser(api, alarm) {
   await makeSound(api, alarm);
+  // A quiet alarm is only heard: no popup, and nothing to answer.
+  if (alarm.quiet) return;
   await showPopup(api, alarm).catch(console.error);
   // While waking up, the Shepherd page (the clock, the steps) is where to be.
   if (wakingUp(alarm)) await showShepherd(api).catch(console.error);

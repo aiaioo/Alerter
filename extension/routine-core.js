@@ -16,7 +16,7 @@ const GOAL_TYPES = ["Work", "Health", "Study", "Research", "Personal", "Build", 
 const typeOf = goal => GOAL_TYPES.includes(goal.type) ? goal.type : "Work";
 
 // How an alarm can sound: spoken, or a tone pattern (played by alarms.js).
-const SOUNDS = [["voice", "Spoken voice"], ["chime", "Chime"], ["bell", "Bell"], ["alarm", "Alarm clock"], ["none", "Silent"]];
+const SOUNDS = [["voice", "Spoken voice"], ["chime", "Chime"], ["bell", "Bell"], ["alarm", "Alarm clock"], ["lullaby", "Soft music"], ["none", "Silent"]];
 
 const DEFAULT_ROUTINE = {
   // On unless switched off. The working-day morning is the one alerter.py has always
@@ -30,8 +30,18 @@ const DEFAULT_ROUTINE = {
       { name: "Breakfast", minutes: 30, sound: "voice", say: "Time for a relaxed breakfast." },
     ],
   },
-  wake: "05:30", wakeRepeat: true, bed: "22:30", wakeSound: "voice", bedSound: "chime", warnSound: "voice", warnMinutes: 10,
+  wake: "05:30", wakeRepeat: true, bed: "22:30", wakeSound: "voice", bedSound: "voice", warnSound: "voice", warnMinutes: 10,
   eventWarnSound: "voice", eventWarnMinutes: 10, eventWarnAgain: 5,
+  // The sleep routine. Getting ready for bed ends at the bed time (the first step repeats until
+  // the user says they heard it, and then says "afterHeard" once); then going to bed, which takes
+  // "bedMinutes" and says "bedSay"; then the steps after, such as soft music for 15 minutes.
+  // Everything after the first step is quiet: no popup, and nothing to answer.
+  bedSay: "Time for bed. Pull the covers over you, and turn off the lights.", bedMinutes: 5,
+  sleepBefore: [
+    { name: "Get ready for bed", minutes: 15, sound: "voice", repeat: true,
+      say: "Time to get ready for bed. Put any devices that need charging on their chargers.", afterHeard: "You don't have to respond to the rest." },
+  ],
+  sleepAfter: [{ name: "Music", minutes: 15, sound: "lullaby", say: "Soft music to help you sleep." }],
   // The spoken voice, by name; empty is the best one the browser has (see pickVoice).
   voice: "",
   stages: [
@@ -49,6 +59,8 @@ const routineOf = saved => ({
   ...DEFAULT_ROUTINE, ...(saved || {}),
   offDays: [...(saved?.offDays || DEFAULT_ROUTINE.offDays)],
   stages: copyStages(saved?.stages || DEFAULT_ROUTINE.stages),
+  sleepBefore: copyStages(saved?.sleepBefore || DEFAULT_ROUTINE.sleepBefore),
+  sleepAfter: copyStages(saved?.sleepAfter || DEFAULT_ROUTINE.sleepAfter),
   off: { ...DEFAULT_ROUTINE.off, ...(saved?.off || {}), stages: copyStages(saved?.off?.stages || DEFAULT_ROUTINE.off.stages) },
 });
 
@@ -131,6 +143,84 @@ function pickVoice(voices, wanted, lang, soft = false) {
   return top > -40 ? best : null;
 }
 
+// The sleep routine laid out in minutes after midnight: the steps of getting ready for bed
+// (ending as the user goes to bed), going to bed, and the steps after.
+function sleepTimes(routine) {
+  const bed = timeMinutes(routine.bed);
+  const before = routine.sleepBefore || [], after = routine.sleepAfter || [];
+  let at = bed - before.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+  const getReady = before.map(stage => ({ ...stage, start: at, end: at += Number(stage.minutes) || 0 }));
+  const goToBed = { start: bed, end: bed + (Number(routine.bedMinutes) || 0) };
+  at = goToBed.end;
+  const then = after.map(stage => ({ ...stage, start: at, end: at += Number(stage.minutes) || 0 }));
+  return { getReady, goToBed, then, end: at };
+}
+
+// The minutes of sleep from a time of day ("from", minutes after midnight, the bed time if not
+// given) until the next wake-up: this morning's if it is not yet time, else tomorrow's, which is
+// a working day's or a holiday's. "weekday" is today's (0 is Sunday).
+function sleepMinutes(routine, weekday, from = timeMinutes(routine.bed)) {
+  const today = timeMinutes(profileOn(routine, weekday).wake);
+  if (from < today) return today - from;
+  return 1440 - from + timeMinutes(profileOn(routine, (weekday + 1) % 7).wake);
+}
+
+// The eight three-hour blocks of a day, and where sleep falls in them: [{ start, spans }], with
+// each span as [from, to] minutes after midnight inside the block. Sleep begins at bed time
+// and lasts until the next wake-up, so it can reach into the next morning's blocks, which are
+// shown on the same day.
+function sleepEighths(routine, weekday) {
+  const bed = timeMinutes(routine.bed), end = bed + sleepMinutes(routine, weekday);
+  return Array.from({ length: 8 }, (_, k) => {
+    const start = k * 180, spans = [];
+    for (const day of [0, 1440]) {
+      const from = Math.max(bed, start + day), to = Math.min(end, start + 180 + day);
+      if (to > from) spans.push([from - day, to - day]);
+    }
+    return { start, spans };
+  });
+}
+
+// Soft, slow music for falling asleep, made of tones: every few seconds a note from a calm
+// scale, each fading slowly, for "minutes" and fading out at the end. "ctx" is an AudioContext.
+// Gives a function that stops it early. (Takes the context, so it needs no page access.)
+function playLullaby(ctx, minutes) {
+  const SCALE = [196, 220, 261.63, 293.66, 329.63, 392, 440, 523.25];
+  const start = ctx.currentTime, end = start + minutes * 60, fade = Math.min(20, minutes * 30);
+  const master = ctx.createGain();
+  master.connect(ctx.destination);
+  master.gain.setValueAtTime(0.0001, start);
+  master.gain.exponentialRampToValueAtTime(1, start + Math.min(3, minutes * 30));
+  master.gain.setValueAtTime(1, Math.max(start + 3, end - fade));
+  master.gain.exponentialRampToValueAtTime(0.0001, end);
+  let timer, stopped = false;
+  const note = () => {
+    if (stopped || ctx.currentTime >= end) return;
+    const t = ctx.currentTime, frequency = SCALE[Math.floor(Math.random() * SCALE.length)];
+    for (const [multiple, volume] of [[1, 0.12], [2, 0.04]]) {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.frequency.value = frequency * multiple;
+      osc.connect(gain).connect(master);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(volume, t + 0.9);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 6);
+      osc.start(t);
+      osc.stop(t + 6.2);
+    }
+    timer = setTimeout(note, 2200 + Math.random() * 2200);
+  };
+  note();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3);
+  };
+}
+
+// 450 minutes as "7 h 30 min".
+const hoursText = minutes => `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+
 // The minutes spent getting ready, from waking.
 const readyMinutes = profile => profile.stages.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
 
@@ -151,7 +241,7 @@ const travelOf = goal => ({ before: Number(goal.travelBefore) || 0, after: Numbe
 function alarmsFor(key, routine, goals, tasks) {
   if (!routine?.enabled) return [];
   const list = [];
-  const add = (id, at, text, sound, repeat, style) => { if (at >= 0 && at < 1440 && sound !== "none") list.push({ id, at, text, sound, repeat: !!repeat, ...(style ? { style } : {}) }); };
+  const add = (id, at, text, sound, repeat, style, extra = {}) => { if (at >= 0 && at < 1440 && sound !== "none") list.push({ id, at, text, sound, repeat: !!repeat, ...(style ? { style } : {}), ...extra }); };
   const day = weekdayOf(key);
   const morning = profileOn(routine, day);
   const wake = timeMinutes(morning.wake);
@@ -161,7 +251,12 @@ function alarmsFor(key, routine, goals, tasks) {
     add(`stage${i}`, at, stageText(stage), stage.sound, stage.repeat);
     at += Number(stage.minutes) || 0;
   });
-  add("bed", timeMinutes(routine.bed), "Time to go to bed", routine.bedSound, routine.bedRepeat);
+  // The sleep routine: only the first step asks for an answer; the rest are quiet.
+  const sleep = sleepTimes(routine);
+  sleep.getReady.forEach((stage, i) => add(`sleepBefore${i}`, stage.start, stageText(stage), stage.sound, i === 0 && stage.repeat, undefined, i === 0 ? {
+    ...(stage.afterHeard ? { afterHeard: stage.afterHeard } : {}) } : { quiet: true }));
+  add("bed", sleep.goToBed.start, routine.bedSay || "Time to go to bed", routine.bedSound, false, undefined, { quiet: true });
+  sleep.then.forEach((stage, i) => add(`sleepAfter${i}`, stage.start, stageText(stage), stage.sound, false, undefined, { quiet: true, ...(stage.sound === "lullaby" ? { minutes: Number(stage.minutes) || 0 } : {}) }));
   const warn = Number(routine.warnMinutes) || 0;
   for (const goal of goals.filter(g => !g.met && !g.inactive)) {
     const { before } = travelOf(goal);
@@ -215,4 +310,4 @@ function routineLines(saved, weekday) {
   ];
 }
 
-if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, REPEAT, timeMinutes, readyMinutes, pickVoice, wakeText, SPEECH_STYLES, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };
+if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, REPEAT, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, playLullaby, pickVoice, wakeText, SPEECH_STYLES, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };

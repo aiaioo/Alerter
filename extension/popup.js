@@ -19,7 +19,7 @@ const ringingBox = document.getElementById("ringing");
 const showRinging = async () => { ringingBox.hidden = !(await api.storage.local.get("ringing")).ringing; };
 showRinging();
 api.storage.onChanged.addListener(changes => { if (changes.ringing) showRinging(); });
-document.getElementById("stop-alarm").onclick = () => api.storage.local.remove(["ringing", "alarmPopup"]);
+document.getElementById("stop-alarm").onclick = () => api.runtime.sendMessage({ type: "heard" });
 
 const alarmBox = document.getElementById("alarms");
 api.storage.local.get({ alarmsInBrowser: true }).then(s => { alarmBox.checked = s.alarmsInBrowser; });

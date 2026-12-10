@@ -14,7 +14,7 @@ ids = lambda alarms: [a["id"] for a in alarms]
 assert s.alarms_for("2026-12-14", {**routine, "enabled": False}, [], []) == []
 plain = s.alarms_for("2026-12-14", routine, [goal], [])  # a Monday
 assert [(a["id"], a["at"]) for a in plain] == [("wake", 360), ("stage0", 360), ("stage1", 375), ("g 0 warn", 560),
-                                                ("g 0 leave", 570), ("g 0 start", 600), ("bed", 1320)], plain
+                                                ("g 0 leave", 570), ("g 0 start", 600), ("sleepBefore0", 1305), ("bed", 1320), ("sleepAfter0", 1325)], plain
 assert not any(a["id"].startswith("g ") for a in s.alarms_for("2026-12-15", routine, [goal], []))
 assert not any(a["id"].startswith("g ") for a in s.alarms_for("2026-12-14", routine, [{**goal, "inactive": True}], []))
 
@@ -22,12 +22,22 @@ meeting = {"title": "Team meeting", "repeat": "once", "length": 60, "done": Fals
            "places": [{"id": "p", "date": "2026-12-14", "time": "09:00", "length": 60, "moved": {}, "done": {}}]}
 # (the warning before the meeting itself comes just ahead of it, so it stays)
 meeting["id"] = "m"
-assert ids(s.alarms_for("2026-12-14", routine, [goal], [meeting])) == ["wake", "stage0", "stage1", "event m 09:00", "event m 09:00 again", "g 0 start", "bed"]
+assert ids(s.alarms_for("2026-12-14", routine, [goal], [meeting])) == ["wake", "stage0", "stage1", "event m 09:00", "event m 09:00 again", "g 0 start", "sleepBefore0", "bed", "sleepAfter0"]
 # An ordinary event does not silence anything, and has its own warning.
 milk = {**meeting, "title": "Buy milk\nfrom the shop"}
 assert len(s.alarms_for("2026-12-14", routine, [goal], [milk])) == len(plain) + 2
 warned = [a for a in s.alarms_for("2026-12-14", routine, [], [milk]) if a["id"] == "event m 09:00"][0]
 assert (warned["at"], warned["text"], warned["sound"]) == (530, "Buy milk starts in 10 minutes", "voice")
+# The sleep routine: get ready (repeats until heard, then says the rest need no answer), go to
+# bed, then soft music for 15 minutes; everything after the first step is quiet.
+sl = [x for x in s.alarms_for("2026-12-14", routine, [], []) if x["id"].startswith(("sleep", "bed"))]
+assert [(x["id"], x["at"], x["sound"], x["repeat"], bool(x.get("quiet"))) for x in sl] == \
+    [("sleepBefore0", 1305, "voice", True, False), ("bed", 1320, "voice", False, True), ("sleepAfter0", 1325, "lullaby", False, True)]
+assert sl[0]["afterHeard"] == "You don't have to respond to the rest."
+assert sl[1]["text"] == "Time for bed. Pull the covers over you, and turn off the lights." and sl[2]["minutes"] == 15
+more = {**routine, "sleepBefore": [{"name": "Tidy", "minutes": 10, "sound": "voice", "repeat": True}, {"name": "Wash", "minutes": 5, "sound": "voice", "repeat": True}]}
+assert [(x["at"], x["repeat"], bool(x.get("quiet"))) for x in s.alarms_for("2026-12-14", more, [], []) if x["id"].startswith("sleepBefore")] == [(1305, True, False), (1315, False, True)]
+assert [x["id"] for x in s.alarms_for("2026-12-14", {**routine, "sleepBefore": [], "sleepAfter": []}, [], []) if x["id"].startswith(("sleep", "bed"))] == ["bed"]
 # Waking up is kind and gentle, and can be put in the user's own words.
 wake = [x for x in s.alarms_for("2026-12-14", routine, [], []) if x["id"] == "wake"][0]
 assert wake["text"] == "Good morning. It's 6:00. Time to wake up, gently. There's no rush, but the day is waiting for you."

@@ -18,8 +18,15 @@ const ALARM_TONES = {
   alarm: () => { for (let i = 0; i < 8; i++) alarmTone(i % 2 ? 880 : 1175, i * 0.25, 0.2); },
 };
 // "voice" is the name of the voice the user chose, if any (see pickVoice in routine-core.js).
-function playSound(sound, text, voice = "", style = "") {
-  if (sound === "voice" && globalThis.speechSynthesis) {
+let stopMusic = null;
+function playSound(sound, text, voice = "", style = "", minutes = 0) {
+  if (sound === "lullaby") {
+    // Soft music for "minutes", from routine-core.js.
+    stopMusic?.();
+    alarmAudio ??= new AudioContext();
+    alarmAudio.resume();
+    stopMusic = playLullaby(alarmAudio, minutes || 15);
+  } else if (sound === "voice" && globalThis.speechSynthesis) {
     speechSynthesis.cancel();
     const speech = new SpeechSynthesisUtterance(text);
     const voices = speechSynthesis.getVoices().map(v => ({ name: v.name, lang: v.lang, local: v.localService, voice: v }));

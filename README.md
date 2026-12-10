@@ -46,6 +46,18 @@ browsing history and alerts you to these patterns:
   the website shows the same popup on its own pages. Alarms that sound together
   share one popup. An unanswered popup goes after 10 minutes.
 
+  *The sleep routine* (the Sleep Shepherd). Three sections: getting ready for
+  bed, timed back from your bed time (by default "put any devices that need
+  charging on their chargers", which repeats until you say "I heard you", and
+  then says "You don't have to respond to the rest."); going to bed ("pull the
+  covers over you, and turn off the lights"); and what follows, by default 15
+  minutes of soft music (a slow, generated tune, which fades out). Only the
+  first step asks for an answer. The rest are quiet, with no popup and no repeat
+  option. The card shows the hours of sleep until your next wake-up (a working
+  day's or a holiday's) and the eighths of the day, three hours each, that you
+  sleep through. `alerter.py` speaks the steps; soft music needs the website or
+  the extension.
+
   *Repeating.* An alarm set to repeat (the wake-up one is by default) sounds
   again every 30 seconds, for 10 minutes at most, until you press "I heard
   you" (in the popup, the extension's toolbar popup, or the big button on the

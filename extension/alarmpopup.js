@@ -32,7 +32,7 @@
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = "I heard you";
-    button.onclick = () => api.storage.local.remove(["alarmPopup", "ringing"]);
+    button.onclick = () => api.runtime.sendMessage({ type: "heard" }).catch(() => {});
     box.append(title, ...lines.map(text => Object.assign(document.createElement("p"), { textContent: text })), button);
     const back = document.createElement("div");
     back.className = "back";
