@@ -1,38 +1,32 @@
-// Writes the day's alarms to a file, Downloads/Alerter/instructions.json, for
-// alerter.py to read and sound: the browser can only save into its Downloads
-// folder. plan-core.js and routine-core.js are copies of the website's (web/static);
-// test.js checks that they match. The file covers today and tomorrow, and is
-// rewritten only when it would change.
+// Gets the day's alarms from the website and writes them to a file, Downloads/Alerter/
+// instructions.json, for alerter.py to read and sound: the browser can only save into its
+// Downloads folder. The website works out the alarms (GET /api/alarms) from the routine, the
+// goals and the calendar, so the extension knows nothing of them, or of any Shepherd, and only
+// plays what it is given; playback-core.js, which it shares with the website, has how. The
+// file covers today and tomorrow, and is rewritten only when it would change.
 
 const INSTRUCTIONS_FILE = "Alerter/instructions.json";
 
-// What the file says, for the days from today, or null if no alarms are set up.
-function alarmInstructions(docs, now = new Date()) {
-  const routine = routineOf(docs.routine?.value);
-  if (!routine.enabled) return null;
-  const goals = docs.goals?.value || [];
-  const tasks = (docs.tasks?.value || []).map(t => upgrade(t, () => crypto.randomUUID()));
-  const today = keyOf(now), tomorrow = addDays(today, 1);
-  const alarms = [today, tomorrow].flatMap(date => alarmsFor(date, routine, goals, tasks).map(a => ({ date, ...a })));
-  // When only the site is allowed, on each of those days that has such a stretch.
-  const locks = [today, tomorrow].flatMap(date => {
-    const window = lockWindow(routine, weekdayOf(date));
-    return window ? [{ date, from: window.from, until: window.until }] : [];
-  });
-  return { version: 1, through: tomorrow, alarms, locks, voice: routine.voice || "" };
+// What the website says to play, for today (by the user's own clock) and tomorrow:
+// { version, through, alarms, locks, voice }, or null if no alarms are set up. Throws if the
+// website can't be asked. "ask" is how, for the tests.
+async function fetchInstructions(account, now = new Date(), ask = request) {
+  const response = await ask(account, `/api/alarms?date=${localDateKey(now)}`);
+  if (!response.ok) throw new Error(`Couldn't get the alarms: ${response.status}`);
+  return (await response.json()).instructions;
 }
 
 // Saves the file, unless it is already as it should be. A download that
 // finishes is dropped from the browser's list, leaving the file where it is.
-async function writeInstructions(api, docs) {
-  const instructions = alarmInstructions(docs);
+async function writeInstructions(api, account) {
+  const instructions = await fetchInstructions(account);
   const { alarmsInBrowser = true } = await api.storage.local.get({ alarmsInBrowser: true });
   // The browser sounds them itself, so alerter.py is told to leave them alone.
   const text = JSON.stringify({ instructions, alarmsInBrowser });
   await api.storage.local.set({ instructions });
   const { instructionsText = null } = await api.storage.local.get({ instructionsText: null });
   if (text === instructionsText) return;
-  const body = JSON.stringify({ ...(instructions || { version: 1, through: keyOf(new Date()), alarms: [] }), browserSounds: alarmsInBrowser, written: new Date().toISOString() });
+  const body = JSON.stringify({ ...(instructions || { version: 1, through: localDateKey(new Date()), alarms: [] }), browserSounds: alarmsInBrowser, written: new Date().toISOString() });
   const id = await api.downloads.download({ url: `data:application/json;charset=utf-8,${encodeURIComponent(body)}`,
     filename: INSTRUCTIONS_FILE, conflictAction: "overwrite", saveAs: false });
   const forget = delta => {
@@ -44,4 +38,4 @@ async function writeInstructions(api, docs) {
   await api.storage.local.set({ instructionsText: text });
 }
 
-if (typeof module !== "undefined") module.exports = { alarmInstructions };
+if (typeof module !== "undefined") module.exports = { fetchInstructions };

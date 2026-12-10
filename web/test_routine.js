@@ -3,13 +3,6 @@ const assert = require("node:assert");
 Object.assign(globalThis, require("./static/plan-core.js"));
 const r = require("./static/routine-core.js");
 
-assert.equal(r.typeOf({}), "Work");
-assert.equal(r.typeOf({ type: "Health" }), "Health");
-assert.equal(r.typeOf({ type: "Nonsense" }), "Work");
-assert.equal(r.typeOf({ type: "Build" }), "Build");
-assert.equal(r.typeOf({ type: "Help" }), "Help");
-assert.equal(r.typeOf({ type: "Relax" }), "Relax");
-
 const routine = r.routineOf({ enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10,
   stages: [{ name: "Wash", minutes: 15, sound: "voice" }, { name: "Dress", minutes: 5, sound: "chime" }] });
 assert.equal(r.readyMinutes(routine), 20);
@@ -49,26 +42,6 @@ assert(noEventWarn([routine, [], [{ ...milk, places: [{ ...milk.places[0], time:
 assert.equal(r.alarmsFor("2026-12-14", { ...routine, eventWarnMinutes: 15, eventWarnSound: "chime", eventWarnRepeat: true }, [], [milk])
   .find(a => a.id.startsWith("event ")).repeat, true);
 
-// Which voice speaks: the one named; else the best in the user's language, never a novelty voice.
-{
-  const v = (name, lang, local = true) => ({ name, lang, local });
-  const voices = [v("Fred", "en-US"), v("Zarvox", "en-US"), v("Daniel", "en-GB"), v("Samantha (Enhanced)", "en-US"), v("Google US English", "en-US", false), v("Thomas", "fr-FR")];
-  assert.equal(r.pickVoice(voices, "Daniel", "en-US").name, "Daniel");            // the one named
-  assert.equal(r.pickVoice(voices, "", "en-US").name, "Samantha (Enhanced)");      // best quality first
-  assert.equal(r.pickVoice(voices, "Nobody", "en-US").name, "Samantha (Enhanced)"); // a name this browser lacks
-  assert.equal(r.pickVoice(voices.filter(x => x.name !== "Samantha (Enhanced)"), "", "en-US").name, "Google US English");
-  assert.equal(r.pickVoice([v("Fred", "en-US"), v("Daniel", "en-GB"), v("Alice", "it-IT")], "", "en-US").name, "Daniel"); // same language, not the robot
-  assert.equal(r.pickVoice(voices, "", "fr-CA").name, "Thomas");                   // the user's language
-  assert.equal(r.pickVoice([v("Fred", "en-US"), v("Zarvox", "en-US")], "", "en-US"), null); // only novelty voices: the default
-  assert.equal(r.pickVoice(voices, "", "de-DE"), null);                            // none in the language
-  assert.equal(r.pickVoice([], "", "en-US"), null);
-  assert.equal(r.routineOf(null).voice, "");
-  // A gentle alarm leans to soft voices; the quality tier still comes first.
-  const soft = [v("Daniel", "en-GB"), v("Samantha", "en-US"), v("Alex", "en-US")];
-  assert.equal(r.pickVoice(soft, "", "en-US", true).name, "Samantha");
-  assert.equal(r.pickVoice([v("Daniel", "en-GB"), v("Tom (Premium)", "en-US")], "", "en-US", true).name, "Tom (Premium)");
-  assert.deepEqual(r.SPEECH_STYLES.gentle, { rate: 0.85, pitch: 1.1 });
-}
 
 // The sleep routine: get ready (the first step repeats until heard, then says the rest need no
 // answer), go to bed, then soft music for 15 minutes. Everything after the first step is quiet.
@@ -95,6 +68,7 @@ assert.equal(r.alarmsFor("2026-12-14", { ...routine, eventWarnMinutes: 15, event
     [["sleepBefore0", true, false, undefined], ["sleepBefore1", false, true, undefined], ["bed", false, true, undefined], ["sleepAfter0", false, true, undefined]]);
   assert.equal(r.routineOf(null).bedName, "Get into bed");
   assert.equal(r.routineOf(null).sleepBefore[0].repeat, true);
+  assert.equal(r.routineOf(null).voice, ""); // the best voice, unless one is chosen
   assert.notEqual(r.routineOf(null).sleepBefore, r.routineOf(null).sleepBefore); // copies, so editing a draft is safe
 }
 
@@ -115,15 +89,6 @@ assert.equal(r.alarmsFor("2026-12-14", { ...routine, eventWarnMinutes: 15, event
   assert.deepEqual(eighths[7].spans, [[1350, 1440]]);
 }
 
-// Soft music is made of tones, and stops when asked.
-{
-  const made = [];
-  const node = () => ({ connect: x => x, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} }, frequency: {}, start() {}, stop() {} });
-  const ctx = { currentTime: 0, destination: {}, createGain: () => { made.push("gain"); return node(); }, createOscillator: () => { made.push("osc"); return node(); } };
-  const stop = r.playLullaby(ctx, 15);
-  assert(made.includes("osc"));
-  stop(); // clears its timer, so Node can exit
-}
 
 // Waking up is kind and gentle, and can be put in the user's own words.
 {

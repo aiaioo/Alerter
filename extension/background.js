@@ -1,6 +1,6 @@
 // Keeps the browser's blocking rules in step with the settings and the clock.
 // Chrome runs this as a service worker; Firefox loads rules.js from the manifest.
-if (typeof importScripts === "function") importScripts("rules.js", "plan-core.js", "routine-core.js", "instructions.js", "morninglock.js", "alarmsound.js", "sync.js");
+if (typeof importScripts === "function") importScripts("rules.js", "playback-core.js", "instructions.js", "morninglock.js", "alarmsound.js", "sync.js");
 const api = globalThis.browser || globalThis.chrome;
 
 async function update() {

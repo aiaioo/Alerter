@@ -2,6 +2,13 @@
 const assert = require("node:assert");
 const g = require("./static/goals-core.js");
 
+// Goal types: Work unless it is one of the known kinds. The extension keeps no copy of these.
+assert.equal(g.typeOf({}), "Work");
+assert.equal(g.typeOf({ type: "Health" }), "Health");
+assert.equal(g.typeOf({ type: "Nonsense" }), "Work");
+for (const type of ["Build", "Help", "Relax"]) assert.equal(g.typeOf({ type }), type);
+assert.deepEqual(g.GOAL_TYPES, ["Work", "Health", "Study", "Research", "Personal", "Build", "Help", "Relax"]);
+
 const slot = (day, start, end) => ({ day, start, end });
 const used = [slot(1, 600, 660)];
 

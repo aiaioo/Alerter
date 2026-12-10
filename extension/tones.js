@@ -17,11 +17,11 @@ const ALARM_TONES = {
   bell: () => { alarmTone(880, 0, 1.6); alarmTone(1760, 0, 1.2, 0.08); },
   alarm: () => { for (let i = 0; i < 8; i++) alarmTone(i % 2 ? 880 : 1175, i * 0.25, 0.2); },
 };
-// "voice" is the name of the voice the user chose, if any (see pickVoice in routine-core.js).
+// "voice" is the name of the voice the user chose, if any (see pickVoice in playback-core.js).
 let stopMusic = null;
 function playSound(sound, text, voice = "", style = "", minutes = 0) {
   if (sound === "lullaby") {
-    // Soft music for "minutes", from routine-core.js.
+    // Soft music for "minutes", from playback-core.js.
     stopMusic?.();
     alarmAudio ??= new AudioContext();
     alarmAudio.resume();

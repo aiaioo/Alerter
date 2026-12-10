@@ -4,7 +4,7 @@
 
 // { until (ms), hosts } while the lock is on, else null.
 function lockNow(instructions, hosts, now = new Date()) {
-  const date = keyOf(now), minutes = now.getHours() * 60 + now.getMinutes();
+  const date = localDateKey(now), minutes = now.getHours() * 60 + now.getMinutes();
   const lock = (instructions?.locks || []).find(l => l.date === date && l.from <= minutes && minutes < l.until);
   if (!lock) return null;
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());

@@ -11,9 +11,9 @@ const ALARM_STATE_DAYS = 2;
 
 // Today's alarms that are due now and have not sounded, marked as sounded.
 function alarmsDue(instructions, sounded, now = new Date()) {
-  const date = keyOf(now), minutes = now.getHours() * 60 + now.getMinutes();
+  const date = localDateKey(now), minutes = now.getHours() * 60 + now.getMinutes();
   const due = (instructions?.alarms || []).filter(a => a.date === date && a.at <= minutes && minutes < a.at + ALARM_GRACE && !sounded[`${date}|${a.id}`]);
-  const cutoff = keyOf(new Date(now.getTime() - ALARM_STATE_DAYS * 86400000));
+  const cutoff = localDateKey(new Date(now.getTime() - ALARM_STATE_DAYS * 86400000));
   const kept = Object.fromEntries(Object.entries(sounded).filter(([key]) => key.slice(0, 10) >= cutoff));
   for (const a of due) kept[`${date}|${a.id}`] = now.toISOString();
   return { due, sounded: kept };

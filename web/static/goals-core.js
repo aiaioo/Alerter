@@ -3,6 +3,11 @@
 // two active goals (neither met nor inactive) overlap only if one goal is under
 // the other as a sub-goal, directly or not. No page access, so test_goals.js can run it.
 
+// The kinds of goal, which only the website's Goals page needs to know (so that they can change
+// without the browser extension, which keeps no copy of this file, needing an update).
+const GOAL_TYPES = ["Work", "Health", "Study", "Research", "Personal", "Build", "Help", "Relax"];
+const typeOf = goal => GOAL_TYPES.includes(goal.type) ? goal.type : "Work";
+
 const STEP = 15;
 const snap = minutes => Math.max(0, Math.min(1440, Math.round(minutes / STEP) * STEP));
 const clashes = (a, b) => a.day === b.day && a.start < b.end && b.start < a.end;
@@ -175,4 +180,4 @@ function resourceLabel(link) {
   return text && text[0].toUpperCase() + text.slice(1);
 }
 
-if (typeof module !== "undefined") module.exports = { webAddress, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };
+if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, webAddress, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };

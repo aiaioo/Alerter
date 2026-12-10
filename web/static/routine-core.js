@@ -12,9 +12,6 @@
 // No page access, so test_routine.js can run it under Node. It uses the
 // date helpers and dayPlan of plan-core.js, which the page loads first.
 
-const GOAL_TYPES = ["Work", "Health", "Study", "Research", "Personal", "Build", "Help", "Relax"];
-const typeOf = goal => GOAL_TYPES.includes(goal.type) ? goal.type : "Work";
-
 // How an alarm can sound: spoken, or a tone pattern (played by alarms.js).
 const SOUNDS = [["voice", "Spoken voice"], ["chime", "Chime"], ["bell", "Bell"], ["alarm", "Alarm clock"], ["lullaby", "Soft music"], ["none", "Silent"]];
 
@@ -99,50 +96,12 @@ function lockWindow(routine, weekday) {
 
 const timeMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
-// A repeating alarm sounds again this often, for this long at most (seconds).
-const REPEAT = { every: 30, cap: 600 };
-
 // A time as it is spoken: "5:30".
 const spokenTime = time => `${Number(time.slice(0, 2)) % 12 || 12}:${time.slice(3, 5)}`;
 const stageText = stage => stage.say || `${stage.name}. ${stage.minutes} minutes.`;
 
-// Which voice speaks. Voices are { name, lang ("en-US"), local }, whatever the browser's
-// speech or the extension's tts gives. The one named is used if there is one. Otherwise
-// the best in the user's language: Premium, Enhanced, Natural or Neural ones first, then
-// Google's, then ones on this computer, and never the old novelty and robot voices. Gives
-// null when none suits, and the browser's own default is used then.
-// How an alarm is delivered, apart from its words: "gentle" is slower and softer, for
-// waking up. Rate and pitch are as the browser's speech and chrome.tts take them.
-const SPEECH_STYLES = { gentle: { rate: 0.85, pitch: 1.1 } };
-
 // What wakes the user: their own words (wakeSay), or a kind, unhurried default.
 const wakeText = (time, say) => say || `Good morning. It's ${spokenTime(time)}. Time to wake up, gently. There's no rush, but the day is waiting for you.`;
-
-// Voices that sound soft and warm, preferred (a little) for a gentle alarm.
-const SOFT_VOICES = /^(allison|ava|fiona|joana|karen|kate|moira|nicky|samantha|serena|siri|susan|tessa|victoria|zoe)\b/i;
-
-const ROBOT_VOICES = /^(agnes|albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|fred|good news|hysterical|jester|junior|kathy|organ|princess|ralph|superstar|trinoids|whisper|wobble|zarvox)\b/i;
-function voiceScore(voice, lang, soft) {
-  const want = String(lang || "en").toLowerCase().replace("_", "-"), have = String(voice.lang || "").toLowerCase().replace("_", "-");
-  if (have.slice(0, 2) !== want.slice(0, 2)) return -Infinity;
-  let score = have === want ? 5 : 0;
-  if (/premium|enhanced|natural|neural|siri/i.test(voice.name)) score += 20;
-  else if (/^google/i.test(voice.name)) score += 10;
-  if (voice.local) score += 2;
-  if (soft && SOFT_VOICES.test(voice.name)) score += 8;
-  if (ROBOT_VOICES.test(voice.name)) score -= 50;
-  return score;
-}
-function pickVoice(voices, wanted, lang, soft = false) {
-  const named = wanted && voices.find(v => v.name === wanted);
-  if (named) return named;
-  let best = null, top = -Infinity;
-  for (const voice of voices) {
-    const score = voiceScore(voice, lang, soft);
-    if (score > top) { best = voice; top = score; }
-  }
-  return top > -40 ? best : null;
-}
 
 // The sleep routine laid out in minutes after midnight: the steps of getting ready for bed
 // (ending as the user goes to bed), going to bed, and the steps after.
@@ -180,43 +139,6 @@ function sleepEighths(routine, weekday) {
     }
     return { start, spans };
   });
-}
-
-// Soft, slow music for falling asleep, made of tones: every few seconds a note from a calm
-// scale, each fading slowly, for "minutes" and fading out at the end. "ctx" is an AudioContext.
-// Gives a function that stops it early. (Takes the context, so it needs no page access.)
-function playLullaby(ctx, minutes) {
-  const SCALE = [196, 220, 261.63, 293.66, 329.63, 392, 440, 523.25];
-  const start = ctx.currentTime, end = start + minutes * 60, fade = Math.min(20, minutes * 30);
-  const master = ctx.createGain();
-  master.connect(ctx.destination);
-  master.gain.setValueAtTime(0.0001, start);
-  master.gain.exponentialRampToValueAtTime(1, start + Math.min(3, minutes * 30));
-  master.gain.setValueAtTime(1, Math.max(start + 3, end - fade));
-  master.gain.exponentialRampToValueAtTime(0.0001, end);
-  let timer, stopped = false;
-  const note = () => {
-    if (stopped || ctx.currentTime >= end) return;
-    const t = ctx.currentTime, frequency = SCALE[Math.floor(Math.random() * SCALE.length)];
-    for (const [multiple, volume] of [[1, 0.12], [2, 0.04]]) {
-      const osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.frequency.value = frequency * multiple;
-      osc.connect(gain).connect(master);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(volume, t + 0.9);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 6);
-      osc.start(t);
-      osc.stop(t + 6.2);
-    }
-    timer = setTimeout(note, 2200 + Math.random() * 2200);
-  };
-  note();
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
-    master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3);
-  };
 }
 
 // 450 minutes as "7 h 30 min".
@@ -311,4 +233,4 @@ function routineLines(saved, weekday) {
   ];
 }
 
-if (typeof module !== "undefined") module.exports = { GOAL_TYPES, typeOf, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, REPEAT, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, playLullaby, pickVoice, wakeText, SPEECH_STYLES, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };
+if (typeof module !== "undefined") module.exports = { SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };

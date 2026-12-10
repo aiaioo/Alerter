@@ -31,11 +31,18 @@ browsing history and alerts you to these patterns:
   arrival time and commute duration, so you leave home with enough margin
   to get there on time.
 
-- **Website alarms** — the browser extension writes the alarms set on the
-  website's Shepherd page (the Waker Shepherd's wake time, getting-ready
-  stages, and travel before goal hours, the Sleep
-  Shepherd's bed time, the Goal Shepherd's warnings before goals, and the Event
-  Shepherd's warnings before calendar events; none during a meeting) to `~/Downloads/Alerter/instructions.json`. The extension sounds
+- **Website alarms** — the alarms set on the website's Shepherd page (the Waker
+  Shepherd's wake time, getting-ready stages, and travel before goal hours, the
+  Sleep Shepherd's bed time, the Goal Shepherd's warnings before goals, and the
+  Event Shepherd's warnings before calendar events; none during a meeting) are
+  worked out by the website (`GET /api/alarms`, in `web/alarms.py`), which gives
+  the browser extension the next two days' alarms to play. The extension knows
+  nothing of the routine, the goals or any Shepherd, so a new Shepherd's alarms
+  are added in the website's code alone and the extension need not be updated.
+  (It keeps one file shared with the website, `playback-core.js`, for how alarms
+  sound: voices, repeating, soft music; only a new kind of sound or behaviour
+  needs that, and an extension update.) The extension writes them to
+  `~/Downloads/Alerter/instructions.json`. The extension sounds
   them itself (speech or a tone; no notifications), unless you switch "Sound
   alarms" off in its popup; only then does `alerter.py` sound them.
 
@@ -569,4 +576,8 @@ The server backs up the database every night at 02:30 IST, keeping 14, in
 `/var/backups/minclutter`. To restore one, as root on the server:
 `cd /tmp && runuser -u postgres -- pg_restore --clean --if-exists -d minclutter < FILE`. To reset a forgotten
 password: `flask --app app set-password you@example.com`. To test:
-`createdb minclutter_test && python3 test_app.py`.
+`createdb minclutter_test && python3 test_app.py`, then `node test_routine.js`,
+`node test_plan.js`, `node test_goals.js`, `node test_playback.js` and
+`python3 test_alarms.py` (which checks that `alarms.py` makes the same alarms as
+`routine-core.js` and has the same shared part as `alerter/sitealarms.py`) in
+`web/`, `node test.js` in `extension/`, and `python3 test_sitealarms.py` in `alerter/`.

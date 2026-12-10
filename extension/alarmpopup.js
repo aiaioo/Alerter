@@ -4,7 +4,7 @@
 (() => {
   const api = globalThis.browser || globalThis.chrome;
   if (window !== window.top) return;
-  const EXPIRES = 600000; // as long as an alarm may repeat (REPEAT.cap in routine-core.js)
+  const EXPIRES = 600000; // as long as an alarm may repeat (REPEAT.cap in playback-core.js)
   const ASK_EVERY = 3000; // how often the popup has the extension look for "I heard you" on other devices
   let host = null, asking = null;
 

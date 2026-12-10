@@ -9,12 +9,14 @@ import os
 import re
 import secrets
 import time
+from datetime import date
 from pathlib import Path
 
 import click
 from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
 from psycopg.types.json import Jsonb
 
+import alarms
 import auth
 from db import close_db, db, one
 
@@ -224,6 +226,22 @@ def new_token():
 @app.route("/api/data")
 def read_all():
     return jsonify(documents(api_user(), request.args.get("saves")))
+
+
+@app.route("/api/alarms")
+def alarms_for_extension():
+    """What the browser extension plays, worked out here (see alarms.py) so that the extension
+    needs no knowledge of the routine, the goals or the calendar. ?date=YYYY-MM-DD is the user's
+    own date today, since the server doesn't know their time zone."""
+    user = api_user()
+    today = request.args.get("date", "")
+    try:
+        date.fromisoformat(today)
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", today)
+    except (ValueError, AssertionError):
+        abort(400)
+    docs = documents(user)
+    return jsonify(instructions=alarms.instructions_for({k: (docs.get(k) or {}).get("value") for k in ("routine", "goals", "tasks")}, today))
 
 
 @app.route("/api/data/<key>")

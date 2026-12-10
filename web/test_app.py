@@ -89,6 +89,26 @@ with app.app_context():  # Old ones are forgotten.
     db().execute("UPDATE documents SET value = '{\"ids\": {\"old\": 1}}' WHERE key = 'heard' AND user_id = (SELECT id FROM users WHERE email = 'ann@example.com')")
 assert ann.post("/api/heard", json={"ids": ["new"]}).status_code == 200
 assert list(ann.get("/api/heard").json["ids"]) == ["new"]
+# What the extension plays is worked out here, from the user's own data, for their own date.
+cy = signed_up("cy@example.com")
+assert anonymous.get("/api/alarms?date=2026-12-14").status_code == 401
+for bad in ("", "?date=", "?date=abc", "?date=2026-13-01", "?date=2026-1-1", "?date=20261214"):
+    assert cy.get("/api/alarms" + bad).status_code == 400, bad
+assert [x["id"] for x in cy.get("/api/alarms?date=2026-12-14").json["instructions"]["alarms"]][:2] == ["wake", "stage0"]  # on unless switched off
+assert cy.put("/api/data/routine", json={"value": {"enabled": True, "wake": "06:00", "voice": "Daniel", "lockUntilReady": True,
+                                                   "stages": [{"name": "A", "minutes": 30}]}, "version": 0}).status_code == 200
+event = {"id": "t", "title": "Dentist", "repeat": "once", "done": False, "due": None, "dueTime": None,
+         "places": [{"id": "p", "date": "2026-12-14", "time": "09:00", "length": 30, "moved": {}, "done": {}}]}
+assert cy.put("/api/data/tasks", json={"value": [event], "version": 0}).status_code == 200
+made = cy.get("/api/alarms?date=2026-12-14").json["instructions"]
+assert made["voice"] == "Daniel" and made["locks"][0] == {"date": "2026-12-14", "from": 360, "until": 390}
+assert [(x["id"], x["at"]) for x in made["alarms"] if x["date"] == "2026-12-14" and x["id"].startswith("event ")] == \
+    [("event t 09:00", 530), ("event t 09:00 again", 535)]
+# Junk in saved data (not the right shape) is skipped, not an error.
+assert ann.get("/api/alarms?date=2026-12-14").status_code == 200 and bob.get("/api/alarms?date=2026-12-14").status_code == 200
+assert "Dentist" not in str(ann.get("/api/alarms?date=2026-12-14").json) + str(bob.get("/api/alarms?date=2026-12-14").json)  # only the user's own data
+assert cy.put("/api/data/routine", json={"value": {"enabled": False}, "version": 1}).status_code == 200
+assert cy.get("/api/alarms?date=2026-12-14").json == {"instructions": None}
 assert ann.put("/api/data/other", json={"value": 1, "version": 0}).status_code == 404
 assert ann.put("/api/data/tasks", data="x").status_code == 415
 

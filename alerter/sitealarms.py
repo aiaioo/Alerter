@@ -34,6 +34,10 @@ KEYS = ("routine", "goals", "tasks")
 GRACE = timedelta(minutes=3)
 STATE_RETENTION = timedelta(days=2)
 
+
+# ---- Shared with web/alarms.py, which the website uses to work out alarms for the browser
+# extension: keep the two the same (web/test_alarms.py checks), down to the end marker. ----
+
 SPREAD = {"twice", "thrice", "four", "five", "six"}
 # The morning routine alerter.py has always run: up at 5:30, then a stage every 15 minutes.
 DEFAULT_STAGES = [
@@ -66,38 +70,6 @@ WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush
 DEFAULTS = {"enabled": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
             "warnSound": "voice", "warnMinutes": 10, "eventWarnSound": "voice", "eventWarnMinutes": 10, "eventWarnAgain": 5, "bedName": "Get into bed"}
 
-
-def _account():
-    base, token = os.environ.get("ALERTER_SITE"), os.environ.get("ALERTER_TOKEN")
-    if not (base and token) and ACCOUNT_FILE.exists():
-        try:
-            saved = json.loads(ACCOUNT_FILE.read_text())
-            base, token = saved.get("base"), saved.get("token")
-        except (json.JSONDecodeError, OSError):
-            pass
-    return (base.rstrip("/"), token) if base and token else None
-
-
-def fetch(account=None, cache_file=CACHE_FILE):
-    """The site's routine, goals and tasks as {key: value}, or None if no
-    account is set up. Falls back to the last copy when the site can't be reached."""
-    account = account or _account()
-    if not account:
-        return None
-    base, token = account
-    try:
-        request = urllib.request.Request(f"{base}/api/data", headers={"Authorization": f"Bearer {token}"})
-        with urllib.request.urlopen(request, timeout=10) as response:
-            docs = json.load(response)
-        data = {key: (docs.get(key) or {}).get("value") for key in KEYS}
-        cache_file.write_text(json.dumps(data))
-        return data
-    except Exception as e:  # network, bad token, bad JSON: use what we had
-        print(f"Note: couldn't read the website's alarms ({e}); using the last copy.")
-        try:
-            return json.loads(cache_file.read_text())
-        except (OSError, json.JSONDecodeError):
-            return None
 
 
 # ---- Recurrence, as in plan-core.js ----
@@ -181,7 +153,7 @@ def alarms_for(key, routine, goals, tasks):
     day = _js_weekday(key)
     # A holiday has its own wake time and steps; a working day uses the routine's own.
     morning = {**DEFAULT_OFF, **(routine.get("off") or {})} if day in routine["offDays"] else routine
-    stages = morning.get("stages") or DEFAULT_STAGES
+    stages = morning["stages"] if morning.get("stages") is not None else DEFAULT_STAGES
     alarms = []
 
     def add(id, at, text, sound, repeat=False, style=None, extra=None):
@@ -243,6 +215,105 @@ def alarms_for(key, routine, goals, tasks):
                     f"{title} starts in {event_again} minutes", routine["eventWarnSound"], routine.get("eventWarnRepeat"))
     busy = meeting_times(tasks or [], key)
     return sorted((a for a in alarms if not any(s <= a["at"] < e for s, e in busy)), key=lambda a: a["at"])
+
+
+
+
+def _add_days(key, n):
+    return (_day(key) + timedelta(days=n)).isoformat()
+
+
+def upgrade(task):
+    """A task saved in the older form (one date, optional weekdays) as the newer form, with
+    places, as plan-core.js does. Place ids are made up, as nothing here needs them."""
+    if task.get("places") is not None:
+        return task
+    moved, done, days = task.get("moved") or {}, task.get("done") or {}, task.get("days")
+    rest = {k: v for k, v in task.items() if k not in ("date", "time", "days", "moved", "done")}
+    upgraded = {**rest, "due": None, "dueTime": None, "done": task.get("repeat") == "once" and len(done) > 0, "places": []}
+    when = task.get("date")
+    if not when:
+        return upgraded
+    paired = task.get("repeat") in ("weekly", "twice")
+    for i, day in enumerate(days if paired and days else [None]):
+        start = when if day is None else _add_days(when, (day - _js_weekday(when) + 7) % 7)
+        # Moves and ticks go with the weekday they belonged to.
+        mine = lambda obj: {orig: v for orig, v in obj.items()
+                            if day is None or _js_weekday(orig) == day or (i == 0 and _js_weekday(orig) not in (days or []))}
+        upgraded["places"].append({"id": f"{task.get('id')}-{i}", "date": start, "time": task.get("time"), "length": task.get("length"),
+                                   "moved": mine(moved), "done": {} if task.get("repeat") == "once" else mine(done)})
+    return upgraded
+
+
+def lock_window(routine, weekday):
+    """The stretch of a working day when only the site is allowed, as {"from", "until"} in
+    minutes, or None (as lockWindow in routine-core.js)."""
+    routine = {**DEFAULTS, **(routine or {})}
+    if not routine["enabled"] or not routine.get("lockUntilReady") or weekday in routine["offDays"]:
+        return None
+    stages = routine.get("stages") if routine.get("stages") is not None else DEFAULT_STAGES
+    wake = _minutes(routine["wake"])
+    return {"from": wake, "until": wake + sum(int(s.get("minutes") or 0) for s in stages)}
+
+
+def instructions_for(docs, today):
+    """What the browser extension plays, for the day "today" ("YYYY-MM-DD", the user's own date)
+    and the next: every alarm, the stretches when only the site is allowed, and the voice chosen.
+    None if alarms are switched off. docs is {"routine": ..., "goals": ..., "tasks": ...}.
+    The extension knows nothing of the routine, goals or calendar; it plays this."""
+    # Saved data is whatever the user's browsers saved, so anything that isn't the right shape is skipped.
+    saved = docs.get("routine") if isinstance(docs.get("routine"), dict) else {}
+    routine = {**DEFAULTS, **saved}
+    if not routine["enabled"]:
+        return None
+    goals = [g for g in docs.get("goals") or [] if isinstance(g, dict) and isinstance(g.get("slots", []), list)]
+    tasks = [upgrade(t) for t in docs.get("tasks") or [] if isinstance(t, dict)]
+    days = [today, _add_days(today, 1)]
+    locks = []
+    for day in days:
+        window = lock_window(routine, _js_weekday(day))
+        if window:
+            locks.append({"date": day, **window})
+    return {"version": 1, "through": days[1],
+            "alarms": [{"date": day, **alarm} for day in days for alarm in alarms_for(day, saved, goals, tasks)],
+            "locks": locks, "voice": routine.get("voice") or ""}
+
+
+# ---- End of the shared part ----
+
+
+def _account():
+    base, token = os.environ.get("ALERTER_SITE"), os.environ.get("ALERTER_TOKEN")
+    if not (base and token) and ACCOUNT_FILE.exists():
+        try:
+            saved = json.loads(ACCOUNT_FILE.read_text())
+            base, token = saved.get("base"), saved.get("token")
+        except (json.JSONDecodeError, OSError):
+            pass
+    return (base.rstrip("/"), token) if base and token else None
+
+
+def fetch(account=None, cache_file=CACHE_FILE):
+    """The site's routine, goals and tasks as {key: value}, or None if no
+    account is set up. Falls back to the last copy when the site can't be reached."""
+    account = account or _account()
+    if not account:
+        return None
+    base, token = account
+    try:
+        request = urllib.request.Request(f"{base}/api/data", headers={"Authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            docs = json.load(response)
+        data = {key: (docs.get(key) or {}).get("value") for key in KEYS}
+        cache_file.write_text(json.dumps(data))
+        return data
+    except Exception as e:  # network, bad token, bad JSON: use what we had
+        print(f"Note: couldn't read the website's alarms ({e}); using the last copy.")
+        try:
+            return json.loads(cache_file.read_text())
+        except (OSError, json.JSONDecodeError):
+            return None
+
 
 
 def instructions_file():

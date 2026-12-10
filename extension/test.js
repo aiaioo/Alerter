@@ -397,29 +397,34 @@ assert(needsDetails({ ...base, details: null, detailsAt: 1000, detailsVer: READE
 for (const text of ["Diwali All day, Holidays, December 12, 2026", "Diwali, All day, December 12, 2026", "All day, Diwali, December 12, 2026"])
   assert.strictEqual(parseChip(text, "2026").title, "Diwali", text);
 {
-  // The copies of the website's code are the same as the originals.
+  // The extension keeps one copy of the website's code, for sounding alarms; it has none of the
+  // routine, goals or calendar logic, which the website applies before sending the alarms.
   const fs = require("fs");
-  for (const file of ["plan-core.js", "routine-core.js"]) {
-    assert.strictEqual(fs.readFileSync(`./${file}`, "utf8"), fs.readFileSync(`../web/static/${file}`, "utf8"), `${file} is out of step with web/static`);
-  }
-  Object.assign(globalThis, require("./plan-core.js"), require("./routine-core.js"));
-  const { alarmInstructions } = require("./instructions.js");
-  const doc = value => ({ value, version: 1 });
-  const goal = { id: "g", name: "Study", slots: [{ day: 1, start: 600, end: 660 }] };
-  const meeting = { id: "m", title: "Meeting", repeat: "once", length: 60, done: false,
-    places: [{ id: "p", date: "2026-12-14", time: "09:00", length: 60, moved: {}, done: {} }] };
-  const now = new Date(2026, 11, 14, 5, 0); // a Monday
-  assert.strictEqual(alarmInstructions({ routine: doc({ enabled: false }) }, now), null);
-  assert.strictEqual(alarmInstructions({}, now).alarms[0].id, "wake"); // on unless switched off
-  assert.deepStrictEqual(alarmInstructions({}, now).locks, []); // the lock is off unless chosen
-  assert.strictEqual(alarmInstructions({}, now).voice, ""); // the best voice, unless one is chosen
-  assert.strictEqual(alarmInstructions({ routine: doc({ voice: "Daniel" }) }, now).voice, "Daniel");  const routine = { enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10, stages: [{ name: "Wash", minutes: 15, sound: "voice" }] };
-  const out = alarmInstructions({ routine: doc(routine), goals: doc([goal]), tasks: doc([meeting]) }, now);
-  assert.strictEqual(out.through, "2026-12-15");
-  assert.deepStrictEqual(out.alarms.filter(a => a.date === "2026-12-14").map(a => a.id), ["wake", "stage0", "event m 09:00", "event m 09:00 again", "g 0 start", "sleepBefore0", "bed", "sleepAfter0"]); // none in the meeting; the meeting itself is warned of ahead
-  assert.deepStrictEqual(out.alarms.filter(a => a.date === "2026-12-15").map(a => a.id), ["wake", "stage0", "sleepBefore0", "bed", "sleepAfter0"]); // Tuesday: no goal hours
+  assert.strictEqual(fs.readFileSync("./playback-core.js", "utf8"), fs.readFileSync("../web/static/playback-core.js", "utf8"), "playback-core.js is out of step with web/static");
+  for (const gone of ["routine-core.js", "plan-core.js"]) assert(!fs.existsSync(`./${gone}`), `${gone} should not be in the extension`);
+  Object.assign(globalThis, require("./playback-core.js"));
+  const { fetchInstructions } = require("./instructions.js");
+  const account = { base: "https://example.com", token: "t" };
+  const asking = (reply, log) => (who, path) => { log.push([who, path]); return Promise.resolve(reply); };
+  const answer = body => ({ ok: true, status: 200, json: async () => body });
+  const log = [];
+  const sent = { version: 1, through: "2026-12-15", alarms: [{ date: "2026-12-14", id: "wake", at: 360, text: "Up", sound: "voice" }], locks: [], voice: "" };
+  const checks = Promise.all([
+    // It asks for the user's own date, and plays whatever it is given.
+    fetchInstructions(account, new Date(2026, 11, 14, 23, 30), asking(answer({ instructions: sent }), log)).then(got => {
+      assert.deepStrictEqual(got, sent);
+      assert.deepStrictEqual(log, [[account, "/api/alarms?date=2026-12-14"]]);
+    }),
+    fetchInstructions(account, new Date(2026, 11, 14), asking(answer({ instructions: null }), [])).then(got => assert.strictEqual(got, null)), // alarms are off
+    fetchInstructions(account, new Date(2026, 11, 14), asking({ ok: false, status: 500 }, [])).then(() => assert.fail("should throw"), e => assert(/500/.test(e.message))),
+  ]);
+  const { alarmsDue } = require("./alarmsound.js");
+  // Alarms from a Shepherd the extension has never heard of are played like any other.
+  const unknown = { date: "2026-12-14", id: "study 3 focus", at: 600, text: "Focus", sound: "voice", quiet: true, brandNew: { x: 1 } };
+  const [due] = alarmsDue({ alarms: [unknown] }, {}, new Date(2026, 11, 14, 10, 0)).due;
+  assert.deepStrictEqual(due, unknown);
+  checks.then(() => console.log("extension instruction tests passed"));
 }
-console.log("extension instruction tests passed");
 {
   const { alarmsDue } = require("./alarmsound.js");
   const instructions = { alarms: [{ date: "2026-12-14", id: "a", at: 400 }, { date: "2026-12-14", id: "b", at: 500 }, { date: "2026-12-15", id: "c", at: 400 }] };
@@ -434,9 +439,6 @@ console.log("alarm sound tests passed");
   const { ringsAgain } = require("./alarmsound.js");
   assert(ringsAgain(1000, 1000 + 599000));
   assert(!ringsAgain(1000, 1000 + 600000)); // the 10-minute cap
-  const out = require("./routine-core.js").alarmsFor("2026-12-14", require("./routine-core.js").routineOf({ enabled: true }), [], []);
-  assert.strictEqual(out.find(a => a.id === "wake").repeat, true); // the wake-up repeats by default
-  assert.strictEqual(out.find(a => a.id === "bed").repeat, false);
 }
 console.log("ring tests passed");
 {
