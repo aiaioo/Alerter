@@ -508,7 +508,7 @@ footer { margin-top: 64px; text-align: center; }
 .shepherd .step { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; }
 .shepherd .step.later { color: var(--muted); }
 .shepherd .step.done { color: var(--muted); text-decoration: line-through; }
-.shepherd .step.now { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); font-size: 1.125rem; }
+.shepherd .step.current { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); font-size: 1.125rem; }
 .shepherd .actions { justify-content: center; }
 .agent-name { margin: 8px 0 0; }
 .agent > .card { margin-top: 16px; }

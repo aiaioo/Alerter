@@ -37,10 +37,10 @@ function draw() {
   // Each step, with its times; the one under way is marked, those over are ticked.
   $("s-steps").replaceChildren(...times.steps.map((step, i) => {
     const mark = state.phase === "after" || (state.phase === "step" && i < state.index) ? "done"
-      : state.phase === "step" && i === state.index ? "now" : "later";
+      : state.phase === "step" && i === state.index ? "current" : "later";
     const li = document.createElement("li");
     li.className = `step ${mark}`;
-    if (mark === "now") li.setAttribute("aria-current", "step");
+    if (mark === "current") li.setAttribute("aria-current", "step");
     const when = `${hhmm(step.start)} to ${hhmm(step.end)}`;
     li.append(Object.assign(document.createElement("strong"), { textContent: step.name }),
       Object.assign(document.createElement("span"), { textContent: mark === "done" ? `${when} ✓` : when }));
