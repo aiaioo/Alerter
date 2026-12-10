@@ -388,6 +388,17 @@ const LINKS = [
   { key: "videos", title: "Web resources needed", noun: "Web resource", type: "text", placeholder: "Video, channel, playlist, creator's page, website or PDF link" },
 ];
 
+// What the Content page has saved, asked of the extension; the pickers below fill in when it answers.
+let savedContent = [];
+const pickers = new Set();
+window.addEventListener("message", event => {
+  const msg = event.data;
+  if (event.source !== window || !msg || msg.from !== "minclutter-extension" || !msg.savedContent) return;
+  savedContent = msg.savedContent.filter(item => /^https?:\/\//.test(item.url));
+  pickers.forEach(fill => { if (fill.pick.isConnected) fill(); else pickers.delete(fill); });
+});
+window.postMessage({ from: "minclutter-page", type: "queue-get" }, location.origin);
+
 function linksPanel(goal, { key, noun, type, placeholder }) {
   const links = goal[key] || [];
   const rows = links.map(url => {
@@ -408,8 +419,24 @@ function linksPanel(goal, { key, noun, type, placeholder }) {
     // Adding a link puts the goal to use, so it becomes active.
     change(goal.id, g => ({ ...reopened(goals, g), [key]: [...new Set([...(g[key] || []), url])] }));
   };
+  // Pick from what is saved in Content instead of typing the address.
+  const pick = element("select", { ariaLabel: `Add from Content to ${goal.name}`, hidden: true });
+  const fill = () => {
+    const have = new Set(goal[key] || []);
+    const options = savedContent.filter(item => !have.has(item.url));
+    pick.replaceChildren(element("option", { value: "", textContent: "Add from Content…" }),
+      ...options.map(item => element("option", { value: item.url, textContent: item.title || item.url })));
+    pick.hidden = !options.length;
+  };
+  pick.onchange = () => {
+    const url = pick.value;
+    if (url) change(goal.id, g => ({ ...reopened(goals, g), [key]: [...new Set([...(g[key] || []), url])] }));
+  };
+  fill.pick = pick;
+  pickers.add(fill);
+  fill();
   return [element("p", { className: "muted", textContent: "While this goal is active, allowed at any time and not counted in your daily limits. Adding one makes the goal active. A website also allows the pages under it, and a YouTube channel (a creator's page) all its videos." }),
-    element("ul", { className: "items hour-list" }, ...rows), form];
+    element("ul", { className: "items hour-list" }, ...rows), pick, form];
 }
 
 // The link and sub-goal sections that are expanded.
