@@ -163,3 +163,15 @@ assert.deepEqual(r.routineLines({ wake: "07:00", bed: "23:30" }).map(l => l.at),
   assert.ok(r.canDefer(mine, "wake", { wake: 600 }) && r.canDefer(mine, "sleep", { sleep: 0 }) && !r.canDefer(r.routineOf({ bed: "23:45" }), "sleep", { sleep: 0 }));
 }
 console.log("routine tests passed");
+
+// Alarms follow the hours painted on the Plan page for today, and the Goals page's for other days.
+{
+  Object.assign(globalThis, require("./static/weeks-core.js"));
+  const rr = require("./static/routine-core.js");
+  const g = { id: "g", name: "AI", slots: [{ day: 1, start: 255, end: 300 }, { day: 2, start: 255, end: 300 }] };
+  const actuals = { "2026-12-14": { slots: [["g", 1, 360, 420], ["g", 2, 255, 300]] } };
+  const day = (key, today) => rr.goalsForAlarms([g], null, actuals, key, today)[0].slots.filter(s => s.day === new Date(key + "T12:00").getDay());
+  assert.deepEqual(day("2026-12-14", "2026-12-14"), [{ day: 1, start: 360, end: 420 }]);
+  assert.deepEqual(day("2026-12-15", "2026-12-14"), [{ day: 2, start: 255, end: 300 }]);
+  assert.deepEqual(rr.goalsForAlarms([g], null, {}, "2026-12-14", "2026-12-14"), [g]);
+}

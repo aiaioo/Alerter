@@ -13,6 +13,7 @@
 const ACTUAL_KEY = "actuals";
 const ACTUAL_CELL = 30; // minutes
 const UNDO_STEPS = 30;
+const EDIT_LOG = 500; // strokes of paint kept in a week's log
 
 // The intended calendar of a week, as [{ id, name, colour, slots: [[day, start, end]] }]. A week
 // saved in the history is as saved; one after the last saved is the one before it, as the goals
@@ -88,7 +89,20 @@ function paintWeek(actuals, week, intended, changes, names, life, at = Date.now(
   if (sameSlots(slots, now.slots)) return actuals || {};
   const goals = { ...now.goals, ...Object.fromEntries(Object.entries(names).filter(([id]) => slots.some(s => s[0] === id))) };
   const undo = [...(actuals?.[week]?.undo || []), { at, slots: now.slots }].slice(-UNDO_STEPS);
-  return { ...(actuals || {}), [week]: { week, slots, goals, life: life || actuals?.[week]?.life || [], undo } };
+  // Each stroke is also logged, for good (undoing it does not remove it): which dates it changed, and
+  // the date it was made on, so that changes made on the day itself can be told (sameDayEdits).
+  const dayOf = (list, d) => JSON.stringify(list.filter(s => s[1] === d));
+  const dates = [1, 2, 3, 4, 5, 6, 0].map((d, i) => dayOf(slots, d) !== dayOf(now.slots, d) && addDays(week, i)).filter(Boolean);
+  const edits = [...(actuals?.[week]?.edits || []), { at, on: keyOf(new Date(at)), dates }].slice(-EDIT_LOG);
+  return { ...(actuals || {}), [week]: { week, slots, goals, life: life || actuals?.[week]?.life || [], undo, edits } };
+}
+
+// How many strokes of paint changed each date on that same date, { "2026-12-10": 3 }: hours changed
+// as the day was under way, which means the day's goals were not being kept to as intended.
+function sameDayEdits(record) {
+  const counts = {};
+  for (const { on, dates } of record?.edits || []) if (dates?.includes(on)) counts[on] = (counts[on] || 0) + 1;
+  return counts;
 }
 
 // The actuals document with the last stroke of a week taken back; unchanged if there is none.
@@ -173,4 +187,4 @@ function lifeText(day) {
   return `${say("Up", day.wake)}; ${say("To bed", day.sleep)}`;
 }
 
-if (typeof module !== "undefined") module.exports = { RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };
+if (typeof module !== "undefined") module.exports = { sameDayEdits, RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };

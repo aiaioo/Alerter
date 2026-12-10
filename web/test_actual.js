@@ -114,3 +114,15 @@ assert.deepEqual(a.refreshLife({}, {}, shifts), {});
   assert.equal(a.mondayWeeks(none), none);
 }
 console.log("actual tests passed");
+
+// Strokes made on the day itself are counted, and stay counted after an undo.
+{
+  const a = require("./static/actual-core.js");
+  const week = "2026-12-07", at = new Date("2026-12-10T10:00:00").getTime();
+  const intended = [{ id: "g", name: "AI", colour: "#000", slots: [[4, 255, 300]] }];
+  let doc = a.paintWeek({}, week, intended, [["g", 4, 360, 390]], {}, [], at);
+  doc = a.paintWeek(doc, week, intended, [["g", 4, 420, 450]], {}, [], at + 1000);
+  doc = a.paintWeek(doc, week, intended, [["g", 3, 420, 450]], {}, [], at + 2000); // another day
+  assert.deepEqual(a.sameDayEdits(doc[week]), { "2026-12-10": 2 });
+  assert.deepEqual(a.sameDayEdits(a.undoWeek(doc, week)[week]), { "2026-12-10": 2 });
+}

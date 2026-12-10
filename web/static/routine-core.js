@@ -238,6 +238,24 @@ function alarmsFor(key, routine, goals, tasks, shift) {
   return list.filter(a => !busy.some(m => a.at >= m.start && a.at < m.end)).sort((a, b) => a.at - b.at);
 }
 
+// The goals as their alarms should take them on a day: the hours the Plan page shows for it. That is
+// the week's own calendar (goalsFor of weeks-core.js), and where the week was painted over (the
+// "actuals" document of actual-core.js) the painted hours, for today and for a later day that was
+// painted differently from what the Goals page intends; so that a day's hours moved on the Plan page
+// move the alarms. "next" is the next-week document, "today" a "YYYY-MM-DD".
+function goalsForAlarms(goals, next, actuals, key, today) {
+  const intended = goalsFor(goals, next, key, today);
+  const kept = actuals?.[mondayOf(key)];
+  if (!kept?.slots || key < today) return intended;
+  const day = weekdayOf(key);
+  const painted = kept.slots.filter(s => s[1] === day);
+  const same = JSON.stringify(painted.map(([id, , start, end]) => [id, start, end]).sort()) ===
+    JSON.stringify(intended.filter(g => !g.met && !g.inactive).flatMap(g => g.slots.filter(s => s.day === day).map(s => [g.id, s.start, s.end])).sort());
+  if (key > today && same) return intended;
+  const ids = new Set(painted.map(s => s[0]));
+  return intended.map(g => ({ ...g, slots: ids.has(g.id) ? painted.filter(s => s[0] === g.id).map(([, d, start, end]) => ({ day: d, start, end })) : g.slots.filter(s => s.day !== day) }));
+}
+
 // The time a weekday's goals need for travel, as { goal, start, end, label } in
 // minutes: to each goal's hours before them, and from them after.
 function travelBands(goals, weekday) {
@@ -280,4 +298,4 @@ function routineLines(saved, weekday, record) {
   return lines;
 }
 
-if (typeof module !== "undefined") module.exports = { DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };
+if (typeof module !== "undefined") module.exports = { goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };
