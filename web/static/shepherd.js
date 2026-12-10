@@ -11,18 +11,52 @@ const countdown = seconds => {
 
 $("s-heard").onclick = () => { window.heardAlarm(); draw(); };
 
-// The day is eight cells of three hours. The one we are in is blown up to fill a tall
-// cell: hours down the side, the getting-ready steps shaded in (as on the calendar), the
-// wake-up and bed lines, and the red line for now. The strip above it shows the eight,
-// with the current one shaded.
-const EIGHTH = 180, PX_PER_MIN = 3;
+// The day is sixteen cells of an hour and a half (half an eighth). The one we are in is
+// blown up to fill a tall cell: half-hours down the side, the getting-ready steps shaded
+// in (as on the calendar), the wake-up and bed lines, and the red line for now. The strip
+// above it shows the sixteen, with the current one shaded.
+const EIGHTH = 90, PX_PER_MIN = 6;
 let drawnEighth = "";
+
+// What else is on today, as { start, end, kind, label, colour }: the hours given to goals,
+// the travel they need (before and after), and the calendar's timed events.
+function otherThings(now) {
+  const key = keyOf(now), weekday = now.getDay();
+  const goals = (store.get("goals") || []).filter(g => !g.met && !g.inactive);
+  const hours = goals.flatMap(goal => goal.slots.filter(s => s.day === weekday)
+    .map(s => ({ start: s.start, end: s.end, kind: "goal-hours", label: goal.name, colour: goal.colour })));
+  const travel = travelBands(goals, weekday).map(t => ({ start: t.start, end: t.end, kind: "travel-hours", label: t.label, colour: t.goal.colour }));
+  const tasks = (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
+  const events = dayPlan(tasks, key).filter(o => o.time && !o.done)
+    .map(o => ({ start: minutesOf(o.time), end: minutesOf(o.time) + o.length, kind: "event-hours", label: `${o.time} ${o.task.title.split("\n")[0]}` }));
+  return [...hours, ...travel, ...events].sort((a, b) => a.start - b.start || b.end - a.end);
+}
+
+// Things that overlap share the width, side by side: each gets { lane, of }.
+function sideBySide(list) {
+  const placed = [];
+  let cluster = [], ends = [], until = 0;
+  const close = () => { cluster.forEach(c => c.of = ends.length); cluster = []; ends = []; };
+  for (const item of list) {
+    if (item.start >= until) close();
+    let lane = ends.findIndex(e => e <= item.start);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = item.end;
+    until = Math.max(until, item.end);
+    const entry = { item, lane };
+    cluster.push(entry);
+    placed.push(entry);
+  }
+  close();
+  return placed;
+}
 
 function drawEighth(routine, times, state, now) {
   const minutes = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
   const from = Math.floor(minutes / EIGHTH) * EIGHTH, to = from + EIGHTH;
   const box = $("s-eighth");
-  const key = JSON.stringify([from, times.steps.map(s => [s.name, s.start, s.end]), times.wake, routine.bed, state.phase === "step" ? state.index : state.phase]);
+  const others = otherThings(now).filter(o => o.start < to && o.end > from);
+  const key = JSON.stringify([from, times.steps.map(s => [s.name, s.start, s.end]), times.wake, routine.bed, state.phase === "step" ? state.index : state.phase, others]);
   if (key !== drawnEighth) {
     drawnEighth = key;
     const top = m => (Math.min(Math.max(m, from), to) - from) * PX_PER_MIN;
@@ -41,6 +75,19 @@ function drawEighth(routine, times, state, now) {
       band.append(element("strong", { textContent: step.name }), ` ${hhmm(step.start)} to ${hhmm(step.end)}`);
       kids.push(band);
     });
+    // The steps take the left of the cell, and everything else the right; with no steps
+    // in this stretch, everything else has the whole width.
+    const hasSteps = times.steps.some(s => s.end > from && s.start < to);
+    box.style.setProperty("--steps", hasSteps ? 0.42 : 0);
+    for (const { item, lane, of } of sideBySide(others)) {
+      const node = element("div", { className: `${item.kind} other`, title: item.label }, element("span", { textContent: item.label }));
+      node.style.top = `${top(item.start)}px`;
+      node.style.height = `${top(item.end) - top(item.start) - 1}px`;
+      if (item.colour) node.style.setProperty("--c", item.colour);
+      node.style.setProperty("--lane", lane);
+      node.style.setProperty("--of", of);
+      kids.push(node);
+    }
     const line = (m, text, bed) => {
       if (m < from || m >= to) return;
       const l = element("div", { className: `life-line${bed ? " bed" : ""}` });
@@ -53,8 +100,8 @@ function drawEighth(routine, times, state, now) {
     kids.push(element("div", { className: "now", id: "s-now" }));
     box.replaceChildren(...kids);
 
-    $("s-days").replaceChildren(...Array.from({ length: 8 }, (_, i) =>
-      element("span", { className: i * EIGHTH === from ? "here" : "", textContent: `${pad2(i * 3)}` })));
+    $("s-days").replaceChildren(...Array.from({ length: 1440 / EIGHTH }, (_, i) =>
+      element("span", { className: i * EIGHTH === from ? "here" : "", textContent: i % 2 ? ":30" : pad2(i * EIGHTH / 60) })));
   }
   $("s-now").style.top = `${(minutes - from) * PX_PER_MIN}px`;
 }

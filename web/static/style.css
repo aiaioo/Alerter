@@ -523,9 +523,9 @@ footer { margin-top: 64px; text-align: center; }
 /* The button that says an alarm was heard: big, so that a sleepy hand finds it. */
 .shepherd .heard { padding: 20px 32px; border: 0; border-radius: 16px; background: var(--danger); color: #fff; font-size: 1.5rem; font-weight: 700; cursor: pointer; }
 
-/* The Shepherd page's blown-up eighth of the day: three hours, 3px a minute. */
+/* The Shepherd page's blown-up cell of the day: an hour and a half, 6px a minute. */
 .eighth-days { display: flex; max-width: 32rem; margin: 16px auto 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.eighth-days span { flex: 1; padding: 2px 0; text-align: center; font-size: 0.75rem; color: var(--muted); border-left: 1px solid var(--line); }
+.eighth-days span { flex: 1; padding: 2px 0; text-align: center; font-size: 0.625rem; color: var(--muted); border-left: 1px solid var(--line); }
 .eighth-days span:first-child { border-left: 0; }
 .eighth-days span.here { background: color-mix(in srgb, var(--accent) 25%, var(--card)); color: var(--ink); font-weight: 700; }
 .eighth { position: relative; height: 540px; max-width: 32rem; margin: 8px auto 16px; overflow: hidden; text-align: left;
@@ -536,5 +536,13 @@ footer { margin-top: 64px; text-align: center; }
 .eighth .routine-hours.band { left: 3.4rem; right: 6px; box-sizing: border-box; padding: 4px 8px; font-size: 0.9rem; font-style: normal; line-height: 1.3; border-radius: 0 6px 6px 0; }
 .eighth .routine-hours.band strong { display: block; color: var(--ink); }
 .eighth .routine-hours.band.current { border-left-width: 6px; background-color: color-mix(in srgb, var(--warn) 25%, transparent); color: var(--ink); }
+.eighth { --avail: calc(100% - 3.4rem - 6px); }
+.eighth .routine-hours.band { right: auto; width: calc(var(--avail) * var(--steps, 0.42) - 4px); }
+/* Goal hours, travel and events: the rest of the width, side by side when they overlap. */
+.eighth .other { right: auto; box-sizing: border-box; padding-left: 6px; text-align: left; border-right: 0; border-left: 4px solid var(--c, var(--accent));
+  left: calc(3.4rem + var(--avail) * var(--steps, 0.42) + var(--avail) * (1 - var(--steps, 0.42)) * var(--lane) / var(--of));
+  width: calc(var(--avail) * (1 - var(--steps, 0.42)) / var(--of) - 2px); }
+.eighth .event-hours { position: absolute; overflow: hidden; border-radius: 0 6px 6px 0; font-size: 0.8rem; line-height: 14px; color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 22%, var(--card)); }
 .eighth .life-line { left: 3.4rem; }
 .eighth .now { z-index: 3; }
