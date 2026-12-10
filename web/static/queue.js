@@ -16,18 +16,21 @@ function card({ url, title, added, image, done }) {
   const word = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com)$/.test(new URL(url).hostname) ? "watched" : "read";
   if (done) meta.textContent += ` · ✓\u00a0${word[0].toUpperCase()}${word.slice(1)}`;
   const show = () => {
+    // The goals this page is already a resource of.
+    const inGoals = (store.get("goals") || []).filter(goal => goal.videos?.includes(url));
     const remove = element("button", { type: "button", className: "icon", title: "Remove", ariaLabel: `Remove ${title}`, onclick: () => {
       const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
       const confirm = element("button", { type: "button", className: "danger", textContent: "Delete",
-        onclick: () => save(items().filter(i => i.url !== url)) });
+        onclick: () => {
+          if (inGoals.length) store.set("goals", (store.get("goals") || []).map(g => ({ ...g, videos: g.videos?.filter(v => v !== url) })));
+          save(items().filter(i => i.url !== url));
+        } });
       item.append(element("span", { className: "confirm", role: "alert" },
-        element("span", { textContent: "Delete this from your queue?" }), confirm, cancel));
+        element("span", { textContent: inGoals.length ? `Delete this from your queue and from ${inGoals.map(g => g.name).join(", ")}?` : "Delete this from your queue?" }), confirm, cancel));
       remove.disabled = true;
       cancel.focus();
     } });
     remove.innerHTML = TRASH;
-    // The goals this page is already a resource of.
-    const inGoals = (store.get("goals") || []).filter(goal => goal.videos?.includes(url));
     const tags = inGoals.map(goal => {
       const tag = element("a", { className: "goal-tag", href: `/goals/#${goal.id}`, textContent: goal.name, title: `A resource of ${goal.name}` });
       tag.style.setProperty("--goal", goal.colour || "var(--accent)");
@@ -74,7 +77,6 @@ function showDrops() {
       const latest = store.get("goals") || [];
       if (latest.find(g => g.id === goal.id)?.videos?.includes(url)) return flash(chip, "Already there");
       store.set("goals", latest.map(g => g.id === goal.id ? { ...g, videos: [...(g.videos || []), url] } : g));
-      showGoalResources();
       show();
       flash(chip, "Added");
     };
@@ -88,22 +90,6 @@ function flash(chip, text) {
   setTimeout(() => { chip.textContent = was; }, 1500);
 }
 
-// Resources attached to goals, from the account, so they show whether or not the extension answers.
-function showGoalResources() {
-  const items = [];
-  for (const goal of store.get("goals") || []) {
-    for (const url of goal.videos || []) {
-      if (!/^https?:\/\//.test(url)) continue;
-      try { items.push(resourceCard(url, [element("a", { className: "muted", href: `/goals/#${goal.id}`, textContent: `Goal: ${goal.name}` })])); } catch {}
-    }
-  }
-  $("goal-resources").replaceChildren(...items);
-  $("from-goals").hidden = !items.length;
-}
-showGoalResources();
-showDrops();
-addEventListener("store", event => { if (event.detail === "goals") { showGoalResources(); showDrops(); show(); } });
-
 function show() {
   const list = items().filter(item => /^https?:\/\//.test(item.url)).sort((a, b) => b.added - a.added);
   $("queue").replaceChildren(...list.map(card));
@@ -112,12 +98,16 @@ function show() {
 show();
 addEventListener("store", event => { if (event.detail === "queue") show(); });
 
-// Fills in a new page's title and picture, which the server finds.
-async function fill(url) {
-  const { title, image } = await pageDetails(url);
-  save(items().map(item => item.url !== url ? item : {
-    ...item, image: image || "", title: item.title === url && title ? title : item.title }));
-}
+// Every web resource of a goal is Content too, including those added before this was so.
+const goalLinks = () => (store.get("goals") || []).flatMap(goal => goal.videos || []);
+showDrops();
+saveToContent(goalLinks(), show);
+addEventListener("store", event => {
+  if (event.detail !== "goals") return;
+  showDrops();
+  saveToContent(goalLinks(), show);
+  show();
+});
 
 $("add-url").onsubmit = event => {
   event.preventDefault();
@@ -130,6 +120,5 @@ $("add-url").onsubmit = event => {
   if (!error.hidden) { error.textContent = "That doesn't look like a web address."; return; }
   input.value = "";
   if (items().some(item => item.url === url.href)) return;
-  save([{ url: url.href, title: url.href, added: Date.now() }, ...items()]);
-  fill(url.href);
+  saveToContent([url.href], show);
 };

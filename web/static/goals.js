@@ -413,6 +413,7 @@ function linksPanel(goal, { key, noun, type, placeholder }) {
     if (!input.reportValidity()) return;
     // Adding a link puts the goal to use, so it becomes active.
     change(goal.id, g => ({ ...reopened(goals, g), [key]: [...new Set([...(g[key] || []), url])] }));
+    saveToContent([url]);
   };
   // Pick from what is saved in Content instead of typing the address.
   const pick = element("select", { className: "content-pick", ariaLabel: `Add from Content to ${goal.name}`, hidden: true });

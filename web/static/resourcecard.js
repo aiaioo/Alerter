@@ -62,6 +62,24 @@ function pageDetails(url) {
   return found.get(url);
 }
 
+// Every web resource of a goal is also Content: saves the addresses that aren't yet, then fills in
+// each one's title and picture. "after" is called whenever the saved list has changed.
+function saveToContent(urls, after = () => {}) {
+  const have = new Set((store.get("queue") || []).map(item => item.url));
+  const fresh = [...new Set(urls)].filter(url => /^https?:\/\//.test(url) && !have.has(url));
+  if (!fresh.length) return;
+  const now = Date.now();
+  store.set("queue", [...fresh.map(url => ({ url, title: url, added: now })), ...(store.get("queue") || [])]);
+  after();
+  for (const url of fresh) {
+    pageDetails(url).then(({ title, image }) => {
+      store.set("queue", (store.get("queue") || []).map(item => item.url !== url ? item : {
+        ...item, image: image || "", title: item.title === url && title ? title : item.title }));
+      after();
+    });
+  }
+}
+
 function resourceCard(url, extra = []) {
   const { title, titled, image, host } = resourceInfo(url);
   const picture = thumbnail(url, image);
