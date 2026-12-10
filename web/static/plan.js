@@ -333,6 +333,14 @@ function actualHours(key) {
     ({ goal: { name: goals[id]?.name || "Goal", colour: goals[id]?.colour || "#888" }, s: { start, end }, actual: true }));
 }
 
+// Whether a day's hours were painted over, so that they differ from the intended ones.
+function paintedDay(key) {
+  const day = weekdayOf(key), week = sundayOf(key);
+  const mine = slots => JSON.stringify(slots.filter(s => s[1] === day));
+  const intended = intendedWeek(week).flatMap(g => g.slots.map(([d, start, end]) => [g.id, d, start, end]));
+  return mine(actualWeek(key).slots) !== mine(intended);
+}
+
 // A stroke of paint: sweeping over the columns of the calendar paints half hours with the brush,
 // or erases them; shown as it goes, and saved (as one step to undo) when the pointer is let go.
 function startPainting(event) {
@@ -431,9 +439,10 @@ function renderActualBar() {
 }
 
 function goalHours(key, from, to) {
-  // Painted hours are what was done: shown for days gone by, and wherever painting is on. Otherwise
-  // the hours the Goals page intends, for today and after.
-  const past = key < todayKey(), done = painting || (past && actualsNow()[sundayOf(key)]);
+  // Painted hours are what was done: shown for today and days gone by in a painted week, for a later
+  // day that was painted over, and wherever painting is on. Otherwise the hours the Goals page intends.
+  const past = key < todayKey(), kept = actualsNow()[sundayOf(key)];
+  const done = painting || (kept && (key <= todayKey() || paintedDay(key)));
   if (past && !done) return [];
   const hours = (done ? actualHours(key) : activeGoals().flatMap(goal => goal.slots
     .filter(s => s.day === weekdayOf(key)).map(s => ({ goal, s }))))
