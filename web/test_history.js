@@ -5,24 +5,21 @@ const h = require("./static/history-core.js");
 const goal = (id, extra = {}) => ({ id, name: id, colour: "#000", type: "Work", met: false, inactive: false, slots: [{ day: 1, start: 540, end: 720 }], ...extra });
 const on = (y, m, d) => new Date(y, m - 1, d, 12);
 
-// 2026-12-06 is a Sunday. Working days are Mon-Fri, so the last is Friday.
-assert.equal(h.lastWorkingDay([0, 6]), 5);
-assert.equal(h.lastWorkingDay([]), 6);
-assert.equal(h.lastWorkingDay([0, 1, 2, 3, 4, 5, 6]), 6);
-assert.equal(h.lastWorkingDay([0, 5, 6]), 4);
-assert.equal(h.periodOf(on(2026, 12, 9)), "2026-12-06");
-assert.equal(h.periodOf(on(2026, 12, 11)), "2026-12-06"); // Friday itself
-assert.equal(h.periodOf(on(2026, 12, 12)), "2026-12-13"); // Saturday is after the last working day
-assert.equal(h.periodOf(on(2026, 12, 13)), "2026-12-13");
-assert.equal(h.periodOf(on(2026, 12, 12), []), "2026-12-06"); // A working Saturday ends the week
-assert.equal(h.savedOnOf("2026-12-06"), "2026-12-11");
-assert.equal(h.savedOnOf("2026-12-06", []), "2026-12-12");
+// 2026-12-07 is a Monday. A week is the Monday to Sunday it is in, until midnight after Sunday.
+assert.equal(h.periodOf(on(2026, 12, 7)), "2026-12-07");
+assert.equal(h.periodOf(on(2026, 12, 9)), "2026-12-07");
+assert.equal(h.periodOf(on(2026, 12, 12)), "2026-12-07"); // Saturday still belongs to it
+assert.equal(h.periodOf(on(2026, 12, 13)), "2026-12-07"); // so does Sunday, to its last minute
+assert.equal(h.periodOf(new Date(2026, 11, 13, 23, 59, 59)), "2026-12-07");
+assert.equal(h.periodOf(new Date(2026, 11, 14, 0, 0, 0)), "2026-12-14"); // and then the next week begins
+assert.equal(h.savedOnOf("2026-12-07"), "2026-12-13"); // saved at the end of Sunday
+assert.equal(h.savedOnOf("2026-12-28"), "2027-01-03");
 
 // Nothing is kept until there are goals; a draft follows the goals.
 assert.equal(h.advance(null, [], on(2026, 12, 7)), null);
 let hist = h.advance(null, [goal("a")], on(2026, 12, 7));
 assert.equal(hist.weeks.length, 0);
-assert.equal(hist.draft.week, "2026-12-06");
+assert.equal(hist.draft.week, "2026-12-07");
 assert.equal(h.advance(hist, [goal("a")], on(2026, 12, 8)), hist);
 
 // The next week finalizes the draft as it stood.
@@ -30,10 +27,10 @@ hist = h.advance(hist, [goal("a"), goal("b", { inactive: true, slots: [] })], on
 const b = goal("b", { inactive: true, slots: [] });
 hist = h.advance(hist, [goal("a"), b], on(2026, 12, 14));
 assert.equal(hist.weeks.length, 1);
-assert.equal(hist.weeks[0].week, "2026-12-06");
-assert.equal(hist.weeks[0].savedOn, "2026-12-11");
+assert.equal(hist.weeks[0].week, "2026-12-07");
+assert.equal(hist.weeks[0].savedOn, "2026-12-13");
 assert.equal(hist.weeks[0].goals.length, 2);
-assert.equal(hist.draft.week, "2026-12-13");
+assert.equal(hist.draft.week, "2026-12-14");
 
 // A week the same as the one before is not saved; one that differs is.
 hist = h.advance(hist, [goal("a"), b], on(2026, 12, 21));
@@ -42,13 +39,21 @@ hist = h.advance(hist, [goal("a", { slots: [{ day: 1, start: 540, end: 780 }] })
 hist = h.advance(hist, [goal("a", { slots: [{ day: 1, start: 540, end: 780 }], activity: [{ from: "2026-12-07" }] }), b], on(2026, 12, 28));
 assert.equal(hist.weeks.length, 2);
 assert.equal(hist.weeks[1].goals[0].slots[0][2], 780);
-// A change after the last working day belongs to the next week's calendar.
-hist = h.advance(hist, [goal("a", { met: true, metOn: "2026-12-26", activity: [{ from: "2026-12-07" }] }), b], on(2027, 1, 2));
-assert.equal(hist.draft.week, "2027-01-03");
+// A change on the Sunday still belongs to that week; the next week's calendar starts on its Monday.
+hist = h.advance(hist, [goal("a", { met: true, metOn: "2026-12-26", activity: [{ from: "2026-12-07" }] }), b], on(2027, 1, 3));
+assert.equal(hist.draft.week, "2026-12-28");
+assert.equal(hist.weeks.length, 2);
+hist = h.advance(hist, [goal("a", { met: true, metOn: "2026-12-26", activity: [{ from: "2026-12-07" }] }), b], on(2027, 1, 4));
+assert.equal(hist.draft.week, "2027-01-04");
 hist = h.advance(hist, [goal("a", { met: true, metOn: "2026-12-26", activity: [{ from: "2026-12-07" }] }), b], on(2027, 1, 12));
 assert.equal(hist.weeks.length, 3);
 assert.equal(hist.weeks[2].goals[0].state, "completed");
 assert.deepEqual(hist.weeks[2].goals[0].slots, []);
+// A saved week is never changed: later calendars, or a clock set back, leave it as it was.
+const frozen = JSON.stringify(hist.weeks);
+const probe = h.advance(hist, [goal("a", { slots: [{ day: 3, start: 0, end: 60 }] }), b], on(2027, 1, 13));
+assert.equal(JSON.stringify(probe.weeks.slice(0, 3)), frozen);
+assert.equal(h.advance(hist, [goal("q")], on(2026, 12, 1)), hist); // a clock set back changes nothing
 
 const lines = h.timelines(hist);
 assert.equal(lines.length, 1);

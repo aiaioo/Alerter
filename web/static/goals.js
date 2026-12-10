@@ -23,8 +23,16 @@ function askBeforeRemoving(row, question, remove) {
   cancel.focus();
 }
 
+// Whether the calendar shown is next week's rather than this week's. Next week is a copy of this
+// week's until it is first changed, and then a calendar of its own (weeks-core.js). The goals
+// themselves (names, links, state) are the same for both; only their hours differ.
+let viewNext = false;
+const nextWeekDoc = () => { const n = store.get(NEXT_KEY); return hasNextWeek(n) && n.week === nextMondayOf(keyOf(new Date())) ? n : null; };
+
 function load() {
-  return store.get("goals") || [];
+  const saved = store.get("goals") || [];
+  const next = viewNext ? nextWeekDoc() : null;
+  return next ? withNextWeek(saved, next) : saved;
 }
 let goals = load();
 let current = goals.find(g => !g.met)?.id;
@@ -46,8 +54,15 @@ function save() {
 function keep() {
   const today = dayKey(new Date());
   goals = goals.map(g => track(g, today));
-  keepHistory(today);
-  store.set("goals", goals).then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
+  // Next week's hours are kept apart: this week's goals keep this week's hours.
+  const saved = store.get("goals") || [];
+  const mine = viewNext ? goals.map(g => ({ ...g, slots: saved.find(s => s.id === g.id)?.slots ?? [] })) : goals;
+  keepHistory(today, mine);
+  // Next week has a calendar of its own from the first time its hours are changed.
+  if (viewNext && (nextWeekDoc() || goals.some((g, i) => JSON.stringify(g.slots) !== JSON.stringify(mine[i].slots)))) {
+    store.set(NEXT_KEY, nextWeekOf(goals, keyOf(new Date())));
+  }
+  store.set("goals", mine).then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
 }
 
 // Goals deleted since the history was last brought up to date.
@@ -55,11 +70,11 @@ const removed = [];
 
 // Brings the history of the week's calendar up to date. Deleted goals stay in it
 // only if they were ever given hours in a saved week.
-function keepHistory(today) {
+function keepHistory(today, mine = goals) {
   const before = store.get(HISTORY_KEY);
   let history = before;
   for (const goal of removed.splice(0)) history = forget(history, goal, today);
-  history = advance(history, goals, new Date(), store.get("routine")?.offDays);
+  history = advance(history, mine, new Date());
   if (history !== before) store.set(HISTORY_KEY, history);
 }
 
@@ -573,7 +588,24 @@ addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
 // How far down the week is scrolled, kept while a goal's page hides it.
 let weekTop = 8 * HOUR;
 
+// Which week's calendar is shown: this week's, or next week's.
+function weekBar() {
+  const mon = mondayOf(keyOf(new Date()));
+  const say = key => dateOf(key).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const choice = (name, start, next) => {
+    const b = button(`${name} (${say(start)} to ${say(addDays(start, 6))})`, () => { viewNext = next; goals = load(); render(); });
+    b.setAttribute("aria-pressed", viewNext === next);
+    return b;
+  };
+  $("which-week").replaceChildren(choice("This week", mon, false), choice("Next week", addDays(mon, 7), true));
+  $("week-note").textContent = viewNext
+    ? (nextWeekDoc() ? "Next week has a calendar of its own. When the week begins it becomes this week's."
+      : "Next week is a copy of this week's calendar until you change it here, and then it is a calendar of its own.")
+    : "The week runs Monday to Sunday. Each week's calendar is saved for good when the week ends.";
+}
+
 function render() {
+  weekBar();
   if (!goalOf(current) || goalOf(current).met) current = goals.find(g => !g.met)?.id;
   if (!$("overview").hidden) weekTop = $("week").querySelector(".scroll")?.scrollTop ?? weekTop;
   const goal = shown();
@@ -607,7 +639,7 @@ $("new-goal").onsubmit = event => {
 };
 
 addEventListener("store", event => {
-  if (event.detail === "goals") { goals = load(); render(); }
+  if (event.detail === "goals" || event.detail === NEXT_KEY) { goals = load(); render(); }
   // The wake and bed lines come from the routine, which is edited on the Shepherd page.
   if (event.detail === "routine") $("week").replaceChildren(weekGrid());
 });

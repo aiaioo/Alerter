@@ -195,7 +195,7 @@
   // The history of the goals calendar. Opening this page also saves a week that has ended.
   (() => {
     const before = store.get(HISTORY_KEY);
-    const history = advance(before, store.get("goals") || [], new Date(), store.get("routine")?.offDays);
+    const history = advance(before, store.get("goals") || [], new Date());
     if (history !== before) store.set(HISTORY_KEY, history);
     const lines = timelines(history, true).reverse();
     const say = day => historyDate(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -221,9 +221,9 @@
     document.getElementById("goal-history").hidden = false;
     // Each week's intended calendar beside the one that was actually done. Opening this page also
     // brings the wake and bed times kept with a painted week up to date.
-    const before2 = store.get(ACTUAL_KEY) || {};
+    const saved2 = store.get(ACTUAL_KEY) || {}, before2 = mondayWeeks(saved2);
     const actuals = refreshLife(before2, store.get("routine"), store.get("shifts"));
-    if (actuals !== before2) store.set(ACTUAL_KEY, actuals);
+    if (actuals !== saved2) store.set(ACTUAL_KEY, actuals);
     document.getElementById("week-pairs").replaceChildren(...weekPairs({ history, actuals, goals: store.get("goals") || [],
       routine: store.get("routine"), shifts: store.get("shifts"), today: keyOf(new Date()), say }));
     document.getElementById("weeks").hidden = false;

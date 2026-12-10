@@ -201,9 +201,21 @@
     if (handed && Date.now() - handed.at < 30000) addEventListener("DOMContentLoaded", () => banner(handed.text, handed.hid, undefined, handed.defer));
   } catch { sessionStorage.removeItem("popup"); }
 
+  // When the week that next week's calendar was made for begins, that calendar becomes this week's
+  // (weeks-core.js), and next week is a copy of it again. Done by whichever page sees it first.
+  function rollOver() {
+    const done = rolledOver(store.get("goals"), store.get(NEXT_KEY), keyOf(new Date()));
+    if (!done) return;
+    store.set("goals", done.goals).then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
+    store.set(NEXT_KEY, done.next);
+    dispatchEvent(new CustomEvent("store", { detail: "goals" }));
+  }
+  rollOver();
+
   // The alarms that have sounded today, so that each sounds once.
   const sounded = new Set();
   async function check() {
+    rollOver();
     const saved = store.get("routine");
     // The extension, if there is one, sounds them.
     if (!routineOf(saved).enabled || document.documentElement.dataset.alarmsBy === "extension") return;

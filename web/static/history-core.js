@@ -1,34 +1,29 @@
-// The history of the goals calendar. Each week's calendar is saved at the end of
-// the last working day of the week, or of Saturday if that is earlier, but only if it
-// differs from the week saved before. A week runs Sunday to Saturday and is named
-// by its Sunday. The history document ("goal-history") is
+// The history of the goals calendar. Each week's calendar is saved for good at the end of
+// the week, at midnight after Sunday in the user's own time zone, but only if it differs
+// from the week saved before. Once saved a week is never changed (the server refuses it). A
+// week runs Monday to Sunday and is named by its Monday. The history document ("goal-history") is
 //   { weeks: [{ week, savedOn, goals: [entry] }], draft: { week, goals }, info: { id: entry }, deleted: { id: day } }
 // where an entry is { id, name, type, colour, state, slots: [[day, start, end]], started, metOn }
 // and state is "inactive", "active" or "completed". The draft is the calendar as it
-// stands, which becomes a saved week when its week is over; "info" and "deleted"
+// stands, saved afresh whenever it changes during the week, and becoming a saved week when its
+// week is over; "info" and "deleted"
 // keep what is known of goals that have since been deleted. It is kept until the
 // account is deleted. No page access, so test_history.js can run it.
 
 const HISTORY_KEY = "goal-history";
-const HISTORY_OFF_DAYS = [0, 6];
-
 const historyDay = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, "0")).join("-");
 const historyDate = key => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d); };
 
-// The last working day of the week, 0 to 6; never later than Saturday.
-const lastWorkingDay = offDays => { for (let d = 6; d >= 0; d--) if (!offDays.includes(d)) return d; return 6; };
-
-// The week a calendar belongs to if saved now: the one it is in, until its last
-// working day is over, and then the next.
-function periodOf(now, offDays = HISTORY_OFF_DAYS) {
-  const later = now.getDay() > lastWorkingDay(offDays) ? 7 : 0;
-  return historyDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + later));
+// The week a calendar belongs to if saved now: the one "now" is in, by the user's own clock, whose
+// Monday names it. It is the week's until Sunday is over.
+function periodOf(now) {
+  return historyDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7));
 }
 
-// The day a week's calendar is saved: the end of its last working day.
-function savedOnOf(week, offDays = HISTORY_OFF_DAYS) {
+// The day a week's calendar is saved for good: its Sunday, at the end of the day.
+function savedOnOf(week) {
   const start = historyDate(week);
-  return historyDay(new Date(start.getFullYear(), start.getMonth(), start.getDate() + lastWorkingDay(offDays)));
+  return historyDay(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6));
 }
 
 // A goal as it is kept in history. Only an active goal has hours on the calendar.
@@ -46,23 +41,26 @@ const emptyHistory = () => ({ weeks: [], draft: null, info: {}, deleted: {} });
 const hasHours = entry => entry.slots.length > 0;
 
 // Makes the draft a saved week, if it differs from the last one saved.
-function finalize(history, offDays) {
+function finalize(history) {
   const { draft } = history;
   const last = history.weeks[history.weeks.length - 1];
   const wanted = last ? !sameCalendar(last.goals, draft.goals) : draft.goals.some(hasHours);
   if (!wanted) return history;
   const info = { ...history.info };
   for (const entry of draft.goals) info[entry.id] = entry;
-  return { ...history, info, weeks: [...history.weeks, { week: draft.week, savedOn: savedOnOf(draft.week, offDays), goals: draft.goals }] };
+  return { ...history, info, weeks: [...history.weeks, { week: draft.week, savedOn: savedOnOf(draft.week), goals: draft.goals }] };
 }
 
 // Brings the history up to date with the goals as they now are. Returns the
 // history it was given if nothing needs saving.
-function advance(history, goals, now, offDays = HISTORY_OFF_DAYS) {
+function advance(history, goals, now) {
   if (!history && !goals.length) return history;
   let next = history?.weeks ? history : emptyHistory();
-  const week = periodOf(now, offDays);
-  if (next.draft && next.draft.week < week) next = finalize(next, offDays);
+  const week = periodOf(now);
+  // A clock set back never changes a later week: nothing is touched.
+  if (next.draft && next.draft.week > week) return history;
+  // The week is over: its calendar is saved for good, and only a new week's draft follows.
+  if (next.draft && next.draft.week < week) next = finalize(next);
   const entries = goals.map(entryOf);
   if (!next.draft || next.draft.week !== week || JSON.stringify(next.draft.goals) !== JSON.stringify(entries)) {
     next = { ...next, draft: { week, goals: entries } };
@@ -116,4 +114,4 @@ function timelines(history, pending = false) {
   });
 }
 
-if (typeof module !== "undefined") module.exports = { HISTORY_KEY, periodOf, savedOnOf, entryOf, advance, forget, timelines, lastWorkingDay };
+if (typeof module !== "undefined") module.exports = { HISTORY_KEY, periodOf, savedOnOf, entryOf, advance, forget, timelines };

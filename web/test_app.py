@@ -122,6 +122,14 @@ assert kept["value"]["2026-12-14"]["wake"] == {"by": 60, "heard": "07:02", "defe
 assert ann.get("/api/data/shifts").status_code == 404  # only the user's own
 assert cy.put("/api/data/routine", json={"value": {"enabled": False}, "version": 1}).status_code == 200
 assert cy.get("/api/alarms?date=2026-12-14").json == {"instructions": None}
+# The calendar saved for a week that is over is never changed; weeks can only be added.
+week1 = {"week": "2026-12-07", "savedOn": "2026-12-13", "goals": []}
+assert cy.put("/api/data/goal-history", json={"value": {"weeks": [week1], "draft": None}, "version": 0}).status_code == 200
+assert cy.put("/api/data/goal-history", json={"value": {"weeks": [{**week1, "savedOn": "2026-12-12"}], "draft": None}, "version": 1}).status_code == 409
+assert cy.put("/api/data/goal-history", json={"value": {"weeks": [], "draft": None}, "version": 1}).status_code == 409
+assert cy.put("/api/data/goal-history", json={"value": {"nope": 1}, "version": 1}).status_code == 409
+assert cy.get("/api/data/goal-history").json["value"]["weeks"] == [week1]
+assert cy.put("/api/data/goal-history", json={"value": {"weeks": [week1, {**week1, "week": "2026-12-14"}], "draft": {"week": "2026-12-21", "goals": []}}, "version": 1}).status_code == 200
 assert ann.put("/api/data/other", json={"value": 1, "version": 0}).status_code == 404
 assert ann.put("/api/data/tasks", data="x").status_code == 415
 

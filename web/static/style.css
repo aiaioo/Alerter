@@ -589,3 +589,7 @@ footer { margin-top: 64px; text-align: center; }
 .mini-day { position: relative; height: 120px; border: 1px solid var(--muted); border-radius: 3px; background: var(--inset); }
 .mini-block { position: absolute; left: 0; right: 0; opacity: .85; }
 .pair-hours { margin: 4px 0; padding-left: 1.2rem; font-size: 0.85rem; }
+
+/* Space under "Your week" on the Goals page, before the choice of week. */
+#overview > .card > h2 { margin-bottom: 18px; }
+#which-week { margin-bottom: 4px; }

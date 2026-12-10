@@ -1,24 +1,25 @@
 // Run with: node web/test_actual.js
 const assert = require("node:assert");
-Object.assign(globalThis, require("./static/plan-core.js"), require("./static/routine-core.js"));
+Object.assign(globalThis, require("./static/plan-core.js"), require("./static/routine-core.js"), require("./static/weeks-core.js"));
 const a = require("./static/actual-core.js");
 
 const goal = (id, slots, extra = {}) => ({ id, name: id.toUpperCase(), colour: "#123", met: false, inactive: false, slots, ...extra });
 const goals = [goal("a", [{ day: 1, start: 540, end: 720 }]), goal("b", [{ day: 2, start: 600, end: 660 }]), goal("c", [], { inactive: true })];
-const week = "2026-12-06"; // a Sunday
-assert.equal(a.sundayOf("2026-12-09"), week);
-assert.equal(a.sundayOf(week), week);
+const week = "2026-12-07"; // a Monday
+assert.equal(mondayOf("2026-12-09"), week);
+assert.equal(mondayOf(week), week);
+assert.equal(mondayOf("2026-12-13"), week); // the Sunday ends the week
 
 // The intended week: the goals as they stand for this week, the history's for earlier ones.
 const entry = (id, state, slots) => ({ id, name: id, colour: "#000", state, slots });
-const history = { weeks: [{ week: "2026-11-29", goals: [entry("a", "active", [[1, 480, 600]]), entry("b", "inactive", [])] },
-  { week: "2026-12-06", goals: [entry("a", "active", [[1, 540, 720]])] }], draft: { week: "2026-12-13", goals: [entry("a", "active", [[3, 60, 120]])] } };
-assert.deepEqual(a.intendedFor(history, goals, "2026-12-02").map(g => g.slots), [[[1, 480, 600]]]); // an earlier week than the second
-assert.deepEqual(a.intendedFor(history, goals, "2026-12-08").map(g => g.slots), [[[1, 540, 720]]]);
-assert.deepEqual(a.intendedFor(history, goals, "2026-12-13").map(g => g.slots), [[[3, 60, 120]]]);
+const history = { weeks: [{ week: "2026-11-30", goals: [entry("a", "active", [[1, 480, 600]]), entry("b", "inactive", [])] },
+  { week: "2026-12-07", goals: [entry("a", "active", [[1, 540, 720]])] }], draft: { week: "2026-12-14", goals: [entry("a", "active", [[3, 60, 120]])] } };
+assert.deepEqual(a.intendedFor(history, goals, "2026-12-03").map(g => g.slots), [[[1, 480, 600]]]); // an earlier week than the second
+assert.deepEqual(a.intendedFor(history, goals, "2026-12-09").map(g => g.slots), [[[1, 540, 720]]]);
+assert.deepEqual(a.intendedFor(history, goals, "2026-12-14").map(g => g.slots), [[[3, 60, 120]]]);
 assert.deepEqual(a.intendedFor(history, goals, "2026-11-01"), []); // before anything was saved
-assert.deepEqual(a.intendedNow(history, goals, "2026-12-13", "2026-12-14").map(g => g.id), ["a", "b"]);
-assert.deepEqual(a.intendedNow(history, goals, "2026-12-06", "2026-12-14")[0].slots, [[1, 540, 720]]);
+assert.deepEqual(a.intendedNow(history, goals, "2026-12-14", "2026-12-15").map(g => g.id), ["a", "b"]);
+assert.deepEqual(a.intendedNow(history, goals, "2026-12-07", "2026-12-15")[0].slots, [[1, 540, 720]]);
 assert.deepEqual(a.intendedFor(null, goals, week).map(g => g.id), ["a", "b"]); // no history yet
 
 const intended = a.intendedNow(null, goals, week, "2026-12-08");
@@ -43,8 +44,8 @@ assert.equal(doc[week].undo.length, 1);
 doc = a.paintWeek(doc, week, intended, [[null, 2, 600, 660]], names, null, 200);
 assert.equal(doc[week].undo.length, 2);
 // An undo takes back the newest stroke of the weeks in view.
-const other = a.paintWeek(doc, "2026-12-13", intended, [["b", 1, 0, 30]], names, null, 300);
-assert.equal(a.lastPainted(other, [week, "2026-12-13"]), "2026-12-13");
+const other = a.paintWeek(doc, "2026-12-14", intended, [["b", 1, 0, 30]], names, null, 300);
+assert.equal(a.lastPainted(other, [week, "2026-12-14"]), "2026-12-14");
 assert.equal(a.lastPainted(other, [week]), week);
 assert.equal(a.lastPainted(other, ["2026-12-20"]), null);
 assert.equal(a.lastPainted({}, [week]), null);
@@ -69,14 +70,15 @@ assert.deepEqual(a.hoursByGoal([["a", 1, 0, 90], ["a", 2, 0, 30], ["b", 1, 90, 1
 const shifts = { "2026-12-08": { wake: { by: 30, heard: "06:05", deferrals: [{ at: "05:30", by: 30 }] }, sleep: { by: 0, deferrals: [] } } };
 const life = a.lifeOf({}, shifts, week);
 assert.equal(life.length, 7);
-assert.deepEqual(life[2], { day: 2, date: "2026-12-08", wake: { planned: "05:30", by: 30, heard: "06:05", deferrals: ["05:30"] }, sleep: { planned: "22:30", by: 0, heard: null, deferrals: [] } });
-assert.equal(life[0].wake.planned, "07:00"); // a Sunday is a holiday
-assert.equal(a.lifeText(life[2]), "Up 06:05 (planned 05:30, deferred 30 min); To bed 22:30");
-assert.equal(a.lifeText(life[3]), "Up 05:30; To bed 22:30");
+assert.deepEqual(life[1], { day: 2, date: "2026-12-08", wake: { planned: "05:30", by: 30, heard: "06:05", deferrals: ["05:30"] }, sleep: { planned: "22:30", by: 0, heard: null, deferrals: [] } });
+assert.equal(life[6].wake.planned, "07:00"); // a Sunday, the last day of the week, is a holiday
+assert.equal(life[0].date, "2026-12-07");
+assert.equal(a.lifeText(life[1]), "Up 06:05 (planned 05:30, deferred 30 min); To bed 22:30");
+assert.equal(a.lifeText(life[2]), "Up 05:30; To bed 22:30");
 assert.equal(a.lifeText({ wake: { planned: "05:30", by: 30, heard: null }, sleep: { planned: "22:30", by: 60, heard: "23:40" } }), "Up 06:00 (planned 05:30, deferred 30 min); To bed 23:40 (planned 22:30, deferred 60 min)");
 doc = a.paintWeek({}, week, intended, [["b", 1, 0, 30]], names, life);
 assert.equal(doc[week].life.length, 7);
-assert.equal(a.refreshLife(doc, {}, shifts)[week].life[2].wake.heard, "06:05"); // up since it was painted
+assert.equal(a.refreshLife(doc, {}, shifts)[week].life[1].wake.heard, "06:05"); // up since it was painted
 const fresh = a.refreshLife(doc, {}, shifts);
 assert.equal(a.refreshLife(fresh, {}, shifts), fresh);
 assert.deepEqual(a.refreshLife({}, {}, shifts), {});
@@ -96,6 +98,19 @@ assert.deepEqual(a.refreshLife({}, {}, shifts), {});
   assert.equal(JSON.stringify(d[week].life), before);
   d = a.undoWeek(a.undoWeek(d, week), week);
   assert.equal(JSON.stringify(d[week].life), before);
-  assert.equal(d[week].life[2].wake.heard, "06:05");
+  assert.equal(d[week].life[1].wake.heard, "06:05");
+}
+// Actuals saved when weeks began on Sunday move to weeks that begin on Monday.
+{
+  const old = { "2026-12-06": { week: "2026-12-06", slots: [["a", 0, 60, 120], ["a", 1, 540, 600], ["b", 6, 0, 30]], goals: { a: { name: "A", colour: "#1" }, b: { name: "B", colour: "#2" } }, life: [], undo: [{ at: 1, slots: [] }] } };
+  const moved = a.mondayWeeks(old);
+  assert.deepEqual(Object.keys(moved).sort(), ["2026-11-30", "2026-12-07"]);
+  assert.deepEqual(moved["2026-11-30"].slots, [["a", 0, 60, 120]]); // the Sunday ends the week before
+  assert.deepEqual(moved["2026-12-07"].slots, [["a", 1, 540, 600], ["b", 6, 0, 30]]);
+  assert.equal(moved["2026-12-07"].goals.b.name, "B");
+  assert.deepEqual(moved["2026-12-07"].undo, []);
+  assert.equal(a.mondayWeeks(moved), moved); // nothing more to move
+  const none = {};
+  assert.equal(a.mondayWeeks(none), none);
 }
 console.log("actual tests passed");

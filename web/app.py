@@ -21,7 +21,7 @@ import auth
 from db import close_db, db, one
 
 HERE = Path(__file__).parent
-KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions", "routine", "goal-history", "shifts", "actuals"}
+KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions", "routine", "goal-history", "shifts", "actuals", "nextweek"}
 
 
 def secret_key():
@@ -241,7 +241,7 @@ def alarms_for_extension():
     except (ValueError, AssertionError):
         abort(400)
     docs = documents(user)
-    return jsonify(instructions=alarms.instructions_for({k: (docs.get(k) or {}).get("value") for k in ("routine", "goals", "tasks", "shifts")}, today))
+    return jsonify(instructions=alarms.instructions_for({k: (docs.get(k) or {}).get("value") for k in ("routine", "goals", "tasks", "shifts", "nextweek")}, today))
 
 
 @app.route("/api/data/<key>")
@@ -263,6 +263,13 @@ def write(key):
     body = request.get_json()
     if not isinstance(body, dict) or body.get("value") is None or type(body.get("version")) is not int:
         abort(400)
+    # A goal calendar saved for a week that is over is never changed: the saved weeks are only added to.
+    if key == "goal-history":
+        row = one("SELECT value FROM documents WHERE user_id = %s AND key = %s", user, key)
+        old = ((row[0] if row else None) or {}).get("weeks") or []
+        new = body["value"].get("weeks") if isinstance(body["value"], dict) else None
+        if not isinstance(new, list) or new[:len(old)] != old:
+            return jsonify(documents(user, "all").get(key, {"value": None, "version": 0})), 409
     value, version = Jsonb(body["value"]), body["version"]
     if version == 0:
         row = one("INSERT INTO documents (user_id, key, value) VALUES (%s, %s, %s) "

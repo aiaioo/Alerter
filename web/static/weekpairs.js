@@ -3,7 +3,8 @@
 // with the hours each goal had and the week's wake and bed times, planned and actual. Uses
 // plan-core.js, routine-core.js and actual-core.js.
 
-const PAIR_DAYS = ["S", "M", "T", "W", "T", "F", "S"];
+const PAIR_LETTERS = "SMTWTFS"; // by day, 0 being Sunday
+const PAIR_ORDER = [1, 2, 3, 4, 5, 6, 0]; // a week runs Monday to Sunday
 
 function pairNode(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -14,7 +15,8 @@ function pairNode(tag, props = {}, ...children) {
 // A week as a small calendar: a column a day, the hours drawn down it. "slots" is
 // [[goalId, day, start, end]] and "names" { id: { name, colour } }.
 function miniWeek(slots, names, label) {
-  const days = PAIR_DAYS.map((letter, day) => {
+  const days = PAIR_ORDER.map(day => {
+    const letter = PAIR_LETTERS[day];
     const column = pairNode("div", { className: "mini-day" });
     for (const [id, d, start, end] of slots.filter(s => s[1] === day)) {
       const who = names[id] || { name: "Goal", colour: "#888" };
@@ -30,7 +32,7 @@ function miniWeek(slots, names, label) {
 
 // The pairs, newest week first, as nodes. "say" turns a day into words.
 function weekPairs({ history, actuals, goals, routine, shifts, today, say }) {
-  const here = sundayOf(today);
+  const here = mondayOf(today);
   const weeks = [...new Set([here, ...(history?.weeks || []).map(w => w.week), ...Object.keys(actuals || {})])].sort().reverse();
   return weeks.map(week => {
     const intended = week >= here ? intendedNow(history, goals, week, today) : intendedFor(history, goals, week);

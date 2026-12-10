@@ -23,6 +23,11 @@ const shortName = ({ title }) => { const line = title.split("\n")[0]; return lin
 const lengthName = m => m < 60 ? `${m} minutes` : `${Math.floor(m / 60)}${["", "¼", "½", "¾"][m % 60 / 15] ?? ""} hour${m === 60 ? "" : "s"}`;
 const minutesNow = () => new Date().getHours() * 60 + new Date().getMinutes();
 
+// Actuals saved when weeks began on Sunday are moved to weeks that begin on Monday.
+{
+  const saved = store.get("actuals"), moved = typeof mondayWeeks === "function" ? mondayWeeks(saved) : saved;
+  if (moved !== saved) store.set("actuals", moved);
+}
 let tasks = load();
 let view = store.get("prefs")?.view || "day";
 if (!VIEWS[view]) view = "day";
@@ -305,9 +310,7 @@ function lanes(list) {
 
 // The hours the Goals page gives to active goals: a backdrop only, which clicks
 // and drops pass through. Past days have none.
-const activeGoals = () => {
-  return (store.get("goals") || []).filter(g => !g.met && !g.inactive);
-};
+const activeGoals = (key = todayKey()) => goalsOn(key).filter(g => !g.met && !g.inactive);
 
 // ---- What was actually done ----
 // Painting what was done, over the hours the Goals page intended, in half hours. It is kept for
@@ -318,15 +321,17 @@ let tool = "goal"; // "goal" paints the brush, "restore" is the eraser (back to 
 let draftActuals = null; // The actuals as a stroke of paint leaves them, before it is saved.
 const actualsNow = () => draftActuals || store.get(ACTUAL_KEY) || {};
 const allGoals = () => store.get("goals") || [];
+// The goals with the hours of the week a day is in: this week's, or next week's own calendar.
+const goalsOn = key => goalsFor(allGoals(), store.get(NEXT_KEY), key, todayKey());
 
 // A week's intended calendar, and the actual one painted over it.
-const intendedWeek = week => intendedNow(store.get("goal-history"), allGoals(), week, todayKey());
-const actualWeek = (key, actuals = actualsNow()) => actualOf(actuals, sundayOf(key), intendedWeek(sundayOf(key)));
+const intendedWeek = week => intendedNow(store.get("goal-history"), goalsOn(week), week, todayKey());
+const actualWeek = (key, actuals = actualsNow()) => actualOf(actuals, mondayOf(key), intendedWeek(mondayOf(key)));
 
 // The hours of a day that were done, as goalHours draws them: only where something was painted
 // (or the day is shown for painting), since the intended hours of a day gone by are not what was done.
 function actualHours(key) {
-  const week = sundayOf(key);
+  const week = mondayOf(key);
   if (!painting && !actualsNow()[week]) return [];
   const { slots, goals } = actualWeek(key);
   return slots.filter(([, day]) => day === weekdayOf(key)).map(([id, , start, end]) =>
@@ -335,7 +340,7 @@ function actualHours(key) {
 
 // Whether a day's hours were painted over, so that they differ from the intended ones.
 function paintedDay(key) {
-  const day = weekdayOf(key), week = sundayOf(key);
+  const day = weekdayOf(key), week = mondayOf(key);
   const mine = slots => JSON.stringify(slots.filter(s => s[1] === day));
   const intended = intendedWeek(week).flatMap(g => g.slots.map(([d, start, end]) => [g.id, d, start, end]));
   return mine(actualWeek(key).slots) !== mine(intended);
@@ -356,7 +361,7 @@ function startPainting(event) {
     const start = Math.max(0, Math.min(1440 - ACTUAL_CELL, Math.floor(at / ACTUAL_CELL) * ACTUAL_CELL));
     if (`${key} ${start}` === last) return;
     last = `${key} ${start}`;
-    const week = sundayOf(key);
+    const week = mondayOf(key);
     changes.set(week, [...(changes.get(week) || []), [tool === "restore" ? RESTORE : tool === "nothing" ? null : brush, weekdayOf(key), start, start + ACTUAL_CELL]]);
     draftActuals = painted(base, changes);
     renderCalendar();
@@ -392,7 +397,7 @@ function undoPainting() {
 // The weeks the calendar shows.
 function viewWeeks() {
   const days = view === "week" ? [0, 1, 2, 3, 4, 5, 6].map(i => addDays(weekStart(cursor), i)) : [cursor];
-  return [...new Set(days.map(sundayOf))];
+  return [...new Set(days.map(mondayOf))];
 }
 
 // Follows the pointer for a stroke until it is let go (done(false) if cancelled).
@@ -441,10 +446,10 @@ function renderActualBar() {
 function goalHours(key, from, to) {
   // Painted hours are what was done: shown for today and days gone by in a painted week, for a later
   // day that was painted over, and wherever painting is on. Otherwise the hours the Goals page intends.
-  const past = key < todayKey(), kept = actualsNow()[sundayOf(key)];
+  const past = key < todayKey(), kept = actualsNow()[mondayOf(key)];
   const done = painting || (kept && (key <= todayKey() || paintedDay(key)));
   if (past && !done) return [];
-  const hours = (done ? actualHours(key) : activeGoals().flatMap(goal => goal.slots
+  const hours = (done ? actualHours(key) : activeGoals(key).flatMap(goal => goal.slots
     .filter(s => s.day === weekdayOf(key)).map(s => ({ goal, s }))))
     .filter(h => h.s.start < to && h.s.end > from)
     .map(h => ({ ...h, time: timeOf(h.s.start), length: h.s.end - h.s.start }))
@@ -464,7 +469,7 @@ function goalHours(key, from, to) {
 // The time a goal's hours need for travel before and after, hatched beside them.
 function travelHours(key, from, to) {
   if (key < todayKey()) return [];
-  return travelBands(activeGoals(), weekdayOf(key)).filter(t => t.start < to && t.end > from).map(t => {
+  return travelBands(activeGoals(key), weekdayOf(key)).filter(t => t.start < to && t.end > from).map(t => {
     const top = Math.max(t.start, from), bottom = Math.min(t.end, to);
     const node = element("div", { className: "travel-hours", title: t.label }, element("span", { textContent: t.label }));
     node.style.cssText = `top:${(top - from) / 60 * HOUR}px;height:${(bottom - top) / 60 * HOUR - 1}px`;
@@ -963,7 +968,7 @@ function importCalendar() {
     .filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) || "Updated events from Google Calendar");
 }
 addEventListener("store", event => { if (event.detail === "gcal") importCalendar(); });
-addEventListener("store", event => { if (event.detail === "goals" || event.detail === "routine" || event.detail === "shifts" || event.detail === "actuals" || event.detail === "goal-history") render(); });
+addEventListener("store", event => { if (event.detail === "goals" || event.detail === "routine" || event.detail === "shifts" || event.detail === "actuals" || event.detail === "goal-history" || event.detail === NEXT_KEY) render(); });
 addEventListener("store", event => { if (event.detail === "tasks") { tasks = load(); previous = null; $("status").hidden = true; render(); } });
 // Move the "now" line along, but never in the middle of a drag.
 setInterval(() => { if (!picked && !resizing) render(); }, 60000);

@@ -80,6 +80,15 @@ browsing history and alerts you to these patterns:
   (`POST /api/defer`) and drawn on the calendar as dotted lines, with the
   wake and bed lines at their new times.
 
+  *This week and next.* The Goals page has a calendar for this week and one
+  for next week (weeks run Monday to Sunday). Next week is a copy of this week's
+  until you change it there; from then on it is a calendar of its own (the
+  `nextweek` document). When its week begins it becomes this week's, and next
+  week is a copy again. The Plan page and the alarms use next week's hours for
+  its days. This week's calendar is saved as you change it, and is saved for
+  good at midnight after Sunday in your own time zone; a saved week is never
+  changed (the server refuses it).
+
   *Actual weeks.* On the Plan page, "Paint over goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
   eraser), with Undo for the last stroke. The Goals page keeps the intended

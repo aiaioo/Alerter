@@ -1,21 +1,18 @@
 // What was actually done, week by week, against what was intended. The intended calendar is
 // the Goals page's (saved week by week in the goal history, history-core.js). The actual one is
 // painted on the Plan page, in half hours, over the intended one, and kept per week in the
-// "actuals" document, named by the week's Sunday ("2026-12-06"):
+// "actuals" document, named by the week's Monday ("2026-12-07"); a week runs Monday to Sunday:
 //   { "2026-12-06": { week, slots: [[goalId, day, start, end]], goals: { id: { name, colour } },
 //                     life: [{ day, wake: {...}, sleep: {...} }], undo: [{ at, slots }, ...] } }
 // A week starts as a copy of its intended calendar, so that later changes to the goals leave it
 // as it was, and each stroke of paint is one step that can be undone. "life" is the wake and bed
 // times of each day, planned and actual (the deferrals and when the user was up, from the
 // "shifts" document of routine-core.js). No page access, so test_actual.js can run it under Node;
-// it uses the date helpers of plan-core.js and routine-core.js, which the page loads first.
+// it uses the date helpers of plan-core.js, mondayOf of weeks-core.js and routine-core.js, which the page loads first.
 
 const ACTUAL_KEY = "actuals";
 const ACTUAL_CELL = 30; // minutes
 const UNDO_STEPS = 30;
-
-// The Sunday that begins the week a day ("YYYY-MM-DD") is in.
-const sundayOf = key => addDays(key, -weekdayOf(key));
 
 // The intended calendar of a week, as [{ id, name, colour, slots: [[day, start, end]] }]. A week
 // saved in the history is as saved; one after the last saved is the one before it, as the goals
@@ -36,7 +33,7 @@ const fromGoals = goals => goals.filter(g => !g.met && !g.inactive && g.slots.le
 
 // The current goals are the draft's up-to-date form, so for this week they are used as they stand.
 function intendedNow(history, goals, week, today) {
-  return week >= sundayOf(today) ? fromGoals(goals) : intendedFor(history, goals, week);
+  return week >= mondayOf(today) ? fromGoals(goals) : intendedFor(history, goals, week);
 }
 
 // A week's actual calendar as it is shown: the painted one, or else the intended one as it stands
@@ -122,12 +119,35 @@ function hoursByGoal(slots) {
 // ready for bed), and "deferrals" the times of day each deferral was asked for.
 function lifeOf(routine, shifts, week) {
   const saved = routineOf(routine);
-  return [0, 1, 2, 3, 4, 5, 6].map(day => {
-    const date = addDays(week, day), record = shifts?.[date] || {};
+  return [1, 2, 3, 4, 5, 6, 0].map((day, i) => {
+    const date = addDays(week, i), record = shifts?.[date] || {};
     const part = (kind, planned) => ({ planned, by: record[kind]?.by || 0, heard: record[kind]?.heard || null,
       deferrals: (record[kind]?.deferrals || []).map(d => d.at) });
     return { day, date, wake: part("wake", profileOn(saved, day).wake), sleep: part("sleep", saved.bed) };
   });
+}
+
+// Actuals saved when weeks began on Sunday are named by that Sunday. They are moved to weeks that
+// begin on Monday: the Sunday goes to the week before, the rest of the days to the one after. The same
+// object if there are none. (The wake and bed times are brought up to date by refreshLife; the steps
+// to undo are dropped.)
+function mondayWeeks(actuals) {
+  const old = Object.keys(actuals || {}).filter(week => weekdayOf(week) === 0);
+  if (!old.length) return actuals;
+  const next = Object.fromEntries(Object.entries(actuals).filter(([week]) => !old.includes(week)));
+  const put = (week, slots, goals, day) => {
+    const kept = next[week] || { week, slots: [], goals: {}, life: [], undo: [] };
+    const others = kept.slots.filter(s => day === null ? false : s[1] !== day);
+    next[week] = { ...kept, slots: day === null ? [...kept.slots, ...slots] : [...others, ...slots], goals: { ...kept.goals, ...goals }, undo: [] };
+  };
+  for (const sunday of old) {
+    const { slots, goals } = actuals[sunday];
+    // The Sunday on its own: it is the end of the week before; the other days begin the next.
+    put(addDays(sunday, -6), slots.filter(s => s[1] === 0), goals, 0);
+    put(addDays(sunday, 1), slots.filter(s => s[1] !== 0), goals, null);
+  }
+  for (const week of Object.keys(next)) next[week] = { ...next[week], slots: next[week].slots.sort((a, b) => a[1] - b[1] || a[2] - b[2]) };
+  return next;
 }
 
 // The actuals with each painted week's wake and bed times brought up to date with the "shifts"
@@ -153,4 +173,4 @@ function lifeText(day) {
   return `${say("Up", day.wake)}; ${say("To bed", day.sleep)}`;
 }
 
-if (typeof module !== "undefined") module.exports = { RESTORE, ACTUAL_KEY, ACTUAL_CELL, sundayOf, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, lastPainted, lifeOf, refreshLife, lifeText };
+if (typeof module !== "undefined") module.exports = { RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };
