@@ -1,7 +1,7 @@
 // Sounds the alarms of the daily routine from the browser, whatever pages are
 // open: the day's alarms are those instructions.js saved. Each sounds once, up
 // to a few minutes after its time. Needs the "alarmsInBrowser" setting (on unless
-// switched off in the popup), which alerter.py reads from the instructions file.
+// switched off in the popup).
 // No notifications are sent. An alarm set to repeat sounds again every 30 seconds,
 // for 10 minutes at most, until "I heard you" is pressed in the popup shown on the page you are on; the
 // icon shows "!" meanwhile.

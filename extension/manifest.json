@@ -4,7 +4,7 @@
   "description": "Set up from your goalshepherd.com account. Limits distracting sites and videos in your browser during restricted hours.",
   "version": "2.0.0",
   "permissions": [
-    "storage", "history", "declarativeNetRequest", "alarms", "downloads", "tts", "offscreen"],
+    "storage", "history", "declarativeNetRequest", "alarms", "tts", "offscreen"],
   "background": { "service_worker": "background.js", "scripts": ["rules.js", "playback-core.js", "instructions.js", "morninglock.js", "tones.js", "alarmsound.js", "sync.js", "background.js"] },
   "host_permissions": ["*://*/*"],
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },

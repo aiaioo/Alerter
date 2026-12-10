@@ -1161,11 +1161,8 @@ def main(period: str = None):
     except ImportError as e:
         print(f"Note: calendar reminders disabled ({e}).")
 
-    # What is set on the website (sitealarms.py) replaces the fixed wake-up routine.
-    now = datetime.now()
-    site_alarms = sitealarms.todays_alarms(now)
-    if site_alarms is None:
-        manager.add_alert(WakeUpAlert())
+    # The wake-up and sleep alarms are sounded by the browser extension alone: alerter.py
+    # neither reads the website's alarms nor runs the fixed wake-up routine.
 
     if period is not None:
         if period not in PERIOD_HOURS:
@@ -1195,12 +1192,6 @@ def main(period: str = None):
             message = manager.alerts["calendar"].speak_message([reminder])
             print(message)
             speak(message)
-        spoke_anything = True
-
-    # The website's alarms each sound once, in full, for the same reason.
-    for alarm in sitealarms.due(site_alarms or [], now):
-        print(alarm["text"])
-        play_alarm(alarm["sound"], alarm["text"])
         spoke_anything = True
 
     # Wake-up stages are spoken in full every time too, for the same reason
