@@ -3,7 +3,7 @@
 // to a few minutes after its time. Needs the "alarmsInBrowser" setting (on unless
 // switched off in the popup), which alerter.py reads from the instructions file.
 // No notifications are sent. An alarm set to repeat sounds again every 30 seconds,
-// for 10 minutes at most, until "Turn off alarm" is pressed in the popup; the
+// for 10 minutes at most, until "Yes, I heard the alarm." is pressed in the popup or on the Shepherd page; the
 // icon shows "!" meanwhile.
 
 const ALARM_GRACE = 3; // minutes

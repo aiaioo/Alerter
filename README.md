@@ -38,9 +38,9 @@ browsing history and alerts you to these patterns:
   (speech or a tone; no notifications), unless you switch "Sound alarms" off
   in its popup; only then does `alerter.py` sound them. An alarm set to repeat
   (the wake-up one is by default) sounds again every 30 seconds, for 10 minutes
-  at most, until you press "Turn off alarm" in the extension's popup or on the
-  page's banner. `alerter.py` sounds every alarm once. They
-  replace the fixed wake-up routine. Set `ALERTER_FOLDER` to use another folder
+  at most, until you press "Yes, I heard the alarm." on the Shepherd page, in the
+  extension's popup, or on the page's banner. `alerter.py` sounds every alarm once.
+  The site's routine replaces the fixed wake-up routine. Set `ALERTER_FOLDER` to use another folder
   (if the browser saves downloads elsewhere). The file covers today and
   tomorrow and is rewritten when the alarms change. Without it, `alerter.py`
   asks the website instead, if `alerter/site_account.json` is set up as

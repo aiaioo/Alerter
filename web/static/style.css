@@ -517,3 +517,6 @@ footer { margin-top: 64px; text-align: center; }
   background:
     repeating-linear-gradient(0deg, color-mix(in srgb, var(--warn) 22%, transparent) 0 1px, transparent 1px 7px),
     repeating-linear-gradient(90deg, color-mix(in srgb, var(--warn) 22%, transparent) 0 1px, transparent 1px 7px); }
+
+/* The button that says an alarm was heard: big, so that a sleepy hand finds it. */
+.shepherd .heard { padding: 20px 32px; border: 0; border-radius: 16px; background: var(--danger); color: #fff; font-size: 1.5rem; font-weight: 700; cursor: pointer; }

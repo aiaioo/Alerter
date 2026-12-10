@@ -10,7 +10,10 @@ const countdown = seconds => {
 };
 const readyKey = () => `shepherd-ready ${keyOf(new Date())}`;
 
+$("s-heard").onclick = () => { window.heardAlarm(); draw(); };
+
 $("s-ready").onclick = () => {
+  window.heardAlarm();
   localStorage.setItem(readyKey(), "1");
   // The extension, if there is one, lets other sites open again.
   window.postMessage({ from: "minclutter-page", type: "ready" }, location.origin);
@@ -66,6 +69,8 @@ function draw() {
   $("s-lock").hidden = !lock;
   if (lock) $("s-lock").textContent = ready || seconds >= lock.until * 60 ? "Other sites are open." : `Other sites stay closed until ${hhmm(lock.until)}, or until you press "I'm ready for work" (needs the browser extension).`;
   $("s-ready").disabled = ready;
+  // Large and first, for as long as an alarm is ringing.
+  $("s-heard").hidden = !window.alarmRinging();
 }
 
 addEventListener("store", event => { if (event.detail === "routine" || event.detail === "goals") draw(); });

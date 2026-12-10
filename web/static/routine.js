@@ -52,8 +52,8 @@ function soundSelect(label, value, text, set) {
   return element("span", { className: "sound" }, select, hear);
 }
 
-// Whether an alarm repeats every 30 seconds until it is turned off, for up to 10 minutes.
-const repeatBox = (label, checked, set) => switchBox("Repeat until turned off", checked, set, { ariaLabel: `Repeat until turned off: ${label}` });
+// Whether an alarm repeats every 30 seconds until you say you heard it, for up to 10 minutes.
+const repeatBox = (label, checked, set) => switchBox("Repeat until I say I heard it", checked, set, { ariaLabel: `Repeat until I say I heard it: ${label}` });
 
 function timeInput(label, value, set) {
   const input = element("input", { type: "time", value, required: true, ariaLabel: label });

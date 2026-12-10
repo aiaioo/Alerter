@@ -55,6 +55,8 @@ window.addEventListener("message", async event => {
   if (msg.type === "goals") return api.runtime.sendMessage({ type: "sync" });
   // "I'm ready for work" on the Shepherd page ends the morning lock for the day.
   if (msg.type === "ready") return api.storage.local.set({ readyAt: Date.now() });
+  // "Yes, I heard the alarm." on the page silences the extension's alarm too.
+  if (msg.type === "stop-alarm") return api.storage.local.remove("ringing");
   if (!ready) return;
   if (msg.type === "save") await api.storage.local.set(cleanSettings(msg.settings));
   if (msg.type === "toggle") await api.storage.local.set({ enabled: msg.enabled === true });
@@ -88,8 +90,10 @@ connect();
 
 // Tells the page that the extension sounds the alarms, so that it doesn't sound them too.
 const markAlarms = async () => {
-  const { alarmsInBrowser = true } = await api.storage.local.get({ alarmsInBrowser: true });
+  const { alarmsInBrowser = true, ringing = null } = await api.storage.local.get({ alarmsInBrowser: true, ringing: null });
   document.documentElement.dataset.alarmsBy = alarmsInBrowser ? "extension" : "";
+  // So that the page can show a button to say the alarm was heard.
+  document.documentElement.dataset.ringing = ringing ? "1" : "";
 };
 markAlarms();
-api.storage.onChanged.addListener(changes => { if (changes.alarmsInBrowser) markAlarms(); });
+api.storage.onChanged.addListener(changes => { if (changes.alarmsInBrowser || changes.ringing) markAlarms(); });

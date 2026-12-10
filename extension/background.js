@@ -206,7 +206,7 @@ api.alarms.onAlarm.addListener(({ name }) => {
   if (name === "hours") { updateLock().catch(console.error); soundDueAlarms(api).catch(console.error); }
   if (name === "ring") ringAgain(api).catch(console.error);
 });
-// "Turn off alarm" in the popup removes "ringing"; the sounds and the icon follow.
+// "Yes, I heard the alarm." in the popup removes "ringing"; the sounds and the icon follow.
 api.storage.onChanged.addListener(changes => { if (changes.ringing && !changes.ringing.newValue) stopRinging(api); });
 soundDueAlarms(api).catch(console.error);
 api.storage.onChanged.addListener(changes => { if (changes.alarmsInBrowser) sync(); });

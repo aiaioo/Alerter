@@ -54,8 +54,8 @@
       document.body.append(box);
     }
     const line = Object.assign(document.createElement("p"), { textContent: text });
-    const close = Object.assign(document.createElement("button"), { type: "button", textContent: stop ? "Turn off alarm" : "Dismiss" });
-    close.onclick = () => { stop?.(); line.remove(); window.speechSynthesis?.cancel(); };
+    const close = Object.assign(document.createElement("button"), { type: "button", textContent: "Yes, I heard the alarm." });
+    close.onclick = () => window.heardAlarm();
     line.append(close);
     box.append(line);
     // Gone by itself once it has stopped repeating.
@@ -76,10 +76,23 @@
 
   // An alarm that repeats keeps its state in this tab's session, so that it carries
   // on when the tab moves to another page of the site.
+  let stopRinging = null;
+
+  // "Yes, I heard the alarm.": silences this page's alarm, and the browser extension's.
+  window.heardAlarm = () => {
+    stopRinging?.();
+    document.querySelectorAll("#alarm-banner p").forEach(line => line.remove());
+    window.speechSynthesis?.cancel();
+    window.postMessage({ from: "minclutter-page", type: "stop-alarm" }, location.origin);
+  };
+  // Whether an alarm is ringing, here or in the extension.
+  window.alarmRinging = () => !!sessionStorage.getItem("ringing") || document.documentElement.dataset.ringing === "1";
+
   function startRinging(alarm, started) {
     sessionStorage.setItem("ringing", JSON.stringify({ alarm, started }));
     let timer;
-    const stop = () => { clearInterval(timer); sessionStorage.removeItem("ringing"); };
+    const stop = () => { clearInterval(timer); sessionStorage.removeItem("ringing"); stopRinging = null; };
+    stopRinging = stop;
     const gone = banner(alarm.text, stop);
     timer = setInterval(() => {
       if (Date.now() - started >= REPEAT.cap * 1000) { stop(); gone(); return; }
