@@ -4,6 +4,7 @@ connection goes to the address that was checked, and redirects are followed by h
 
 import http.client
 import ipaddress
+import json
 import socket
 import ssl
 import subprocess
@@ -31,7 +32,7 @@ def public_address(host, port):
     return sorted(found)[0]
 
 
-def fetch(url, pdf=False):
+def fetch(url, pdf=False, kind_wanted="html"):
     """The page at url (following redirects) as (text, final address), or for pdf=True the PDF as (bytes, final address); or None.
     Only the first part of a page is read."""
     for _ in range(MAX_REDIRECTS + 1):
@@ -50,13 +51,13 @@ def fetch(url, pdf=False):
             conn.sock = sock
             path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
             conn.request("GET", path, headers={"Host": parts.netloc, "User-Agent": "Mozilla/5.0 (compatible; GoalShepherdPreview)",
-                                               "Accept": "application/pdf" if pdf else "text/html", "Connection": "close"})
+                                               "Accept": "application/pdf" if pdf else ("application/json" if kind_wanted == "json" else "text/html"), "Connection": "close"})
             reply = conn.getresponse()
             if reply.status in (301, 302, 303, 307, 308) and reply.getheader("Location"):
                 url = urljoin(url, reply.getheader("Location"))
                 continue
             kind = reply.getheader("Content-Type") or ""
-            if reply.status != 200 or ("pdf" not in kind if pdf else "html" not in kind):
+            if reply.status != 200 or ("pdf" not in kind if pdf else kind_wanted not in kind):
                 return None
             if pdf:
                 body = reply.read(MAX_PDF + 1)
@@ -107,6 +108,17 @@ def find(url):
     if urlsplit(url).path.lower().endswith(".pdf"):
         name = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         return {"image": f"/api/preview-image?url={quote(url, safe='')}", "title": name}
+    host = (urlsplit(url).hostname or "").removeprefix("www.").removeprefix("m.")
+    if host in ("youtube.com", "youtu.be"):
+        # YouTube's pages don't answer a server, but it tells a video's or playlist's title and picture on request.
+        got = fetch("https://www.youtube.com/oembed?format=json&url=" + quote(url, safe=""), kind_wanted="json")
+        try:
+            data = json.loads(got[0]) if got else {}
+        except ValueError:
+            data = {}
+        image = data.get("thumbnail_url")
+        return {"image": image if isinstance(image, str) and image.startswith("https://") else None,
+                "title": " ".join(str(data.get("title") or "").split())[:200] or None}
     got = fetch(url)
     if not got:
         return {"image": None, "title": None}
