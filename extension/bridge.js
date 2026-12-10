@@ -66,7 +66,8 @@ window.addEventListener("message", async event => {
   if (msg.type === "autoplay") await api.storage.local.set({ allowAutoplay: msg.allow === true });
   if (msg.type === "break") {
     const { breaks } = await api.storage.local.get({ breaks: [] });
-    const next = startBreak(breaks);
+    const { breaksPerDay } = await api.storage.local.get({ breaksPerDay: DEFAULTS.breaksPerDay });
+    const next = startBreak(breaks, new Date(), breaksPerDay);
     if (next) await api.storage.local.set({ breaks: next });
   }
   if (msg.type === "unqueue") {

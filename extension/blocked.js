@@ -111,16 +111,17 @@ async function showBreaks() {
   const state = await api.storage.local.get(DEFAULTS);
   const today = (state.breaks || []).filter(start => new Date(start).toDateString() === new Date().toDateString()).length;
   const info = document.getElementById("breaks");
-  info.textContent = `${today} of ${BREAKS_PER_DAY} breaks taken today.`;
+  info.textContent = `${today} of ${state.breaksPerDay} breaks taken today.`;
   info.hidden = false;
   // The morning lock is not a restriction a break can lift.
-  pause.hidden = !wanted || params.get("reason") === "morning" || !!breakUntil(state) || today >= BREAKS_PER_DAY;
+  pause.hidden = !wanted || params.get("reason") === "morning" || !!breakUntil(state) || today >= state.breaksPerDay;
 }
 showBreaks();
 pause.onclick = async () => {
   pause.disabled = true;
   const { breaks } = await api.storage.local.get({ breaks: [] });
-  const next = startBreak(breaks);
+  const { breaksPerDay } = await api.storage.local.get({ breaksPerDay: DEFAULTS.breaksPerDay });
+  const next = startBreak(breaks, new Date(), breaksPerDay);
   if (next) await api.storage.local.set({ breaks: next });
   // Give the background page a moment to lift the blocking rules.
   setTimeout(() => location.replace(wanted), 600);

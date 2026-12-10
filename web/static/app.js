@@ -6,6 +6,7 @@ let loaded = false;
 let usage;
 let saving = false;
 let dailyLimit;
+let breaksPerDay = 6;
 let longLimit = null;
 let suggestions = [];
 // Includes the limits of goals not shown here, so that saving keeps them.
@@ -377,10 +378,10 @@ function showBreaks() {
     days.set(day, [...(days.get(day) || []), new Date(start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })]);
   }
   const today = days.get(new Date().toDateString())?.length || 0;
-  $("take-break").disabled = left > 0 || today >= 6 || !$("enabled").checked;
+  $("take-break").disabled = left > 0 || today >= breaksPerDay || !$("enabled").checked;
   $("break-timer").hidden = left <= 0;
   $("break-left").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-  $("break-count").textContent = `${today} of 6 breaks taken today.`;
+  $("break-count").textContent = `${today} of ${breaksPerDay} breaks taken today.`;
   const log = [...days].map(([day, times]) => element("li", { className: "item",
     textContent: `${day.slice(0, -5)}: ${times.length} (${times.reverse().join(", ")})` }));
   // Redrawn only when it changes, as this runs every second.
@@ -421,7 +422,7 @@ function save() {
   $("status").textContent = "Saving…";
   showSuggestions();
   showTopics();
-  post({ type: "save", settings: { dailyLimit, longLimit, topicLibrary: [...topics].map(([id, t]) => ({ id, ...t })), groups: readGroups(), ...(goalLimits && { goalLimits: readGoals() }) } });
+  post({ type: "save", settings: { dailyLimit, longLimit, breaksPerDay, topicLibrary: [...topics].map(([id, t]) => ({ id, ...t })), groups: readGroups(), ...(goalLimits && { goalLimits: readGoals() }) } });
 }
 
 window.addEventListener("message", event => {
@@ -452,6 +453,8 @@ window.addEventListener("message", event => {
   loaded = true;
   allowLists = msg.allowLists === true;
   dailyLimit = msg.settings.dailyLimit;
+  breaksPerDay = msg.settings.breaksPerDay ?? 6;
+  $("breaks-per-day").value = breaksPerDay;
   $("limit").value = dailyLimit;
   longLimit = msg.settings.longLimit ?? null;
   $("long-limit").value = longLimit ?? "";
@@ -490,6 +493,7 @@ $("new-group").onsubmit = event => {
 $("budget").onsubmit = event => {
   event.preventDefault();
   dailyLimit = Number($("limit").value);
+  breaksPerDay = Number($("breaks-per-day").value);
   longLimit = $("long-limit").value === "" ? null : Number($("long-limit").value);
   save();
 };
