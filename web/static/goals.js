@@ -391,8 +391,9 @@ const LINKS = [
 function linksPanel(goal, { key, noun, type, placeholder }) {
   const links = goal[key] || [];
   const rows = links.map(url => {
-    const row = element("li", {},
-      element("a", { href: url, textContent: resourceLabel(url), target: "_blank", rel: "noopener noreferrer" }),
+    const link = element("a", { href: url, textContent: resourceLabel(url), target: "_blank", rel: "noopener noreferrer" });
+    attachPreview(link, url);
+    const row = element("li", {}, link,
       button("✕", () => askBeforeRemoving(row, `Remove ${resourceLabel(url)}?`, () => change(goal.id, g => ({ ...g, [key]: g[key].filter(v => v !== url) }))),
         { title: "Remove", ariaLabel: `Remove ${resourceLabel(url)} from ${goal.name}` }));
     return row;

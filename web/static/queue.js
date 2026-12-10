@@ -4,31 +4,6 @@ let loaded = false;
 const TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ' +
   'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg>';
 
-function element(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
-
-// YouTube thumbnails follow from the address; other pages use the image the
-// extension found. Without one, or if it fails to load, show the site's initial.
-function thumbnail(url, image) {
-  const { hostname, pathname, searchParams } = new URL(url);
-  const video = /(^|\.)youtube\.com$/.test(hostname) &&
-    (searchParams.get("v") || pathname.match(/^\/shorts\/([^/]+)/)?.[1]);
-  const source = video ? `https://i.ytimg.com/vi/${encodeURIComponent(video)}/hqdefault.jpg`
-    : /^https:\/\//.test(image || "") ? image : "";
-  const letter = element("span", { className: "letter", textContent: hostname.replace(/^www\./, "")[0].toUpperCase() });
-  const box = element("a", { className: "thumb", href: url, target: "_blank", rel: "noopener noreferrer", tabIndex: -1 }, letter);
-  box.setAttribute("aria-hidden", "true");
-  if (source) {
-    const picture = element("img", { alt: "", loading: "lazy", referrerPolicy: "no-referrer", src: source });
-    picture.onerror = () => picture.replaceWith(letter);
-    box.replaceChildren(picture);
-  }
-  return box;
-}
-
 function card({ url, title, added, image, done }) {
   const date = new Date(added).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const link = element("a", { className: "name", href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" });
@@ -53,6 +28,21 @@ function card({ url, title, added, image, done }) {
   show();
   return item;
 }
+
+// Resources attached to goals, from the account, so they show whether or not the extension answers.
+function showGoalResources() {
+  const items = [];
+  for (const goal of store.get("goals") || []) {
+    for (const url of goal.videos || []) {
+      if (!/^https?:\/\//.test(url)) continue;
+      try { items.push(resourceCard(url, [element("a", { className: "muted", href: `/goals/#${goal.id}`, textContent: `Goal: ${goal.name}` })])); } catch {}
+    }
+  }
+  $("goal-resources").replaceChildren(...items);
+  $("from-goals").hidden = !items.length;
+}
+showGoalResources();
+addEventListener("store", event => { if (event.detail === "goals") showGoalResources(); });
 
 window.addEventListener("message", event => {
   const msg = event.data;

@@ -597,3 +597,6 @@ footer { margin-top: 64px; text-align: center; }
 .actual-bar .tab-times { flex-basis: 100%; }
 .tab-times ul { max-height: 14rem; overflow: auto; font-size: 0.85rem; }
 .content-pick { display: block; width: 100%; max-width: 100%; min-width: 0; margin-top: 8px; text-overflow: ellipsis; }
+.preview { position: fixed; z-index: 50; width: min(17rem, calc(100vw - 16px)); display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 12px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); pointer-events: none; }
+.preview .name { flex: none; color: var(--ink); font-weight: 600; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
