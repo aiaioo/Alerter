@@ -37,6 +37,7 @@ tasks = [
     task("m", "Team meeting", "once", place("2026-12-14", "09:00")),
     task("w", "Weekly review", "weekly", place("2026-12-15", "10:30", 45)),
     task("milk", "Buy milk\nfrom the shop", "once", place("2026-12-16", "17:00", 30)),
+    task("early", "Dentist", "once", place("2026-12-15", "08:15", 30), place("2026-12-18", "10:30", 30)),
     task("late", "Late call", "once", place("2026-12-15", "23:15", 30), place("2026-12-18", "00:45", 30)),
     task("done", "Done thing", "once", place("2026-12-16", "12:00"), done=True),
     task("any", "No time", "once", place("2026-12-16", None)),

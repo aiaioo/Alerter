@@ -188,6 +188,19 @@ assert.deepEqual(r.routineLines({ wake: "07:00", bed: "23:30" }).map(l => l.at),
   assert.equal(r.alarmsFor("2026-12-14", { ...routine, nightWarnMinutes: 0 }, [night], [], undefined, [night]).filter(a => a.id.startsWith("night")).length, 0); // switched off
   // Done events and goals that are met or inactive don't count; events do.
   assert.equal(found([{ ...night, met: true }], [], [{ ...night, met: true }]).length, 0);
+  // All of them are said, however many.
+  const many = ["A", "B", "C", "D", "E"].map((title, i) => ({ ...call, id: title, title, places: [{ id: "p", date: "2026-12-14", time: `23:${10 + i * 10}`, length: 10, moved: {}, done: {} }] }));
+  const [all] = found([], many, []);
+  assert.equal(all.text, "You have A at 23:10, B at 23:20, C at 23:30, D at 23:40, E at 23:50 scheduled in your sleeping hours. Set an alarm to wake up in time.");
+  // An event soon after waking (within 3 hours of 06:00 tomorrow) is told of too, but a goal is not.
+  const dentist = (time, repeat = "once") => ({ ...call, id: "d", title: "Dentist", places: [{ id: "p", date: "2026-12-15", time, length: 30, moved: {}, done: {} }] });
+  const [morning] = found([], [dentist("08:00")], []);
+  assert.equal(morning.text, "You have Dentist at 08:00 soon after you wake. Set an alarm to wake up in time.");
+  assert.equal(found([], [dentist("09:00")], []).length, 0); // 3 hours after waking is not within it
+  assert.equal(found([], [dentist("08:59")], []).length, 1);
+  assert.equal(found([], [], [{ ...night, slots: [{ day: 2, start: 420, end: 450 }] }]).length, 0); // a goal at 07:00 is not an event
+  const [both] = found([], [dentist("08:00"), { ...dentist("01:00"), id: "e", title: "Flight" }], []);
+  assert.equal(both.text, "You have Flight at 01:00 after midnight, Dentist at 08:00 soon after you wake. Set an alarm to wake up in time.");
   // The deferral of today's waking does not move tomorrow's wake-up, nor does it hide tonight.
   assert.equal(found([night], [], [{ ...night, slots: [{ day: 2, start: 370, end: 450 }] }], { wake: 30, sleep: 0 }).length, 1);
 }

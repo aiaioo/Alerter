@@ -15,6 +15,9 @@
 // How an alarm can sound: spoken, or a tone pattern (played by alarms.js).
 const SOUNDS = [["voice", "Spoken voice"], ["chime", "Chime"], ["bell", "Bell"], ["alarm", "Alarm clock"], ["lullaby", "Soft music"], ["none", "Silent"]];
 
+// How soon after waking an event is warned of at night: the user has to be ready for it (see alarmsFor).
+const READY_AFTER_WAKING = 180; // minutes
+
 const DEFAULT_ROUTINE = {
   // On unless switched off. The working-day morning is the one alerter.py has always
   // run: up at 5:30, then a stage every 15 minutes.
@@ -234,26 +237,31 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
       add(`${id} start`, s.start, `Time to start ${goal.name}`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
     });
   }
-  // Something scheduled in the night, past bed time: an hour before bed (nightWarnMinutes), one alarm says
-  // what, so that the user can set an alarm to wake up for it. Tonight's things from bed time to midnight,
-  // and tomorrow's before the wake-up (a bed time after midnight has today's, from then until waking).
+  // Every one of them is said. Something scheduled in the night, past bed time, or an event soon after waking (within READY_AFTER_WAKING,
+  // for which the user has to be ready): an hour before bed (nightWarnMinutes), one alarm says what, so that
+  // the user can set an alarm to wake up for it. Tonight's things from bed time to midnight, and tomorrow's
+  // before the wake-up and the events just after it (a bed time after midnight has today's, from then until
+  // waking and just after).
   const nightWarn = Number(routine.nightWarnMinutes) || 0;
   if (nightWarn) {
     const bedAt = sleep.goToBed.start, tomorrow = addDays(key, 1);
     const thingsOn = (dayKey, dayGoals) => [
       ...dayGoals.filter(g => !g.met && !g.inactive).flatMap(g => g.slots.filter(s => s.day === weekdayOf(dayKey)).map(s => ({ at: s.start, title: g.name }))),
-      ...dayPlan(tasks, dayKey).filter(o => o.time && !o.done).map(o => ({ at: minutesOf(o.time), title: (o.task.title || "An event").split("\n")[0].slice(0, 60) })),
+      ...dayPlan(tasks, dayKey).filter(o => o.time && !o.done).map(o => ({ at: minutesOf(o.time), event: true, title: (o.task.title || "An event").split("\n")[0].slice(0, 60) })),
     ];
+    // In the sleeping hours up to "until", or an event within READY_AFTER_WAKING of "until" (the wake-up).
+    const asleepOrSoon = (t, until) => t.at < until || (t.event && t.at < until + READY_AFTER_WAKING);
     const night = bedAt >= 720
       ? [...thingsOn(key, goals).filter(t => t.at >= bedAt).map(t => ({ ...t, next: 0 })),
-         ...thingsOn(tomorrow, nextGoals).filter(t => t.at < timeMinutes(profileOn(saved, weekdayOf(tomorrow)).wake)).map(t => ({ ...t, next: 1 }))]
-      : thingsOn(key, goals).filter(t => t.at >= bedAt && t.at < wake).map(t => ({ ...t, next: 0 }));
+         ...thingsOn(tomorrow, nextGoals).filter(t => asleepOrSoon(t, timeMinutes(profileOn(saved, weekdayOf(tomorrow)).wake)))
+           .map(t => ({ ...t, next: 1, soon: t.at >= timeMinutes(profileOn(saved, weekdayOf(tomorrow)).wake) }))]
+      : thingsOn(key, goals).filter(t => t.at >= bedAt && asleepOrSoon(t, wake)).map(t => ({ ...t, next: 0, soon: t.at >= wake }));
     night.sort((a, b) => a.next - b.next || a.at - b.at);
     if (night.length) {
       const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-      const said = night.slice(0, 3).map(t => `${t.title} at ${clock(t.at)}${t.next ? " after midnight" : ""}`).join(", ");
+      const said = night.map(t => `${t.title} at ${clock(t.at)}${t.soon ? " soon after you wake" : t.next ? " after midnight" : ""}`).join(", ");
       add(`night ${night.map(t => `${t.next}:${t.at}`).join(",")}`, bedAt - nightWarn,
-        `You have ${said}${night.length > 3 ? ` and ${night.length - 3} more` : ""} scheduled in your sleeping hours. Set an alarm to wake up in time.`, routine.bedSound, false);
+        `You have ${said}${night.some(t => t.soon) ? "" : " scheduled in your sleeping hours"}. Set an alarm to wake up in time.`, routine.bedSound, false);
     }
   }
   // A warning before each timed event that is not done, from the calendar.
