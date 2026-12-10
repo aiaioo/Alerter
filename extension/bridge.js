@@ -40,7 +40,7 @@ async function send() {
   const today = s.day === new Date().toDateString();
   const usage = { shorts: today ? s.seen.length : 0, long: today ? s.seenLong.length : 0 };
   const suggestions = topSites((await recentHistory()) || []);
-  window.postMessage({ from: "minclutter-extension", enabled: s.enabled, allowAutoplay: s.allowAutoplay, gcalSync: s.gcalSync, usage, suggestions, breaks: s.breaks, allowLists: true, settings: cleanSettings(s) }, location.origin);
+  window.postMessage({ from: "minclutter-extension", enabled: s.enabled, allowAutoplay: s.allowAutoplay, gcalSync: s.gcalSync, usage, suggestions, breaks: s.breaks, maxBreaks: maxBreaks(s), allowLists: true, settings: cleanSettings(s) }, location.origin);
 }
 
 window.addEventListener("message", async event => {

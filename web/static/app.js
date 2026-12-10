@@ -454,6 +454,7 @@ window.addEventListener("message", event => {
   allowLists = msg.allowLists === true;
   dailyLimit = msg.settings.dailyLimit;
   breaksPerDay = msg.settings.breaksPerDay ?? 6;
+  $("breaks-per-day").max = msg.maxBreaks ?? 16;
   $("breaks-per-day").value = breaksPerDay;
   $("limit").value = dailyLimit;
   longLimit = msg.settings.longLimit ?? null;

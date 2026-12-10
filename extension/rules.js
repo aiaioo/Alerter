@@ -21,9 +21,27 @@ const DEFAULTS = { enabled: true, allowAutoplay: true,
 
 const BREAK_MINUTES = 5;
 const BREAKS_PER_DAY = DEFAULTS.breaksPerDay;
+const MIN_MAX_BREAKS = 16;
+const BREAKS_PER_HOUR = 2;
 
-// A valid number of breaks a day, else the default.
-const breakLimit = n => Number.isInteger(n) && n >= 0 && n <= 50 ? n : BREAKS_PER_DAY;
+// The most breaks a day may be set to: 2 an hour of the busiest day's restricted
+// hours (every group's and goal's, overlaps counted once), or 16, if that is more.
+function maxBreaks(state) {
+  const windows = [...groupsOf(state).flatMap(g => list(g.windows)), ...(state.goalHours || []).flatMap(g => list(g.windows))];
+  const minutes = Array.from({ length: 7 }, () => new Set());
+  for (const w of windows) {
+    if (!w || !Array.isArray(w.days) || !TIME.test(w.start) || !TIME.test(w.end)) continue;
+    const [sh, sm] = w.start.split(":").map(Number), [eh, em] = w.end.split(":").map(Number);
+    const start = sh * 60 + sm;
+    const length = ((eh * 60 + em - start) + 1440) % 1440 || 1440;
+    for (const day of w.days) for (let m = 0; m < length; m++) minutes[day % 7]?.add(m + start);
+  }
+  const busiest = Math.max(...minutes.map(set => set.size));
+  return Math.max(MIN_MAX_BREAKS, BREAKS_PER_HOUR * Math.ceil(busiest / 60));
+}
+
+// A valid number of breaks a day, held to the most allowed; else the default.
+const breakLimit = (n, most = MIN_MAX_BREAKS) => Number.isInteger(n) && n >= 0 ? Math.min(n, most) : BREAKS_PER_DAY;
 
 // When the break in progress ends, or null.
 function breakUntil(state, now = new Date()) {
@@ -35,7 +53,7 @@ function breakUntil(state, now = new Date()) {
 // are used up.
 function startBreak(breaks, now = new Date(), perDay = BREAKS_PER_DAY) {
   const today = breaks.filter(start => new Date(start).toDateString() === now.toDateString());
-  return breakUntil({ breaks }, now) || today.length >= breakLimit(perDay) ? null : [...breaks, now.getTime()];
+  return breakUntil({ breaks }, now) || today.length >= perDay ? null : [...breaks, now.getTime()];
 }
 
 const SAVE_DAYS = 730;
@@ -641,7 +659,6 @@ function cleanSettings(s) {
     // null means long videos are not limited.
     longLimit: typeof long === "number" && long >= 0 ? Math.floor(long) : null,
     dailyLimit: limit >= 0 ? limit : DEFAULTS.dailyLimit,
-    breaksPerDay: breakLimit(Math.floor(Number(s?.breaksPerDay ?? NaN))),
     groups: groupsOf(s || {}).map(g => cleanGroup(g, shelf.share)),
     // Left out if not given, so that saving without it keeps what is stored.
     ...(s?.goalLimits && { goalLimits: Object.fromEntries(Object.entries(s.goalLimits).map(([id, g]) => {
@@ -650,7 +667,8 @@ function cleanSettings(s) {
     })) }),
   };
   // Read last, once every group and goal has added its topics.
-  return { ...settings, topicLibrary: shelf.all() };
+  const breaksPerDay = breakLimit(Math.floor(Number(s?.breaksPerDay ?? NaN)), maxBreaks({ groups: settings.groups, goalHours: s?.goalHours }));
+  return { ...settings, breaksPerDay, topicLibrary: shelf.all() };
 }
 
 // Lower-cased words separated by single spaces, so punctuation doesn't matter.
@@ -682,4 +700,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { BREAKS_PER_DAY, breakLimit, dayIn, visibleDays, missingEvents, READER, guestsInText, unwrapLink, videoLinksIn, cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { BREAKS_PER_DAY, breakLimit, maxBreaks, dayIn, visibleDays, missingEvents, READER, guestsInText, unwrapLink, videoLinksIn, cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
