@@ -588,10 +588,11 @@ function timeGrid(keys, from, to) {
       slot.ariaLabel = `${format(key, { dateStyle: "full" })} at ${time}`;
       slot.title = time;
       if (endsBlock(m)) slot.classList.add("boundary");
-      if (selected?.date === key && selected.time && minutesOf(selected.time) >= m && minutesOf(selected.time) < m + 60) {
-        slot.classList.add("selected");
-        if (minutesOf(selected.time) >= m + 30) slot.classList.add("lower");
-      }
+      // An hour picked from half past runs over into the next box.
+      const at = selected?.date === key && selected.time ? minutesOf(selected.time) : null;
+      if (at !== null && at >= m && at < m + 30) slot.classList.add("selected");
+      if (at !== null && at >= m + 30 && at < m + 60) slot.classList.add("selected", "lower");
+      if (at === m - 30) slot.classList.add("carry");
       // A drop lands on the quarter hour under the pointer.
       column.append(dropTarget(slot, key, event => {
         const down = (event.clientY - slot.getBoundingClientRect().top) / HOUR;
