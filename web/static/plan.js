@@ -580,11 +580,18 @@ function timeGrid(keys, from, to) {
     if (painting) column.onpointerdown = startPainting;
     for (let m = from; m < to; m += 60) {
       const time = timeOf(m);
-      const slot = button("", () => choose(key, time), { className: "slot", style: `height:${HOUR}px` });
+      // A click in the lower half of the hour picks the half hour.
+      const slot = button("", event => {
+        const lower = (event.clientY - event.currentTarget.getBoundingClientRect().top) / HOUR >= 0.5;
+        choose(key, lower && event.detail > 0 ? timeOf(m + 30) : time);
+      }, { className: "slot", style: `height:${HOUR}px` });
       slot.ariaLabel = `${format(key, { dateStyle: "full" })} at ${time}`;
       slot.title = time;
       if (endsBlock(m)) slot.classList.add("boundary");
-      if (selected?.date === key && selected.time?.slice(0, 2) === time.slice(0, 2)) slot.classList.add("selected");
+      if (selected?.date === key && selected.time && minutesOf(selected.time) >= m && minutesOf(selected.time) < m + 60) {
+        slot.classList.add("selected");
+        if (minutesOf(selected.time) >= m + 30) slot.classList.add("lower");
+      }
       // A drop lands on the quarter hour under the pointer.
       column.append(dropTarget(slot, key, event => {
         const down = (event.clientY - slot.getBoundingClientRect().top) / HOUR;
