@@ -166,7 +166,10 @@ week_doc = ann.get("/api/data/actuals").json["value"]["2026-12-14"]
 assert week_doc["slots"] == [["ga", 1, 540, 630], ["gb", 1, 630, 720]] and len(week_doc["undo"]) == 1
 assert ann.post("/api/delay-goal", json={"date": "2026-12-14", "time": "10:05"}).status_code == 200  # and again: 30 minutes more
 assert ann.get("/api/data/actuals").json["value"]["2026-12-14"]["slots"] == [["ga", 1, 540, 660], ["gb", 1, 660, 720]]
-assert len(ann.get("/api/data/actuals").json["value"]["2026-12-14"]["undo"]) == 2
+assert ann.post("/api/delay-goal", json={"date": "2026-12-14", "time": "11:30", "start": 660}).status_code == 200  # b's own start, pressed late
+assert ann.get("/api/data/actuals").json["value"]["2026-12-14"]["slots"] == [["ga", 1, 540, 690], ["gb", 1, 690, 720]]
+assert ann.post("/api/delay-goal", json={"date": "2026-12-14", "time": "11:30", "start": 1}).status_code == 409
+assert ann.post("/api/delay-goal", json={"date": "2026-12-14", "time": "11:30", "start": "x"}).status_code == 409
 assert ann.put("/api/data/gcal", json={"value": {}, "version": 0}).status_code == 200
 assert ann.put("/api/data/occasions", json={"value": [], "version": 0}).status_code == 200
 

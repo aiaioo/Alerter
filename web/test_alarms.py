@@ -179,22 +179,25 @@ delay_goals = [goal_of("a", "A", [(1, 540, 600)]), goal_of("b", "B", [(1, 600, 7
 painted = {"2026-12-14": {"week": "2026-12-14", "slots": [["a", 1, 540, 630], ["b", 1, 660, 720]], "goals": {"a": {"name": "A", "colour": "#123"}, "b": {"name": "B", "colour": "#123"}},
                           "life": [], "undo": [{"at": 1, "slots": []}], "edits": [{"at": 1, "on": "2026-12-14", "dates": ["2026-12-14"]}]}}
 delay_cases = [(None, "2026-12-14", "09:30"), (None, "2026-12-14", "10:15"), (None, "2026-12-14", "12:50"), (None, "2026-12-14", "13:30"),
-               (painted, "2026-12-14", "09:45"), (painted, "2026-12-14", "10:30"), (None, "2026-12-15", "09:00"), (None, "2026-12-16", "09:00")]
+               (painted, "2026-12-14", "09:45"), (painted, "2026-12-14", "10:30"), (None, "2026-12-15", "09:00"), (None, "2026-12-16", "09:00"),
+               # By the goal's own start, pressed at the time or late: b starts at 10:00, c at 13:00.
+               (None, "2026-12-14", "10:00", 600), (None, "2026-12-14", "10:20", 600), (None, "2026-12-14", "09:00", 780), (None, "2026-12-14", "10:00", 601)]
 # Mondays: the week of 2026-12-14 is the one that "painted" is kept for.
-delayed = [alarms.delay_next_goal(a, delay_goals, None, key, clock, 1000) for a, key, clock in delay_cases]
+delayed = [alarms.delay_next_goal(a, delay_goals, None, key, clock, 1000, start=(more or [None])[0]) for a, key, clock, *more in delay_cases]
 assert delayed[0]["2026-12-14"]["slots"] == [["a", 1, 540, 630], ["b", 1, 630, 720], ["c", 1, 780, 800], ["b", 2, 600, 660]]  # a goes on, b starts later
 assert delayed[0]["2026-12-14"]["undo"] == [{"at": 1000, "slots": [["a", 1, 540, 600], ["b", 1, 600, 720], ["b", 2, 600, 660], ["c", 1, 780, 800]]}]
-assert delayed[3] is None and delayed[7] is None and alarms.delay_next_goal(None, delay_goals, None, "nonsense", "09:00", 1) is None
+assert delayed[8]["2026-12-14"]["slots"][:2] == [["a", 1, 540, 630], ["b", 1, 630, 720]]  # at its own start, a goes on
+assert delayed[3] is None and delayed[7] is None and delayed[11] is None and alarms.delay_next_goal(None, delay_goals, None, "nonsense", "09:00", 1) is None
 if shutil.which("node"):
     script = """
 const fs = require("fs");
 Object.assign(globalThis, require("./static/plan-core.js"), require("./static/routine-core.js"), require("./static/weeks-core.js"));
 const a = require("./static/actual-core.js");
 const { goals, cases } = JSON.parse(fs.readFileSync(0, "utf8"));
-console.log(JSON.stringify(cases.map(([actuals, key, clock]) => {
+console.log(JSON.stringify(cases.map(([actuals, key, clock, start = null]) => {
   const week = mondayOf(key), minutes = Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
   const intended = a.intendedNow(null, goalsFor(goals, {}, key, key), week, key);
-  const found = a.delayNext(a.actualOf(actuals || {}, week, intended).slots, weekdayOf(key), minutes, 30);
+  const found = a.delayNext(a.actualOf(actuals || {}, week, intended).slots, weekdayOf(key), minutes, 30, start);
   if (!found) return null;
   const names = Object.fromEntries(goals.map(g => [g.id, { name: g.name, colour: g.colour }]));
   return a.paintWeek(actuals || {}, week, intended, found.changes, names, undefined, 1000);
@@ -213,8 +216,8 @@ console.log(JSON.stringify(cases.map(([actuals, key, clock]) => {
         strip = lambda edits: [{k: v for k, v in e.items() if k != "on"} for e in edits]
         assert strip(js[week]["edits"]) == strip(py[week]["edits"]), case
         assert js[week]["goals"] == py[week]["goals"], (case, js[week]["goals"], py[week]["goals"])
-# The alarms before a goal can delay it; its start can't.
+# Every alarm about a goal, its start too, can delay it, and names the start of the goal.
 flags = {a["id"].split(" ", 2)[2]: a.get("delay") for a in alarms.alarms_for("2026-12-14", {"enabled": True, "warnMinutes": 15, "warnAgain": 5},
                                                                           [goal_of("g", "G", [(1, 700, 760)])], []) if a["id"].startswith("g ")}
-assert flags == {"warn": "goal", "again": "goal", "start": None}, flags
+assert flags == {"warn": "goal@700", "again": "goal@700", "start": "goal@700"}, flags
 print("delay tests passed")

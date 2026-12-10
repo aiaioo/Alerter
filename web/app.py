@@ -384,7 +384,7 @@ def defer():
 
 @app.route("/api/delay-goal", methods=["POST"])
 def delay_goal():
-    """POST {date, time}: starts the next goal of today (the user's own date and "HH:MM") 30 minutes
+    """POST {date, time, start?}: starts the next goal of today (or the one that starts at minute "start") (the user's own date and "HH:MM") 30 minutes
     later, and lets what was under way go on, by painting the Plan page's hours (alarms.delay_next_goal).
     409 if no goal starts later today."""
     user = api_user()
@@ -393,7 +393,7 @@ def delay_goal():
         abort(400)
     with db().transaction():
         rows = dict(db().execute("SELECT key, value FROM documents WHERE user_id = %s AND key IN ('goals', 'nextweek', 'actuals') FOR UPDATE", (user,)).fetchall())
-        made = alarms.delay_next_goal(rows.get("actuals"), rows.get("goals"), rows.get("nextweek"), body.get("date"), body.get("time"), int(time.time() * 1000))
+        made = alarms.delay_next_goal(rows.get("actuals"), rows.get("goals"), rows.get("nextweek"), body.get("date"), body.get("time"), int(time.time() * 1000), start=body.get("start"))
         if made is None:
             abort(409)
         db().execute("INSERT INTO documents (user_id, key, value) VALUES (%s, 'actuals', %s) "

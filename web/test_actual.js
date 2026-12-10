@@ -159,6 +159,11 @@ console.log("actual tests passed");
   // Again, it is another 30 minutes; and nothing later that day, or another day's goal, is no delay.
   assert.equal(delay(800), null);
   assert.equal(a.delayNext(slots, 3, 0), null);
+  // By the goal's own start, whatever the time: pressed at its start, or late, it is that goal that is put back.
+  d = a.delayNext(slots, 1, 600, 30, 600);
+  assert.deepEqual([d.goalId, d.changes], ["b", [["a", 1, 600, 630]]]);
+  assert.deepEqual(a.delayNext(slots, 1, 615, 30, 600).changes, d.changes);
+  assert.equal(a.delayNext(slots, 1, 615, 30, 601), null); // no goal starts then (it was moved)
   // Through paintWeek, it is one stroke that can be undone.
   const intended = [{ id: "a", name: "A", colour: "#1", slots: [[1, 540, 600]] }, { id: "b", name: "B", colour: "#2", slots: [[1, 600, 720]] }];
   const found = a.delayNext(a.actualOf({}, week, intended).slots, 1, 570);

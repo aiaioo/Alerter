@@ -147,11 +147,14 @@ async function deferHere(api, now = new Date()) {
 // the goal's new time.
 async function delayHere(api, now = new Date()) {
   const { alarmPopup = null, ringing = null } = await api.storage.local.get(["alarmPopup", "ringing"]);
-  if (!(ringing?.delay || alarmPopup?.delay)) return;
+  const delay = ringing?.delay || alarmPopup?.delay;
+  if (!delay) return;
+  // The goal the alarm is about, by its start ("goal@600"), so that a late press still means that goal.
+  const start = /^goal@\d+$/.test(delay) ? Number(delay.slice(5)) : undefined;
   await api.storage.local.remove(["alarmPopup", "ringing"]);
   const pad = n => String(n).padStart(2, "0");
   return !!(await siteRequest(api, "/api/delay-goal", { method: "POST",
-    body: JSON.stringify({ date: localDateKey(now), time: `${pad(now.getHours())}:${pad(now.getMinutes())}` }) }));
+    body: JSON.stringify({ date: localDateKey(now), time: `${pad(now.getHours())}:${pad(now.getMinutes())}`, start }) }));
 }
 
 // ("I heard you", from wherever, removes the popup and the ringing state (the sound and the

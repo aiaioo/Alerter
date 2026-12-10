@@ -550,9 +550,9 @@ console.log("popup tests passed");
 // "Delay next goal" on an alarm popup: it stops the alarm and asks the site to delay the goal.
 {
   const { withLine, delayHere } = require("./alarmsound.js");
-  const popup = withLine(null, "G starts in 15 minutes", 1000, "2026-12-14 g warn", null, null, "goal");
-  assert.strictEqual(popup.delay, "goal");
-  assert.strictEqual(withLine(popup, "Another", 2000).delay, "goal"); // kept as lines are added
+  const popup = withLine(null, "G starts in 15 minutes", 1000, "2026-12-14 g warn", null, null, "goal@600");
+  assert.strictEqual(popup.delay, "goal@600");
+  assert.strictEqual(withLine(popup, "Another", 2000).delay, "goal@600"); // kept as lines are added
   assert.strictEqual(withLine(null, "Wake", 1000).delay, undefined);
   const run = async (state, answer) => {
     const store = { account: { base: "https://x", token: "t" }, ...state }, calls = [];
@@ -564,8 +564,8 @@ console.log("popup tests passed");
   (async () => {
     const ok = { ok: true, status: 200, json: async () => ({ ok: true }) };
     let r = await run({ alarmPopup: popup }, ok);
-    assert.deepStrictEqual([r.done, r.calls, r.store.alarmPopup], [true, [["/api/delay-goal", { date: "2026-12-14", time: "09:05" }]], undefined]);
-    r = await run({ ringing: { delay: "goal", text: "x" } }, ok);
+    assert.deepStrictEqual([r.done, r.calls, r.store.alarmPopup], [true, [["/api/delay-goal", { date: "2026-12-14", time: "09:05", start: 600 }]], undefined]);
+    r = await run({ ringing: { delay: "goal@600", text: "x" } }, ok);
     assert.deepStrictEqual([r.done, r.store.ringing, r.calls.length], [true, undefined, 1]);
     r = await run({ alarmPopup: popup }, { ok: false, status: 409 }); // no goal later today: it still stops
     assert.deepStrictEqual([r.done, r.store.alarmPopup], [false, undefined]);

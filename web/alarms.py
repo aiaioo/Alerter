@@ -169,8 +169,6 @@ def alarms_for(key, routine, goals, tasks, shift=None):
         add(f"sleepAfter{i}{bed_tag}", at, sleep_text(st), st.get("sound", "voice"), False, None,
             {"quiet": True, **({"minutes": int(st.get("minutes") or 0)} if st.get("sound") == "lullaby" else {})})
         at += int(st.get("minutes") or 0)
-    # The warnings before a goal can put it off 30 minutes (the popup's "Delay next goal"); its start can't.
-    DELAYABLE = {"delay": "goal"}
     warn, warn_again = int(routine["warnMinutes"] or 0), int(routine.get("warnAgain") or 0)
     for goal in goals or []:
         if goal.get("met") or goal.get("inactive"):
@@ -180,6 +178,8 @@ def alarms_for(key, routine, goals, tasks, shift=None):
             # The start is in the id, so that a goal moved to another time sounds afresh and isn't taken
             # for one already heard at its old time.
             id = f"{goal['id']} {i}@{slot['start']}"
+            # "delay" names the goal's start: the popups' "Delay next goal" puts back that goal, which the goal under way then goes on for.
+            DELAYABLE = {"delay": f"goal@{slot['start']}"}
             name = goal["name"]
             if warn:
                 add(f"{id} warn", slot["start"] - before - warn,
@@ -189,7 +189,7 @@ def alarms_for(key, routine, goals, tasks, shift=None):
                     f"{name} {'needs you to leave' if before else 'starts'} in {warn_again} minutes", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
             if before:
                 add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
-            add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"], routine.get("warnRepeat"))
+            add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
     # A warning before each timed event that is not done, from the calendar.
     # The first, and then a closer one ("eventWarnAgain"), unless it is the same time.
     event_warn, event_again = int(routine["eventWarnMinutes"] or 0), int(routine["eventWarnAgain"] or 0)
@@ -367,13 +367,14 @@ def _paint_slots(slots, goal_id, day, start, end):
     return out
 
 
-def delay_next(slots, day, now, by=DELAY_GOAL_MINUTES):
+def delay_next(slots, day, now, by=DELAY_GOAL_MINUTES, start=None):
     """The strokes of paint that start the next goal of a day (the one that starts after minute "now")
     "by" minutes later, its end staying, and let whatever came right up to its start, the goal under way
     or nothing, go on for those minutes: {"goal": id, "start", "changes": [[goal id or None, day, start, end]]},
-    or None if no goal starts later that day."""
+    or None if no goal starts later that day. With "start", the goal that starts then is the one, whatever
+    the time (a popup pressed late still means the goal it was about)."""
     today = [s for s in slots if s[1] == day]
-    later = [s for s in today if s[2] > now]
+    later = [s for s in today if s[2] == start] if start is not None else [s for s in today if s[2] > now]
     if not later:
         return None
     nxt = min(later, key=lambda s: s[2])
@@ -381,10 +382,13 @@ def delay_next(slots, day, now, by=DELAY_GOAL_MINUTES):
     return {"goal": nxt[0], "start": nxt[2], "changes": [[before[0] if before else None, day, nxt[2], min(nxt[2] + by, nxt[3])]]}
 
 
-def delay_next_goal(actuals, goals, nextweek, key, clock, at, by=DELAY_GOAL_MINUTES):
+def delay_next_goal(actuals, goals, nextweek, key, clock, at, by=DELAY_GOAL_MINUTES, start=None):
     """The "actuals" document with the next goal of day "key" (the user's own date) delayed from "clock"
     (their "HH:MM"), as one stroke of paint that can be undone on the Plan page; "at" is when, in ms.
-    None if the date or time is not one, or no goal starts later that day."""
+    "start" names the goal to delay by when it starts (a popup's own), else it is the next one after "clock".
+    None if the date or time is not one, or there is no such goal."""
+    if start is not None and not (type(start) is int and 0 <= start < 1440):
+        return None
     if not DAY.fullmatch(key or "") or not CLOCK.fullmatch(clock or ""):
         return None
     actuals = actuals if isinstance(actuals, dict) else {}
@@ -399,7 +403,7 @@ def delay_next_goal(actuals, goals, nextweek, key, clock, at, by=DELAY_GOAL_MINU
     else:
         before = [[g["id"], s["day"], s["start"], s["end"]] for g in intended for s in g["slots"]]
         known = {g["id"]: {"name": g.get("name"), "colour": g.get("colour")} for g in intended}
-    found = delay_next(before, day, _minutes(clock), by)
+    found = delay_next(before, day, _minutes(clock), by, start)
     if not found:
         return None
     slots = before

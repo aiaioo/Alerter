@@ -150,6 +150,10 @@
   window.delayGoal = async () => {
     const now = new Date();
     const ids = shownIds();
+    // The goal the alarm is about, by its start ("goal@600"), so that a late press still means that goal.
+    const delay = [...document.querySelectorAll("#alarm-banner p")].map(l => l.dataset.delay).find(Boolean)
+      || (() => { try { return JSON.parse(sessionStorage.getItem("ringing") || "null")?.alarm?.delay; } catch { return null; } })() || "";
+    const start = /^goal@(\d+)$/.test(delay) ? Number(delay.slice(5)) : undefined;
     const ringing = (() => { try { return JSON.parse(sessionStorage.getItem("ringing") || "null")?.alarm?.hid; } catch { return null; } })();
     silence();
     // The extension's alarm stops too.
@@ -157,7 +161,7 @@
     const headers = { "Content-Type": "application/json" };
     if (ids.length || ringing) fetch("/api/heard", { method: "POST", credentials: "same-origin", headers, body: JSON.stringify({ ids: ids.length ? ids : [ringing] }) }).catch(() => {});
     try {
-      const reply = await fetch("/api/delay-goal", { method: "POST", credentials: "same-origin", headers, body: JSON.stringify({ date: keyOf(now), time: clockNow(now) }) });
+      const reply = await fetch("/api/delay-goal", { method: "POST", credentials: "same-origin", headers, body: JSON.stringify({ date: keyOf(now), time: clockNow(now), start }) });
       if (reply.ok) { window.speechSynthesis && window.playAlarm("voice", `The next goal is delayed ${DELAY_GOAL_MINUTES} minutes.`); await store.refresh(true); }
     } catch {}
   };
