@@ -18,6 +18,7 @@ from psycopg.types.json import Jsonb
 
 import alarms
 import auth
+import preview
 from db import close_db, db, one
 
 HERE = Path(__file__).parent
@@ -221,6 +222,29 @@ def new_token():
     if not request.is_json:
         abort(415)
     return jsonify(token=auth.create_session(user, auth.EXTENSION_LIFETIME), user=user)
+
+
+@app.route("/api/preview")
+def page_preview():
+    """The hero image and title of a web page, for a preview card."""
+    api_user()
+    url = request.args.get("url", "")
+    if len(url) > 2000 or not re.match(r"https?://", url):
+        abort(400)
+    return jsonify(preview.preview(url))
+
+
+@app.route("/api/preview-image")
+def preview_image():
+    """The first page of a PDF, as a picture."""
+    api_user()
+    url = request.args.get("url", "")
+    if len(url) > 2000 or not re.match(r"https?://", url):
+        abort(400)
+    png = preview.first_page(url)
+    if not png:
+        abort(404)
+    return app.response_class(png, mimetype="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.route("/api/data")

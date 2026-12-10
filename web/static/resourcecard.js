@@ -13,7 +13,7 @@ function thumbnail(url, image) {
   const video = /(^|\.)youtube\.com$/.test(hostname) &&
     (searchParams.get("v") || pathname.match(/^\/shorts\/([^/]+)/)?.[1]);
   const source = video ? `https://i.ytimg.com/vi/${encodeURIComponent(video)}/hqdefault.jpg`
-    : /^https:\/\//.test(image || "") ? image : "";
+    : /^(https:\/\/|\/api\/preview-image\?)/.test(image || "") ? image : "";
   const letter = element("span", { className: "letter", textContent: hostname.replace(/^www\./, "")[0].toUpperCase() });
   const box = element("a", { className: "thumb", href: url, target: "_blank", rel: "noopener noreferrer", tabIndex: -1 }, letter);
   box.setAttribute("aria-hidden", "true");
@@ -33,11 +33,30 @@ function resourceInfo(url) {
   return { title: saved?.title || label || host, image: saved?.image, host };
 }
 
+// A page's hero image and title, found by the server (the browser can't read other sites' pages). Asked once for each address.
+const found = new Map();
+function pageDetails(url) {
+  if (!found.has(url)) {
+    found.set(url, fetch(`/api/preview?url=${encodeURIComponent(url)}`, { credentials: "same-origin" })
+      .then(reply => (reply.ok ? reply.json() : {})).catch(() => ({})));
+  }
+  return found.get(url);
+}
+
 function resourceCard(url, extra = []) {
   const { title, image, host } = resourceInfo(url);
-  return element("li", { className: "item" }, thumbnail(url, image),
-    element("a", { className: "name", href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" }),
-    element("span", { className: "muted", textContent: host }), ...extra);
+  const picture = thumbnail(url, image);
+  const name = element("a", { className: "name", href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" });
+  const card = element("li", { className: "item" }, picture, name, element("span", { className: "muted", textContent: host }), ...extra);
+  // Nothing saved for it, and not a YouTube link (its thumbnail follows from the address): ask for the page's own image.
+  if (!picture.querySelector("img")) {
+    pageDetails(url).then(details => {
+      if (!details.image || !card.isConnected) return;
+      const better = thumbnail(url, details.image);
+      if (better.querySelector("img")) picture.replaceWith(better);
+    });
+  }
+  return card;
 }
 
 // Shows the link's card in a popup beside it while the pointer or focus is on it.
