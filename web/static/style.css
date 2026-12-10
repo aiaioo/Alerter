@@ -596,3 +596,4 @@ footer { margin-top: 64px; text-align: center; }
 
 .actual-bar .tab-times { flex-basis: 100%; }
 .tab-times ul { max-height: 14rem; overflow: auto; font-size: 0.85rem; }
+.content-pick { display: block; width: 100%; max-width: 100%; min-width: 0; margin-top: 8px; text-overflow: ellipsis; }

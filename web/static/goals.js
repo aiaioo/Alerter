@@ -409,7 +409,7 @@ function linksPanel(goal, { key, noun, type, placeholder }) {
     change(goal.id, g => ({ ...reopened(goals, g), [key]: [...new Set([...(g[key] || []), url])] }));
   };
   // Pick from what is saved in Content instead of typing the address.
-  const pick = element("select", { ariaLabel: `Add from Content to ${goal.name}`, hidden: true });
+  const pick = element("select", { className: "content-pick", ariaLabel: `Add from Content to ${goal.name}`, hidden: true });
   const fill = () => {
     const have = new Set(goal[key] || []);
     const options = (store.get("queue") || []).filter(item => /^https?:\/\//.test(item.url) && !have.has(item.url));
