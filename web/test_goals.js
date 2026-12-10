@@ -6,8 +6,10 @@ const g = require("./static/goals-core.js");
 assert.equal(g.typeOf({}), "Work");
 assert.equal(g.typeOf({ type: "Health" }), "Health");
 assert.equal(g.typeOf({ type: "Nonsense" }), "Work");
-for (const type of ["Build", "Help", "Relax"]) assert.equal(g.typeOf({ type }), type);
-assert.deepEqual(g.GOAL_TYPES, ["Work", "Health", "Study", "Research", "Personal", "Build", "Help", "Relax"]);
+for (const type of ["Building", "Collaborating", "Relaxation", "Socializing"]) assert.equal(g.typeOf({ type }), type);
+// Goals saved before the renaming keep their type.
+for (const [old, now] of [["Build", "Building"], ["Help", "Collaborating"], ["Relax", "Relaxation"]]) assert.equal(g.typeOf({ type: old }), now);
+assert.deepEqual(g.GOAL_TYPES, ["Work", "Health", "Study", "Research", "Personal", "Building", "Collaborating", "Relaxation", "Socializing"]);
 
 const slot = (day, start, end) => ({ day, start, end });
 const used = [slot(1, 600, 660)];

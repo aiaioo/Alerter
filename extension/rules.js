@@ -21,13 +21,17 @@ const DEFAULTS = { enabled: true, allowAutoplay: true,
 
 const BREAK_MINUTES = 5;
 const BREAKS_PER_DAY = DEFAULTS.breaksPerDay;
+const GOAL_TYPES = ["Work", "Health", "Study", "Research", "Personal", "Building", "Collaborating", "Relaxation", "Socializing"];
+// Goals synced under these earlier names keep their type.
+const RENAMED = { Build: "Building", Help: "Collaborating", Relax: "Relaxation" };
+
 const MIN_MAX_BREAKS = 16;
 const BREAKS_PER_HOUR = 2;
 
-// The most breaks a day may be set to: 2 an hour of the busiest day's restricted
-// hours (every group's and goal's, overlaps counted once), or 16, if that is more.
+// The most breaks a day may be set to: 2 an hour of the busiest day's work, or 16,
+// if that is more. Work is the hours of goals classified as work, overlaps counted once.
 function maxBreaks(state) {
-  const windows = [...groupsOf(state).flatMap(g => list(g.windows)), ...(state.goalHours || []).flatMap(g => list(g.windows))];
+  const windows = (state.goalHours || []).filter(g => g.work).flatMap(g => list(g.windows));
   const minutes = Array.from({ length: 7 }, () => new Set());
   for (const w of windows) {
     if (!w || !Array.isArray(w.days) || !TIME.test(w.start) || !TIME.test(w.end)) continue;
@@ -324,6 +328,8 @@ function goalWindows(goals) {
     id: g.id,
     // Work websites are let through exactly as learning resources are.
     ...((list(g.videos).length || list(g.work).length) && { videos: [...list(g.videos), ...list(g.work)] }),
+    // A goal with no type, or one not known, counts as work, as on the Goals page.
+    work: ![...GOAL_TYPES, ...Object.keys(RENAMED)].includes(g.type) || g.type === "Work",
     windows: list(g.slots).map(s => ({ days: [s.day], start: clock(s.start), end: clock(s.end) })),
   }));
 }
@@ -667,7 +673,7 @@ function cleanSettings(s) {
     })) }),
   };
   // Read last, once every group and goal has added its topics.
-  const breaksPerDay = breakLimit(Math.floor(Number(s?.breaksPerDay ?? NaN)), maxBreaks({ groups: settings.groups, goalHours: s?.goalHours }));
+  const breaksPerDay = breakLimit(Math.floor(Number(s?.breaksPerDay ?? NaN)), maxBreaks({ goalHours: s?.goalHours }));
   return { ...settings, breaksPerDay, topicLibrary: shelf.all() };
 }
 

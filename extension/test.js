@@ -61,11 +61,16 @@ const assert = require("assert");
   assert.strictEqual(require("./rules.js").cleanSettings({ breaksPerDay: 17 }).breaksPerDay, 16);
   const { maxBreaks } = require("./rules.js");
   const win = (days, start, end) => ({ days, start, end });
-  assert.strictEqual(maxBreaks({ groups: [] }), 16);
-  assert.strictEqual(maxBreaks({ groups: [{ windows: [win([1], "08:00", "20:00")] }] }), 24);
-  assert.strictEqual(maxBreaks({ groups: [{ windows: [win([1], "08:00", "20:00")] }], goalHours: [{ windows: [win([1], "10:00", "22:00")] }] }), 28);
-  assert.strictEqual(maxBreaks({ groups: [{ windows: [win([1], "22:00", "06:00")] }] }), 16);
-  assert.strictEqual(require("./rules.js").cleanSettings({ breaksPerDay: 24, groups: [{ windows: [win([1], "08:00", "20:00")] }] }).breaksPerDay, 24);
+  const goal = (work, ...windows) => ({ work, windows });
+  assert.strictEqual(maxBreaks({}), 16);
+  assert.strictEqual(maxBreaks({ goalHours: [goal(true, win([1], "08:00", "20:00"))] }), 24);
+  assert.strictEqual(maxBreaks({ goalHours: [goal(true, win([1], "08:00", "20:00")), goal(true, win([1], "10:00", "22:00"))] }), 28);
+  assert.strictEqual(maxBreaks({ goalHours: [goal(false, win([1], "08:00", "22:00"))], groups: [{ windows: [win([1], "00:00", "23:59")] }] }), 16);
+  assert.strictEqual(maxBreaks({ goalHours: [goal(true, win([1], "22:00", "06:00"))] }), 16);
+  const { goalWindows: gw } = require("./rules.js");
+  assert.deepStrictEqual(gw([{ id: "a", type: "Work", slots: [] }, { id: "b", type: "Study", slots: [] }, { id: "c", slots: [] }]).map(g => g.work), [true, false, true]);
+  assert.deepStrictEqual(gw([{ id: "a", type: "Relax", slots: [] }, { id: "b", type: "Socializing", slots: [] }]).map(g => g.work), [false, false]);
+  assert.strictEqual(require("./rules.js").cleanSettings({ breaksPerDay: 24, goalHours: [goal(true, win([1], "08:00", "20:00"))] }).breaksPerDay, 24);
   assert.strictEqual(breakUntil({ breaks: [ago(5)] }, now), null);
   const state = { enabled: true, longLimit: 0, breaks: [], groups: [{ windows: [], sites: [], topics: [] }] };
   assert(longBlock(state, [], "x", now));
@@ -209,7 +214,7 @@ assert.strictEqual(pagePreview('<meta property="og:image" content="http://a.com/
 // A goal's limits add to the groups' during its hours, and only then.
 const goalHours = goalWindows([{ id: "g", slots: [{ day: 1, start: 600, end: 720 }] },
   { id: "done", met: true, slots: [{ day: 1, start: 0, end: 1440 }] }]);
-assert.deepStrictEqual(goalHours, [{ id: "g", windows: [{ days: [1], start: "10:00", end: "12:00" }] }]);
+assert.deepStrictEqual(goalHours, [{ id: "g", work: true, windows: [{ days: [1], start: "10:00", end: "12:00" }] }]);
 const spanish = [{ name: "Spanish", phrases: [] }];
 const withGoal = { ...two, goalHours, goalLimits: { g: { topics: spanish, sites: ["c.com"] } } };
 assert.deepStrictEqual(blockedSites(withGoal, d(7, 11)), ["a.com", "c.com"]);
