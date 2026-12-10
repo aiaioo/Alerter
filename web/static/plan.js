@@ -413,6 +413,35 @@ function follow(move, done) {
   addEventListener("pointercancel", end);
 }
 
+// The tabs that were in front on a day, from the browser extension (the site keeps none of this):
+// { key, spans: [{ url, start, end }], tracking }. Asked for when painting a day, to help
+// work out which goal each stretch of time went to.
+let tabsOn = null;
+function askTabs(key) {
+  if (tabsOn?.key === key || tabsOn?.asking === key) return;
+  tabsOn = { ...tabsOn, asking: key };
+  const day = dateOf(key);
+  const start = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  window.postMessage({ from: "minclutter-page", type: "tabs", start, end: start + 86400000 }, location.origin);
+}
+addEventListener("message", event => {
+  const reply = event.data?.tabSpans;
+  if (event.source !== window || event.origin !== location.origin || event.data?.from !== "minclutter-extension" || !reply) return;
+  const day = new Date(Number(reply.start));
+  tabsOn = { key: keyOf(day), spans: reply.spans, tracking: reply.tracking };
+  renderActualBar();
+});
+
+// The spans as lines: "09:05 to 09:40  github.com/org/repo".
+function tabLines(spans) {
+  const clock = ms => timeOf(new Date(ms).getHours() * 60 + new Date(ms).getMinutes());
+  return spans.filter(s => s.end - s.start >= 60000).map(s => {
+    let shown = s.url;
+    try { const u = new URL(s.url); shown = `${u.hostname.replace(/^www\./, "")}${u.pathname === "/" ? "" : u.pathname}${u.search}`; } catch {}
+    return element("li", {}, element("span", { textContent: `${clock(s.start)} to ${clock(s.end)} ` }), element("a", { href: s.url, textContent: shown.length > 70 ? `${shown.slice(0, 70)}…` : shown, target: "_blank", rel: "noopener noreferrer" }));
+  });
+}
+
 // The bar above the calendar: turning painting on, the goals to paint with and the eraser, and Undo.
 function renderActualBar() {
   const bar = $("actual-bar");
@@ -439,8 +468,18 @@ function renderActualBar() {
     nothing.setAttribute("aria-pressed", tool === "nothing");
     const undo = button("Undo", undoPainting, { title: "Take back the last stroke of paint", disabled: !lastPainted(store.get(ACTUAL_KEY) || {}, viewWeeks()) });
     undo.id = "actual-undo";
+    // On a single day, the tabs that were open, if the browser extension has them.
+    const tabs = [];
+    if (view === "day") {
+      askTabs(cursor);
+      if (tabsOn?.key === cursor && tabsOn.tracking !== false) {
+        const lines = tabLines(tabsOn.spans);
+        tabs.push(element("details", { className: "tab-times" }, element("summary", { textContent: `Tabs that were open (${lines.length})` }),
+          lines.length ? element("ul", { className: "items" }, ...lines) : element("p", { className: "muted", textContent: "None recorded on this day." })));
+      }
+    }
     parts.push(...swatches, eraser, nothing, undo,
-      element("p", { className: "muted", textContent: "Sweep over the calendar to paint what you actually did, half an hour at a time. The eraser puts back what the Goals page intended; Nothing marks time spent on no goal. Each week is kept with its wake and bed times, apart from the intended one on the Goals page." }));
+      element("p", { className: "muted", textContent: "Sweep over the calendar to paint what you actually did, half an hour at a time. The eraser puts back what the Goals page intended; Nothing marks time spent on no goal. Each week is kept with its wake and bed times, apart from the intended one on the Goals page." }), ...tabs);
   }
   bar.replaceChildren(...parts);
 }

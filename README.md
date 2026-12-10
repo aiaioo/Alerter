@@ -89,6 +89,15 @@ browsing history and alerts you to these patterns:
   good at midnight after Sunday in your own time zone; a saved week is never
   changed (the server refuses it).
 
+  *Tab times.* The extension keeps which tab is in front: its address (without
+  the `#` part) and when it came to the front and left it, for 35 days, in the
+  browser's local storage (`tabNow`, `tabLog`; `tabtime.js`). Nothing else about
+  the page is kept, private windows are skipped, and so are times when the
+  browser is not the window in front or you have been away for 2 minutes (unless
+  the tab is playing sound). It is never sent to the server: the Plan page asks
+  the extension for a day's spans (while painting, in the day view) and lists
+  them. The popup can switch it off or clear it.
+
   *Actual weeks.* On the Plan page, "Paint over goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
   eraser), with Undo for the last stroke. The Goals page keeps the intended

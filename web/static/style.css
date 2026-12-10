@@ -593,3 +593,6 @@ footer { margin-top: 64px; text-align: center; }
 /* Space under "Your week" on the Goals page, before the choice of week. */
 #overview > .card > h2 { margin-bottom: 18px; }
 #which-week { margin-bottom: 4px; }
+
+.actual-bar .tab-times { flex-basis: 100%; }
+.tab-times ul { max-height: 14rem; overflow: auto; font-size: 0.85rem; }

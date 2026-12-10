@@ -58,6 +58,13 @@ window.addEventListener("message", async event => {
   // "Defer 30 minutes" on the page: the extension's alarm stops, without saying anything more.
   if (msg.type === "defer-alarm") return api.runtime.sendMessage({ type: "defer-stop" });
   if (!ready) return;
+  // The addresses of the tabs that were in front between two times (ms), and for how long: for the
+  // Plan page, which keeps none of it. They stay in the extension.
+  if (msg.type === "tabs") {
+    const { tabNow = null, tabLog = [], trackTabs = true } = await api.storage.local.get({ tabNow: null, tabLog: [], trackTabs: true });
+    const spans = spansBetween({ current: tabNow, log: tabLog }, Number(msg.start), Number(msg.end), Date.now());
+    return window.postMessage({ from: "minclutter-extension", tabSpans: { start: msg.start, end: msg.end, tracking: trackTabs, spans } }, location.origin);
+  }
   if (msg.type === "save") await api.storage.local.set(cleanSettings(msg.settings));
   if (msg.type === "toggle") await api.storage.local.set({ enabled: msg.enabled === true });
   if (msg.type === "gcalcheck") {

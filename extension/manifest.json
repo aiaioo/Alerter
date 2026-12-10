@@ -4,8 +4,8 @@
   "description": "Set up from your goalshepherd.com account. Limits distracting sites and videos in your browser during restricted hours.",
   "version": "2.0.0",
   "permissions": [
-    "storage", "history", "declarativeNetRequest", "alarms", "tts", "offscreen"],
-  "background": { "service_worker": "background.js", "scripts": ["rules.js", "playback-core.js", "instructions.js", "morninglock.js", "tones.js", "alarmsound.js", "sync.js", "background.js"] },
+    "storage", "history", "declarativeNetRequest", "alarms", "tts", "offscreen", "idle"],
+  "background": { "service_worker": "background.js", "scripts": ["rules.js", "playback-core.js", "instructions.js", "morninglock.js", "tones.js", "alarmsound.js", "sync.js", "tabtime.js", "background.js"] },
   "host_permissions": ["*://*/*"],
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": { "default_title": "Goal Shepherd", "default_popup": "popup.html", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png" } },
@@ -35,7 +35,7 @@
     },
     {
       "matches": ["https://minclutter.com/*", "https://www.minclutter.com/*", "https://goalshepherd.com/*", "https://www.goalshepherd.com/*", "https://goalshepherd.in/*", "https://www.goalshepherd.in/*", "http://localhost/*"],
-      "js": ["rules.js", "bridge.js"]
+      "js": ["rules.js", "tabtime.js", "bridge.js"]
     }
   ],
   "web_accessible_resources": [

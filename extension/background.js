@@ -1,6 +1,6 @@
 // Keeps the browser's blocking rules in step with the settings and the clock.
 // Chrome runs this as a service worker; Firefox loads rules.js from the manifest.
-if (typeof importScripts === "function") importScripts("rules.js", "playback-core.js", "instructions.js", "morninglock.js", "alarmsound.js", "sync.js");
+if (typeof importScripts === "function") importScripts("rules.js", "playback-core.js", "instructions.js", "morninglock.js", "alarmsound.js", "sync.js", "tabtime.js");
 const api = globalThis.browser || globalThis.chrome;
 
 async function update() {
@@ -235,6 +235,41 @@ schedule();
 // Registering these wakes the script when the browser starts or the extension updates.
 api.runtime.onStartup.addListener(schedule);
 api.runtime.onInstalled.addListener(schedule);
+
+// Which tab is in front, and for how long (tabtime.js): its address, and when its time in front
+// began and ended. Kept on this device only, so that the Plan page can later show it, to work out
+// which goal each stretch of time went to. Not kept for private windows, while the browser is not the
+// window in front, or while the user is away (unless the tab is playing sound).
+const IDLE_SECONDS = 120;
+let tracking = Promise.resolve();
+
+async function trackTabs() {
+  const { trackTabs: on = true, tabNow = null, tabLog = [] } = await api.storage.local.get({ trackTabs: true, tabNow: null, tabLog: [] });
+  const now = Date.now();
+  let state = recover({ current: tabNow, log: tabLog }, now);
+  let url = null, at = now;
+  if (on) {
+    const win = await api.windows.getLastFocused().catch(() => null);
+    const [tab] = win?.focused ? await api.tabs.query({ active: true, windowId: win.id }) : [];
+    const away = (await api.idle.queryState(IDLE_SECONDS).catch(() => "active")) !== "active";
+    if (tab && !tab.incognito && !win.incognito && (!away || tab.audible)) url = tab.url;
+    // Someone who has been away since some time ago stopped then, not now.
+    else if (tab && away && state.current) at = Math.max(now - IDLE_SECONDS * 1000, state.current.seen);
+  }
+  const next = trackTo(state, url, at);
+  if (next === state && state.current === tabNow) return;
+  await api.storage.local.set({ [TAB_STATE]: next.current, [TAB_LOG]: next.log });
+}
+const track = () => (tracking = tracking.then(trackTabs).catch(console.error));
+api.tabs.onActivated.addListener(track);
+api.tabs.onUpdated.addListener((id, change) => { if (change.url || change.status === "complete") track(); });
+api.windows.onFocusChanged.addListener(track);
+api.idle.setDetectionInterval?.(IDLE_SECONDS);
+api.idle.onStateChanged.addListener(track);
+api.storage.onChanged.addListener(changes => { if (changes.trackTabs) track(); });
+api.alarms.onAlarm.addListener(({ name }) => { if (name === "hours") track(); });
+api.runtime.onStartup.addListener(track);
+track();
 
 // Fetches a preview for each newly queued page. Cookies are left out, so this
 // sees only what a signed-out visitor would. YouTube thumbnails need no fetch.

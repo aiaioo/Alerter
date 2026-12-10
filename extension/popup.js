@@ -25,6 +25,19 @@ const alarmBox = document.getElementById("alarms");
 api.storage.local.get({ alarmsInBrowser: true }).then(s => { alarmBox.checked = s.alarmsInBrowser; });
 alarmBox.addEventListener("change", () => api.storage.local.set({ alarmsInBrowser: alarmBox.checked }));
 
+// Keeping the address and times of the tab in front, on this device (tabtime.js).
+const trackBox = document.getElementById("track");
+api.storage.local.get({ trackTabs: true, tabLog: [] }).then(s => {
+  trackBox.checked = s.trackTabs;
+  document.getElementById("tracked").hidden = !s.tabLog.length;
+});
+trackBox.addEventListener("change", () => api.storage.local.set({ trackTabs: trackBox.checked }));
+document.getElementById("clear-tabs").onclick = async () => {
+  await api.storage.local.set({ tabLog: [] });
+  document.getElementById("tracked").hidden = true;
+  document.getElementById("saved").textContent = "Tab history cleared.";
+};
+
 box.addEventListener("change", async () => {
   await api.storage.local.set({ enabled: box.checked });
   render();
