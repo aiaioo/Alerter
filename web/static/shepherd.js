@@ -21,9 +21,12 @@ let drawnEighth = "";
 
 // What else is on today, as { start, end, kind, label, colour }: the hours given to goals,
 // the travel they need (before and after), and the calendar's timed events.
+// The goals with the hours the Plan page shows for today (painted over, or delayed here).
+const goalsToday = now => goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), keyOf(now), keyOf(now));
+
 function otherThings(now) {
   const key = keyOf(now), weekday = now.getDay();
-  const goals = (store.get("goals") || []).filter(g => !g.met && !g.inactive);
+  const goals = goalsToday(now).filter(g => !g.met && !g.inactive);
   const hours = goals.flatMap(goal => goal.slots.filter(s => s.day === weekday)
     .map(s => ({ start: s.start, end: s.end, kind: "goal-hours", label: goal.name, colour: goal.colour })));
   const travel = travelBands(goals, weekday).map(t => ({ start: t.start, end: t.end, kind: "travel-hours", label: t.label, colour: t.goal.colour }));
@@ -39,7 +42,7 @@ function otherThings(now) {
 function todayList(now) {
   const key = keyOf(now), weekday = now.getDay();
   const minutes = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
-  const goals = (store.get("goals") || []).filter(g => !g.met && !g.inactive).map(goal => {
+  const goals = goalsToday(now).filter(g => !g.met && !g.inactive).map(goal => {
     const slots = goal.slots.filter(s => s.day === weekday);
     if (!slots.length) return null;
     const total = slots.reduce((sum, s) => sum + s.end - s.start, 0);
@@ -189,6 +192,11 @@ function draw() {
   const lock = lockWindow(routine, weekday);
   $("s-lock").hidden = !lock;
   if (lock) $("s-lock").textContent = seconds >= lock.until * 60 ? "Other sites are open." : `Other sites stay closed until ${hhmm(lock.until)} (needs the browser extension).`;
+  const delay = nextDelay(now);
+  $("s-delay-goal").hidden = !delay;
+  if (delay) $("s-delay-goal").textContent = `Delay ${delay.name} (${hhmm(delay.start)}) by ${DELAY_GOAL} minutes`;
+  $("s-delay-note").hidden = !delay;
+  if (delay) $("s-delay-note").textContent = "For when you are in the flow: what is under way carries on, and the next goal starts later.";
   // Large and first, for as long as an alarm is ringing.
   $("s-heard").hidden = !window.alarmRinging();
   const kind = window.alarmRinging() ? window.deferrable() : "";
@@ -196,6 +204,28 @@ function draw() {
   if (kind) $("s-defer").textContent = `Defer ${DEFER_MINUTES} minutes`;
 }
 
-addEventListener("store", event => { if (event.detail === "routine" || event.detail === "shifts" || event.detail === "goals" || event.detail === "tasks") draw(); });
+// "Delay next goal": in the flow of the goal under way, its time is made longer: the next goal starts
+// 30 minutes later (the Plan page's hours for today are painted so), and the goal under way, or nothing
+// if none was, goes on for those minutes. The alarms follow, as they follow the Plan page.
+const DELAY_GOAL = 30;
+function nextDelay(now) {
+  const key = keyOf(now), week = mondayOf(key);
+  const actuals = store.get("actuals") || {};
+  const intended = intendedNow(store.get("goal-history"), goalsFor(store.get("goals") || [], store.get(NEXT_KEY), key, key), week, key);
+  const have = actualOf(actuals, week, intended);
+  const found = delayNext(have.slots, weekdayOf(key), now.getHours() * 60 + now.getMinutes(), DELAY_GOAL);
+  return found && { ...found, actuals, week, intended, name: have.goals[found.goalId]?.name || "the next goal" };
+}
+
+$("s-delay-goal").onclick = async () => {
+  const now = new Date(), found = nextDelay(now);
+  if (!found) return;
+  const names = Object.fromEntries((store.get("goals") || []).map(g => [g.id, { name: g.name, colour: g.colour }]));
+  const next = paintWeek(found.actuals, found.week, found.intended, found.changes, names, lifeOf(store.get("routine"), store.get("shifts"), found.week));
+  if (next !== found.actuals) await store.set("actuals", next);
+  draw();
+};
+
+addEventListener("store", event => { if (event.detail === "routine" || event.detail === "shifts" || event.detail === "goals" || event.detail === "tasks" || event.detail === "actuals") draw(); });
 setInterval(draw, 1000);
 draw();

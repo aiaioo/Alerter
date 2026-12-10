@@ -138,3 +138,32 @@ console.log("actual tests passed");
   assert.deepEqual(a.sameDayEdits({}, [edit]), { "2026-12-10": 1 });
   assert.deepEqual(a.sameDayEdits({}, [a.goalEdit(before, { g: [] }, "2026-12-14", at)]), {});
 }
+
+// Delaying the next goal: it starts later, and what went up to its start goes on.
+{
+  const slots = [["a", 1, 540, 600], ["b", 1, 600, 720], ["c", 1, 780, 800], ["a", 2, 540, 600]];
+  const delay = (now, s = slots, by) => a.delayNext(s, 1, now, by);
+  // In goal a (9:00 to 10:00), at 9:30: b starts 30 minutes later, and a goes on.
+  let d = delay(570);
+  assert.deepEqual([d.goalId, d.start, d.changes], ["b", 600, [["a", 1, 600, 630]]]);
+  let painted = a.paintSlots(slots, ...d.changes[0]);
+  assert.deepEqual(painted.filter(s => s[1] === 1), [["a", 1, 540, 630], ["b", 1, 630, 720], ["c", 1, 780, 800]]);
+  // In b, with nothing before c (13:00): nothing goes on, and c starts later; it ends where it did.
+  d = delay(700);
+  assert.deepEqual([d.goalId, d.changes], ["c", [[null, 1, 780, 800]]]); // c is only 20 minutes long: all of it goes
+  assert.deepEqual(a.paintSlots(slots, ...d.changes[0]).filter(s => s[1] === 1), [["a", 1, 540, 600], ["b", 1, 600, 720]]);
+  // Between goals, nothing to carry on: the gap is longer.
+  d = delay(750, [["b", 1, 600, 720], ["c", 1, 780, 900]]);
+  assert.deepEqual(d.changes, [[null, 1, 780, 810]]);
+  assert.deepEqual(a.paintSlots([["b", 1, 600, 720], ["c", 1, 780, 900]], ...d.changes[0]), [["b", 1, 600, 720], ["c", 1, 810, 900]]);
+  // Again, it is another 30 minutes; and nothing later that day, or another day's goal, is no delay.
+  assert.equal(delay(800), null);
+  assert.equal(a.delayNext(slots, 3, 0), null);
+  // Through paintWeek, it is one stroke that can be undone.
+  const intended = [{ id: "a", name: "A", colour: "#1", slots: [[1, 540, 600]] }, { id: "b", name: "B", colour: "#2", slots: [[1, 600, 720]] }];
+  const found = a.delayNext(a.actualOf({}, week, intended).slots, 1, 570);
+  const after = a.paintWeek({}, week, intended, found.changes, { a: { name: "A", colour: "#1" }, b: { name: "B", colour: "#2" } }, []);
+  assert.deepEqual(after[week].slots, [["a", 1, 540, 630], ["b", 1, 630, 720]]);
+  assert.deepEqual(a.undoWeek(after, week)[week].slots, [["a", 1, 540, 600], ["b", 1, 600, 720]]);
+}
+console.log("delay tests passed");

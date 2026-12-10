@@ -20,6 +20,8 @@
   <p class="muted" id="s-lock" hidden></p>
   <div class="actions"><button type="button" id="s-heard" class="heard" hidden>I heard you</button>
     <button type="button" id="s-defer" class="defer" hidden></button></div>
+  <div class="actions"><button type="button" id="s-delay-goal" hidden></button></div>
+  <p class="muted" id="s-delay-note" hidden></p>
 </section>
 <h2 class="agent-name">Waker Shepherd</h2>
 <p class="muted">Wakes you up and walks you through getting ready.</p>
@@ -51,5 +53,6 @@
 <script src="{{ url_for('static', filename='sleepshepherd.js') }}"></script>
 <script src="{{ url_for('static', filename='goalshepherd.js') }}"></script>
 <script src="{{ url_for('static', filename='eventshepherd.js') }}"></script>
+<script src="{{ url_for('static', filename='actual-core.js') }}"></script>
 <script src="{{ url_for('static', filename='shepherd.js') }}"></script>
 {% endblock %}

@@ -61,6 +61,19 @@ function paintSlots(slots, goalId, day, start, end) {
   return out;
 }
 
+// Delaying the next goal, for when the user is in the flow of the one under way: the strokes of paint
+// (as paintWeek takes them) that move the start of the next goal of a day, the one that starts after
+// minute "now", "by" minutes later, its end staying as it is. Whatever came right up to that start,
+// the goal under way or nothing, goes on for those minutes. Null if no goal starts later that day.
+// "slots" is a week's [[goalId, day, start, end]].
+function delayNext(slots, day, now, by = 30) {
+  const today = slots.filter(s => s[1] === day);
+  const next = today.filter(s => s[2] > now).sort((a, b) => a[2] - b[2])[0];
+  if (!next) return null;
+  const before = today.find(s => s[3] === next[2]);
+  return { goalId: next[0], start: next[2], changes: [[before ? before[0] : null, day, next[2], Math.min(next[2] + by, next[3])]] };
+}
+
 // A change that puts back what was intended, not a goal's own id.
 const RESTORE = "\u0000intended";
 
@@ -198,4 +211,4 @@ function lifeText(day) {
   return `${say("Up", day.wake)}; ${say("To bed", day.sleep)}`;
 }
 
-if (typeof module !== "undefined") module.exports = { goalEdit, sameDayEdits, RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };
+if (typeof module !== "undefined") module.exports = { delayNext, goalEdit, sameDayEdits, RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };
