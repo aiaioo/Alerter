@@ -25,11 +25,30 @@ function thumbnail(url, image) {
   return box;
 }
 
+// Sites that refuse to tell a server about their pages, so their cards are named from the address.
+function knownSite(url) {
+  const { hostname, pathname } = new URL(url);
+  const host = hostname.replace(/^www\./, "");
+  const words = text => decodeURIComponent(text).replace(/[-_]+/g, " ").trim();
+  if (/(^|\.)leetcode\.(com|cn)$/.test(host)) {
+    const problem = pathname.match(/^\/problems\/([^/]+)/)?.[1];
+    const list = pathname.match(/^\/(?:studyplan|problem-list|explore)\/([^/]+)/)?.[1];
+    return problem ? `LeetCode: ${words(problem)}` : list ? `LeetCode: ${words(list)}` : "LeetCode";
+  }
+  if (/(^|\.)linkedin\.com$/.test(host)) {
+    if (/^\/(comm\/)?in\//.test(pathname)) return "LinkedIn profile";
+    if (/^\/(comm\/)?company\//.test(pathname)) return "LinkedIn company page";
+    if (/^\/learning\//.test(pathname)) return "LinkedIn Learning";
+    return "LinkedIn";
+  }
+  return "";
+}
+
 // What is known of a link: the title and picture saved in Content if it is there, otherwise what its address says.
 function resourceInfo(url) {
   const saved = (store.get("queue") || []).find(item => item.url === url);
   const host = new URL(url).hostname.replace(/^www\./, "");
-  const label = typeof resourceLabel === "function" ? resourceLabel(url) : "";
+  const label = knownSite(url) || (typeof resourceLabel === "function" ? resourceLabel(url) : "");
   return { title: saved?.title || label || host, titled: Boolean(saved?.title), image: saved?.image, host };
 }
 
