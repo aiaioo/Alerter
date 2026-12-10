@@ -32,24 +32,36 @@ browsing history and alerts you to these patterns:
   to get there on time.
 
 - **Website alarms** — the browser extension writes the alarms set on the
-  website's Shepherd page, from the Waker Shepherd (wake and bed times, getting-ready stages, warnings and
-  travel before goal hours; none during a meeting) to
-  `~/Downloads/Alerter/instructions.json`. The extension sounds them itself
-  (speech or a tone; no notifications), unless you switch "Sound alarms" off
-  in its popup; only then does `alerter.py` sound them. An alarm set to repeat
-  (the wake-up one is by default) sounds again every 30 seconds, for 10 minutes
-  at most, until you press "I heard you" in the popup that appears on whatever page
-  you are on (a small window on pages that can't show it, such as the new-tab
-  page); the extension's toolbar popup has the same button. Pressing it is
-  recorded on the site (`/api/heard`), so the alarm stops on all your tabs,
-  browsers and devices, and a device that was not running at the time does not
-  sound it late. The website notices within about 5 seconds; the extension within
-  about 3 seconds while its popup is on screen (30 otherwise). `alerter.py` sounds every alarm once.
-  The site's routine replaces the fixed wake-up routine. Set `ALERTER_FOLDER` to use another folder
-  (if the browser saves downloads elsewhere). The file covers today and
-  tomorrow and is rewritten when the alarms change. Without it, `alerter.py`
-  asks the website instead, if `alerter/site_account.json` is set up as
-  `{"base": "https://your-site", "token": "..."}` (token from
+  website's Shepherd page, from the Waker Shepherd (wake and bed times,
+  getting-ready stages, warnings and travel before goal hours; none during a
+  meeting) to `~/Downloads/Alerter/instructions.json`. The extension sounds
+  them itself (speech or a tone; no notifications), unless you switch "Sound
+  alarms" off in its popup; only then does `alerter.py` sound them.
+
+  *The alarm popup.* When an alarm sounds, a popup appears over the page you
+  are on, with what the alarm said and a red "I heard you" button. Nothing
+  switches pages. On a page the extension can't draw on (the new-tab page, the
+  browser's own pages) a small window shows it instead. Without the extension,
+  the website shows the same popup on its own pages. Alarms that sound together
+  share one popup. An unanswered popup goes after 10 minutes.
+
+  *Repeating.* An alarm set to repeat (the wake-up one is by default) sounds
+  again every 30 seconds, for 10 minutes at most, until you press "I heard
+  you" (in the popup, the extension's toolbar popup, or the big button on the
+  Shepherd page). The icon shows "!" meanwhile.
+
+  *All devices.* Pressing "I heard you" is recorded on the site (`/api/heard`),
+  so the alarm stops in all your tabs, browsers and devices, and a device that
+  was not running at the time does not sound it late. This is polling, not a
+  push: the website notices within about 5 seconds; the extension within about
+  3 seconds while its popup is on screen, and 30 otherwise. `alerter.py` sounds
+  every alarm once and doesn't see the button.
+
+  The site's routine replaces the fixed wake-up routine. Set `ALERTER_FOLDER`
+  to use another folder (if the browser saves downloads elsewhere). The file
+  covers today and tomorrow and is rewritten when the alarms change. Without
+  it, `alerter.py` asks the website instead, if `alerter/site_account.json` is
+  set up as `{"base": "https://your-site", "token": "..."}` (token from
   `flask --app app alerter-token EMAIL` in `web/`), keeping the last copy in
   `site_cache.json`. Spoken sounds use `say`; chime, bell and alarm use macOS
   system sounds (other platforms speak the message instead).
