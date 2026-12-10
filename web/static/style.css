@@ -567,6 +567,10 @@ footer { margin-top: 64px; text-align: center; }
 #sleep > input { box-sizing: border-box; width: 100%; margin: 4px 0 8px; }
 
 /* The day's events and goals under the clock: done ticked, partly done with a percentage. */
+.shepherd .occasion-cards { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 10px; }
+.shepherd .occasion-card { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 14px 16px; border-left: 6px solid var(--warn); border-radius: 8px; background: var(--warn-bg); color: var(--warn); }
+.shepherd .occasion-card .glyph { font-size: 2rem; line-height: 1; }
+.shepherd .occasion-card strong { font-size: 1.3rem; }
 .shepherd .today-title { margin: 20px 0 0; }
 .shepherd .steps.today { margin-top: 8px; }
 .shepherd .today .step.current { font-size: 1rem; }

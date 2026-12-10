@@ -65,6 +65,24 @@ function drawToday(now) {
   drawList("s-events", all.filter(item => item.event));
 }
 
+// Today's birthdays and anniversaries, as cards at the top of the clock display.
+const OCCASION_GLYPHS = { birthday: "🎂", anniversary: "💍" };
+function drawOccasions(now) {
+  const key = keyOf(now);
+  const today = (store.get("occasions") || []).filter(r => nextOccasionDay(r, key) === key);
+  const years = r => (r.year ? Number(key.slice(0, 4)) - r.year : 0);
+  $("s-occasions").hidden = !today.length;
+  $("s-occasions").replaceChildren(...today.map(r => {
+    const dead = r.what === "death";
+    const text = dead ? "Death anniversary" : r.kind === "birthday" ? "Birthday" : "Wedding anniversary";
+    const age = years(r) > 0 ? ` · ${r.kind === "birthday" ? "turns" : "year"} ${years(r)}` : "";
+    return element("li", { className: `occasion-card ${r.kind}` },
+      element("span", { className: "glyph", ariaHidden: "true", textContent: dead ? "🕯️" : OCCASION_GLYPHS[r.kind] }),
+      element("strong", { textContent: r.name }),
+      element("span", { textContent: `${text} today${age}` }));
+  }));
+}
+
 function drawList(id, list) {
   $(id).previousElementSibling.hidden = !list.length;
   $(id).replaceChildren(...list.map(item => {
@@ -174,6 +192,7 @@ function draw() {
   $("s-date").textContent = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   drawEighth(routine, times, state, now);
   drawToday(now);
+  drawOccasions(now);
   $("s-kind").textContent = times.kind === "off" ? "Holiday morning" : "Working-day morning";
 
   if (state.phase === "before") {
@@ -251,6 +270,6 @@ $("s-delay-goal").onclick = async () => {
   draw();
 };
 
-addEventListener("store", event => { if (event.detail === "routine" || event.detail === "shifts" || event.detail === "goals" || event.detail === "tasks" || event.detail === "actuals") draw(); });
+addEventListener("store", event => { if (event.detail === "routine" || event.detail === "shifts" || event.detail === "goals" || event.detail === "tasks" || event.detail === "actuals" || event.detail === "occasions") draw(); });
 setInterval(draw, 1000);
 draw();
