@@ -66,3 +66,12 @@ const after = h.advance(h.advance(kept, [b], on(2027, 1, 20)), [b], on(2027, 1, 
 assert.equal(h.timelines(after)[0].deleted, "2027-01-06");
 assert.equal(after.weeks.length, 4); // The calendar without it is a change too.
 console.log("history ok");
+{
+  const a = goal("a");
+  const first = h.advance(null, [a], on(2026, 12, 7));
+  const lines = h.timelines(first, true);
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].unsaved, true);
+  assert.equal(lines[0].changes[0].pending, true);
+  assert.equal(h.timelines(first).length, 0);
+}

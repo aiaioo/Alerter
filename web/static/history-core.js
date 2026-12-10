@@ -83,15 +83,20 @@ const daysBetween = (from, to) => Math.round((historyDate(to) - historyDate(from
 // Each goal that was ever given hours in a saved week, oldest first: how it ended
 // up, how long it took to meet, and the weeks in which its stage, name, type or
 // hours changed.
-function timelines(history) {
+// With "pending", the current week's calendar is included if it would be saved.
+function timelines(history, pending = false) {
   const goals = new Map();
-  for (const { week, savedOn, goals: entries } of history?.weeks || []) {
+  const weeks = history?.weeks || [];
+  const last = weeks[weeks.length - 1];
+  const draft = history?.draft;
+  const coming = pending && draft && (last ? !sameCalendar(last.goals, draft.goals) : draft.goals.some(hasHours));
+  for (const { week, savedOn, goals: entries, pending } of coming ? [...weeks, { ...draft, savedOn: null, pending: true }] : weeks) {
     for (const entry of entries) {
       const line = goals.get(entry.id) || { id: entry.id, changes: [], everHours: false, first: week };
       const hours = hoursOf(entry);
       const before = line.changes[line.changes.length - 1];
       if (!before || before.state !== entry.state || before.hours !== hours || before.name !== entry.name || before.type !== entry.type) {
-        line.changes.push({ week, savedOn, state: entry.state, hours, name: entry.name, type: entry.type });
+        line.changes.push({ week, savedOn, pending: Boolean(pending), state: entry.state, hours, name: entry.name, type: entry.type });
       }
       if (hasHours(entry)) line.everHours = true;
       line.entry = entry;
@@ -100,12 +105,13 @@ function timelines(history) {
   }
   return [...goals.values()].filter(line => line.everHours).map(line => {
     const deleted = history.deleted?.[line.id] || null;
+    const unsaved = line.changes[line.changes.length - 1].pending;
     const known = deleted ? history.info[line.id] || line.entry : line.entry;
     const metWeek = line.changes.find(c => c.state === "completed");
     const metOn = known.metOn || (metWeek && metWeek.savedOn) || null;
     const started = known.started || line.first;
     return { id: line.id, name: known.name, type: known.type, colour: known.colour, state: known.state, deleted,
-      started, metOn, exact: Boolean(known.metOn), days: known.state === "completed" && metOn ? daysBetween(started, metOn) : null,
+      started, metOn, exact: Boolean(known.metOn), unsaved, days: known.state === "completed" && metOn ? daysBetween(started, metOn) : null,
       changes: line.changes };
   });
 }

@@ -29,7 +29,7 @@
   <h2>Goal history</h2>
   <p class="muted">Each week's goals calendar is saved at the end of your last working day (or of Saturday, if that is earlier), if it changed since the week saved before. These are kept for as long as the account lasts, even for goals you have deleted.</p>
   <ul class="items" id="history-goals"></ul>
-  <p class="muted" id="history-none">Nothing has been saved yet. Give a goal some hours on the Goals page, and its first week will be saved when the week is over.</p>
+  <p class="muted" id="history-none">No goal has hours yet. Give a goal some hours on the Goals page, and its week will be saved when the week is over.</p>
 </section>
 {% if changed %}<p role="status">Your password has been changed. Other browsers have been signed out.</p>{% endif %}
 <section class="card account" id="google-calendar">
@@ -190,7 +190,7 @@
     const before = store.get(HISTORY_KEY);
     const history = advance(before, store.get("goals") || [], new Date(), store.get("routine")?.offDays);
     if (history !== before) store.set(HISTORY_KEY, history);
-    const lines = timelines(history).reverse();
+    const lines = timelines(history, true).reverse();
     const say = day => historyDate(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
     const hours = h => `${+h.toFixed(2)} h a week`;
     const length = days => days < 14 ? `${days} day${days === 1 ? "" : "s"}` : days < 120 ? `${Math.round(days / 7)} weeks` : `${(days / 30.4).toFixed(1)} months`;
@@ -207,7 +207,7 @@
       const details = document.createElement("details");
       details.append(Object.assign(document.createElement("summary"), { textContent: "How it changed" }),
         ...[...goal.changes].reverse().map(c => Object.assign(document.createElement("p"), {
-          textContent: `Week of ${say(c.week)}: ${STAGE[c.state]}${c.state === "active" ? `, ${hours(c.hours)}` : ""}${c.name !== goal.name ? ` (called “${c.name}”)` : ""}` })));
+          textContent: `${c.pending ? "This week, not yet saved" : `Week of ${say(c.week)}`}: ${STAGE[c.state]}${c.state === "active" ? `, ${hours(c.hours)}` : ""}${c.name !== goal.name ? ` (called “${c.name}”)` : ""}` })));
       item.append(title, meta, details);
       return item;
     }));
