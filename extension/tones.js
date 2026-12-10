@@ -1,7 +1,7 @@
 // Plays an alarm's sound in a page: tones for chime, bell and alarm, speech for
 // voice. Used by offscreen.js (Chrome) and the background page (Firefox).
 let alarmAudio;
-function alarmTone(frequency, start, length, volume = 0.25) {
+function alarmTone(frequency, start, length, volume = 0.6) {
   alarmAudio ??= new AudioContext();
   const osc = alarmAudio.createOscillator(), gain = alarmAudio.createGain();
   osc.frequency.value = frequency;

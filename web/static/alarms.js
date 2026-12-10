@@ -16,7 +16,7 @@
   addEventListener("pointerdown", unlock);
   addEventListener("keydown", unlock);
 
-  const tone = (frequency, start, length, volume = 0.25) => {
+  const tone = (frequency, start, length, volume = 0.6) => {
     audio ??= new AudioContext();
     const osc = audio.createOscillator(), gain = audio.createGain();
     osc.frequency.value = frequency;
