@@ -464,7 +464,7 @@ function renderActualBar() {
     });
     const eraser = button("Eraser", () => { tool = "restore"; render(); }, { className: "swatch eraser", title: "Put back what the Goals page intended" });
     eraser.setAttribute("aria-pressed", tool === "restore");
-    const nothing = button("Nothing", () => { tool = "nothing"; render(); }, { className: "swatch eraser", title: "No goal: time not spent on a goal" });
+    const nothing = button("Empty space",() => { tool = "nothing"; render(); }, { className: "swatch eraser", title: "No goal: time not spent on a goal" });
     nothing.setAttribute("aria-pressed", tool === "nothing");
     const undo = button("Undo", undoPainting, { title: "Take back the last stroke of paint", disabled: !lastPainted(store.get(ACTUAL_KEY) || {}, viewWeeks()) });
     undo.id = "actual-undo";
@@ -479,7 +479,7 @@ function renderActualBar() {
       }
     }
     parts.push(...swatches, eraser, nothing, undo,
-      element("p", { className: "muted", textContent: "Sweep over the calendar to paint what you actually did, half an hour at a time. The eraser puts back what the Goals page intended; Nothing marks time spent on no goal. Each week is kept with its wake and bed times, apart from the intended one on the Goals page." }), ...tabs);
+      element("p", { className: "muted", textContent: "Sweep over the calendar to paint what you actually did, half an hour at a time. The eraser puts back what the Goals page intended; Empty space marks time spent on no goal. Each week is kept with its wake and bed times, apart from the intended one on the Goals page." }), ...tabs);
   }
   bar.replaceChildren(...parts);
 }
