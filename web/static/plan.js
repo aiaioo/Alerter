@@ -406,7 +406,7 @@ function renderActualBar() {
   // The month has no hours to paint: the bar is gone, and painting is off when it is left.
   bar.hidden = view === "month";
   if (bar.hidden) { painting = false; return; }
-  const toggle = button(painting ? "Done painting" : "Paint what I did", () => { painting = !painting; render(); },
+  const toggle = button(painting ? "Done painting" : "Paint over goals", () => { painting = !painting; render(); },
     { className: painting ? "primary" : "" });
   toggle.setAttribute("aria-pressed", painting);
   const parts = [toggle];

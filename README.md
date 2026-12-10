@@ -80,7 +80,7 @@ browsing history and alerts you to these patterns:
   (`POST /api/defer`) and drawn on the calendar as dotted lines, with the
   wake and bed lines at their new times.
 
-  *Actual weeks.* On the Plan page, "Paint what I did" paints the goals you
+  *Actual weeks.* On the Plan page, "Paint over goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
   eraser), with Undo for the last stroke. The Goals page keeps the intended
   hours. Each week (Sunday to Saturday) starts as a copy of its intended
