@@ -87,3 +87,41 @@ later.onclick = async () => {
   const next = addSave(saves, { reason: params.get("reason") || "", site });
   if (next) await api.storage.local.set({ saves: next });
 })();
+
+// The blocked address, to click or copy, and a break to view it now.
+const wanted = /^https?:\/\//.test(blocked) ? blocked : "";
+if (wanted) {
+  const link = document.getElementById("url");
+  link.href = wanted;
+  link.textContent = wanted;
+  document.getElementById("where").hidden = false;
+  const copy = document.getElementById("copy");
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(wanted); } catch {
+      const area = Object.assign(document.createElement("textarea"), { value: wanted });
+      document.body.append(area); area.select(); document.execCommand("copy"); area.remove();
+    }
+    copy.textContent = "Copied";
+    setTimeout(() => { copy.textContent = "Copy link"; }, 2000);
+  };
+}
+
+const pause = document.getElementById("pause");
+async function showBreaks() {
+  const state = await api.storage.local.get(DEFAULTS);
+  const today = (state.breaks || []).filter(start => new Date(start).toDateString() === new Date().toDateString()).length;
+  const info = document.getElementById("breaks");
+  info.textContent = `${today} of ${BREAKS_PER_DAY} breaks taken today.`;
+  info.hidden = false;
+  // The morning lock is not a restriction a break can lift.
+  pause.hidden = !wanted || params.get("reason") === "morning" || !!breakUntil(state) || today >= BREAKS_PER_DAY;
+}
+showBreaks();
+pause.onclick = async () => {
+  pause.disabled = true;
+  const { breaks } = await api.storage.local.get({ breaks: [] });
+  const next = startBreak(breaks);
+  if (next) await api.storage.local.set({ breaks: next });
+  // Give the background page a moment to lift the blocking rules.
+  setTimeout(() => location.replace(wanted), 600);
+};
