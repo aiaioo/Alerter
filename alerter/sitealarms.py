@@ -313,6 +313,14 @@ def lock_window(routine, weekday):
     return {"from": wake, "until": wake + sum(int(s.get("minutes") or 0) for s in stages)}
 
 
+def _volume(value):
+    """How loud the tones are, 10 to 100; 60 if the saved value isn't a number."""
+    try:
+        return min(100, max(10, round(float(value))))
+    except (TypeError, ValueError):
+        return 60
+
+
 def instructions_for(docs, today):
     """What the browser extension plays, for the day "today" ("YYYY-MM-DD", the user's own date)
     and the next: every alarm, the stretches when only the site is allowed, and the voice chosen.
@@ -337,7 +345,7 @@ def instructions_for(docs, today):
             locks.append({"date": day, "from": window["from"] + later, "until": window["until"] + later})
     return {"version": 1, "through": days[1],
             "alarms": [{"date": day, **alarm} for day in days for alarm in alarms_for(day, saved, goals_for_alarms(goals, nextweek, actuals, day, today), tasks, shift_of(shifts, day))],
-            "locks": locks, "voice": routine.get("voice") or ""}
+            "locks": locks, "voice": routine.get("voice") or "", "volume": _volume(routine.get("volume"))}
 
 
 # ---- End of the shared part ----

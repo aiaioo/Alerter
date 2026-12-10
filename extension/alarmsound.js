@@ -28,9 +28,15 @@ async function chosenVoice(api) {
   return instructions?.voice || "";
 }
 
+// How loud the tones are, 10 to 100, as the website set it.
+async function chosenVolume(api) {
+  const { instructions = null } = await api.storage.local.get("instructions");
+  return instructions?.volume ?? DEFAULT_VOLUME;
+}
+
 async function makeSound(api, alarm) {
   const voice = alarm.sound === "voice" ? await chosenVoice(api) : "";
-  if (typeof document !== "undefined") return playSound(alarm.sound, alarm.text, voice, alarm.style, alarm.minutes); // Firefox: the background page plays it
+  if (typeof document !== "undefined") return playSound(alarm.sound, alarm.text, voice, alarm.style, alarm.minutes, await chosenVolume(api)); // Firefox: the background page plays it
   if (alarm.sound === "voice" && api.tts) {
     // The best voice the browser has, unless the user chose one.
     const voices = ((await api.tts.getVoices?.()) || []).map(v => ({ name: v.voiceName, lang: v.lang || "", local: !v.remote }));
@@ -41,7 +47,7 @@ async function makeSound(api, alarm) {
   if (!(await api.runtime.getContexts?.({ contextTypes: ["OFFSCREEN_DOCUMENT"] }))?.length) {
     await api.offscreen.createDocument({ url: "offscreen.html", reasons: ["AUDIO_PLAYBACK"], justification: "Sounds the alarms you set up" });
   }
-  await api.runtime.sendMessage({ type: "play-alarm", sound: alarm.sound, text: alarm.text, style: alarm.style, minutes: alarm.minutes });
+  await api.runtime.sendMessage({ type: "play-alarm", sound: alarm.sound, text: alarm.text, style: alarm.style, minutes: alarm.minutes, volume: await chosenVolume(api) });
 }
 
 async function startRinging(api, alarm) {

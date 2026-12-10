@@ -58,6 +58,16 @@ function soundSelect(label, value, text, set, style) {
   return element("span", { className: "sound" }, select, hear);
 }
 
+// How loud the chime, bell and alarm tones are. Hear plays a chime at the volume on the slider.
+function volumeSlider() {
+  const slider = element("input", { type: "range", min: 10, max: 100, step: 5, value: routine.volume, ariaLabel: "Volume of chime, bell and alarm tones" });
+  const shown = element("span", { textContent: `${routine.volume}%` });
+  slider.oninput = () => { routine.volume = Number(slider.value); shown.textContent = `${slider.value}%`; };
+  slider.onchange = () => saveRoutine();
+  const hear = button("Hear", () => playAlarm("chime", "", undefined, undefined, 0, Number(slider.value)), { ariaLabel: "Hear the tone volume" });
+  return element("span", { className: "sound" }, slider, shown, hear);
+}
+
 // Which voice speaks the alarms: the best the browser has, or one of its voices by name.
 function voiceSelect() {
   const select = element("select", { ariaLabel: "Voice for spoken alarms" });
@@ -139,6 +149,7 @@ function drawRoutine() {
     element("p", { className: "muted", textContent: "On working days, from waking until the steps are over. Needs the browser extension." }),
     holidays, band,
     row("Voice", voiceSelect()),
+    row("Tone volume", volumeSlider()),
     row("Wake up", timeInput("Wake up time", m.wake, v => { m.wake = v; saveRoutine(); }),
       soundSelect("wake-up sound", m.wakeSound, () => wakeText(m.wake, m.wakeSay), v => { m.wakeSound = v; saveRoutine(); }, "gentle")),
     repeatBox("wake up", m.wakeRepeat, v => { m.wakeRepeat = v; saveRoutine(); }),

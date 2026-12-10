@@ -134,6 +134,9 @@ assert (made["version"], made["through"], made["voice"]) == (1, "2026-12-15", "D
 assert sorted({a["date"] for a in made["alarms"]}) == ["2026-12-14", "2026-12-15"]
 assert made["locks"] == [{"date": "2026-12-14", "from": 360, "until": 390}, {"date": "2026-12-15", "from": 360, "until": 390}]
 assert alarms.instructions_for({**docs, "routine": {**docs["routine"], "enabled": False}}, "2026-12-14") is None
+assert alarms.instructions_for({}, "2026-12-14")["volume"] == 60
+for saved, want in [(80, 80), (500, 100), (2, 10), ("loud", 60), (None, 60)]:
+    assert alarms.instructions_for({"routine": {"enabled": True, "volume": saved}}, "2026-12-14")["volume"] == want, saved
 assert alarms.instructions_for({}, "2026-12-14")["voice"] == "" and alarms.instructions_for({}, "2026-12-14")["locks"] == []  # on unless switched off
 # A holiday has no lock (Saturday, then Sunday), and a lock needs the setting.
 assert alarms.instructions_for(docs, "2026-12-19")["locks"] == []

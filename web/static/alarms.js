@@ -16,13 +16,14 @@
   addEventListener("pointerdown", unlock);
   addEventListener("keydown", unlock);
 
+  let level = toneLevel(); // set from the routine's volume each time an alarm plays
   const tone = (frequency, start, length, volume = 0.6) => {
     audio ??= new AudioContext();
     const osc = audio.createOscillator(), gain = audio.createGain();
     osc.frequency.value = frequency;
     osc.connect(gain).connect(audio.destination);
     const t = audio.currentTime + start;
-    gain.gain.setValueAtTime(volume, t);
+    gain.gain.setValueAtTime(volume * level, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + length);
     osc.start(t);
     osc.stop(t + length);
@@ -43,7 +44,9 @@
 
   // "style" is how it is said (SPEECH_STYLES in routine-core.js): gentle, for waking up.
   // "minutes" is how long soft music plays.
-  window.playAlarm = (sound, text, voiceName, style, minutes) => {
+  // "percent" is for trying a volume out; otherwise the routine's.
+  window.playAlarm = (sound, text, voiceName, style, minutes, percent) => {
+    level = toneLevel(percent ?? routineOf(store.get("routine")).volume);
     if (sound === "lullaby") {
       window.stopMusic();
       audio ??= new AudioContext();

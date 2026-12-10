@@ -8,6 +8,11 @@
 // A repeating alarm sounds again this often, for this long at most (seconds).
 const REPEAT = { every: 30, cap: 600 };
 
+// How loud the chime, bell and alarm tones are, as a percentage (10 to 100, 60 unless the user
+// chose); gives what to multiply each tone's usual loudness by. The voice has its own volume.
+const DEFAULT_VOLUME = 60;
+const toneLevel = percent => Math.min(100, Math.max(10, Number(percent) || DEFAULT_VOLUME)) / DEFAULT_VOLUME;
+
 // How an alarm is delivered, apart from its words: "gentle" is slower and softer, for
 // waking up. Rate and pitch are as the browser's speech and chrome.tts take them.
 const SPEECH_STYLES = { gentle: { rate: 0.85, pitch: 1.1 } };
@@ -84,4 +89,4 @@ function playLullaby(ctx, minutes) {
 const localDateKey = (date = new Date()) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
-if (typeof module !== "undefined") module.exports = { REPEAT, SPEECH_STYLES, pickVoice, playLullaby, localDateKey };
+if (typeof module !== "undefined") module.exports = { DEFAULT_VOLUME, toneLevel, REPEAT, SPEECH_STYLES, pickVoice, playLullaby, localDateKey };

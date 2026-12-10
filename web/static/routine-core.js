@@ -42,6 +42,8 @@ const DEFAULT_ROUTINE = {
   sleepAfter: [{ name: "Music", minutes: 15, sound: "lullaby", say: "Soft music to help you sleep." }],
   // The spoken voice, by name; empty is the best one the browser has (see pickVoice).
   voice: "",
+  // How loud the chime, bell and alarm tones are, 10 to 100 (see toneLevel in playback-core.js).
+  volume: 60,
   stages: [
     { name: "Brush your teeth", minutes: 15, sound: "voice", say: "It's time to go to work. Brush your teeth." },
     { name: "Breakfast", minutes: 15, sound: "voice", say: "Stop brushing your teeth now. Time for breakfast! Put the water on to heat for your bath." },

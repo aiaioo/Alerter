@@ -1,13 +1,14 @@
 // Plays an alarm's sound in a page: tones for chime, bell and alarm, speech for
 // voice. Used by offscreen.js (Chrome) and the background page (Firefox).
 let alarmAudio;
+let toneScale = 1; // from the website's volume setting (toneLevel in playback-core.js)
 function alarmTone(frequency, start, length, volume = 0.6) {
   alarmAudio ??= new AudioContext();
   const osc = alarmAudio.createOscillator(), gain = alarmAudio.createGain();
   osc.frequency.value = frequency;
   osc.connect(gain).connect(alarmAudio.destination);
   const t = alarmAudio.currentTime + start;
-  gain.gain.setValueAtTime(volume, t);
+  gain.gain.setValueAtTime(volume * toneScale, t);
   gain.gain.exponentialRampToValueAtTime(0.001, t + length);
   osc.start(t);
   osc.stop(t + length);
@@ -19,7 +20,8 @@ const ALARM_TONES = {
 };
 // "voice" is the name of the voice the user chose, if any (see pickVoice in playback-core.js).
 let stopMusic = null;
-function playSound(sound, text, voice = "", style = "", minutes = 0) {
+function playSound(sound, text, voice = "", style = "", minutes = 0, volume = DEFAULT_VOLUME) {
+  toneScale = toneLevel(volume);
   if (sound === "lullaby") {
     // Soft music for "minutes", from playback-core.js.
     stopMusic?.();

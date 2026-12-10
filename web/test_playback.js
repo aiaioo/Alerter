@@ -2,6 +2,13 @@
 // The mechanics of sounding an alarm (playback-core.js), which the website and the extension share.
 const assert = require("node:assert");
 const p = require("./static/playback-core.js");
+// The tone volume is a percentage, 60 unless chosen, kept between 10 and 100.
+assert.equal(p.toneLevel(), 1);
+assert.equal(p.toneLevel(60), 1);
+assert.equal(p.toneLevel(100), 100 / 60);
+assert.equal(p.toneLevel(1), 10 / 60);
+assert.equal(p.toneLevel(500), 100 / 60);
+assert.equal(p.toneLevel("junk"), 1);
 
 // Which voice speaks: the one named; else the best in the user's language, never a novelty voice.
 {
