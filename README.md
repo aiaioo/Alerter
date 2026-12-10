@@ -32,9 +32,10 @@ browsing history and alerts you to these patterns:
   to get there on time.
 
 - **Website alarms** — the browser extension writes the alarms set on the
-  website's Shepherd page, from the Waker Shepherd (wake and bed times,
-  getting-ready stages, warnings and travel before goal hours; none during a
-  meeting) to `~/Downloads/Alerter/instructions.json`. The extension sounds
+  website's Shepherd page (the Waker Shepherd's wake time, getting-ready
+  stages, and travel before goal hours, the Lull-to-sleep
+  Shepherd's bed time, the Goal Shepherd's warnings before goals, and the Event
+  Shepherd's warnings before calendar events; none during a meeting) to `~/Downloads/Alerter/instructions.json`. The extension sounds
   them itself (speech or a tone; no notifications), unless you switch "Sound
   alarms" off in its popup; only then does `alerter.py` sound them.
 

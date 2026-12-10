@@ -17,6 +17,9 @@ const button = (text, onclick, props = {}) => element("button", { type: "button"
 // What is on the card is a draft until "Save routine" is pressed.
 let routine = routineOf(store.get("routine"));
 let unsaved = false;
+// The fields of the other Shepherds' cards (lull.js, goalshepherd.js, eventshepherd.js).
+const OTHER_SHEPHERDS = ["bed", "bedSound", "bedRepeat", "warnMinutes", "warnSound", "warnRepeat",
+  "eventWarnMinutes", "eventWarnSound", "eventWarnRepeat"];
 // Which morning is being edited: a working day's, or a holiday's.
 let editing = "work";
 const morning = () => editing === "off" ? routine.off : routine;
@@ -38,6 +41,9 @@ function showRoutineState() {
 }
 
 function commitRoutine() {
+  // The other Shepherds save their own fields, which this card's copy may not have seen.
+  const saved = routineOf(store.get("routine"));
+  for (const k of OTHER_SHEPHERDS) routine[k] = saved[k];
   store.set("routine", routine);
   unsaved = false;
   showRoutineState();
@@ -95,11 +101,9 @@ function drawRoutine() {
       routine.offDays = on ? [...new Set([...routine.offDays, d])] : routine.offDays.filter(v => v !== d);
       saveRoutine(true);
     })));
-  const warn = element("input", { type: "number", min: 0, max: 180, value: routine.warnMinutes, ariaLabel: "Minutes of warning before a goal" });
-  warn.onchange = () => { routine.warnMinutes = Math.max(0, Number(warn.value) || 0); saveRoutine(); };
   $("routine").replaceChildren(
     element("h2", { textContent: "Daily routine" }),
-    element("p", { className: "muted", textContent: "Change anything below, then press Save routine at the bottom. Wake and bed times are drawn as lines on the calendars. Alarms never sound during a meeting." }),
+    element("p", { className: "muted", textContent: "Change anything below, then press Save routine at the bottom. Wake and bed times are drawn as lines on the calendars (bed time is set under the Lull-to-sleep Shepherd, warnings before goals under the Goal Shepherd, and before events under the Event Shepherd). Alarms never sound during a meeting." }),
     switchBox("Sound alarms", routine.enabled, v => { routine.enabled = v; saveRoutine(); }, { small: false }),
     switchBox("Allow only this site until I am ready for work", routine.lockUntilReady,
       v => { routine.lockUntilReady = v; saveRoutine(); }, { small: false }),
@@ -111,11 +115,6 @@ function drawRoutine() {
     element("h3", { id: "routine-total" }),
     element("ul", { className: "items stages" }, ...m.stages.map(stageCard)),
     button("Add a step", () => { m.stages.push({ name: "New step", minutes: 10, sound: "voice" }); saveRoutine(true); }),
-    row("Go to bed", timeInput("Bed time", routine.bed, v => { routine.bed = v; saveRoutine(); }),
-      soundSelect("bed-time sound", routine.bedSound, "Time to go to bed", v => { routine.bedSound = v; saveRoutine(); })),
-    repeatBox("bed time", routine.bedRepeat, v => { routine.bedRepeat = v; saveRoutine(); }),
-    row("Warn before a goal", element("span", {}, warn, " min"), soundSelect("warning sound", routine.warnSound, "Your goal starts in 10 minutes", v => { routine.warnSound = v; saveRoutine(); })),
-    repeatBox("goal warnings", routine.warnRepeat, v => { routine.warnRepeat = v; saveRoutine(); }),
     element("div", { className: "routine-save" },
       button("Save routine", commitRoutine, { id: "routine-save", className: "primary" }),
       button("Discard changes", () => { unsaved = false; drawRoutine(); }, { id: "routine-discard" }),
@@ -123,5 +122,8 @@ function drawRoutine() {
   showRoutineState();
 }
 
-addEventListener("store", event => { if (event.detail === "routine") drawRoutine(); });
+addEventListener("store", event => {
+  if (event.detail !== "routine") return;
+  drawRoutine();
+});
 drawRoutine();

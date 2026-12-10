@@ -28,11 +28,21 @@ assert.equal(r.alarmsFor("2026-12-14", { ...routine, wakeSound: "none" }, [], []
 const meeting = { id: "m", title: "Team meeting", repeat: "once", length: 60, done: false,
   places: [{ id: "p", date: "2026-12-14", time: "09:00", length: 60, moved: {}, done: {} }] };
 const quiet = r.alarmsFor("2026-12-14", routine, [goal], [meeting]);
-assert.deepEqual(quiet.map(a => a.id), ["wake", "stage0", "stage1", "g 0 start", "bed"]);
+// (the warning before the meeting itself comes just ahead of it, so it stays)
+assert.deepEqual(quiet.map(a => a.id), ["wake", "stage0", "stage1", "event m 09:00", "g 0 start", "bed"]);
 assert.equal(r.isMeeting({ title: "Buy milk" }), false);
 assert.equal(r.isMeeting({ title: "Call", link: "https://zoom.us/j/1" }), true);
-// An ordinary event does not silence anything.
-assert.equal(r.alarmsFor("2026-12-14", routine, [goal], [{ ...meeting, title: "Buy milk" }]).length, plain.length);
+// An ordinary event does not silence anything, and has its own warning.
+const milk = { ...meeting, title: "Buy milk\nfrom the shop" };
+assert.equal(r.alarmsFor("2026-12-14", routine, [goal], [milk]).length, plain.length + 1);
+const warned = r.alarmsFor("2026-12-14", routine, [], [milk]).find(a => a.id === "event m 09:00");
+assert.deepEqual([warned.at, warned.text, warned.sound], [530, "Buy milk starts in 10 minutes", "voice"]);
+const noEventWarn = id => !r.alarmsFor("2026-12-14", ...id).some(a => a.id.startsWith("event "));
+assert(noEventWarn([{ ...routine, eventWarnMinutes: 0 }, [], [milk]]));
+assert(noEventWarn([routine, [], [{ ...milk, done: true }]]));
+assert(noEventWarn([routine, [], [{ ...milk, places: [{ ...milk.places[0], time: null }] }]]));
+assert.equal(r.alarmsFor("2026-12-14", { ...routine, eventWarnMinutes: 15, eventWarnSound: "chime", eventWarnRepeat: true }, [], [milk])
+  .find(a => a.id.startsWith("event ")).repeat, true);
 
 assert.equal(r.routineLines(null, 1).length, 2); // on unless switched off
 assert.deepEqual(r.routineLines({ enabled: false }, 1), []);

@@ -1,13 +1,13 @@
 // The daily routine behind the alarms: waking, getting ready, bed, and warnings
 // before a goal's hours. A routine is { enabled, wake, bed, wakeSound, bedSound,
-// warnSound, warnMinutes, stages: [{ name, minutes, sound, say }], offDays, off,
+// warnSound, warnMinutes, eventWarnSound, eventWarnMinutes, stages: [{ name, minutes, sound, say }], offDays, off,
 // lockUntilReady }, times "HH:MM". The wake time and stages are for working days;
 // "off" holds the same for holidays, which are the weekdays in "offDays" (0 is
 // Sunday). With lockUntilReady, a browser extension allows only this site from
 // waking until the stages are over, on working days.
 // "say" is what the stage speaks; without it, the name and the minutes. An alarm
-// can also be set to repeat until it is turned off (wakeRepeat, bedRepeat, warnRepeat
-// and a stage's "repeat"); the wake-up one does unless switched off.
+// can also be set to repeat until it is turned off (wakeRepeat, bedRepeat, warnRepeat,
+// eventWarnRepeat and a stage's "repeat"); the wake-up one does unless switched off.
 // No page access, so test_routine.js can run it under Node. It uses the
 // date helpers and dayPlan of plan-core.js, which the page loads first.
 
@@ -30,6 +30,7 @@ const DEFAULT_ROUTINE = {
     ],
   },
   wake: "05:30", wakeRepeat: true, bed: "22:30", wakeSound: "voice", bedSound: "chime", warnSound: "voice", warnMinutes: 10,
+  eventWarnSound: "voice", eventWarnMinutes: 10,
   stages: [
     { name: "Brush your teeth", minutes: 15, sound: "voice", say: "It's time to go to work. Brush your teeth." },
     { name: "Breakfast", minutes: 15, sound: "voice", say: "Stop brushing your teeth now. Time for breakfast! Put the water on to heat for your bath." },
@@ -129,6 +130,15 @@ function alarmsFor(key, routine, goals, tasks) {
       if (before) add(`${id} leave`, s.start - before, `Leave now for ${goal.name}. Travel takes ${before} minutes.`, routine.warnSound, routine.warnRepeat);
       add(`${id} start`, s.start, `Time to start ${goal.name}`, routine.warnSound, routine.warnRepeat);
     });
+  }
+  // A warning before each timed event that is not done, from the calendar.
+  const eventWarn = Number(routine.eventWarnMinutes) || 0;
+  if (eventWarn) {
+    for (const o of dayPlan(tasks, key)) {
+      if (!o.time || o.done) continue;
+      const title = (o.task.title || "An event").split("\n")[0].slice(0, 60);
+      add(`event ${o.task.id} ${o.time}`, minutesOf(o.time) - eventWarn, `${title} starts in ${eventWarn} minutes`, routine.eventWarnSound, routine.eventWarnRepeat);
+    }
   }
   const busy = meetingTimes(tasks, key);
   return list.filter(a => !busy.some(m => a.at >= m.start && a.at < m.end)).sort((a, b) => a.at - b.at);

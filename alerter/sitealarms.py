@@ -52,7 +52,7 @@ DEFAULT_OFF = {"wake": "07:00", "wakeSound": "voice", "wakeRepeat": True, "stage
     {"name": "Breakfast", "minutes": 30, "sound": "voice", "say": "Time for a relaxed breakfast."},
 ]}
 DEFAULTS = {"enabled": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "chime",
-            "warnSound": "voice", "warnMinutes": 10}
+            "warnSound": "voice", "warnMinutes": 10, "eventWarnSound": "voice", "eventWarnMinutes": 10}
 
 
 def _account():
@@ -198,6 +198,16 @@ def alarms_for(key, routine, goals, tasks):
             if before:
                 add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"], routine.get("warnRepeat"))
             add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"], routine.get("warnRepeat"))
+    # A warning before each timed event that is not done, from the calendar.
+    event_warn = int(routine["eventWarnMinutes"] or 0)
+    if event_warn:
+        for task in tasks or []:
+            for o in _occurrences(task, key):
+                if not o["time"] or o["done"]:
+                    continue
+                title = ((task.get("title") or "An event").split("\n")[0])[:60]
+                add(f"event {task.get('id')} {o['time']}", _minutes(o["time"]) - event_warn,
+                    f"{title} starts in {event_warn} minutes", routine["eventWarnSound"], routine.get("eventWarnRepeat"))
     busy = meeting_times(tasks or [], key)
     return sorted((a for a in alarms if not any(s <= a["at"] < e for s, e in busy)), key=lambda a: a["at"])
 

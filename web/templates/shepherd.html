@@ -22,9 +22,31 @@
 </section>
 <section class="card" id="routine"></section>
 </div>
+
+<div class="agent" id="lull-shepherd">
+<h2 class="agent-name">Lull-to-sleep Shepherd</h2>
+<p class="muted">Reminds you to go to bed, so that you get your sleep.</p>
+<section class="card" id="lull"></section>
+</div>
+
+<div class="agent" id="goal-shepherd">
+<h2 class="agent-name">Goal Shepherd</h2>
+<p class="muted">Warns you as the hours for your goals approach.</p>
+<section class="card" id="goalcard"></section>
+</div>
+
+<div class="agent" id="event-shepherd">
+<h2 class="agent-name">Event Shepherd</h2>
+<p class="muted">Warns you before the events on your calendar.</p>
+<section class="card" id="eventcard"></section>
+</div>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='switch.js') }}"></script>
 <script src="{{ url_for('static', filename='routine.js') }}"></script>
+<script src="{{ url_for('static', filename='agentcard.js') }}"></script>
+<script src="{{ url_for('static', filename='lull.js') }}"></script>
+<script src="{{ url_for('static', filename='goalshepherd.js') }}"></script>
+<script src="{{ url_for('static', filename='eventshepherd.js') }}"></script>
 <script src="{{ url_for('static', filename='shepherd.js') }}"></script>
 {% endblock %}

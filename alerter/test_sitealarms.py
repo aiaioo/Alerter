@@ -20,8 +20,20 @@ assert not any(a["id"].startswith("g ") for a in s.alarms_for("2026-12-14", rout
 
 meeting = {"title": "Team meeting", "repeat": "once", "length": 60, "done": False,
            "places": [{"id": "p", "date": "2026-12-14", "time": "09:00", "length": 60, "moved": {}, "done": {}}]}
-assert ids(s.alarms_for("2026-12-14", routine, [goal], [meeting])) == ["wake", "stage0", "stage1", "g 0 start", "bed"]
-assert len(s.alarms_for("2026-12-14", routine, [goal], [{**meeting, "title": "Buy milk"}])) == len(plain)
+# (the warning before the meeting itself comes just ahead of it, so it stays)
+meeting["id"] = "m"
+assert ids(s.alarms_for("2026-12-14", routine, [goal], [meeting])) == ["wake", "stage0", "stage1", "event m 09:00", "g 0 start", "bed"]
+# An ordinary event does not silence anything, and has its own warning.
+milk = {**meeting, "title": "Buy milk\nfrom the shop"}
+assert len(s.alarms_for("2026-12-14", routine, [goal], [milk])) == len(plain) + 1
+warned = [a for a in s.alarms_for("2026-12-14", routine, [], [milk]) if a["id"] == "event m 09:00"][0]
+assert (warned["at"], warned["text"], warned["sound"]) == (530, "Buy milk starts in 10 minutes", "voice")
+no_event = lambda r, t: not any(a["id"].startswith("event ") for a in s.alarms_for("2026-12-14", r, [], t))
+assert no_event({**routine, "eventWarnMinutes": 0}, [milk])
+assert no_event(routine, [{**milk, "done": True}])
+assert no_event(routine, [{**milk, "places": [{**milk["places"][0], "time": None}]}])
+assert [a["repeat"] for a in s.alarms_for("2026-12-14", {**routine, "eventWarnMinutes": 15, "eventWarnRepeat": True}, [], [milk])
+        if a["id"].startswith("event ")] == [True]
 # A weekly meeting on the following Monday, and a moved one.
 weekly = {**meeting, "repeat": "weekly"}
 assert "g 0 warn" not in ids(s.alarms_for("2026-12-21", routine, [goal], [weekly]))

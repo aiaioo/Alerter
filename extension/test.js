@@ -415,7 +415,7 @@ for (const text of ["Diwali All day, Holidays, December 12, 2026", "Diwali, All 
   const routine = { enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10, stages: [{ name: "Wash", minutes: 15, sound: "voice" }] };
   const out = alarmInstructions({ routine: doc(routine), goals: doc([goal]), tasks: doc([meeting]) }, now);
   assert.strictEqual(out.through, "2026-12-15");
-  assert.deepStrictEqual(out.alarms.filter(a => a.date === "2026-12-14").map(a => a.id), ["wake", "stage0", "g 0 start", "bed"]); // none in the meeting
+  assert.deepStrictEqual(out.alarms.filter(a => a.date === "2026-12-14").map(a => a.id), ["wake", "stage0", "event m 09:00", "g 0 start", "bed"]); // none in the meeting; the meeting itself is warned of ahead
   assert.deepStrictEqual(out.alarms.filter(a => a.date === "2026-12-15").map(a => a.id), ["wake", "stage0", "bed"]); // Tuesday: no goal hours
 }
 console.log("extension instruction tests passed");
