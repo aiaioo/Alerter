@@ -30,7 +30,7 @@ function resourceInfo(url) {
   const saved = (store.get("queue") || []).find(item => item.url === url);
   const host = new URL(url).hostname.replace(/^www\./, "");
   const label = typeof resourceLabel === "function" ? resourceLabel(url) : "";
-  return { title: saved?.title || label || host, image: saved?.image, host };
+  return { title: saved?.title || label || host, titled: Boolean(saved?.title), image: saved?.image, host };
 }
 
 // A page's hero image and title, found by the server (the browser can't read other sites' pages). Asked once for each address.
@@ -44,16 +44,20 @@ function pageDetails(url) {
 }
 
 function resourceCard(url, extra = []) {
-  const { title, image, host } = resourceInfo(url);
+  const { title, titled, image, host } = resourceInfo(url);
   const picture = thumbnail(url, image);
   const name = element("a", { className: "name", href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" });
   const card = element("li", { className: "item" }, picture, name, element("span", { className: "muted", textContent: host }), ...extra);
-  // Nothing saved for it, and not a YouTube link (its thumbnail follows from the address): ask for the page's own image.
-  if (!picture.querySelector("img")) {
+  // Nothing saved for it: ask for the page's own title, and its image unless a YouTube link's thumbnail already shows.
+  const needImage = !picture.querySelector("img");
+  if (needImage || !titled) {
     pageDetails(url).then(details => {
-      if (!details.image || !card.isConnected) return;
-      const better = thumbnail(url, details.image);
-      if (better.querySelector("img")) picture.replaceWith(better);
+      if (!card.isConnected) return;
+      if (!titled && details.title) name.textContent = details.title;
+      if (needImage && details.image) {
+        const better = thumbnail(url, details.image);
+        if (better.querySelector("img")) picture.replaceWith(better);
+      }
     });
   }
   return card;
