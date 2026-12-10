@@ -21,9 +21,9 @@ const DEFAULTS = { enabled: true, allowAutoplay: true,
 
 const BREAK_MINUTES = 5;
 const BREAKS_PER_DAY = DEFAULTS.breaksPerDay;
-const GOAL_TYPES = ["Work", "Health", "Study", "Research", "Personal", "Building", "Filing", "Social Cause", "Relaxation", "Socializing", "Exploration"];
+const GOAL_TYPES = ["Work", "Health", "Study", "Research", "Personal", "Building", "Creating", "Filing", "Contributing", "Relaxing", "Socializing", "Exploring"];
 // Goals synced under these earlier names keep their type.
-const RENAMED = { Build: "Building", Help: "Social Cause", Collaborating: "Social Cause", Relax: "Relaxation" };
+const RENAMED = { Build: "Building", Help: "Contributing", Collaborating: "Contributing", "Social Cause": "Contributing", Relax: "Relaxing", Relaxation: "Relaxing", Exploration: "Exploring" };
 
 const MIN_MAX_BREAKS = 16;
 const BREAKS_PER_HOUR = 2;
