@@ -125,7 +125,20 @@ api.tabs.onRemoved.addListener(async id => {
 const today = () => new Date().toLocaleDateString("sv");
 
 async function lookAhead() {
-  if (lookingAhead || !(await api.storage.local.get({ gcalSync: true })).gcalSync) return;
+  // Claimed before anything is awaited: two asks arriving together (a calendar page loading and
+  // the timer) would otherwise both get past, and each open a tab of its own.
+  if (lookingAhead) return;
+  lookingAhead = true;
+  try {
+    await lookAheadOnce();
+  } finally {
+    lookingAhead = false;
+    await closeWorker();
+  }
+}
+
+async function lookAheadOnce() {
+  if (!(await api.storage.local.get({ gcalSync: true })).gcalSync) return;
   // The extension's own background tab is not a calendar the person has open.
   const mine = new Set(await tabsOpened());
   const open = (await api.tabs.query({ url: "https://calendar.google.com/*" })).filter(tab => !mine.has(tab.id));
@@ -136,8 +149,7 @@ async function lookAhead() {
   const far = now - gcalFar >= FAR.every;
   const due = far || now - gcalNear >= NEAR.every;
   if (!due && !Object.values(gcal).some(e => needsDetails(e, today(), now))) return;
-  lookingAhead = true;
-  try {
+  {
     if (due) {
       await api.storage.local.set(far ? { gcalNear: now, gcalFar: now } : { gcalNear: now });
       // One pass for each account that has a calendar open.
@@ -157,9 +169,6 @@ async function lookAhead() {
         await api.storage.local.set({ gcal: { ...after, [key]: { ...was, details: null, detailsFor: eventSignature(was), detailsAt: Date.now(), detailsVer: READER, seen: Date.now() } } });
       }
     }
-  } finally {
-    lookingAhead = false;
-    await closeWorker();
   }
 }
 
