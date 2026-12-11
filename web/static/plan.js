@@ -47,6 +47,7 @@ function load() {
 // Every change goes through here, so that every change can be undone.
 function commit(next, message) {
   previous = tasks;
+  pending = null;
   tasks = next.map(withTotal);
   store.set("tasks", tasks);
   $("message").textContent = message;
@@ -100,15 +101,17 @@ function place(date, time) {
   if (!move) replace({ ...addPlace(session, date, at, newId), length: task.length }, `${shortName(task)}: ${when}`);
   // Moving an event is saved at once, unless other people are in it: then it waits to be confirmed.
   else {
-    const apply = move.onlyThis ? () => replace(moveOne(task, from.id, move.orig, date, at), `Moved this one to ${when}`)
-      : () => replace(movePlace(task, from.id, date, at), `${shortName(task)}: ${when}`);
-    if (isCollaborative(task)) confirmMove(`Move ${move.onlyThis ? "this one " : ""}to ${when}? It is with ${task.people.map(p => p.name || p.email).join(", ")}.`, { id: task.id, placeId: from.id, orig: move.orig }, apply);
+    const moved = move.onlyThis ? moveOne(task, from.id, move.orig, date, at) : movePlace(task, from.id, date, at);
+    const apply = () => replace(moved, move.onlyThis ? `Moved this one to ${when}` : `${shortName(task)}: ${when}`);
+    if (isCollaborative(task)) confirmMove(`Move ${move.onlyThis ? "this one " : ""}to ${when}? It is with ${task.people.map(p => p.name || p.email).join(", ")}.`, { id: task.id, placeId: from.id, date, task: moved }, apply);
     else apply();
   }
 }
 
-// A move waiting to be confirmed, shown on the card that is being moved: { question, id, placeId, orig, apply }.
+// A move waiting to be confirmed: the card is shown where it would go, with the capsule on it, and goes back only if the move
+// is cancelled. { question, id, placeId, date (it would land on), task (as it would be), apply }.
 let pending = null;
+const shownTasks = () => pending ? tasks.map(t => t.id === pending.id ? pending.task : t) : tasks;
 function confirmMove(question, which, apply) {
   pending = { question, ...which, apply };
   render();
@@ -285,7 +288,7 @@ function chip(o) {
   open.title = `${task.title}${o.time ? ` at ${o.time}, ${o.length} minutes` : ""}`;
   const node = element("div", { className: `chip${o.done ? " done" : ""}` }, open);
   node.dataset.key = chipKey(o);
-  if (pending && pending.id === task.id && pending.placeId === o.place.id && pending.orig === o.orig) {
+  if (pending && pending.id === task.id && pending.placeId === o.place.id && pending.date === o.date) {
     node.classList.add("pending-card");
     node.append(pendingNode());
   }
@@ -646,7 +649,7 @@ function timeGrid(keys, from, to) {
     hours.append(element("span", { textContent: timeOf(m), style: `height:${HOUR}px`, className: endsBlock(m) ? "boundary" : "" }));
   }
   for (const key of keys) {
-    const plan = dayPlan(tasks, key);
+    const plan = dayPlan(shownTasks(), key);
     const isToday = key === today ? " is-today" : "";
     head.append(button(format(key, { weekday: "short", day: "numeric" }), () => show("day", key), { className: "col" + isToday }));
 
@@ -722,7 +725,7 @@ function monthGrid() {
     if (isSelected(key, undefined)) cell.classList.add("selected");
     const number = button(String(dateOf(key).getDate()), () => picked ? place(key, undefined) : show("day", key),
       { className: "number", ariaLabel: format(key, { dateStyle: "full" }) });
-    cell.append(number, ...dayPlan(tasks, key).map(chip));
+    cell.append(number, ...dayPlan(shownTasks(), key).map(chip));
     cell.onclick = event => { if (event.target === cell) choose(key, undefined); };
     grid.append(cell);
   }
