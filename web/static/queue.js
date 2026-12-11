@@ -11,8 +11,8 @@ const DRAG_TYPE = "application/x-goalshepherd-resource";
 // As the blocker sees it: a page is not restricted today if it is a resource of a goal that is active and has hours
 // planned today.
 const today = () => new Date().getDay();
-const allowedToday = url => (store.get("goals") || []).some(goal => isActive(goal) && goal.videos?.includes(url)
-  && goal.slots?.some(slot => slot.day === today()));
+const viewableToday = goal => isActive(goal) && goal.slots?.some(slot => slot.day === today());
+const allowedToday = url => (store.get("goals") || []).some(goal => goal.videos?.includes(url) && viewableToday(goal));
 
 // The goal whose content alone is shown, picked by clicking its capsule; one at a time.
 let selected = new URLSearchParams(location.search).get("goal");
@@ -80,8 +80,8 @@ function showDrops() {
   const goals = (store.get("goals") || []).filter(goal => !goal.met);
   $("goal-drops").hidden = !goals.length;
   $("drop-goals").replaceChildren(...goals.map(goal => {
-    const chip = element("li", { className: `drop${goal.inactive ? " inactive" : ""}${goal.id === selected ? " selected" : ""}`, textContent: goal.name,
-      title: goal.id === selected ? "Click to show all content again" : `Click to show only the content of ${goal.name}` + (goal.inactive ? " (not active: its resources are allowed once it is)" : ""),
+    const chip = element("li", { className: `drop${goal.inactive ? " inactive" : ""}${goal.id === selected ? " selected" : ""}${viewableToday(goal) ? " viewable" : ""}`, textContent: goal.name,
+      title: (viewableToday(goal) ? "Its content is viewable today. " : "") + (goal.id === selected ? "Click to show all content again" : `Click to show only the content of ${goal.name}` + (goal.inactive ? " (not active: its resources are allowed once it is)" : "")),
       tabIndex: 0, role: "button", ariaPressed: String(goal.id === selected), onclick: () => select(goal.id),
       onkeydown: event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(goal.id); } } });
     chip.style.setProperty("--goal", goal.colour || "var(--accent)");

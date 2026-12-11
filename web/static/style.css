@@ -656,6 +656,9 @@ footer { margin-top: 64px; text-align: center; }
 .goal-tag.selected:hover { background: color-mix(in srgb, var(--goal) 22%, #fff); }
 .content-link { display: block; padding: 6px 0; font-weight: 600; }
 .drop { cursor: pointer; }
+/* A second ring around the capsule of a goal whose content is viewable today (matches the green border of its cards). */
+.drop.viewable { outline: 2px solid #2e9e5b; outline-offset: 3px; border-style: solid; font-weight: 600; background: color-mix(in srgb, var(--goal) 14%, transparent); }
+.drop.viewable.inactive { opacity: 1; }
 .drop.selected { background: color-mix(in srgb, var(--goal) 22%, #fff); color: #1d1d1f; border-style: solid; font-weight: 600; box-shadow: 0 1px 4px color-mix(in srgb, var(--goal) 35%, transparent); }
 
 /* Events as a list on paper, down a timeline. */
