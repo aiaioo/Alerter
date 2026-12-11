@@ -6,7 +6,7 @@
 <section class="card" id="create">
   <h2>New to-do</h2>
   <form id="new-todo" class="actions">
-    <input id="todo-title" aria-label="New to-do" placeholder="What do you need to do?" maxlength="500" required pattern=".*\S.*">
+    <textarea id="todo-title" aria-label="New to-do" placeholder="What do you need to do? You can write several lines." maxlength="500" rows="3" required></textarea>
     <button class="primary">Create</button>
   </form>
   <p class="muted">It waits on your list until you put it on the <a href="{{ url_for('plan') }}">Plan page</a> calendar.</p>
