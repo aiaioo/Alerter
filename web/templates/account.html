@@ -32,7 +32,7 @@
 </section>
 <section class="card score" id="content-time" hidden>
   <h2>Time spent on goal content</h2>
-  <p class="muted">For each week, the time the web resources of your goals were in front of you in the browser (counted by the extension, in the browser where it is installed, which keeps the last 35 days). Open a week to see it by goal. A page is credited to the resource that fits it best. A YouTube channel's videos can't be told apart, so they aren't counted.</p>
+  <p class="muted">For each week, the time the web resources of your goals were in front of you in the browser (counted by the extension, in the browser where it is installed, and kept in your account). Open a week to see it by goal. A page is credited to the resource that fits it best. A YouTube channel's videos can't be told apart, so they aren't counted.</p>
   <ul class="items" id="time-goals"></ul>
 </section>
 <section class="card score" id="goal-history" hidden>
@@ -291,44 +291,55 @@
       window.postMessage({ from: "minclutter-page", type: "tabs", start, end }, location.origin);
     });
   }
-  // The time on goal content, a week at a time (the extension's log goes back 35 days, on this device). Only the
-  // week and its total show; the time on each goal's resources is asked for when the week is opened.
-  async function showContentTime() {
-    const make = (tag, props, ...kids) => { const node = Object.assign(document.createElement(tag), props); node.append(...kids); return node; };
-    const goals = (store.get("goals") || []).filter(g => (g.videos || []).length);
-    const resources = () => [...new Set(goals.flatMap(g => g.videos))];
+  // The time on goal content, a week at a time. The extension's log (35 days, this device) is worked out into
+  // each week's time on every web resource, and kept in the account ("content-weeks": { weeks: { "2026-12-07":
+  // { ms: { address: milliseconds }, at } } }), so the weeks outlast the log and add up across devices. A week that
+  // had ended when it was worked out is final; this week is worked out again each time. Only the week and its total
+  // show; the time on each goal's resources is put in when the week is opened.
+  const WEEKS_KEY = "content-weeks";
+  async function refreshContentWeeks() {
+    const goals = store.get("goals") || [];
+    const resources = [...new Set(goals.flatMap(g => g.videos || []))];
+    if (!resources.length) return;
     const now = Date.now();
+    for (let week = mondayOf(keyOf(new Date())), i = 0; i < 6; i++, week = addDays(week, -7)) {
+      const start = dateOf(week).setHours(0, 0, 0, 0), weekEnd = dateOf(addDays(week, 7)).setHours(0, 0, 0, 0);
+      if ((store.get(WEEKS_KEY)?.weeks?.[week]?.at ?? 0) >= weekEnd) continue;
+      const reply = await askSpans(start, Math.min(weekEnd, now));
+      if (!reply?.tracking) return;
+      const doc = store.get(WEEKS_KEY) || { weeks: {} };
+      store.set(WEEKS_KEY, { ...doc, weeks: { ...doc.weeks, [week]: { ms: addTime({}, resources, reply.spans), at: now } } });
+    }
+  }
+  function showContentTime() {
+    const make = (tag, props, ...kids) => { const node = Object.assign(document.createElement(tag), props); node.append(...kids); return node; };
+    const goals = store.get("goals") || [];
     const say = key => dateOf(key).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-    const items = [];
-    for (let week = mondayOf(keyOf(new Date())), i = 0; i < 6 && goals.length; i++, week = addDays(week, -7)) {
-      const start = dateOf(week).setHours(0, 0, 0, 0), end = Math.min(dateOf(addDays(week, 7)).setHours(0, 0, 0, 0), now);
-      const reply = await askSpans(start, end);
-      if (!reply?.tracking) break;
-      const total = Object.values(addTime({}, resources(), reply.spans)).reduce((n, ms) => n + ms, 0);
-      if (!total) continue;
+    const kept = store.get(WEEKS_KEY)?.weeks || {};
+    const items = Object.keys(kept).sort().reverse().map(week => {
+      const totals = kept[week].ms || {};
+      const total = Object.values(totals).reduce((n, ms) => n + ms, 0);
+      if (!total) return null;
       const details = make("details", {}, make("summary", {}, `${week === mondayOf(keyOf(new Date())) ? "This week, from" : "Week of"} ${say(week)}: `, make("strong", { textContent: spent(total) })));
-      // Filled in only when opened.
-      details.addEventListener("toggle", async () => {
-        if (!details.open) return;
-        const again = await askSpans(start, end);
-        const totals = addTime({}, resources(), again?.spans || []);
+      details.addEventListener("toggle", () => {
+        if (!details.open || details.querySelector(".week-detail")) return;
         const link = url => make("a", { href: url, target: "_blank", rel: "noopener noreferrer",
           textContent: (store.get("queue") || []).find(i => i.url === url)?.title || resourceLabel(url) || url });
         const rows = goals.map(goal => ({ goal, urls: byTime(goal, totals) })).filter(row => row.urls.length)
           .sort((a, b) => b.urls.reduce((n, u) => n + totals[u], 0) - a.urls.reduce((n, u) => n + totals[u], 0));
-        details.querySelectorAll(".week-detail").forEach(n => n.remove());
         details.append(make("div", { className: "week-detail" }, ...(rows.length ? rows : [{ none: true }]).map(row => row.none
           ? make("p", { className: "muted", textContent: "Nothing recorded." })
           : make("div", {}, make("strong", {}, row.goal.name), make("span", { className: "muted", textContent: ` · ${spent(row.urls.reduce((n, u) => n + totals[u], 0))} in all` }),
               make("ul", { className: "items hour-list" }, ...row.urls.map(url => make("li", {}, link(url), make("span", { className: "muted", textContent: ` · ${spent(totals[url])}` }))))))));
       });
-      items.push(make("li", { className: "item" }, details));
-    }
+      return make("li", { className: "item" }, details);
+    }).filter(Boolean);
     document.getElementById("time-goals").replaceChildren(...items);
     document.getElementById("content-time").hidden = !items.length;
   }
   showContentTime();
-  addEventListener("store", event => { if (event.detail === "goals") showContentTime(); });
+  refreshContentWeeks();
+  addEventListener("store", event => { if (event.detail === WEEKS_KEY || event.detail === "goals") showContentTime(); });
   // A last chance to turn back.
   document.querySelector("button.danger").form.onsubmit = () => confirm("Delete your account for good? This can't be undone.");
 </script>
