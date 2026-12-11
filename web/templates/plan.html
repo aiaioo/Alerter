@@ -64,6 +64,8 @@
       <legend>Finish by</legend>
       <label>Day <input id="e-due" type="date"></label>
       <label>Time (optional) <input id="e-due-time" type="time"></label>
+      <label>Takes, in hours (optional) <input id="e-hours" type="number" min="0" max="1000" step="0.5"></label>
+      <label>Or in days (optional) <input id="e-days" type="number" min="0" max="365" step="0.5"></label>
     </fieldset>
     <details id="e-times">
       <summary></summary>
@@ -86,5 +88,8 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='actual-core.js') }}"></script>
+<script src="{{ url_for('static', filename='timeline-core.js') }}"></script>
+<script src="{{ url_for('static', filename='timeline.js') }}"></script>
 <script src="{{ url_for('static', filename='plan.js') }}"></script>
+<script src="{{ url_for('static', filename='endofday.js') }}"></script>
 {% endblock %}

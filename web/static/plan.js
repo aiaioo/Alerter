@@ -151,6 +151,7 @@ function describe(task) {
   const at = nextOccurrence(task, todayKey());
   if (at) parts.push(`${at.date < todayKey() ? "Was on" : "On"} ${shortDay(at.date)}${at.time ? ` ${at.time}` : ""}`);
   if (task.repeat === "once" && task.places.length > 1) parts.push(`${task.places.length} times`);
+  if (task.repeat === "once" && effortText(task)) parts.push(`Takes ${effortText(task)}`);
   return parts.join(" · ");
 }
 
@@ -199,32 +200,36 @@ function reveal(o) {
 
 function renderLists() {
   const today = todayKey();
-  const done = t => t.repeat === "once" && t.done;
   // Birthdays, anniversaries and festivals are on the calendar, and listed on the Events page.
   const plain = tasks.filter(t => !kindOf(t));
-  // Soonest to finish first; those with no date keep their order, after.
-  const open = plain.filter(t => !done(t)).sort((a, b) =>
-    `${a.due || "9999"} ${a.dueTime || "24"}`.localeCompare(`${b.due || "9999"} ${b.dueTime || "24"}`));
-  const late = t => isMissed(t, today) || isOverdue(t, today, minutesNow());
-  // Single events on the calendar, told apart by whether they have a time.
-  const once = open.filter(t => !late(t) && t.places.length && t.repeat === "once");
-  // In this order. Those marked true fold away. At first only the time limited events are open; after that, as left.
-  renderLists.open ||= new Set(["Time limited events"]);
-  const sections = [
-    ["Needs a new time", open.filter(late), false],
-    ["Not on calendar", open.filter(t => !late(t) && !t.places.length), false],
-    ["Time limited events", byProximity(once.filter(t => t.places.some(p => p.time)), today), true],
-    ["All day events", byProximity(once.filter(t => !t.places.some(p => p.time)), today), true],
-    ["Repeating", byProximity(open.filter(t => t.places.length && t.repeat !== "once"), today), true],
-    ["Done", plain.filter(done), true],
-  ];
-  const nodes = sections.filter(([, list]) => list.length).flatMap(([title, list, folds]) => {
-    if (!folds) return [element("h3", { textContent: title }), element("ul", { className: "todo" }, ...list.map(row))];
-    const box = element("details", { open: renderLists.open?.has(title) },
-      element("summary", { textContent: `${title} (${list.length})` }), element("ul", { className: "todo" }, ...list.map(row)));
-    box.ontoggle = () => (renderLists.open ||= new Set())[box.open ? "add" : "delete"](title);
-    return [box];
-  });
+  const open = plain.filter(t => !isDone(t));
+  // Events not on the calendar are to-dos. Those on the calendar are pending from today on, and past before it.
+  const todos = open.filter(isTodo);
+  const past = plain.filter(t => isPast(t, today));
+  const pending = open.filter(t => t.places.length && !isPast(t, today));
+  const finished = plain.filter(t => isDone(t) && !isPast(t, today));
+  // The lists that fold away. Those marked true are open; after that, as left.
+  renderLists.open ||= new Set();
+  const nodes = [];
+  const timeline = (title, id, list, mode) => {
+    if (!list.length) return;
+    const box = element("div", { id });
+    nodes.push(element("h3", { textContent: `${title} (${list.length})` }), box);
+    drawTimeline(box, timelineOf(list, mode, today), row, mode, today);
+  };
+  const folded = (title, id, list, mode) => {
+    if (!list.length) return;
+    const box = element("div", { id });
+    const details = element("details", { open: renderLists.open.has(title) }, element("summary", { textContent: `${title} (${list.length})` }), box);
+    details.ontoggle = () => renderLists.open[details.open ? "add" : "delete"](title);
+    nodes.push(details);
+    if (details.open) drawTimeline(box, timelineOf(list, mode, today), row, mode, today);
+    else details.addEventListener("toggle", () => details.open && drawTimeline(box, timelineOf(list, mode, today), row, mode, today), { once: true });
+  };
+  timeline("To-dos", "tl-todos", todos, "todos");
+  timeline("Pending events", "tl-pending", pending, "pending");
+  folded("Past events", "tl-past", past, "past");
+  folded("Done", "tl-done", finished, "done");
   $("lists").replaceChildren(...nodes);
   $("no-todos").hidden = tasks.length > 0;
   $("how").hidden = !tasks.length;
@@ -872,6 +877,8 @@ function openEditor(id, occurrence = null, at = null) {
   $("e-repeat").value = task.repeat;
   $("e-due").value = task.due || "";
   $("e-due-time").value = task.dueTime || "";
+  $("e-hours").value = task.hours || "";
+  $("e-days").value = task.days || "";
   const lengths = Array.from({ length: 16 }, (_, i) => (i + 1) * 15);
   if (!lengths.includes(task.length)) lengths.push(task.length);
   $("e-length").replaceChildren(...lengths.map(value => element("option", { value, textContent: lengthName(value) })));
@@ -914,6 +921,8 @@ function save(event) {
   const repeat = $("e-repeat").value;
   const due = repeat === "once" && $("e-due").value || null;
   const dueTime = repeat === "once" && $("e-due-time").value || null;
+  const hours = repeat === "once" && Number($("e-hours").value) > 0 ? Number($("e-hours").value) : null;
+  const days = repeat === "once" && Number($("e-days").value) > 0 ? Number($("e-days").value) : null;
   const problem = !title ? "Write what it is." : dueTime && !due ? "Pick the day to finish by, or clear the time." : "";
   if (problem) {
     event.preventDefault();
@@ -940,7 +949,7 @@ function save(event) {
   const meeting = { where: $("e-where").value.trim(), how: $("e-how").value || meetingFields({ links: [link] }).how, link, people: editing.people };
   // The kind is kept as it was unless it has been changed.
   const kind = $("e-kind").value === kindOf(task) ? {} : { kind: $("e-kind").value };
-  let next = { ...task, ...meeting, ...kind, title, repeat, due, dueTime, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
+  let next = { ...task, ...meeting, ...kind, title, repeat, due, dueTime, hours, days, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
   // A new pattern or length applies everywhere the event already is.
   if (repeat !== task.repeat) {
     next.done = false;

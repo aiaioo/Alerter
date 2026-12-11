@@ -640,3 +640,33 @@ footer { margin-top: 64px; text-align: center; }
 .content-link { display: block; padding: 6px 0; font-weight: 600; }
 .drop { cursor: pointer; }
 .drop.selected { background: color-mix(in srgb, var(--goal) 30%, transparent); border-style: solid; font-weight: 600; }
+
+/* Events as a list on paper, down a timeline. */
+.timeline { list-style: none; margin: 8px 0 0; padding: 4px 8px 12px 34px; position: relative; display: block;
+  background: repeating-linear-gradient(transparent 0 2.25rem, var(--line) 2.25rem calc(2.25rem + 1px)), var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.timeline::before { content: ""; position: absolute; left: 15px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.tl-marker { position: relative; display: flex; align-items: center; gap: 8px; margin-top: 14px; font-weight: 600; }
+.tl-marker.late { color: var(--warn); }
+.tl-dot { position: absolute; left: -26px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--card); }
+.tl-marker.late .tl-dot { background: var(--warn); }
+.timeline > li.tl-item { position: relative; margin-top: 6px; }
+.timeline > li.tl-item.spans::before { content: ""; position: absolute; left: -21px; top: -6px; width: 4px; height: calc(var(--days) * 1.1rem); max-height: 100%; border-radius: 2px; background: var(--accent); opacity: .5; }
+.timeline > li.todo-row, .timeline > li.tl-item:not(.item) { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+.timeline.cards > .item { background: var(--card); }
+.tl-note { display: block; padding: 2px 12px 6px; }
+.tl-note.collab { color: var(--accent); }
+.tl-more { height: 1px; }
+.end-of-day { max-width: min(32rem, 94vw); }
+.end-of-day .item { display: flex; flex-direction: column; gap: 4px; }
+/* In a timeline, each event is one compact line, not a tile. */
+.timeline.cards > .item { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-radius: 12px; }
+.timeline.cards > .item .thumb { width: 36px; height: 36px; aspect-ratio: auto; flex: none; border-radius: 8px; }
+.timeline.cards > .item .thumb .letter { font-size: 1rem; }
+.timeline.cards > .item .name { flex: 1 1 10rem; }
+.timeline.cards > .item .tl-note { flex-basis: 100%; padding: 0; }
+/* The same gap between the list and the first button as between the buttons. */
+.end-of-day .items { margin: 0; }
+.end-of-day .item { margin-top: 0; }
+.end-of-day .items, .end-of-day > .actions { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.end-of-day .items { align-items: stretch; }
+.end-of-day > .actions { margin-top: 12px; }

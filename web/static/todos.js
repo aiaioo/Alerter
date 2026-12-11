@@ -25,6 +25,7 @@ function summary(task, today, minutes) {
     const late = isOverdue(task, today, minutes);
     parts.push(`${late ? "Was due" : "Finish by"} ${shortDay(task.due)}${task.dueTime ? ` ${task.dueTime}` : ""}`);
   }
+  if (task.repeat === "once" && effortText(task)) parts.push(`Takes ${effortText(task)}`);
   const at = nextOccurrence(task, today);
   parts.push(at ? `${at.date < today ? "Was on" : "On"} ${shortDay(at.date)}${at.time ? ` ${at.time}` : ""}` : "Not on calendar");
   return parts.join(" · ");
@@ -211,25 +212,30 @@ function render() {
   renderFestivals(everything);
   renderPeople();
   const tasks = everything.filter(t => !kindOf(t));
-  const finished = tasks.filter(t => t.repeat === "once" && t.done);
-  const today = keyOf(new Date()), minutes = new Date().getHours() * 60 + new Date().getMinutes();
-  const open = tasks.filter(t => !finished.includes(t));
-  const late = t => isMissed(t, today) || isOverdue(t, today, minutes);
-  const once = open.filter(t => !late(t) && t.places.length && t.repeat === "once");
-  // The same lists, in the same order, as on the Plan page, but none of them folded away.
-  const sections = [
-    ["Needs a new time", open.filter(late)],
-    ["Not on calendar", open.filter(t => !late(t) && !t.places.length)],
-    ["Time limited events", once.filter(t => t.places.some(p => p.time))],
-    ["All day events", once.filter(t => !t.places.some(p => p.time))],
-    ["Repeating", open.filter(t => t.places.length && t.repeat !== "once")],
-  ];
-  // Nearest first, so there is no putting them in an order of one's own.
-  $("open").replaceChildren(...sections.filter(([, list]) => list.length).flatMap(([title, list]) => [
-    element("h3", { textContent: `${title} (${list.length})` }),
-    element("ul", { className: "items cards" }, ...byProximity(list, today).map(t => card(t, false)))]));
-  $("done").replaceChildren(...finished.map(t => card(t)));
-  $("finished").hidden = !finished.length;
+  const today = keyOf(new Date());
+  // Events not on the calendar are to-dos. Those on the calendar are pending from today on, and past before it.
+  const open = tasks.filter(t => !isDone(t));
+  const todos = open.filter(isTodo);
+  const pending = open.filter(t => t.places.length && !isPast(t, today));
+  const past = tasks.filter(t => isPast(t, today));
+  const finished = tasks.filter(t => isDone(t) && !isPast(t, today));
+  const nodes = [];
+  const timeline = (title, id, list, mode, folds) => {
+    if (!list.length) return;
+    const box = element("div", { id });
+    const draw = () => drawTimeline(box, timelineOf(list, mode, today), t => card(t, false), mode, today);
+    if (!folds) { nodes.push(element("h3", { textContent: `${title} (${list.length})` }), box); return draw(); }
+    const details = element("details", { open: render.open?.has(title) }, element("summary", { textContent: `${title} (${list.length})` }), box);
+    details.ontoggle = () => (render.open ||= new Set())[details.open ? "add" : "delete"](title);
+    nodes.push(details);
+    if (details.open) draw(); else details.addEventListener("toggle", () => details.open && draw(), { once: true });
+  };
+  timeline("To-dos", "tl-todos", todos, "todos", false);
+  timeline("Pending events", "tl-pending", pending, "pending", false);
+  timeline("Past events", "tl-past", past, "past", true);
+  timeline("Done", "tl-done", finished, "done", true);
+  $("open").replaceChildren(...nodes);
+  $("finished").hidden = true;
   $("empty").hidden = everything.length > 0;
 }
 
