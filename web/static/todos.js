@@ -217,6 +217,17 @@ $("add-occasion").onsubmit = event => {
   renderPeople();
 };
 
+// A to-do is an event that has no place on the calendar yet.
+$("new-todo").onsubmit = event => {
+  event.preventDefault();
+  const title = $("todo-title").value.trim();
+  if (!title) return;
+  const task = { id: crypto.randomUUID(), title, repeat: "once", length: 30, due: null, dueTime: null, done: false, places: [] };
+  store.set("tasks", [...store.get("tasks") || [], task]);
+  $("todo-title").value = "";
+  render();
+};
+
 function render() {
   const everything = load().reverse();
   renderFestivals(everything);

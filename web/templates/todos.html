@@ -3,7 +3,15 @@
 {% block heading %}Events{% endblock %}
 {% block tagline %}An event can be a to-do, a task, a meeting or a happening.<br>The nearest in time come first.{% endblock %}
 {% block content %}
-<p id="empty" hidden>No events yet. <a href="{{ url_for('plan') }}">Create your first one on the Plan page.</a></p>
+<section class="card" id="create">
+  <h2>New to-do</h2>
+  <form id="new-todo" class="actions">
+    <input id="todo-title" aria-label="New to-do" placeholder="What do you need to do?" maxlength="500" required pattern=".*\S.*">
+    <button class="primary">Create</button>
+  </form>
+  <p class="muted">It waits on your list until you put it on the <a href="{{ url_for('plan') }}">Plan page</a> calendar.</p>
+</section>
+<p id="empty" hidden>No events yet. Create your first to-do above.</p>
 <div id="open" data-plan="{{ url_for('plan') }}"></div>
 <form id="add-occasion" class="card account">
   <h3>Add a birthday, anniversary or festival</h3>
