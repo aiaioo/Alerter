@@ -28,6 +28,8 @@ const minutesNow = () => new Date().getHours() * 60 + new Date().getMinutes();
   const saved = store.get("actuals"), moved = typeof mondayWeeks === "function" ? mondayWeeks(saved) : saved;
   if (moved !== saved) store.set("actuals", moved);
 }
+// How long an event made by clicking the calendar is, in minutes.
+const NEW_LENGTH = 30;
 let tasks = load();
 let view = store.get("prefs")?.view || "day";
 if (!VIEWS[view]) view = "day";
@@ -621,7 +623,7 @@ function landing(pointer) {
 // The minutes the event being placed will take up: those it has now if it is being moved, else those it is given.
 function placingLength() {
   const task = picked && find(picked.id);
-  if (!task) return 60;
+  if (!task) return NEW_LENGTH;
   const place = picked.move && task.places.find(p => p.id === picked.move.placeId);
   return place ? (place.moved[picked.move.orig]?.length ?? place.length) : task.length;
 }
@@ -1095,7 +1097,7 @@ $("add").onsubmit = event => {
   const title = $("title").value.trim();
   if (!title || !slot) return;
   const { date, time } = slot;
-  const task = { id: newId(), title, repeat: "once", length: 30, due: null, dueTime: null, done: false, places: [] };
+  const task = { id: newId(), title, repeat: "once", length: NEW_LENGTH, due: null, dueTime: null, done: false, places: [] };
   slot = null;
   $("add").reset();
   $("quick").close();
