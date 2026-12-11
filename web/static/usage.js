@@ -37,6 +37,8 @@
     // Another tab of this page may have added these already.
     if (now.since[device] !== last) return;
     const ms = addTime(now.ms, resources(), reply.spans);
+    // Nothing new to add: not worth a save on every page.
+    if (JSON.stringify(ms) === JSON.stringify(now.ms)) return;
     store.set(KEY, { ms, since: { ...now.since, [device]: end } });
   });
 

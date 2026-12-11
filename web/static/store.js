@@ -5,6 +5,7 @@ const store = (() => {
   const { user, docs } = JSON.parse(document.getElementById("store").textContent);
   const queued = {}; // The save in progress for each kind.
   const waiting = {}; // How many saves of each kind are not finished.
+  const risky = {}; // How many of those are too large to finish once the page is left.
 
   const copy = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   const changed = key => dispatchEvent(new CustomEvent("store", { detail: key }));
@@ -44,13 +45,16 @@ const store = (() => {
     if (docs[key]?.version && JSON.stringify(docs[key].value) === JSON.stringify(value)) return queued[key] || Promise.resolve();
     docs[key] = { version: 0, ...docs[key], value: copy(value) };
     waiting[key] = (waiting[key] || 0) + 1;
+    // A small save finishes even if the page is left (see send), so only a large one is worth a warning.
+    const large = JSON.stringify(value).length >= 50000;
+    if (large) risky[key] = (risky[key] || 0) + 1;
     queued[key] = (queued[key] || Promise.resolve())
       .then(() => send(key))
       .catch(error => {
         console.error(error);
         warn("Couldn't save. Check your connection, then make the change again.");
       })
-      .finally(() => waiting[key]--);
+      .finally(() => { waiting[key]--; if (large) risky[key]--; });
     return queued[key];
   }
 
@@ -71,7 +75,7 @@ const store = (() => {
   addEventListener("focus", refresh);
 
   addEventListener("beforeunload", event => {
-    if (Object.values(waiting).some(Boolean)) event.preventDefault();
+    if (Object.values(risky).some(Boolean)) event.preventDefault();
   });
 
   // Moves what this browser saved before there were accounts. It is removed
