@@ -113,6 +113,11 @@ assert {a["id"] for a in deferred["alarms"] if a["date"] == "2026-12-15"} >= {"w
 assert deferred["locks"][0] == {"date": "2026-12-14", "from": 360, "until": 375} and deferred["locks"][1]["from"] == 330
 assert alarms.shift_of({"2026-12-14": {"wake": {"by": "x"}, "sleep": {"by": 60}}}, "2026-12-14") == {"wake": 0, "sleep": 60}
 assert alarms.shift_of(None, "2026-12-14") == {"wake": 0, "sleep": 0}
+# A time moved for one day only: the alarms of that day follow it, and no other day's.
+moved = {"2026-12-14": {"moved": {"wake": "06:15", "sleep": "23:15", "junk": "x"}}}
+assert alarms.shift_of(moved, "2026-12-14") == {"wake": 0, "sleep": 0, "moved": {"wake": "06:15", "sleep": "23:15"}}
+on = {a["id"]: a["at"] for a in alarms.instructions_for({"routine": base, "shifts": moved}, "2026-12-14")["alarms"] if a["date"] == "2026-12-14"}
+assert on["wake"] == 375 and on["bed"] == 23 * 60 + 15
 # Each deferral is kept with the time it was asked for; hearing the alarm that finally sounds is when the user was up.
 one = alarms.defer({}, "wake", "2026-12-14", "05:31")
 two = alarms.defer(one, "wake", "2026-12-14", "06:01")

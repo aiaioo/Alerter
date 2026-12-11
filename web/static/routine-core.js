@@ -172,11 +172,16 @@ const travelOf = goal => ({ before: Number(goal.travelBefore) || 0, after: Numbe
 const DEFER_MINUTES = 30;
 const DEFER_KINDS = { wake: "waking up", sleep: "going to bed" };
 
-// The minutes deferred on a day: { wake, sleep }.
+// A day's wake or bed time can also be moved for that day alone, by dragging its line on the Plan page:
+//   { "2026-12-10": { moved: { wake: "06:15", sleep: "23:15" } } }
+// The deferrals then count from the moved time, not the routine's own.
+// The minutes deferred on a day: { wake, sleep }, and the times moved to, if any: { moved: { wake, sleep } }.
 function shiftOf(shifts, key) {
   const day = shifts?.[key] || {};
   const by = kind => { const n = day[kind]?.by; return Number.isInteger(n) && n >= 0 && n <= 1440 ? n : 0; };
-  return { wake: by("wake"), sleep: by("sleep") };
+  const at = kind => { const t = day.moved?.[kind]; return typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? t : null; };
+  const moved = { ...(at("wake") && { wake: at("wake") }), ...(at("sleep") && { sleep: at("sleep") }) };
+  return { wake: by("wake"), sleep: by("sleep"), ...(Object.keys(moved).length && { moved }) };
 }
 
 // A time "HH:MM" put later by some minutes; it may pass 24:00, which no alarm sounds at.
@@ -186,14 +191,15 @@ const sleepPad2 = n => String(n).padStart(2, "0");
 // The routine with a weekday's wake time, and the bed time, put later by what was deferred: all
 // that follows from them (the steps) comes later too.
 function withShift(routine, weekday, shift) {
-  if (!shift || (!shift.wake && !shift.sleep)) return routine;
+  if (!shift || (!shift.wake && !shift.sleep && !shift.moved)) return routine;
   const off = routine.offDays.includes(weekday);
-  const wake = shift.wake ? (off ? { off: { ...routine.off, wake: laterBy(routine.off.wake, shift.wake) } } : { wake: laterBy(routine.wake, shift.wake) }) : {};
-  return { ...routine, ...wake, ...(shift.sleep ? { bed: laterBy(routine.bed, shift.sleep) } : {}) };
+  const wakeAt = shift.moved?.wake ?? (off ? routine.off.wake : routine.wake);
+  const wake = shift.wake || shift.moved?.wake ? (off ? { off: { ...routine.off, wake: laterBy(wakeAt, shift.wake || 0) } } : { wake: laterBy(wakeAt, shift.wake || 0) }) : {};
+  return { ...routine, ...wake, ...(shift.sleep || shift.moved?.sleep ? { bed: laterBy(shift.moved?.sleep ?? routine.bed, shift.sleep || 0) } : {}) };
 }
 
 // Whether waking, or going to bed, can be deferred 30 minutes more: not past midnight.
-const canDefer = (routine, kind, shift) => kind === "wake" || timeMinutes(routine.bed) + (shift?.sleep || 0) + DEFER_MINUTES < 1440;
+const canDefer = (routine, kind, shift) => kind === "wake" || timeMinutes(shift?.moved?.sleep ?? routine.bed) + (shift?.sleep || 0) + DEFER_MINUTES < 1440;
 
 // Every alarm for one day, in order: { id, at (minutes), text, sound }. Alarms
 // that fall inside a meeting are left out. "shift" is what was deferred that day (shiftOf): the
@@ -325,7 +331,7 @@ function routineBand(saved, weekday, shift) {
 // time the alarm was finally heard, when the user was up or going to bed.
 function routineLines(saved, weekday, record) {
   if (!routineOf(saved).enabled) return [];
-  const shift = { wake: record?.wake?.by || 0, sleep: record?.sleep?.by || 0 };
+  const shift = shiftOf({ day: record }, "day");
   const routine = withShift(routineOf(saved), weekday, shift), { wake } = profileOn(routine, weekday);
   const lines = [
     { at: timeMinutes(wake), kind: "wake", label: `Wake ${wake}` },

@@ -157,6 +157,14 @@ assert.deepEqual(r.routineLines({ wake: "07:00", bed: "23:30" }).map(l => l.at),
   assert.deepEqual(r.shiftOf(shifts, "2026-12-15"), { wake: 0, sleep: 0 });
   assert.deepEqual(r.shiftOf(undefined, day), { wake: 0, sleep: 0 });
   assert.equal(r.laterBy("05:30", 30), "06:00");
+  // A time moved for one day only, which the day's deferrals then count from.
+  const moved = { [day]: { moved: { wake: "06:15", sleep: "23:15", junk: "x" }, wake: { by: 30 } } };
+  assert.deepEqual(r.shiftOf(moved, day), { wake: 30, sleep: 0, moved: { wake: "06:15", sleep: "23:15" } });
+  assert.deepEqual(r.shiftOf({ [day]: { moved: { wake: "25:00" } } }, day), { wake: 0, sleep: 0 });
+  const mv = r.withShift(mine, 1, r.shiftOf(moved, day));
+  assert.equal(mv.wake, "06:45");
+  assert.equal(mv.bed, "23:15");
+  assert.equal(r.withShift(mine, 1, r.shiftOf(moved, "2026-12-15")).wake, mine.wake);
   const late = r.alarmsFor(day, mine, [], [], r.shiftOf(shifts, day));
   assert.deepEqual(late.filter(a => a.id.startsWith("wake") || a.id.startsWith("stage")).slice(0, 2).map(a => [a.id, a.at, a.defer]), [["wake+60", 390, "wake"], ["stage0+60", 390, undefined]]);
   assert.ok(late.some(a => a.id === "bed+30" && a.at === 22 * 60 + 60) && late.some(a => a.id === "sleepBefore0+30" && a.defer === "sleep"));

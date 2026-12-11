@@ -135,6 +135,7 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
     if not routine["enabled"]:
         return []
     day = _js_weekday(key)
+    routine = _with_moved(routine, day, (shift or {}).get("moved"))
     # A holiday has its own wake time and steps; a working day uses the routine's own.
     morning = {**DEFAULT_OFF, **(routine.get("off") or {})} if day in routine["offDays"] else routine
     stages = morning["stages"] if morning.get("stages") is not None else DEFAULT_STAGES
@@ -328,7 +329,24 @@ def shift_of(shifts, key):
     def by(kind):
         n = (day.get(kind) or {}).get("by") if isinstance(day.get(kind), dict) else 0
         return n if type(n) is int and 0 <= n <= 1440 else 0
-    return {"wake": by("wake"), "sleep": by("sleep")}
+    moved = day.get("moved") if isinstance(day.get("moved"), dict) else {}
+    moved = {k: moved[k] for k in ("wake", "sleep") if isinstance(moved.get(k), str) and MOVED.fullmatch(moved[k])}
+    return {"wake": by("wake"), "sleep": by("sleep"), **({"moved": moved} if moved else {})}
+
+
+def _with_moved(routine, weekday, moved):
+    """The routine with the wake time of that weekday and the bed time as the day's own "moved" times
+    (see shiftOf in routine-core.js) have them."""
+    if not moved:
+        return routine
+    if moved.get("sleep"):
+        routine = {**routine, "bed": moved["sleep"]}
+    if moved.get("wake"):
+        if weekday in routine["offDays"]:
+            routine = {**routine, "off": {**DEFAULT_OFF, **(routine.get("off") or {}), "wake": moved["wake"]}}
+        else:
+            routine = {**routine, "wake": moved["wake"]}
+    return routine
 
 
 def lock_window(routine, weekday):
@@ -370,8 +388,10 @@ def instructions_for(docs, today):
     for day in days:
         window = lock_window(routine, _js_weekday(day))
         if window:
-            later = shift_of(shifts, day)["wake"]  # a deferred wake-up moves the lock too
-            locks.append({"date": day, "from": window["from"] + later, "until": window["until"] + later})
+            shift = shift_of(shifts, day)
+            later = shift["wake"]  # a deferred wake-up moves the lock too
+            start = _minutes(shift["moved"]["wake"]) if shift.get("moved", {}).get("wake") else window["from"]
+            locks.append({"date": day, "from": start + later, "until": start + later + window["until"] - window["from"]})
     return {"version": 1, "through": days[1],
             "alarms": [{"date": day, **alarm} for day in days for alarm in alarms_for(day, saved, goals_for_alarms(goals, nextweek, actuals, day, today), tasks, shift_of(shifts, day), goals_for_alarms(goals, nextweek, actuals, _add_days(day, 1), today))],
             "locks": locks, "voice": routine.get("voice") or "", "volume": _volume(routine.get("volume"))}
@@ -471,6 +491,7 @@ DEFER_MINUTES = 30
 CLOCK = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 # The alarms that start waking up and going to bed, as they are named on a day that was deferred.
+MOVED = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 DEFERRABLE = re.compile(r"(\d{4}-\d{2}-\d{2}) (wake|sleepBefore0)(\+\d+)?")
 KINDS = {"wake": "wake", "sleepBefore0": "sleep"}
 
@@ -489,7 +510,7 @@ def defer(shifts, kind, key, clock, routine=None):
     if kind == "sleep":
         # The first step of getting ready for bed is the one that is deferred; the bed time follows it.
         base = {**DEFAULTS, **(routine or {})}
-        if _minutes(base["bed"]) + by >= 1440:
+        if _minutes(shift_of(shifts, key).get("moved", {}).get("sleep") or base["bed"]) + by >= 1440:
             return None
     record["by"] = by
     record["deferrals"] = [*(record.get("deferrals") if isinstance(record.get("deferrals"), list) else []), {"at": clock, "by": DEFER_MINUTES}]

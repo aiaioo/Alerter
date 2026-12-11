@@ -614,24 +614,28 @@ function lifeLines(key, from, to) {
   });
 }
 
-// Dragging a wake or bed line changes the routine itself: the wake time of working days or of holidays, whichever this
-// day is, or the bed time. Deferrals made on the day stay as they were.
+// Dragging a wake or bed line moves it for that day alone (the "moved" times of the day's record in "shifts"); the routine
+// is left as it is. It cannot go into the past, the wake-up cannot pass the bed time, and the bed time stays in the day.
 function grabLine(node, line, key, from) {
   const word = line.kind === "wake" ? "Wake" : "Bed";
-  const weekday = weekdayOf(key);
-  const holiday = routineOf(store.get("routine")).offDays.includes(weekday);
-  const applies = line.kind === "bed" ? "every day" : holiday ? "holidays" : "working days";
+  const kind = line.kind === "wake" ? "wake" : "sleep";
   node.classList.add("grab");
-  node.title = `${line.label}: drag to change it for ${applies}`;
+  node.title = `${line.label}: drag to move it for this day only`;
   node.onpointerdown = event => {
     event.preventDefault();
     node.setPointerCapture(event.pointerId);
     resizing = true;
     const column = node.parentElement;
+    const record = (store.get("shifts") || {})[key] || {};
+    const deferred = shiftOf({ day: record }, "day")[kind];
+    const lines = routineLines(store.get("routine"), weekdayOf(key), record);
+    const bed = lines.find(l => l.kind === "bed")?.at ?? 24 * 60;
+    const soonest = Math.max(deferred, key === todayKey() ? Math.ceil(minutesNow() / 15) * 15 : 0);
+    const latest = line.kind === "wake" ? Math.max(soonest, bed - 15) : 24 * 60 - 15;
     let at = line.at;
     node.onpointermove = move => {
       const minutes = from + (move.clientY - column.getBoundingClientRect().top) / HOUR * 60;
-      at = Math.max(0, Math.min(23 * 60 + 45, Math.round(minutes / 15) * 15));
+      at = Math.max(soonest, Math.min(latest, Math.round(minutes / 15) * 15));
       node.style.top = `${(at - from) / 60 * HOUR}px`;
       node.firstChild.textContent = `${word} ${timeOf(at)}`;
     };
@@ -639,11 +643,9 @@ function grabLine(node, line, key, from) {
       node.onpointermove = node.onpointerup = node.onpointercancel = null;
       resizing = false;
       if (end.type === "pointercancel" || at === line.at) return render();
-      // A day's deferrals moved the line from the routine's own time; the routine moves by as much as the line did.
-      const routine = routineOf(store.get("routine"));
-      const base = line.kind === "bed" ? routine.bed : profileOn(routine, weekday).wake;
-      const next = timeOf(Math.max(0, Math.min(23 * 60 + 45, timeMinutes(base) + at - line.at)));
-      store.set("routine", line.kind === "bed" ? { ...routine, bed: next } : holiday ? { ...routine, off: { ...routine.off, wake: next } } : { ...routine, wake: next });
+      // The deferrals of the day count from the time moved to.
+      const shifts = store.get("shifts") || {};
+      store.set("shifts", { ...shifts, [key]: { ...record, moved: { ...record.moved, [kind]: timeOf(at - deferred) } } });
       render();
     };
   };

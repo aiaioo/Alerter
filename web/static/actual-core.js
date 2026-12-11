@@ -161,7 +161,7 @@ function lifeOf(routine, shifts, week) {
     const date = addDays(week, i), record = shifts?.[date] || {};
     const part = (kind, planned) => ({ planned, by: record[kind]?.by || 0, heard: record[kind]?.heard || null,
       deferrals: (record[kind]?.deferrals || []).map(d => d.at) });
-    return { day, date, wake: part("wake", profileOn(saved, day).wake), sleep: part("sleep", saved.bed) };
+    return { day, date, wake: part("wake", record.moved?.wake || profileOn(saved, day).wake), sleep: part("sleep", record.moved?.sleep || saved.bed) };
   });
 }
 
