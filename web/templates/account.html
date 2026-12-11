@@ -30,9 +30,10 @@
   <p class="muted">For each week, the goal calendar you intended (from the Goals page) beside the one you actually did, painted on the Plan page, with the week's wake and bed times.</p>
   <ul class="items" id="week-pairs"></ul>
 </section>
-<section class="card score" id="content-time" hidden>
+<section class="card score" id="content-time">
   <h2>Time spent on goal content</h2>
   <p class="muted">For each week, the time the web resources of your goals were in front of you in the browser (counted by the extension, in the browser where it is installed, and kept in your account). Open a week to see it by goal. A page is credited to the resource that fits it best. A YouTube channel's videos can't be told apart, so they aren't counted.</p>
+  <p class="muted" id="time-why"></p>
   <ul class="items" id="time-goals"></ul>
 </section>
 <section class="card score" id="goal-history" hidden>
@@ -297,16 +298,20 @@
   // had ended when it was worked out is final; this week is worked out again each time. Only the week and its total
   // show; the time on each goal's resources is put in when the week is opened.
   const WEEKS_KEY = "content-weeks";
+  let contentWhy = "";
   async function refreshContentWeeks() {
     const goals = store.get("goals") || [];
     const resources = [...new Set(goals.flatMap(g => g.videos || []))];
     if (!resources.length) return;
+    contentWhy = "The extension hasn't answered yet. It must be installed, signed in and allowed to track tabs, in this browser.";
+    showContentTime();
     const now = Date.now();
     for (let week = mondayOf(keyOf(new Date())), i = 0; i < 6; i++, week = addDays(week, -7)) {
       const start = dateOf(week).setHours(0, 0, 0, 0), weekEnd = dateOf(addDays(week, 7)).setHours(0, 0, 0, 0);
       if ((store.get(WEEKS_KEY)?.weeks?.[week]?.at ?? 0) >= weekEnd) continue;
       const reply = await askSpans(start, Math.min(weekEnd, now));
-      if (!reply?.tracking) return;
+      if (!reply?.tracking) { contentWhy = reply ? "Tab tracking is switched off in the extension, so no time is recorded." : contentWhy; showContentTime(); return; }
+      contentWhy = "";
       const doc = store.get(WEEKS_KEY) || { weeks: {} };
       store.set(WEEKS_KEY, { ...doc, weeks: { ...doc.weeks, [week]: { ms: addTime({}, resources, reply.spans), at: now } } });
     }
@@ -335,7 +340,10 @@
       return make("li", { className: "item" }, details);
     }).filter(Boolean);
     document.getElementById("time-goals").replaceChildren(...items);
-    document.getElementById("content-time").hidden = !items.length;
+    // Say why there is nothing, instead of hiding the section.
+    const hasResources = goals.some(g => (g.videos || []).length);
+    document.getElementById("time-why").textContent = items.length ? "" : !hasResources ? "None of your goals has a web resource yet. Add a video or website to a goal on the Goals page, and the time on it will show here."
+      : contentWhy || "No time on your goals' web resources has been recorded yet.";
   }
   showContentTime();
   refreshContentWeeks();
