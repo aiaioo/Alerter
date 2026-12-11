@@ -88,6 +88,7 @@
 <div id="status" role="status" hidden><span id="message"></span> <button type="button" id="undo">Undo</button></div>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='goals-core.js') }}"></script>
 <script src="{{ url_for('static', filename='actual-core.js') }}"></script>
 <script src="{{ url_for('static', filename='timeline-core.js') }}"></script>
 <script src="{{ url_for('static', filename='timeline.js') }}"></script>

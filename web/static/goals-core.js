@@ -15,6 +15,8 @@ const snap = minutes => Math.max(0, Math.min(1440, Math.round(minutes / STEP) * 
 const clashes = (a, b) => a.day === b.day && a.start < b.end && b.start < a.end;
 
 const isActive = goal => !goal.met && !goal.inactive;
+// Its content is let through today: it is active and has hours planned today.
+const viewableToday = goal => isActive(goal) && !!goal.slots?.some(slot => slot.day === new Date().getDay());
 
 // Every slot in use, with its goal. A met or inactive goal gives its hours back.
 const taken = goals => goals.filter(isActive).flatMap(goal => goal.slots.map(slot => ({ ...slot, goal, slot })));
@@ -233,4 +235,4 @@ function resourceLabel(link) {
   return text && text[0].toUpperCase() + text.slice(1);
 }
 
-if (typeof module !== "undefined") module.exports = { CELL, cellOf, cellSlot, paint, erase, GOAL_TYPES, typeOf, webAddress, goalState, stateChanges, mergeWork, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };
+if (typeof module !== "undefined") module.exports = { viewableToday, CELL, cellOf, cellSlot, paint, erase, GOAL_TYPES, typeOf, webAddress, goalState, stateChanges, mergeWork, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };

@@ -379,6 +379,7 @@ button.close:hover { color: var(--danger); }
 #modes, #palette { margin-bottom: 8px; }
 #modes button[aria-pressed="true"], #which-week button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: default; }
 .swatch { border-left: 8px solid var(--c, var(--muted)); }
+.swatch.viewable { outline: 2px solid #2e9e5b; outline-offset: 3px; font-weight: 600; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--c, var(--accent)); font-weight: 600; }
 .block.other { opacity: .45; cursor: pointer; touch-action: auto; }
 .block span, .block small { display: block; overflow-wrap: anywhere; }
@@ -730,3 +731,7 @@ a.task:hover span:first-child { color: var(--accent); }
 .hours-bar { width: 100%; border-radius: 3px 3px 0 0; min-height: 1px; }
 .hours-val { color: var(--muted); height: 1.1rem; }
 .hours-name { height: 1.6rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.7rem; }
+
+/* The week heading with its two ratios beside it. */
+.week-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ratios { border: 0; background: none; padding: 0; font: inherit; cursor: help; text-decoration: underline dotted; }

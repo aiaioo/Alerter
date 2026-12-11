@@ -64,12 +64,18 @@ function weekPairs({ filled, history, actuals, goalEdits, goals, routine, shifts
     const edited = sameDayEdits(actuals?.[week], (goalEdits?.edits || []).filter(e => e.week === week));
     // Only the two shares and the diagrams show; the rest is behind "Details".
     // Both are on the goals as they stand at the end of the week: the painted calendar, or the intended one if nothing was painted.
-    const shares = [coverDone !== null && actual.slots.length && `% goal hours / waking hours: ${pct(coverDone)}`,
-      fill?.of > 0 && `% active hours / goal hours: ${pct(fill.minutes / fill.of)}`].filter(Boolean);
+    const shares = [coverDone !== null && actual.slots.length && ["G/W", pct(coverDone), "% goal hours / waking hours"],
+      fill?.of > 0 && ["A/G", pct(fill.minutes / fill.of), "% active hours / goal hours"]].filter(Boolean);
+    // One line beside the heading; hovering or clicking says what the letters stand for.
+    const explain = pairNode("p", { className: "muted", hidden: true, textContent: shares.map(([, value, full]) => `${full}: ${value}`).join("\n") });
+    explain.style.whiteSpace = "pre-line";
+    const ratios = shares.length ? pairNode("button", { type: "button", className: "ratios muted", textContent: shares.map(([short, value]) => `${short} ${value}`).join(" · "),
+      title: shares.map(([, value, full]) => `${full}: ${value}`).join("\n"), ariaExpanded: "false",
+      onclick: event => { explain.hidden = !explain.hidden; event.currentTarget.setAttribute("aria-expanded", String(!explain.hidden)); } }) : null;
     const item = pairNode("li", { className: "item week-pair" },
-      pairNode("strong", { textContent: `${week === here ? "This week, from" : "Week of"} ${say(week)}` }),
+      pairNode("div", { className: "week-head" }, pairNode("strong", { textContent: `${week === here ? "This week, from" : "Week of"} ${say(week)}` }), ...(ratios ? [ratios] : [])),
+      explain,
       pairNode("div", { className: "mini-pair" }, miniWeek(actual.slots, names, "Actual"), ...(ids.length ? [hoursChart(hoursDone, names)] : [])),
-      ...shares.map(text => pairNode("p", { className: "muted", textContent: text })),
       pairNode("details", {}, pairNode("summary", { textContent: "Details" }),
         ids.length ? pairNode("ul", { className: "muted pair-hours" }, ...ids.map(id => pairNode("li", { textContent: total(id) }))) : pairNode("p", { className: "muted", textContent: "No goal hours." }),
         ...(fill?.of > 0 ? [pairNode("p", { className: "muted", textContent: `Active hours: ${fill.minutes} of the ${fill.of} minutes given to goals were filled with tasks done and content linked to the goal.` })] : []),

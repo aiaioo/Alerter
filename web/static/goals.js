@@ -228,6 +228,8 @@ function modeBar() {
   const swatches = goals.filter(isActive).map(g => {
     const b = button(g.name, () => pick(g.id), { className: "swatch", title: `Paint with ${g.name}` });
     b.style.setProperty("--c", g.colour);
+    b.classList.toggle("viewable", viewableToday(g));
+    if (viewableToday(g)) b.title += " (its content is viewable today)";
     b.setAttribute("aria-pressed", !erasing && g.id === current);
     return b;
   });

@@ -520,6 +520,8 @@ function renderActualBar() {
     const swatches = paintable.map(g => {
       const b = button(g.name, () => { brush = g.id; tool = "goal"; render(); }, { className: "swatch", title: `Paint with ${g.name}` });
       b.style.setProperty("--c", g.colour);
+      b.classList.toggle("viewable", viewableToday(g));
+      if (viewableToday(g)) b.title += " (its content is viewable today)";
       b.setAttribute("aria-pressed", tool === "goal" && g.id === brush);
       return b;
     });

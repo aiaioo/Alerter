@@ -11,7 +11,6 @@ const DRAG_TYPE = "application/x-goalshepherd-resource";
 // As the blocker sees it: a page is not restricted today if it is a resource of a goal that is active and has hours
 // planned today.
 const today = () => new Date().getDay();
-const viewableToday = goal => isActive(goal) && goal.slots?.some(slot => slot.day === today());
 const allowedToday = url => (store.get("goals") || []).some(goal => goal.videos?.includes(url) && viewableToday(goal));
 
 // The goal whose content alone is shown, picked by clicking its capsule; one at a time.
