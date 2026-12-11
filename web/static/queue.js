@@ -16,7 +16,7 @@ const allowedToday = url => (store.get("goals") || []).some(goal => isActive(goa
 
 // The goal whose content alone is shown, picked by clicking its capsule; one at a time.
 let selected = new URLSearchParams(location.search).get("goal");
-const select = id => { selected = selected === id ? null : id; show(); };
+const select = id => { selected = selected === id ? null : id; showDrops(); show(); };
 
 function card({ url, title, added, image, done }) {
   const date = new Date(added).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -42,8 +42,7 @@ function card({ url, title, added, image, done }) {
     } });
     remove.innerHTML = TRASH;
     const tags = inGoals.map(goal => {
-      const tag = element("button", { type: "button", className: goal.id === selected ? "goal-tag selected" : "goal-tag", textContent: goal.name,
-        title: goal.id === selected ? "Click to show all content again" : `Show only the content of ${goal.name}`, onclick: () => select(goal.id) });
+      const tag = element("a", { className: "goal-tag", href: `/goals/#${goal.id}`, textContent: goal.name, title: `A resource of ${goal.name}` });
       tag.style.setProperty("--goal", goal.colour || "var(--accent)");
       return tag;
     });
@@ -77,8 +76,10 @@ function showDrops() {
   const goals = (store.get("goals") || []).filter(goal => !goal.met);
   $("goal-drops").hidden = !goals.length;
   $("drop-goals").replaceChildren(...goals.map(goal => {
-    const chip = element("li", { className: goal.inactive ? "drop inactive" : "drop", textContent: goal.name,
-      title: goal.inactive ? "Not active: its resources are allowed once it is" : "" });
+    const chip = element("li", { className: `drop${goal.inactive ? " inactive" : ""}${goal.id === selected ? " selected" : ""}`, textContent: goal.name,
+      title: goal.id === selected ? "Click to show all content again" : `Click to show only the content of ${goal.name}` + (goal.inactive ? " (not active: its resources are allowed once it is)" : ""),
+      tabIndex: 0, role: "button", ariaPressed: String(goal.id === selected), onclick: () => select(goal.id),
+      onkeydown: event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(goal.id); } } });
     chip.style.setProperty("--goal", goal.colour || "var(--accent)");
     chip.ondragover = event => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; chip.classList.add("over"); };
     chip.ondragleave = () => chip.classList.remove("over");

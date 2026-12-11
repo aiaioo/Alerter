@@ -638,3 +638,5 @@ footer { margin-top: 64px; text-align: center; }
 .goal-tag:hover { background: color-mix(in srgb, var(--goal) 15%, transparent); }
 .goal-tag.selected:hover { background: color-mix(in srgb, var(--goal) 30%, transparent); }
 .content-link { display: block; padding: 6px 0; font-weight: 600; }
+.drop { cursor: pointer; }
+.drop.selected { background: color-mix(in srgb, var(--goal) 30%, transparent); border-style: solid; font-weight: 600; }
