@@ -42,7 +42,8 @@ function card({ url, title, added, image, done }) {
       tag.style.setProperty("--goal", goal.colour || "var(--accent)");
       return tag;
     });
-    const free = allowedToday(url) ? [element("span", { className: "free-tag", textContent: "Not restricted today",
+    item.classList.toggle("viewable", allowedToday(url));
+    const free = allowedToday(url) ? [element("span", { className: "free-tag", textContent: "Viewable today",
       title: "A resource of a goal that is active today, so the blocker lets it through" })] : [];
     item.replaceChildren(thumbnail(url, image, title), link, ...free, ...(tags.length ? [element("div", { className: "goal-tags" }, ...tags)] : []),
       element("div", { className: "row" }, element("span", { className: "details" }, meta), remove));
