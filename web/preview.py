@@ -16,7 +16,10 @@ from html.parser import HTMLParser
 from urllib.parse import quote, unquote, urljoin, urlsplit
 
 MAX_BYTES = 400_000
-MAX_PDF = 8_000_000
+HEAD_BYTES = 1 << 20  # the start of a PDF that is asked for, then more if the first page isn't in it
+TAIL_BYTES = 1 << 20  # and its end, where the index of the rest is kept
+MAX_HEAD = 8 << 20
+MAX_PDF = 1 << 30  # a PDF longer than this isn't drawn
 MAX_REDIRECTS = 3
 TIMEOUT = 4
 MIN_HERO = 400  # the narrowest picture from a page's own images that is large enough to be a hero
@@ -37,9 +40,9 @@ def public_address(host, port):
     return sorted(found)[0]
 
 
-def fetch(url, pdf=False, kind_wanted="html"):
-    """The page at url (following redirects) as (text, final address), or for pdf=True the PDF as (bytes, final address); or None.
-    Only the first part of a page is read."""
+def fetch(url, kind_wanted="html", headers=None, reader=None):
+    """The page at url (following redirects) as (text, final address); or None. Only the first part of a page is read.
+    With a reader, its answer instead: reader(reply, final address) is given the reply to a 200 or 206 and reads what it wants."""
     for _ in range(MAX_REDIRECTS + 1):
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or not parts.hostname:
@@ -56,19 +59,18 @@ def fetch(url, pdf=False, kind_wanted="html"):
             conn.sock = sock
             path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
             conn.request("GET", path, headers={"Host": parts.netloc, "User-Agent": "Mozilla/5.0 (compatible; GoalShepherdPreview)",
-                                               "Accept": "application/pdf" if pdf else {"json": "application/json", "image": "image/*"}.get(kind_wanted, "text/html"), "Connection": "close"})
+                                               "Accept": {"json": "application/json", "image": "image/*"}.get(kind_wanted, "text/html"), "Connection": "close", **(headers or {})})
             reply = conn.getresponse()
             if reply.status in (301, 302, 303, 307, 308) and reply.getheader("Location"):
                 url = urljoin(url, reply.getheader("Location"))
                 continue
             kind = reply.getheader("Content-Type") or ""
-            if reply.status != 200 or ("pdf" not in kind if pdf else kind_wanted not in kind):
+            if reader:
+                return reader(reply, url) if reply.status in (200, 206) else None
+            if reply.status != 200 or kind_wanted not in kind:
                 return None
             if kind_wanted == "image":
                 return reply.read(65536), url  # the start is enough to tell the size
-            if pdf:
-                body = reply.read(MAX_PDF + 1)
-                return (body, url) if len(body) <= MAX_PDF and body.startswith(b"%PDF") else None
             body = reply.read(MAX_BYTES)
             charset = reply.headers.get_content_charset() or "utf-8"
             return body.decode(charset, errors="replace"), url
@@ -227,26 +229,64 @@ def preview(url):
 _pictures = {}
 
 
+def _piece(url, file, spec, want):
+    """Asks for one byte range of url ("bytes=0-99" or "bytes=-100") and writes it into the file where it belongs,
+    a little at a time. Returns the whole file's length, or None if the server doesn't do ranges or sends too much."""
+    def read(reply, _):
+        if reply.status != 206:
+            return None  # it would send the whole file: don't ask it to
+        match = re.match(r"bytes (\d+)-(\d+)/(\d+)$", reply.getheader("Content-Range") or "")
+        if not match:
+            return None
+        start, end, total = map(int, match.groups())
+        if total > MAX_PDF or end - start + 1 > want:
+            return None
+        file.seek(start)
+        left = end - start + 1
+        while left:
+            chunk = reply.read(min(65536, left))
+            if not chunk:
+                return None
+            file.write(chunk)
+            left -= len(chunk)
+        return total
+    got = fetch(url, headers={"Range": spec}, reader=read)
+    return got
+
+
 def first_page(url):
-    """A PNG of the first page of the PDF at url, remembered for an hour; or None."""
+    """A PNG of the first page of the PDF at url, remembered for an hour; or None. Only the start and the end of the PDF are
+    fetched, into a sparse file, a little at a time, so that little memory is used and the middle is never downloaded."""
     now = time.time()
     hit = _pictures.get(url)
     if hit and now - hit[0] < 3600:
         return hit[1]
     png = None
-    got = fetch(url, pdf=True)
-    if got:
-        with tempfile.TemporaryDirectory() as folder:
-            source, target = f"{folder}/in.pdf", f"{folder}/page"
-            with open(source, "wb") as file:
-                file.write(got[0])
-            try:
-                subprocess.run(["pdftoppm", "-png", "-f", "1", "-l", "1", "-singlefile", "-scale-to-x", "480", "-scale-to-y", "-1", source, target],
-                               capture_output=True, timeout=15)
-                with open(f"{target}.png", "rb") as picture:
-                    png = picture.read()
-            except (OSError, subprocess.SubprocessError):
-                png = None
+    with tempfile.TemporaryDirectory() as folder:
+        source, target = f"{folder}/in.pdf", f"{folder}/page"
+        with open(source, "w+b") as file:
+            head = HEAD_BYTES
+            while head <= MAX_HEAD and not png:
+                total = _piece(url, file, f"bytes=0-{head - 1}", head)
+                if not total:
+                    break
+                file.seek(0)
+                if file.read(5) != b"%PDF-":
+                    break
+                file.truncate(total)
+                if total > head and not _piece(url, file, f"bytes=-{TAIL_BYTES}", TAIL_BYTES):
+                    break
+                file.flush()
+                try:
+                    subprocess.run(["pdftoppm", "-png", "-f", "1", "-l", "1", "-singlefile", "-scale-to-x", "640", "-scale-to-y", "-1", source, target],
+                                   capture_output=True, timeout=30)
+                    with open(f"{target}.png", "rb") as picture:
+                        found = picture.read()
+                    # A page that couldn't be read comes out blank, which is a very small picture.
+                    png = found if len(found) > 6000 else None
+                except (OSError, subprocess.SubprocessError):
+                    png = None
+                head *= 4
     if len(_pictures) >= 100:
         _pictures.pop(next(iter(_pictures)))
     _pictures[url] = (now, png)

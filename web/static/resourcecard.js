@@ -21,7 +21,8 @@ function thumbnail(url, image, title = "") {
   const box = element("a", { className: "thumb", href: url, target: "_blank", rel: "noopener noreferrer", tabIndex: -1 }, letter);
   box.setAttribute("aria-hidden", "true");
   if (source) {
-    const picture = element("img", { alt: "", loading: "lazy", referrerPolicy: "no-referrer", src: source });
+    // A PDF's first page is tall: show its top, the title, not the middle.
+    const picture = element("img", { alt: "", className: source.startsWith("/api/") ? "page-top" : "", loading: "lazy", referrerPolicy: "no-referrer", src: source });
     picture.onerror = () => picture.replaceWith(letter);
     box.replaceChildren(picture);
   }
