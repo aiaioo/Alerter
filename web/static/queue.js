@@ -43,7 +43,10 @@ function card({ url, title, added, image, done }) {
     } });
     remove.innerHTML = TRASH;
     const tags = inGoals.map(goal => {
-      const tag = element("a", { className: "goal-tag", href: `/goals/#${goal.id}`, textContent: goal.name, title: `A resource of ${goal.name}` });
+      const tag = element("a", { className: "goal-tag", href: `/goals/#${goal.id}`, textContent: goal.name,
+        title: `A resource of ${goal.name}. Click to show only its content (Ctrl-click or Cmd-click opens the goal)`,
+        // A plain click selects the goal here; the address still serves a new tab or window.
+        onclick: event => { if (event.ctrlKey || event.metaKey || event.shiftKey || event.button) return; event.preventDefault(); select(goal.id); } });
       tag.style.setProperty("--goal", goal.colour || "var(--accent)");
       return tag;
     });

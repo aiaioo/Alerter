@@ -711,3 +711,9 @@ a.task:hover span:first-child { color: var(--accent); }
 .row > select { flex: 1; }
 
 #todo-title { flex: 1 1 20em; resize: vertical; min-height: 4.5em; }
+
+/* While a goal is selected, Clear stands out and pulses a few times when it appears. */
+#filter-clear { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; animation: clear-pulse 1.2s ease-out 3; }
+#filter-clear:hover { filter: brightness(1.1); }
+@keyframes clear-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { #filter-clear { animation: none; } }
