@@ -72,8 +72,10 @@ function saveToContent(urls, after = () => {}) {
   const have = new Set((store.get("queue") || []).map(item => item.url));
   const fresh = [...new Set(urls)].filter(url => /^https?:\/\//.test(url) && !have.has(url));
   if (!fresh.length) return;
+  // image: "" says a picture isn't wanted from the extension, which would otherwise look for one itself (and find none for
+  // a PDF or a YouTube playlist) and then, when it syncs, replace the picture found here.
   const now = Date.now();
-  store.set("queue", [...fresh.map(url => ({ url, title: url, added: now })), ...(store.get("queue") || [])]);
+  store.set("queue", [...fresh.map(url => ({ url, title: url, added: now, image: "" })), ...(store.get("queue") || [])]);
   after();
   for (const url of fresh) {
     pageDetails(url).then(({ title, image }) => {
