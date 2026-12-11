@@ -4,6 +4,18 @@
 {% block tagline %}A calendar that superimposes goals and goal tasks.{% endblock %}
 {% block content %}
 <div class="planner">
+  <section class="card" id="create">
+    <h2>New event</h2>
+    <p class="muted">An event can be a to-do, a task, a meeting or a happening.</p>
+    <form id="add">
+      <textarea id="title" rows="3" aria-label="New event" placeholder="What do you need to do?" required></textarea>
+      <small>Enter creates it. Shift+Enter starts a new line.</small>
+      <div class="actions">
+        <select id="repeat" aria-label="How often"></select>
+        <button class="primary">Create</button>
+      </div>
+    </form>
+  </section>
   <section class="card calendar">
     <div class="toolbar">
       <div class="menu" id="views" role="group" aria-label="Calendar view"></div>
@@ -20,16 +32,6 @@
   </section>
   <aside class="card" id="drawer" aria-label="Event list">
     <div id="focus" aria-live="polite" data-goals="{{ url_for('goals') }}"></div>
-    <h2>New event</h2>
-    <p class="muted">An event can be a to-do, a task, a meeting or a happening.</p>
-    <form id="add">
-      <textarea id="title" rows="3" aria-label="New event" placeholder="What do you need to do?" required></textarea>
-      <small>Enter creates it. Shift+Enter starts a new line.</small>
-      <div class="actions">
-        <select id="repeat" aria-label="How often"></select>
-        <button class="primary">Create</button>
-      </div>
-    </form>
     <section id="todos">
       <h2>Events</h2>
       <div id="lists"></div>

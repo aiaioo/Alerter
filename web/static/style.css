@@ -162,7 +162,7 @@ select { font: inherit; color: inherit; background: var(--card); border: 1px sol
 #add { display: grid; gap: 8px; margin-top: 12px; max-width: 28rem; }
 #focus { max-width: 20rem; }
 #add select { flex: 1; }
-#todos { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+#todos { margin-top: 0; }
 #todos > p { margin-top: 18px; }
 #lists h3, #lists details { margin-top: 18px; }
 summary { cursor: pointer; font-weight: 600; }
