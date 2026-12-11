@@ -87,7 +87,6 @@ function place(date, time) {
   const task = picked && find(picked.id);
   if (!task) return;
   const { move } = picked;
-  const length = placingLength();
   const from = move && task.places.find(p => p.id === move.placeId);
   const old = from && (from.moved[move.orig] ?? from).time;
   const at = time === undefined ? old ?? null : time;
@@ -103,19 +102,19 @@ function place(date, time) {
   else {
     const apply = move.onlyThis ? () => replace(moveOne(task, from.id, move.orig, date, at), `Moved this one to ${when}`)
       : () => replace(movePlace(task, from.id, date, at), `${shortName(task)}: ${when}`);
-    if (isCollaborative(task)) confirmMove(`Move ${move.onlyThis ? "this one " : ""}to ${when}? It is with ${task.people.map(p => p.name || p.email).join(", ")}.`, date, at, length, apply);
+    if (isCollaborative(task)) confirmMove(`Move ${move.onlyThis ? "this one " : ""}to ${when}? It is with ${task.people.map(p => p.name || p.email).join(", ")}.`, { id: task.id, placeId: from.id, orig: move.orig }, apply);
     else apply();
   }
 }
 
-// A move waiting to be confirmed, drawn on the calendar where the event would go: { question, date, time, length, apply }.
+// A move waiting to be confirmed, shown on the card that is being moved: { question, id, placeId, orig, apply }.
 let pending = null;
-function confirmMove(question, date, time, length, apply) {
-  pending = { question, date, time, length, apply };
+function confirmMove(question, which, apply) {
+  pending = { question, ...which, apply };
   render();
   $("grid").querySelector(".pending-capsule .confirm-move")?.focus();
 }
-// A two-tone capsule: "Confirm Move" in red, and an ✕ to cancel.
+// A two-tone capsule on the card being moved: "Confirm Move" in red, and an ✕ to cancel.
 function pendingNode() {
   const { question, apply } = pending;
   return element("div", { className: "pending-capsule", role: "group", ariaLabel: question, title: question },
@@ -286,6 +285,10 @@ function chip(o) {
   open.title = `${task.title}${o.time ? ` at ${o.time}, ${o.length} minutes` : ""}`;
   const node = element("div", { className: `chip${o.done ? " done" : ""}` }, open);
   node.dataset.key = chipKey(o);
+  if (pending && pending.id === task.id && pending.placeId === o.place.id && pending.orig === o.orig) {
+    node.classList.add("pending-card");
+    node.append(pendingNode());
+  }
   // Anywhere on the card is the card, never the time underneath it.
   node.onclick = event => {
     if (event.target !== node) return;
@@ -649,7 +652,6 @@ function timeGrid(keys, from, to) {
 
     const top = dropTarget(element("div", { className: "col" + isToday }), key, null);
     top.append(...plan.filter(o => !o.time).map(chip));
-    if (pending?.date === key && !pending.time) top.append(pendingNode());
     top.append(button("", () => choose(key, null), { className: `slot${isSelected(key, null) ? " selected" : ""}`,
       ariaLabel: `Any time on ${format(key, { dateStyle: "full" })}` }));
     anytime.append(top);
@@ -698,12 +700,6 @@ function timeGrid(keys, from, to) {
       if (end <= to) node.append(handle(node, o, "bottom", from));
       column.append(node);
     }
-    if (pending?.date === key && pending.time && minutesOf(pending.time) >= from && minutesOf(pending.time) < to) {
-      // Where the event would be, dashed in red, with the capsule at its top.
-      const start = minutesOf(pending.time), box = element("div", { className: "pending-box" }, pendingNode());
-      box.style.cssText = `top:${(start - from) / 60 * HOUR}px;height:${Math.max(pending.length / 60 * HOUR - 1, 28)}px;left:${GUTTER}px;right:3px`;
-      column.append(box);
-    }
     if (isToday && minutesNow() >= from && minutesNow() < to) {
       column.append(element("div", { className: "now", style: `top:${(minutesNow() - from) / 60 * HOUR}px` }));
     }
@@ -726,7 +722,7 @@ function monthGrid() {
     if (isSelected(key, undefined)) cell.classList.add("selected");
     const number = button(String(dateOf(key).getDate()), () => picked ? place(key, undefined) : show("day", key),
       { className: "number", ariaLabel: format(key, { dateStyle: "full" }) });
-    cell.append(number, ...dayPlan(tasks, key).map(chip), ...(pending?.date === key ? [pendingNode()] : []));
+    cell.append(number, ...dayPlan(tasks, key).map(chip));
     cell.onclick = event => { if (event.target === cell) choose(key, undefined); };
     grid.append(cell);
   }
