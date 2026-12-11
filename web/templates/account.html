@@ -267,7 +267,8 @@
         const old = end < now - 35 * 86400000; // beyond the extension's log: only the tasks can be counted
         if (start > now || (kept?.filled && kept.filled.at >= end)) continue;
         const reply = old ? { tracking: true, spans: [] } : await askSpans(start, Math.min(end, now));
-        if (!reply?.tracking) continue;
+        if (!reply) break; // no extension here: the other weeks would only wait as long
+        if (!reply.tracking) continue;
         const intended = intendedNow(history, goals, week, keyOf(new Date()));
         const slots = actualOf(store.get(ACTUAL_KEY), week, intended).slots;
         const result = { ...filledTime(week, slots, goals, reply.spans, (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID())), now), at: now };
@@ -283,13 +284,23 @@
   })();
   // Asks the extension (as the Plan page does) for the tabs that were in front between two times (ms): { tracking, spans },
   // or null if it doesn't answer.
+  // The extension only answers once it has linked to this account and synced, which can take a few seconds after
+  // the page loads, and ignores anything asked before then. So the question is asked again whenever the extension
+  // speaks (it does when it is ready) and every two seconds, for up to 30 seconds.
   function askSpans(start, end) {
     return new Promise(resolve => {
-      const done = value => { removeEventListener("message", on); clearTimeout(timer); resolve(value); };
-      const on = event => { const m = event.data; if (event.source === window && m?.from === "minclutter-extension" && m.tabSpans?.start === start && m.tabSpans?.end === end) done(m.tabSpans); };
-      const timer = setTimeout(() => done(null), 3000);
+      const ask = () => window.postMessage({ from: "minclutter-page", type: "tabs", start, end }, location.origin);
+      const done = value => { removeEventListener("message", on); clearTimeout(timer); clearInterval(again); resolve(value); };
+      const on = event => {
+        const m = event.data;
+        if (event.source !== window || m?.from !== "minclutter-extension") return;
+        if (m.tabSpans?.start === start && m.tabSpans?.end === end) done(m.tabSpans);
+        else if (!m.tabSpans) ask();
+      };
+      const timer = setTimeout(() => done(null), 30000);
+      const again = setInterval(ask, 2000);
       addEventListener("message", on);
-      window.postMessage({ from: "minclutter-page", type: "tabs", start, end }, location.origin);
+      ask();
     });
   }
   // The time on goal content, a week at a time. The extension's log (35 days, this device) is worked out into
