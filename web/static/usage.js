@@ -3,7 +3,7 @@
 // is new since last time and adds it up in the account ("content-time": { ms: { address: milliseconds }, since: { device: time } }),
 // so the totals outlast the log and add up across devices.
 (() => {
-  const KEY = "content-time", FIRST = 35 * 86400000, EVERY = 5 * 60000;
+  const KEY = "content-time", FIRST = 35 * 86400000, EVERY = 60 * 60000, DAY = 86400000, STAMP = "content-time-saved";
   const device = localStorage.getItem("content-time-device") || (() => {
     const id = crypto.randomUUID();
     localStorage.setItem("content-time-device", id);
@@ -14,7 +14,8 @@
   let asked = null, answered = false;
 
   function ask() {
-    if (asked) return;
+    // Once a day is enough: the extension keeps the log for 35 days, so nothing is lost by waiting.
+    if (asked || Date.now() - Number(localStorage.getItem(STAMP) || 0) < DAY) return;
     const last = doc().since[device];
     const start = last ?? Date.now() - FIRST;
     asked = { start, end: Date.now(), last };
@@ -33,6 +34,7 @@
     asked = null;
     answered = true;
     if (!reply.tracking) return;
+    localStorage.setItem(STAMP, String(Date.now()));
     const now = doc();
     // Another tab of this page may have added these already.
     if (now.since[device] !== last) return;
