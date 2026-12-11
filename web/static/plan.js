@@ -99,9 +99,13 @@ function place(date, time) {
   // Another time for an event already on the calendar is as long as the last one; its own minutes are the total of them all.
   const session = { ...task, length: task.places.filter(p => p.time).at(-1)?.length ?? task.length };
   if (!move) replace({ ...addPlace(session, date, at, newId), length: task.length }, `${shortName(task)}: ${when}`);
-  // Moving something already on the calendar is only saved once it is said to be wanted.
-  else if (move.onlyThis) confirmMove(`Move this one to ${when}?`, date, at, length, () => replace(moveOne(task, from.id, move.orig, date, at), `Moved this one to ${when}`));
-  else confirmMove(`Move to ${when}?`, date, at, length, () => replace(movePlace(task, from.id, date, at), `${shortName(task)}: ${when}`));
+  // Moving an event is saved at once, unless other people are in it: then it waits to be confirmed.
+  else {
+    const apply = move.onlyThis ? () => replace(moveOne(task, from.id, move.orig, date, at), `Moved this one to ${when}`)
+      : () => replace(movePlace(task, from.id, date, at), `${shortName(task)}: ${when}`);
+    if (isCollaborative(task)) confirmMove(`Move ${move.onlyThis ? "this one " : ""}to ${when}? It is with ${task.people.map(p => p.name || p.email).join(", ")}.`, date, at, length, apply);
+    else apply();
+  }
 }
 
 // A move waiting to be confirmed, drawn on the calendar where the event would go: { question, date, time, length, apply }.
