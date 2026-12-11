@@ -16,6 +16,16 @@ const startBy = task => task.due ? addDays(task.due, -Math.max(0, effortDays(tas
 // "3 days" or "2 hours", for what a to-do is said to take; "" if nothing is.
 const effortText = task => task.days > 0 ? `${task.days} day${task.days === 1 ? "" : "s"}` : task.hours > 0 ? `${task.hours} hour${task.hours === 1 ? "" : "s"}` : "";
 
+// An event put on the calendar several times takes the total of those times: the minutes of its timed places added up.
+// (An event with no timed place keeps the minutes it was given.)
+function timeAllocated(task) {
+  const timed = task.repeat === "once" ? task.places.filter(p => p.time) : [];
+  return timed.length ? timed.reduce((sum, p) => sum + p.length, 0) : null;
+}
+const withTotal = task => { const total = timeAllocated(task); return total === null || total === task.length ? task : { ...task, length: total }; };
+// "1h 30m", "45m".
+const minutesText = m => m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
+
 // On the calendar once, and every place has gone by.
 const isPast = (task, today) => !kindOf(task) && task.repeat === "once" && task.places.length > 0 && task.places.every(p => p.date < today);
 const lastDay = task => task.places.map(p => p.date).sort().pop() ?? task.due ?? null;
@@ -53,4 +63,4 @@ function deferred(task, entry, day) {
 // The time of day (minutes) to ask about what is left: two hours before bed, but not before the morning.
 const askMinute = bed => Math.max(minutesOf(bed || "22:30") - 120, 6 * 60);
 
-if (typeof module !== "undefined") module.exports = { isTodo, isCollaborative, isDone, effortDays, effortText, startBy, isPast, timelineOf, dueOn, deferred, askMinute };
+if (typeof module !== "undefined") module.exports = { isTodo, isCollaborative, isDone, effortDays, effortText, timeAllocated, withTotal, minutesText, startBy, isPast, timelineOf, dueOn, deferred, askMinute };

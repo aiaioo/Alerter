@@ -26,6 +26,7 @@ function summary(task, today, minutes) {
     parts.push(`${late ? "Was due" : "Finish by"} ${shortDay(task.due)}${task.dueTime ? ` ${task.dueTime}` : ""}`);
   }
   if (task.repeat === "once" && effortText(task)) parts.push(`Takes ${effortText(task)}`);
+  if (task.repeat === "once" && task.places.length > 1) parts.push(`${task.places.length} times${timeAllocated(task) ? `, ${minutesText(timeAllocated(task))} in all` : ""}`);
   const at = nextOccurrence(task, today);
   parts.push(at ? `${at.date < today ? "Was on" : "On"} ${shortDay(at.date)}${at.time ? ` ${at.time}` : ""}` : "Not on calendar");
   return parts.join(" · ");
@@ -61,7 +62,7 @@ function card(task, sortable = true) {
     const next = task.repeat === "once" ? null : nextOccurrence(task, today);
     const marked = task.repeat === "once" ? task.done : Boolean(next?.done);
     const buttons = element("span", { className: "card-actions" });
-    if (task.repeat === "once" || next) buttons.append(element("button", { type: "button", textContent: marked ? "Not done" : "Done",
+    if (task.repeat === "once" || next) buttons.append(element("button", { type: "button", textContent: marked ? "✓ Done" : "Done", ariaPressed: String(marked),
       ariaLabel: `${marked ? "Mark not done" : "Mark done"}: ${task.title}`,
       onclick: () => { store.set("tasks", load().map(t => t.id === task.id ? withDone(t, next?.place.id, next?.orig, !marked) : t)); render(); } }));
     if (task.places.length) buttons.append(element("a", { href: `${$("open").dataset.plan}#show=${encodeURIComponent(task.id)}`, textContent: "Show",

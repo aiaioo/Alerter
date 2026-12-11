@@ -41,13 +41,13 @@ let previous = null;
 let scrollKey = "";
 
 function load() {
-  return (store.get("tasks") || []).map(t => upgrade(t, newId));
+  return (store.get("tasks") || []).map(t => withTotal(upgrade(t, newId)));
 }
 
 // Every change goes through here, so that every change can be undone.
 function commit(next, message) {
   previous = tasks;
-  tasks = next;
+  tasks = next.map(withTotal);
   store.set("tasks", tasks);
   $("message").textContent = message;
   $("status").hidden = false;
@@ -95,10 +95,24 @@ function place(date, time) {
   // A new weekend or weekday repeat may start later than the day clicked.
   const lands = move ? date : firstDay(task.repeat, date);
   const when = `${lands === date ? "" : "starts "}${shortDay(lands)}${at ? ` at ${at}` : ""}`;
-  if (!move) replace(addPlace(task, date, at, newId), `${shortName(task)}: ${when}`);
-  else if (move.onlyThis) replace(moveOne(task, from.id, move.orig, date, at), `Moved this one to ${when}`);
-  else replace(movePlace(task, from.id, date, at), `${shortName(task)}: ${when}`);
+  // Another time for an event already on the calendar is as long as the last one; its own minutes are the total of them all.
+  const session = { ...task, length: task.places.filter(p => p.time).at(-1)?.length ?? task.length };
+  if (!move) replace({ ...addPlace(session, date, at, newId), length: task.length }, `${shortName(task)}: ${when}`);
+  // Moving something already on the calendar is only saved once it is said to be wanted.
+  else if (move.onlyThis) confirmMove(`Move this ${shortName(task)} to ${when}?`, () => replace(moveOne(task, from.id, move.orig, date, at), `Moved this one to ${when}`));
+  else confirmMove(`Move ${shortName(task)} to ${when}?`, () => replace(movePlace(task, from.id, date, at), `${shortName(task)}: ${when}`));
 }
+
+// Asks before a move is saved; until then the event stays where it was.
+function confirmMove(question, apply) {
+  $("move-text").textContent = question;
+  $("move-ask").hidden = false;
+  $("move-yes").onclick = () => { $("move-ask").hidden = true; apply(); };
+  $("move-no").onclick = () => { $("move-ask").hidden = true; };
+  render();
+  $("move-yes").focus();
+}
+addEventListener("keydown", event => { if (event.key === "Escape" && !$("move-ask").hidden) $("move-ask").hidden = true; });
 // How dragging treats something already on the calendar.
 const moveOf = o => ({ placeId: o.place.id, orig: o.orig, onlyThis: o.task.repeat !== "once" });
 
@@ -150,7 +164,7 @@ function describe(task) {
   }
   const at = nextOccurrence(task, todayKey());
   if (at) parts.push(`${at.date < todayKey() ? "Was on" : "On"} ${shortDay(at.date)}${at.time ? ` ${at.time}` : ""}`);
-  if (task.repeat === "once" && task.places.length > 1) parts.push(`${task.places.length} times`);
+  if (task.repeat === "once" && task.places.length > 1) parts.push(`${task.places.length} times${timeAllocated(task) ? `, ${minutesText(timeAllocated(task))} in all` : ""}`);
   if (task.repeat === "once" && effortText(task)) parts.push(`Takes ${effortText(task)}`);
   return parts.join(" · ");
 }
@@ -180,8 +194,8 @@ function row(task) {
   const next = task.repeat === "once" ? null : nextOccurrence(task, todayKey());
   if (task.repeat === "once" || next) {
     const marked = task.repeat === "once" ? task.done : Boolean(next.done);
-    actions.append(button(marked ? "Not done" : "Done", () => replace(withDone(task, next?.place.id, next?.orig, !marked), `${shortName(task)}: ${marked ? "not done" : "done"}`),
-      { className: "done-button", ariaLabel: `${marked ? "Mark not done" : "Mark done"}: ${shortName(task)}` }));
+    actions.append(button(marked ? "✓ Done" : "Done", () => replace(withDone(task, next?.place.id, next?.orig, !marked), `${shortName(task)}: ${marked ? "not done" : "done"}`),
+      { className: "done-button", ariaPressed: String(marked), ariaLabel: `${marked ? "Mark not done" : "Mark done"}: ${shortName(task)}` }));
   }
   actions.append(button("Details", () => openEditor(task.id), { className: "details-button", ariaLabel: `Details of ${shortName(task)}` }));
   const item = element("li", { className: done ? "done" : "" }, name, actions);
@@ -586,7 +600,8 @@ function previewIn(column, from, to) {
     box.firstChild.textContent = `${timeOf(start)} · ${placingLength()} min`;
     if (!box.isConnected) column.append(box);
   };
-  column.onpointermove = event => { if (event.pointerType === "mouse") show(event); };
+  // Over an event, nothing is shown for the slot beneath: the event is there to be grabbed and dragged.
+  column.onpointermove = event => { if (event.pointerType === "mouse") event.target.closest?.(".chip") ? hide() : show(event); };
   column.onpointerleave = hide;
   column.addEventListener("dragover", event => { if (picked) show(event); });
   column.addEventListener("dragleave", event => { if (!column.contains(event.relatedTarget)) hide(); });
@@ -762,7 +777,7 @@ function renderFocus() {
   const part = (label, o) => focusCard(label, o.task.repeat === "once" ? [...o.task.title][0].toUpperCase() : "↻",
     button(shortName(o.task), () => openEditor(o.task.id, o), { className: "name" }),
     element("span", { className: "muted", textContent: o.time }),
-    button("Done ✓", () => replace(withDone(o.task, o.place.id, o.orig, true), `Nice work: ${shortName(o.task)} ✓`)));
+    button("Done", () => replace(withDone(o.task, o.place.id, o.orig, true), `Nice work: ${shortName(o.task)} ✓`)));
   // The goals whose hours these are: more than one if sub-goals share them.
   const day = weekdayOf(todayKey()), minutes = minutesNow();
   const current = activeGoals().flatMap(g => g.slots
@@ -921,12 +936,16 @@ function openEditor(id, occurrence = null, at = null) {
   $("e-hours").value = task.hours || "";
   $("e-days").value = task.days || "";
   // The minutes it takes up on the calendar (changed by resizing it there), else those it was given.
-  const minutes = occurrence?.length ?? task.places[0]?.length ?? task.length;
+  // With several times on the calendar, the total of them; that is changed by resizing them there.
+  const total = timeAllocated(task), several = task.repeat === "once" && task.places.filter(p => p.time).length > 1;
+  const minutes = several ? total : occurrence?.length ?? task.places[0]?.length ?? task.length;
   editing.length = minutes;
   const lengths = Array.from({ length: 16 }, (_, i) => (i + 1) * 15);
   if (!lengths.includes(minutes)) lengths.push(minutes);
   $("e-length").replaceChildren(...lengths.sort((a, b) => a - b).map(value => element("option", { value, textContent: lengthName(value) })));
   $("e-length").value = minutes;
+  $("e-length").disabled = several;
+  $("e-length").title = several ? "The total of its times on the calendar. Resize them there to change it." : "";
   $("e-kind").replaceChildren(element("option", { value: "", textContent: "Event" }),
     ...Object.entries(OCCASIONS).map(([value, name]) => element("option", { value, textContent: name.replace(/ies$/, "y").replace(/s$/, "") })));
   $("e-kind").value = kindOf(task);

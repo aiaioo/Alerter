@@ -28,6 +28,16 @@ assert.deepEqual(order(t.timelineOf([placed("y", "2026-12-20"), placed("x", "202
 assert(t.isPast(placed("o", "2026-12-10"), today) && !t.isPast(placed("o", today), today));
 assert.deepEqual(order(t.timelineOf([placed("a", "2026-12-01"), placed("b", "2026-12-09")], "past", today)), ["b", "a"]);
 
+// The minutes of an event on the calendar several times add up.
+const twice = { ...placed("t", today, "09:00"), length: 60 };
+twice.places.push({ id: "pt2", date: "2026-12-12", time: "14:00", length: 90, moved: {}, done: {} }, { id: "pt3", date: "2026-12-13", time: null, length: 60, moved: {}, done: {} });
+assert.equal(t.timeAllocated(twice), 150);
+assert.equal(t.withTotal(twice).length, 150);
+assert.equal(t.withTotal(todo("n", { length: 45 })).length, 45);
+assert.equal(t.timeAllocated({ ...twice, repeat: "daily" }), null);
+assert.equal(t.minutesText(150), "2h 30m");
+assert.equal(t.minutesText(45), "45m");
+
 // The end of the day.
 const all = [placed("e", today, "10:00"), todo("d", { due: today }), todo("later", { due: "2026-12-12" }), { ...placed("done", today), done: true }, placed("old", "2026-12-01")];
 assert.deepEqual(t.dueOn(all, today, today).map(e => [e.task.id, e.kind]), [["e", "event"], ["d", "todo"]]);
