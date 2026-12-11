@@ -383,7 +383,7 @@ function addForm(goal) {
 }
 
 function hoursSection(goal) {
-  const section = element("details", { open: expanded.has(goal.id) }, element("summary", { textContent: "Hours" }), ...hoursPanel(goal));
+  const section = element("details", { open: expanded.has(goal.id) }, element("summary", {}, "Hours", element("span", { className: "muted", textContent: total(goal) })), ...hoursPanel(goal));
   section.ontoggle = () => expanded[section.open ? "add" : "delete"](goal.id);
   return section;
 }
@@ -471,9 +471,16 @@ function subgoalsPanel(goal) {
     ...(rows.length ? rows : [element("li", { className: "muted", textContent: "No other goals to add" })]));
 }
 
+// Sits in the Sub-goals header, so pressing it must not fold the section.
+function detailsButton(goal) {
+  const more = button("Details", () => { location.hash = goal.id; }, { className: "more" });
+  more.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); });
+  return more;
+}
+
 function subgoalsSection(goal) {
   const id = `${goal.id} subgoals`;
-  const section = element("details", { open: showingSections.has(id) }, element("summary", { textContent: "Sub-goals" }), subgoalsPanel(goal));
+  const section = element("details", { open: showingSections.has(id) }, element("summary", {}, "Sub-goals", detailsButton(goal)), subgoalsPanel(goal));
   section.ontoggle = () => showingSections[section.open ? "add" : "delete"](id);
   return section;
 }
@@ -598,9 +605,8 @@ function card(goal) {
   if (!goal.met) name.setAttribute("aria-pressed", goal.id === current);
   const meta = element("span", { className: "muted", textContent: total(goal) });
   const type = goal.met ? element("span", { className: "muted", textContent: typeOf(goal) }) : typeSelect(goal);
-  const details = button("Details", () => { location.hash = goal.id; }, { className: "more" });
   const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
-  item.append(picture, name, element("div", { className: "row" }, meta, details), type,
+  item.append(picture, name, ...(goal.met ? [element("div", { className: "row" }, meta, detailsButton(goal))] : []), type,
     ...(finishText(goal, new Date()) ? [finishLine(goal)] : []),
     element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove),
     stateBand(goal));

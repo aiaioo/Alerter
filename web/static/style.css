@@ -395,6 +395,8 @@ button.close:hover { color: var(--danger); }
 .goal button.name { padding: 0; border: 0; border-radius: 0; text-align: left; overflow-wrap: anywhere; }
 #done-list .name { text-decoration: line-through; }
 .goal .row { justify-content: space-between; }
+.goal summary { display: flex; align-items: center; gap: 10px; }
+.goal summary .muted { font-weight: 400; font-size: 0.8125rem; }
 .goal button.more { padding: 2px 12px; font-size: 0.8125rem; }
 #goal-page { display: grid; grid-template-columns: minmax(0, 40rem); gap: 16px; }
 #d-panels { display: contents; }
