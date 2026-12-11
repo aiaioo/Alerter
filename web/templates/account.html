@@ -8,6 +8,7 @@
   <p class="muted">For a week, the goal calendar as it stood at the end of the week (as painted on the Plan page, or as set on the Goals page if you didn't paint it), with the week's wake and bed times.</p>
   <div class="actions week-nav">
     <button type="button" id="week-prev" aria-label="Earlier week">‹</button>
+    <button type="button" id="week-now">This week</button>
     <button type="button" id="week-next" aria-label="Later week">›</button>
   </div>
   <ul class="items" id="week-pairs"></ul>
@@ -266,7 +267,9 @@
       document.getElementById("week-pairs").replaceChildren(pairs[shown]);
       document.getElementById("week-prev").disabled = shown >= pairs.length - 1;
       document.getElementById("week-next").disabled = shown <= 0;
+      document.getElementById("week-now").disabled = shown === 0;
     };
+    document.getElementById("week-now").onclick = () => { shown = 0; showWeeks(); };
     document.getElementById("week-prev").onclick = () => { shown++; showWeeks(); };
     document.getElementById("week-next").onclick = () => { shown--; showWeeks(); };
     // Time on goal content falling in goal slots, from the extension's log of tabs (the last 35 days, this
