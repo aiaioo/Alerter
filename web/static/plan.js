@@ -564,6 +564,35 @@ function lifeLines(key, from, to) {
   });
 }
 
+// The minutes the event being placed will take up: those it has now if it is being moved, else those it is given.
+function placingLength() {
+  const task = picked && find(picked.id);
+  if (!task) return 60;
+  const place = picked.move && task.places.find(p => p.id === picked.move.placeId);
+  return place ? (place.moved[picked.move.orig]?.length ?? place.length) : task.length;
+}
+
+// A box under the pointer as big as the event will be, snapped to the quarter hour that a click or a drop would pick.
+function previewIn(column, from, to) {
+  const box = element("div", { className: "drop-preview", ariaHidden: "true" }, element("small"));
+  const hide = () => box.remove();
+  const show = event => {
+    if (painting || resizing || event.target.closest?.(".handle")) return hide();
+    const down = (event.clientY - column.getBoundingClientRect().top) / HOUR * 60;
+    const start = Math.max(from, Math.min(to - 15, from + Math.floor(Math.max(0, down) / 15) * 15));
+    const length = Math.min(placingLength(), to - start);
+    box.style.top = `${(start - from) / 60 * HOUR}px`;
+    box.style.height = `${length / 60 * HOUR - 1}px`;
+    box.firstChild.textContent = `${timeOf(start)} · ${placingLength()} min`;
+    if (!box.isConnected) column.append(box);
+  };
+  column.onpointermove = event => { if (event.pointerType === "mouse") show(event); };
+  column.onpointerleave = hide;
+  column.addEventListener("dragover", event => { if (picked) show(event); });
+  column.addEventListener("dragleave", event => { if (!column.contains(event.relatedTarget)) hide(); });
+  column.addEventListener("drop", hide);
+}
+
 function timeGrid(keys, from, to) {
   const today = todayKey();
   const head = element("div", { className: "line head" }, element("span", { className: "hours" }));
@@ -607,12 +636,15 @@ function timeGrid(keys, from, to) {
         if (at > m) { slot.classList.add("lower"); slot.style.setProperty("--q", (at - m) / 60); }
       }
       if (at !== null && at > m - 60 && at < m) { slot.classList.add("carry"); slot.style.setProperty("--carry", (at + 60 - m) / 60); }
-      // A drop lands on the quarter hour under the pointer.
+      // A drop lands on the quarter hour under the pointer. The box shown there is drawn by the column, not the hour.
       column.append(dropTarget(slot, key, event => {
         const down = (event.clientY - slot.getBoundingClientRect().top) / HOUR;
         return timeOf(m + Math.max(0, Math.min(3, Math.floor(down * 4))) * 15);
       }));
+      slot.ondragleave = () => {};
+      slot.ondragover = event => { if (picked) event.preventDefault(); };
     }
+    previewIn(column, from, to);
     // Added first, so that events are drawn over them.
     column.append(...routineHours(key, from, to), ...goalHours(key, from, to), ...travelHours(key, from, to), ...lifeLines(key, from, to));
     // Things that began before this window but run into it are drawn clipped.

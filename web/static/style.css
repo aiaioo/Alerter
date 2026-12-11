@@ -219,8 +219,11 @@ button.slot { display: block; width: 100%; border: 0; border-radius: 0; padding:
   background: color-mix(in srgb, var(--accent) 22%, transparent); border: 2px solid var(--accent); }
 .times .slot.selected.lower::after { top: calc(var(--q) * 100%); bottom: 0; border-bottom: 0; }
 .times .slot.carry::after { top: 0; bottom: calc((1 - var(--carry)) * 100%); border-top: 0; }
-.slot:hover, .slot.over, .cell.over { background: var(--inset); }
-.placing .slot:hover, .slot.over, .cell.over, .placing .cell:hover { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.anytime .slot:hover, .anytime .slot.over, .cell.over { background: var(--inset); }
+/* On the hours, the box under the pointer is drawn by the column (see previewIn): as big as the event, on a quarter hour. */
+.drop-preview { position: absolute; left: 0; right: 3px; z-index: 3; pointer-events: none; box-sizing: border-box; padding: 1px 4px; overflow: hidden;
+  border: 2px dashed var(--accent); border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); }
+.placing .anytime .slot:hover, .anytime .slot.over, .cell.over, .placing .cell:hover { outline: 2px dashed var(--accent); outline-offset: -2px; }
 .is-today { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .now { position: absolute; left: 0; right: 0; border-top: 2px solid var(--danger); pointer-events: none; }
 .chip { display: flex; align-items: flex-start; min-width: 0; overflow: hidden; margin-bottom: 2px; padding: 2px 5px;
