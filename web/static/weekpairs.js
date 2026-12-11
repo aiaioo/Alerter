@@ -30,6 +30,22 @@ function miniWeek(slots, names, label) {
     pairNode("div", { className: "mini-days", role: "img", ariaLabel: `${label}: ${slots.length ? `${slots.length} stretches of goal hours` : "no goal hours"}` }, ...days));
 }
 
+// The week's hours by goal as bars: goals along the bottom, hours up the side. "hours" is { id: hours }.
+function hoursChart(hours, names) {
+  const ids = Object.keys(hours).sort((a, b) => hours[b] - hours[a]);
+  const top = Math.max(1, Math.ceil(Math.max(...ids.map(id => hours[id]))));
+  const bars = ids.map(id => {
+    const who = names[id] || { name: "Goal", colour: "#888" };
+    const bar = pairNode("div", { className: "hours-bar", title: `${who.name}: ${+hours[id].toFixed(2)} h` });
+    bar.style.cssText = `height:${hours[id] / top * 100}%;background:${who.colour}`;
+    return pairNode("div", { className: "hours-col" }, pairNode("small", { className: "hours-val", textContent: +hours[id].toFixed(1) }),
+      pairNode("div", { className: "hours-well" }, bar), pairNode("small", { className: "hours-name", textContent: who.name, title: who.name }));
+  });
+  const axis = pairNode("div", { className: "hours-axis" }, pairNode("small", { textContent: `${top} h` }), pairNode("small", { textContent: "0" }));
+  return pairNode("figure", { className: "hours-chart", role: "img", ariaLabel: `Hours by goal: ${ids.map(id => `${names[id]?.name || "Goal"} ${+hours[id].toFixed(1)}`).join(", ")}` },
+    pairNode("figcaption", { textContent: "Hours by goal" }), pairNode("div", { className: "hours-plot" }, axis, ...bars));
+}
+
 // The pairs, newest week first, as nodes. "say" turns a day into words.
 function weekPairs({ filled, history, actuals, goalEdits, goals, routine, shifts, today, say }) {
   const here = mondayOf(today);
@@ -52,7 +68,7 @@ function weekPairs({ filled, history, actuals, goalEdits, goals, routine, shifts
       fill?.of > 0 && `% active hours / goal hours: ${pct(fill.minutes / fill.of)}`].filter(Boolean);
     const item = pairNode("li", { className: "item week-pair" },
       pairNode("strong", { textContent: `${week === here ? "This week, from" : "Week of"} ${say(week)}` }),
-      pairNode("div", { className: "mini-pair" }, miniWeek(actual.slots, names, "Actual")),
+      pairNode("div", { className: "mini-pair" }, miniWeek(actual.slots, names, "Actual"), ...(ids.length ? [hoursChart(hoursDone, names)] : [])),
       ...shares.map(text => pairNode("p", { className: "muted", textContent: text })),
       pairNode("details", {}, pairNode("summary", { textContent: "Details" }),
         ids.length ? pairNode("ul", { className: "muted pair-hours" }, ...ids.map(id => pairNode("li", { textContent: total(id) }))) : pairNode("p", { className: "muted", textContent: "No goal hours." }),
