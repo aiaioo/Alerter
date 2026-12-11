@@ -336,7 +336,9 @@
     const now = Date.now();
     for (let week = mondayOf(keyOf(new Date())), i = 0; i < 6; i++, week = addDays(week, -7)) {
       const start = dateOf(week).setHours(0, 0, 0, 0), weekEnd = dateOf(addDays(week, 7)).setHours(0, 0, 0, 0);
-      if ((store.get(WEEKS_KEY)?.weeks?.[week]?.at ?? 0) >= weekEnd) continue;
+      // A week that had ended is final; one still going is worked out again only after a day.
+      const done = store.get(WEEKS_KEY)?.weeks?.[week]?.at ?? 0;
+      if (done >= weekEnd || now - done < 86400000) continue;
       const reply = await askSpans(start, Math.min(weekEnd, now));
       if (!reply?.tracking) { contentWhy = reply ? "Tab tracking is switched off in the extension, so no time is recorded." : contentWhy; showContentTime(); return; }
       contentWhy = "";
