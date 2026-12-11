@@ -4,18 +4,6 @@
 {% block tagline %}A calendar that superimposes goals and goal tasks.{% endblock %}
 {% block content %}
 <div class="planner">
-  <section class="card" id="create">
-    <h2>New event</h2>
-    <p class="muted">An event can be a to-do, a task, a meeting or a happening.</p>
-    <form id="add">
-      <textarea id="title" rows="3" aria-label="New event" placeholder="What do you need to do?" required></textarea>
-      <small>Enter creates it. Shift+Enter starts a new line.</small>
-      <div class="actions">
-        <select id="repeat" aria-label="How often"></select>
-        <button class="primary">Create</button>
-      </div>
-    </form>
-  </section>
   <section class="card calendar">
     <div class="toolbar">
       <div class="menu" id="views" role="group" aria-label="Calendar view"></div>
@@ -41,6 +29,17 @@
     </section>
   </aside>
 </div>
+<dialog id="quick">
+  <form id="add">
+    <h2 id="quick-when">New event</h2>
+    <textarea id="title" rows="3" aria-label="New event" placeholder="What do you need to do?" required></textarea>
+    <small>Enter creates it. Shift+Enter starts a new line.</small>
+    <div class="actions">
+      <button type="button" id="quick-cancel">Cancel</button>
+      <button class="primary">Create</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="editor">
   <form method="dialog" id="edit">
     <button type="button" id="e-close" aria-label="Close">✕</button>

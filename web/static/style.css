@@ -159,7 +159,9 @@ a { color: var(--accent); overflow-wrap: anywhere; }
 .focus-card .row { justify-content: space-between; }
 .focus-card .row button { padding: 2px 12px; font-size: 0.8125rem; }
 select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
-#add { display: grid; gap: 8px; margin-top: 12px; max-width: 28rem; }
+#add { display: grid; gap: 8px; }
+#add h2 { margin: 0; }
+#add .actions { justify-content: flex-end; }
 #focus { max-width: 20rem; }
 #add select { flex: 1; }
 #todos { margin-top: 0; }

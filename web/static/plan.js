@@ -77,8 +77,10 @@ function pickUp(id, move = null) {
 // remember the place for the next event chosen.
 function choose(date, time) {
   if (picked) return place(date, time);
-  selected = selected && selected.date === date && selected.time === time ? null : { date, time };
-  render();
+  slot = { date, time };
+  $("quick-when").textContent = `New event, ${format(date, { weekday: "short", day: "numeric", month: "short" })}${time ? ` at ${time}` : ""}`;
+  $("quick").showModal();
+  $("title").focus();
 }
 const isSelected = (date, time) => selected?.date === date && selected.time === time;
 
@@ -1081,19 +1083,27 @@ $("e-p-add").onclick = () => {
 // Enter in the new person's boxes adds them, not saves the whole event.
 for (const box of [$("e-p-name"), $("e-p-email")]) box.onkeydown = event => { if (event.key === "Enter") { event.preventDefault(); $("e-p-add").click(); } };
 
-for (const select of [$("repeat"), $("e-repeat")]) {
+for (const select of [$("e-repeat")]) {
   select.append(...Object.entries(REPEATS).map(([value, textContent]) => element("option", { value, textContent })));
 }
 $("views").append(...Object.entries(VIEWS).map(([value, textContent]) => button(textContent, () => openView(value), { value })));
 
+// A click on an empty part of the calendar asks only what the event is; it is put there once, for half an hour.
+let slot = null;
 $("add").onsubmit = event => {
   event.preventDefault();
   const title = $("title").value.trim();
-  if (!title) return;
-  const task = { id: newId(), title, repeat: $("repeat").value, length: 30, due: null, dueTime: null, done: false, places: [] };
+  if (!title || !slot) return;
+  const { date, time } = slot;
+  const task = { id: newId(), title, repeat: "once", length: 30, due: null, dueTime: null, done: false, places: [] };
+  slot = null;
   $("add").reset();
-  commit([...tasks, task], `Added ${shortName(task)}`);
+  $("quick").close();
+  const when = `${shortDay(date)}${time ? ` at ${time}` : ""}`;
+  commit([...tasks, addPlace(task, date, time ?? null, newId)], `${shortName(task)}: ${when}`);
 };
+$("quick-cancel").onclick = () => $("quick").close();
+$("quick").onclose = () => { slot = null; $("add").reset(); };
 // Enter saves; Shift+Enter starts a new line.
 for (const [area, form] of [[$("title"), $("add")], [$("e-title"), $("edit")]]) {
   area.onkeydown = event => {
