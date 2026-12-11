@@ -8,13 +8,16 @@ function element(tag, props = {}, ...children) {
 
 // YouTube thumbnails follow from the address; other pages use the image that was saved with
 // them. Without one, or if it fails to load, show the site's initial.
-function thumbnail(url, image) {
+function thumbnail(url, image, title = "") {
   const { hostname, pathname, searchParams } = new URL(url);
   const video = /(^|\.)youtube\.com$/.test(hostname) &&
     (searchParams.get("v") || pathname.match(/^\/shorts\/([^/]+)/)?.[1]);
   const source = video ? `https://i.ytimg.com/vi/${encodeURIComponent(video)}/hqdefault.jpg`
     : /^(https:\/\/|\/api\/preview-image\?)/.test(image || "") ? image : "";
-  const letter = element("span", { className: "letter", textContent: hostname.replace(/^www\./, "")[0].toUpperCase() });
+  // With no picture, the page's title is drawn as the picture; with no title either, the site's initial.
+  const named = title && title !== url;
+  const letter = named ? element("span", { className: "title-art", textContent: title })
+    : element("span", { className: "letter", textContent: hostname.replace(/^www\./, "")[0].toUpperCase() });
   const box = element("a", { className: "thumb", href: url, target: "_blank", rel: "noopener noreferrer", tabIndex: -1 }, letter);
   box.setAttribute("aria-hidden", "true");
   if (source) {
@@ -82,7 +85,7 @@ function saveToContent(urls, after = () => {}) {
 
 function resourceCard(url, extra = []) {
   const { title, titled, image, host } = resourceInfo(url);
-  const picture = thumbnail(url, image);
+  const picture = thumbnail(url, image, titled ? title : "");
   const name = element("a", { className: "name", href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" });
   const card = element("li", { className: "item" }, picture, name, element("span", { className: "muted", textContent: host }), ...extra);
   // Nothing saved for it: ask for the page's own title, and its image unless a YouTube link's thumbnail already shows.
@@ -94,6 +97,8 @@ function resourceCard(url, extra = []) {
       if (needImage && details.image) {
         const better = thumbnail(url, details.image);
         if (better.querySelector("img")) picture.replaceWith(better);
+      } else if (needImage && !titled && details.title) {
+        picture.replaceWith(thumbnail(url, "", details.title));
       }
     });
   }

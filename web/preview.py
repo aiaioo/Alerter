@@ -5,8 +5,10 @@ connection goes to the address that was checked, and redirects are followed by h
 import http.client
 import ipaddress
 import json
+import re
 import socket
 import ssl
+import struct
 import subprocess
 import tempfile
 import time
@@ -17,6 +19,9 @@ MAX_BYTES = 400_000
 MAX_PDF = 8_000_000
 MAX_REDIRECTS = 3
 TIMEOUT = 4
+MIN_HERO = 400  # the narrowest picture from a page's own images that is large enough to be a hero
+MAX_CANDIDATES = 4  # how many of a page's images are looked at
+SKIP_IMAGE = re.compile(r"logo|icon|sprite|avatar|pixel|badge|spacer|tracking|emoji|button|banner-ad|\.svg|\.gif", re.I)
 KEPT = 600  # answers remembered, for an hour each
 _cache = {}
 
@@ -51,7 +56,7 @@ def fetch(url, pdf=False, kind_wanted="html"):
             conn.sock = sock
             path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
             conn.request("GET", path, headers={"Host": parts.netloc, "User-Agent": "Mozilla/5.0 (compatible; GoalShepherdPreview)",
-                                               "Accept": "application/pdf" if pdf else ("application/json" if kind_wanted == "json" else "text/html"), "Connection": "close"})
+                                               "Accept": "application/pdf" if pdf else {"json": "application/json", "image": "image/*"}.get(kind_wanted, "text/html"), "Connection": "close"})
             reply = conn.getresponse()
             if reply.status in (301, 302, 303, 307, 308) and reply.getheader("Location"):
                 url = urljoin(url, reply.getheader("Location"))
@@ -59,6 +64,8 @@ def fetch(url, pdf=False, kind_wanted="html"):
             kind = reply.getheader("Content-Type") or ""
             if reply.status != 200 or ("pdf" not in kind if pdf else kind_wanted not in kind):
                 return None
+            if kind_wanted == "image":
+                return reply.read(65536), url  # the start is enough to tell the size
             if pdf:
                 body = reply.read(MAX_PDF + 1)
                 return (body, url) if len(body) <= MAX_PDF and body.startswith(b"%PDF") else None
@@ -72,14 +79,80 @@ def fetch(url, pdf=False, kind_wanted="html"):
     return None
 
 
+def image_size(data):
+    """(width, height) of a PNG, GIF, JPEG or WebP from its first bytes, or None."""
+    try:
+        if data.startswith(b"\x89PNG\r\n\x1a\n"):
+            return struct.unpack(">II", data[16:24])
+        if data[:6] in (b"GIF87a", b"GIF89a"):
+            return struct.unpack("<HH", data[6:10])
+        if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+            kind = data[12:16]
+            if kind == b"VP8X":
+                return (int.from_bytes(data[24:27], "little") + 1, int.from_bytes(data[27:30], "little") + 1)
+            if kind == b"VP8L":
+                bits = int.from_bytes(data[21:25], "little")
+                return ((bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1)
+            if kind == b"VP8 ":
+                return struct.unpack("<HH", data[26:30])[0] & 0x3FFF, struct.unpack("<HH", data[26:30])[1] & 0x3FFF
+        if data.startswith(b"\xff\xd8"):
+            i = 2
+            while i + 9 < len(data):
+                if data[i] != 0xFF:
+                    i += 1
+                    continue
+                marker = data[i + 1]
+                if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7 or marker == 0xFF:
+                    i += 1 if marker == 0xFF else 2
+                    continue
+                if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                    height, width = struct.unpack(">HH", data[i + 5:i + 9])
+                    return width, height
+                i += 2 + struct.unpack(">H", data[i + 2:i + 4])[0]
+    except (struct.error, IndexError):
+        pass
+    return None
+
+
+def page_image(images, base):
+    """The first of the page's own images, as (address, declared width) pairs, that is at least MIN_HERO wide: the
+    address as an https address, or None. Their real sizes are read from the start of each picture."""
+    tried = 0
+    for src, declared in images:
+        address = urljoin(base, src)
+        if not address.startswith("https://") or SKIP_IMAGE.search(address) or (declared and declared < MIN_HERO):
+            continue
+        if tried == MAX_CANDIDATES:
+            break
+        tried += 1
+        got = fetch(address, kind_wanted="image")
+        size = image_size(got[0]) if got else None
+        if size and size[0] >= MIN_HERO and size[1] >= MIN_HERO // 2:
+            return got[1] if got[1].startswith("https://") else address
+    return None
+
+
 class Meta(HTMLParser):
     def __init__(self):
         super().__init__()
         self.image = self.title = self.page_title = None
         self.in_title = False
+        self.images = []  # (address, declared width) of the page's <img> tags, in order
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if tag == "img":
+            src = a.get("src") or a.get("data-src") or ""
+            width = None
+            # The widest of a srcset, if there is one.
+            for entry in (a.get("srcset") or a.get("data-srcset") or "").split(","):
+                part = entry.split()
+                if len(part) == 2 and part[1].endswith("w") and part[1][:-1].isdigit() and (width is None or int(part[1][:-1]) > width):
+                    src, width = part[0], int(part[1][:-1])
+            if width is None and (a.get("width") or "").isdigit():
+                width = int(a["width"])
+            if src and not src.startswith("data:") and len(self.images) < 30:
+                self.images.append((src, width))
         if tag == "meta":
             name = (a.get("property") or a.get("name") or "").lower()
             content = (a.get("content") or "").strip()
@@ -132,6 +205,8 @@ def find(url):
     image = urljoin(final, image) if image else None
     if image and not image.startswith("https://"):
         image = None
+    # No picture declared: one of the page's own that is large enough to be a hero.
+    image = image or page_image(meta.images, final)
     title = " ".join((meta.title or meta.page_title or "").split())[:200] or None
     return {"image": image, "title": title}
 

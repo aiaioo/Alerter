@@ -36,7 +36,7 @@ function card({ url, title, added, image, done }) {
       tag.style.setProperty("--goal", goal.colour || "var(--accent)");
       return tag;
     });
-    item.replaceChildren(thumbnail(url, image), link, ...(tags.length ? [element("div", { className: "goal-tags" }, ...tags)] : []),
+    item.replaceChildren(thumbnail(url, image, title), link, ...(tags.length ? [element("div", { className: "goal-tags" }, ...tags)] : []),
       element("div", { className: "row" }, element("span", { className: "details" }, meta), remove));
     // The picture and links would otherwise start drags of their own.
     item.querySelectorAll("a, img").forEach(node => { node.draggable = false; });
