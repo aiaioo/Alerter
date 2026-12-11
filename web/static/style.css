@@ -630,3 +630,4 @@ footer { margin-top: 64px; text-align: center; }
 .goal-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .goal-tag { padding: 2px 10px; border: 2px solid var(--goal); border-radius: 999px; font-size: .8125rem; color: var(--ink); text-decoration: none; }
 .goal-tag:hover { background: color-mix(in srgb, var(--goal) 15%, transparent); }
+.free-tag { align-self: flex-start; padding: 2px 10px; border-radius: 999px; font-size: .8125rem; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--ink); }

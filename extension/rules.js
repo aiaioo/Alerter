@@ -378,30 +378,33 @@ function covers(resource, page) {
 
 // What active goals are learnt from: a goal's learning resources ("videos" also holds channels,
 // websites and PDFs, as it began with videos only). No limit applies to any of it.
-const resources = state => (state.goalHours || []).flatMap(g => list(g.videos));
-const learning = state => new Set(resources(state).flatMap(videoKeys));
+// Only those of goals active on the day count: a goal with hours on other days only has no say today.
+// (A goal with no hours at all is not tied to any day, so its resources are always let through.)
+const goalToday = (goal, now) => !list(goal.windows).length || list(goal.windows).some(w => list(w.days).includes(now.getDay()));
+const resources = (state, now = new Date()) => (state.goalHours || []).filter(g => goalToday(g, now)).flatMap(g => list(g.videos));
+const learning = (state, now) => new Set(resources(state, now).flatMap(videoKeys));
 
 // Whether any learning resource is a YouTube channel. A video's page doesn't say whose it is, so
 // youtube.js reads the channel off the page.
-const channelsListed = state => resources(state).some(r => videoKeys(r).some(key => key.startsWith("ch:")));
+const channelsListed = (state, now) => resources(state, now).some(r => videoKeys(r).some(key => key.startsWith("ch:")));
 
-function excepted(state, url) {
-  const keys = learning(state);
+function excepted(state, url, now) {
+  const keys = learning(state, now);
   if (videoKeys(url).some(key => keys.has(key))) return true;
   const page = pageOf(url);
-  return !!page && resources(state).map(pageOf).some(resource => resource && covers(resource, page));
+  return !!page && resources(state, now).map(pageOf).some(resource => resource && covers(resource, page));
 }
 
 // The conditions that let learning resources past the blocking rules.
-function passConditions(state) {
-  const videos = [...learning(state)].map(key => {
+function passConditions(state, now) {
+  const videos = [...learning(state, now)].map(key => {
     const [kind, id] = key.split(":");
     // A channel's own pages, whatever the case of its name.
     if (kind === "ch") return { regexFilter: `^https://(www\\.|m\\.)?youtube\\.com/${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([/?#]|$)`, isUrlFilterCaseSensitive: false };
     return { regexFilter: kind === "list" ? `^https://(www\\.|m\\.)?youtube\\.com/.*[?&]list=${id}([&#]|$)`
       : `^https://((www\\.|m\\.)?youtube\\.com/(watch\\?(.*&)?v=|shorts/)|youtu\\.be/)${id}([?&#/]|$)` };
   });
-  const pages = resources(state).map(pageOf).filter(Boolean).flatMap(({ host, path, query }) => {
+  const pages = resources(state, now).map(pageOf).filter(Boolean).flatMap(({ host, path, query }) => {
     // "^" stands for "/", "?", "&" or the end of the address.
     const base = path.replace(/\/$/, "");
     const rest = query ? `${path}${query}^` : base ? `${base}^` : "/";
@@ -565,7 +568,7 @@ function blockingRules(state, now = new Date(), base = "") {
     action: { type: "redirect", redirect: base ? { regexSubstitution: `${base}${lockPath(lock).slice(1)}#\\0` } : { extensionPath: lockPath(lock) } },
     condition: { excludedRequestDomains: lockHosts(lock), resourceTypes: ["main_frame"], regexFilter: "^https?://.*" } }] : [];
   if (!rules.length) return locking;
-  const passes = passConditions(state).map((condition, i) => ({
+  const passes = passConditions(state, now).map((condition, i) => ({
     id: rules.length + i + 1, priority: 2, action: { type: "allow" }, condition: { ...condition, resourceTypes: ["main_frame"] },
   }));
   return [...rules, ...passes, ...locking];
@@ -578,7 +581,7 @@ function blockedPath(url, state, now = new Date()) {
   const within = site => host === site || host.endsWith(`.${site}`);
   const lock = lockOn(state, now);
   if (lock && !lockHosts(lock).some(within)) return `${lockPath(lock)}#${url}`;
-  if (excepted(state, url)) return null;
+  if (excepted(state, url, now)) return null;
   const rule = blockingRules(state, now).filter(r => r.action.type === "redirect").find(({ condition }) =>
     condition.requestDomains ? condition.requestDomains.some(within) : !condition.excludedRequestDomains.some(within));
   return rule ? `${rule.action.redirect.extensionPath}#${url}` : null;

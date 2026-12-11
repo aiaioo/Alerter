@@ -8,6 +8,12 @@ const save = list => { store.set("queue", list); show(); };
 
 const DRAG_TYPE = "application/x-goalshepherd-resource";
 
+// As the blocker sees it: a page is not restricted today if it is a resource of a goal that is active and has hours
+// today (or no hours at all, so that it isn't tied to any day).
+const today = () => new Date().getDay();
+const allowedToday = url => (store.get("goals") || []).some(goal => isActive(goal) && goal.videos?.includes(url)
+  && (!goal.slots?.length || goal.slots.some(slot => slot.day === today())));
+
 function card({ url, title, added, image, done }) {
   const date = new Date(added).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const link = element("a", { className: "name", href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" });
@@ -36,7 +42,9 @@ function card({ url, title, added, image, done }) {
       tag.style.setProperty("--goal", goal.colour || "var(--accent)");
       return tag;
     });
-    item.replaceChildren(thumbnail(url, image, title), link, ...(tags.length ? [element("div", { className: "goal-tags" }, ...tags)] : []),
+    const free = allowedToday(url) ? [element("span", { className: "free-tag", textContent: "Not restricted today",
+      title: "A resource of a goal that is active today, so the blocker lets it through" })] : [];
+    item.replaceChildren(thumbnail(url, image, title), link, ...free, ...(tags.length ? [element("div", { className: "goal-tags" }, ...tags)] : []),
       element("div", { className: "row" }, element("span", { className: "details" }, meta), remove));
     // The picture and links would otherwise start drags of their own.
     item.querySelectorAll("a, img").forEach(node => { node.draggable = false; });

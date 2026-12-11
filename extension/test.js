@@ -21,6 +21,15 @@ const assert = require("assert");
   for (const url of ["https://docs.a.com/x/y", "http://www.b.com/book", "https://b.com/book/2", "https://c.com/f.pdf?page=2", "https://d.com/view?id=1&p=2"]) {
     assert(excepted(state, url) && passed(url) && blockedPath(url, state, now) === null, url);
   }
+  {
+    // A goal's resources are let through only on the days it has hours.
+    const link = "https://docs.a.com/";
+    const mondays = goalWindows([{ id: "m", slots: [{ day: 1, start: 540, end: 600 }], videos: [link] }]);
+    const st = { enabled: true, breaks: [], goalHours: mondays, groups: [{ windows: [{ days: [1, 2], start: "09:00", end: "18:00" }], topics: [], sites: ["a.com"] }] };
+    const mon = new Date(2026, 11, 7, 12), tue = new Date(2026, 11, 8, 12);
+    assert(excepted(st, link, mon) && blockingRules(st, mon).some(r => r.action.type === "allow"));
+    assert(!excepted(st, link, tue) && !blockingRules(st, tue).some(r => r.action.type === "allow"));
+  }
   for (const url of ["https://a.com/", "https://b.com/bookshop", "https://c.com/g.pdf", "https://d.com/view?id=12", "https://evil.com/?u=https://c.com/f.pdf"]) {
     assert(!excepted(state, url) && !passed(url), url);
   }
