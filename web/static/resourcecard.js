@@ -66,14 +66,6 @@ function pageDetails(url) {
   return found.get(url);
 }
 
-// Until the page's title is found, a whole website is named by its host rather than by its address.
-function siteTitle(url) {
-  try {
-    const { hostname, pathname, search } = new URL(url);
-    return pathname === "/" && !search && !/(^|\.)(youtube\.com|youtu\.be)$/.test(hostname) ? hostname.replace(/^www\./, "") : "";
-  } catch { return ""; }
-}
-
 // Every web resource of a goal is also Content: saves the addresses that aren't yet, then fills in
 // each one's title and picture. "after" is called whenever the saved list has changed.
 function saveToContent(urls, after = () => {}) {
@@ -83,12 +75,12 @@ function saveToContent(urls, after = () => {}) {
   // image: "" says a picture isn't wanted from the extension, which would otherwise look for one itself (and find none for
   // a PDF or a YouTube playlist) and then, when it syncs, replace the picture found here.
   const now = Date.now();
-  store.set("queue", [...fresh.map(url => ({ url, title: siteTitle(url) || url, added: now, image: "" })), ...(store.get("queue") || [])]);
+  store.set("queue", [...fresh.map(url => ({ url, title: url, added: now, image: "" })), ...(store.get("queue") || [])]);
   after();
   for (const url of fresh) {
     pageDetails(url).then(({ title, image }) => {
       store.set("queue", (store.get("queue") || []).map(item => item.url !== url ? item : {
-        ...item, image: image || "", title: (item.title === url || item.title === siteTitle(url)) && title && !/^(https?:\/\/|www\.)\S+$/i.test(title) ? title : item.title }));
+        ...item, image: image || "", title: item.title === url && title ? title : item.title }));
       after();
     });
   }
