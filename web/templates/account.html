@@ -32,7 +32,7 @@
 </section>
 <section class="card score" id="content-time" hidden>
   <h2>Time spent on goal content</h2>
-  <p class="muted">For each goal, the time its web resources were in front of you in the browser (counted by the extension, in the browser where it is installed, and added up here). A page is credited to the resource that fits it best. A YouTube channel's videos can't be told apart, so they aren't counted.</p>
+  <p class="muted">For each week, the time the web resources of your goals were in front of you in the browser (counted by the extension, in the browser where it is installed, which keeps the last 35 days). Open a week to see it by goal. A page is credited to the resource that fits it best. A YouTube channel's videos can't be told apart, so they aren't counted.</p>
   <ul class="items" id="time-goals"></ul>
 </section>
 <section class="card score" id="goal-history" hidden>
@@ -265,13 +265,7 @@
         const kept = (store.get(ACTUAL_KEY) || {})[week];
         const old = end < now - 35 * 86400000; // beyond the extension's log: only the tasks can be counted
         if (start > now || (kept?.filled && kept.filled.at >= end)) continue;
-        const reply = old ? { tracking: true, spans: [] } : await new Promise(resolve => {
-          const done = value => { removeEventListener("message", on); clearTimeout(timer); resolve(value); };
-          const on = event => { const m = event.data; if (event.source === window && m?.from === "minclutter-extension" && m.tabSpans?.start === start && m.tabSpans?.end === Math.min(end, now)) done(m.tabSpans); };
-          const timer = setTimeout(() => done(null), 3000);
-          addEventListener("message", on);
-          window.postMessage({ from: "minclutter-page", type: "tabs", start, end: Math.min(end, now) }, location.origin);
-        });
+        const reply = old ? { tracking: true, spans: [] } : await askSpans(start, Math.min(end, now));
         if (!reply?.tracking) continue;
         const intended = intendedNow(history, goals, week, keyOf(new Date()));
         const slots = actualOf(store.get(ACTUAL_KEY), week, intended).slots;
@@ -286,23 +280,55 @@
     fillWeeks();
     document.getElementById("weeks").hidden = false;
   })();
-  // The time on each goal's content, most first.
-  function showContentTime() {
-    const totals = store.get("content-time")?.ms || {};
-    const rows = (store.get("goals") || []).map(goal => ({ goal, urls: byTime(goal, totals) })).filter(row => row.urls.length)
-      .sort((a, b) => b.urls.reduce((n, u) => n + totals[u], 0) - a.urls.reduce((n, u) => n + totals[u], 0));
+  // Asks the extension (as the Plan page does) for the tabs that were in front between two times (ms): { tracking, spans },
+  // or null if it doesn't answer.
+  function askSpans(start, end) {
+    return new Promise(resolve => {
+      const done = value => { removeEventListener("message", on); clearTimeout(timer); resolve(value); };
+      const on = event => { const m = event.data; if (event.source === window && m?.from === "minclutter-extension" && m.tabSpans?.start === start && m.tabSpans?.end === end) done(m.tabSpans); };
+      const timer = setTimeout(() => done(null), 3000);
+      addEventListener("message", on);
+      window.postMessage({ from: "minclutter-page", type: "tabs", start, end }, location.origin);
+    });
+  }
+  // The time on goal content, a week at a time (the extension's log goes back 35 days, on this device). Only the
+  // week and its total show; the time on each goal's resources is asked for when the week is opened.
+  async function showContentTime() {
     const make = (tag, props, ...kids) => { const node = Object.assign(document.createElement(tag), props); node.append(...kids); return node; };
-    document.getElementById("time-goals").replaceChildren(...rows.map(({ goal, urls }) => {
-      const link = url => make("a", { href: url, target: "_blank", rel: "noopener noreferrer",
-        textContent: (store.get("queue") || []).find(i => i.url === url)?.title || resourceLabel(url) || url });
-      return make("li", { className: "item" },
-        make("strong", {}, goal.name), make("span", { className: "muted", textContent: ` · ${spent(urls.reduce((n, u) => n + totals[u], 0))} in all` }),
-        make("ul", { className: "items hour-list" }, ...urls.map(url => make("li", {}, link(url), make("span", { className: "muted", textContent: ` · ${spent(totals[url])}` })))));
-    }));
-    document.getElementById("content-time").hidden = !rows.length;
+    const goals = (store.get("goals") || []).filter(g => (g.videos || []).length);
+    const resources = () => [...new Set(goals.flatMap(g => g.videos))];
+    const now = Date.now();
+    const say = key => dateOf(key).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    const items = [];
+    for (let week = mondayOf(keyOf(new Date())), i = 0; i < 6 && goals.length; i++, week = addDays(week, -7)) {
+      const start = dateOf(week).setHours(0, 0, 0, 0), end = Math.min(dateOf(addDays(week, 7)).setHours(0, 0, 0, 0), now);
+      const reply = await askSpans(start, end);
+      if (!reply?.tracking) break;
+      const total = Object.values(addTime({}, resources(), reply.spans)).reduce((n, ms) => n + ms, 0);
+      if (!total) continue;
+      const details = make("details", {}, make("summary", {}, `${week === mondayOf(keyOf(new Date())) ? "This week, from" : "Week of"} ${say(week)}: `, make("strong", { textContent: spent(total) })));
+      // Filled in only when opened.
+      details.addEventListener("toggle", async () => {
+        if (!details.open) return;
+        const again = await askSpans(start, end);
+        const totals = addTime({}, resources(), again?.spans || []);
+        const link = url => make("a", { href: url, target: "_blank", rel: "noopener noreferrer",
+          textContent: (store.get("queue") || []).find(i => i.url === url)?.title || resourceLabel(url) || url });
+        const rows = goals.map(goal => ({ goal, urls: byTime(goal, totals) })).filter(row => row.urls.length)
+          .sort((a, b) => b.urls.reduce((n, u) => n + totals[u], 0) - a.urls.reduce((n, u) => n + totals[u], 0));
+        details.querySelectorAll(".week-detail").forEach(n => n.remove());
+        details.append(make("div", { className: "week-detail" }, ...(rows.length ? rows : [{ none: true }]).map(row => row.none
+          ? make("p", { className: "muted", textContent: "Nothing recorded." })
+          : make("div", {}, make("strong", {}, row.goal.name), make("span", { className: "muted", textContent: ` · ${spent(row.urls.reduce((n, u) => n + totals[u], 0))} in all` }),
+              make("ul", { className: "items hour-list" }, ...row.urls.map(url => make("li", {}, link(url), make("span", { className: "muted", textContent: ` · ${spent(totals[url])}` }))))))));
+      });
+      items.push(make("li", { className: "item" }, details));
+    }
+    document.getElementById("time-goals").replaceChildren(...items);
+    document.getElementById("content-time").hidden = !items.length;
   }
   showContentTime();
-  addEventListener("store", event => { if (event.detail === "content-time" || event.detail === "goals" || event.detail === "queue") showContentTime(); });
+  addEventListener("store", event => { if (event.detail === "goals") showContentTime(); });
   // A last chance to turn back.
   document.querySelector("button.danger").form.onsubmit = () => confirm("Delete your account for good? This can't be undone.");
 </script>
