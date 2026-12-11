@@ -561,6 +561,23 @@ console.log("popup tests passed");
   })().catch(e => { console.error(e); process.exit(1); });
 }
 
+// Two runs at once (the script starting and the minute's tick) sound an alarm once.
+{
+  const { soundDueAlarms } = require("./alarmsound.js");
+  const instructions = { alarms: [{ date: "2026-12-11", id: "event x 14:30", at: 860, text: "Interview starts in 10 minutes", sound: "none" }] };
+  const store = { instructions, account: { token: "t" } };
+  let announced = 0;
+  const lag = () => new Promise(r => setTimeout(r, Math.random() * 5));
+  const api = { storage: { local: { get: async () => { await lag(); return { ...store }; }, set: async o => { if (o.alarmPopup) announced++; await lag(); Object.assign(store, o); }, remove: async () => {} } },
+    tabs: { query: async () => [{ url: "https://x.com" }] }, windows: { create: async () => {} }, alarms: { create() {}, clear() {} }, action: { setBadgeText() {}, setBadgeBackgroundColor() {} } };
+  (async () => {
+    const now = new Date(2026, 11, 11, 14, 21);
+    await Promise.all([soundDueAlarms(api, now), soundDueAlarms(api, now), soundDueAlarms(api, now)]);
+    assert.strictEqual(announced, 1, "announced once");
+    console.log("overlapping alarm run test passed");
+  })().catch(e => { console.error(e); process.exit(1); });
+}
+
 // "Delay next goal" on an alarm popup: it stops the alarm and asks the site to delay the goal.
 {
   const { withLine, delayHere } = require("./alarmsound.js");

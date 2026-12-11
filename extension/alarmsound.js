@@ -242,7 +242,16 @@ async function playInBrowser(api, alarm) {
 const ANSWER_GOOD_FOR = 75 * 60 * 1000; // two and a half of the 30 minutes between the others' check-ins
 const someoneElseSounds = (alerter, now) => !!alerter && alerter.mine === false && now - alerter.at < ANSWER_GOOD_FOR;
 
-async function soundDueAlarms(api, now = new Date()) {
+// One run at a time: the browser starting the script and the minute's tick can both call it at once,
+// and two runs that both read "not sounded yet" would sound the same alarm twice.
+let soundingQueue = Promise.resolve();
+function soundDueAlarms(api, now = new Date()) {
+  const run = soundingQueue.then(() => soundDueAlarmsNow(api, now));
+  soundingQueue = run.catch(() => {});
+  return run;
+}
+
+async function soundDueAlarmsNow(api, now) {
   const { alarmsInBrowser = true, instructions = null, soundedAlarms = {}, account = null, alerter = null } =
     await api.storage.local.get(["alarmsInBrowser", "instructions", "soundedAlarms", "account", "alerter"]);
   // Only while signed in: signed out, the website's page sounds them instead.
