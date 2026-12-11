@@ -241,7 +241,7 @@ def new_token():
 def stored_preview(url, picture=False):
     """What is known of the page at url: {"title", "image"}, and with picture=True also the PDF's
     first page as PNG bytes. Looked up in page_previews, else found, and kept there."""
-    row = one("SELECT title, image, picture, fetched_at > now() - (CASE WHEN title IS NULL AND image IS NULL THEN interval '1 day' ELSE interval '30 days' END) "
+    row = one("SELECT title, image, picture, fetched_at > now() - (CASE WHEN (title IS NULL AND image IS NULL) OR (image LIKE '/api/%%' AND picture IS NULL) THEN interval '1 day' ELSE interval '30 days' END) "
               "FROM page_previews WHERE url = %s", url)
     if not row or not row[3]:
         found = preview.find(url)
