@@ -239,7 +239,11 @@ button.slot { display: block; width: 100%; border: 0; border-radius: 0; padding:
 @media (pointer: coarse) { .handle { height: 7px; } }
 button.open { flex: 1; min-width: 0; border: 0; border-radius: 0; padding: 0; text-align: left; overflow-wrap: anywhere; cursor: grab; }
 .open small { margin-left: 6px; }
-.times .chip { cursor: grab; }
+.times .chip { cursor: grab; align-items: stretch; }
+/* The button is what is dragged, so it fills the whole block, with its words at the top. */
+.times button.open { display: flex; align-items: flex-start; justify-content: flex-start; }
+.times button.open > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.times button.open > small { flex: none; }
 /* While placing, fade what is already there. */
 .placing .times .chip { opacity: .6; }
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 40rem; }
