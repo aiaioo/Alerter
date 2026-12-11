@@ -66,15 +66,13 @@ function weekPairs({ filled, history, actuals, goalEdits, goals, routine, shifts
     // Both are on the goals as they stand at the end of the week: the painted calendar, or the intended one if nothing was painted.
     const shares = [coverDone !== null && actual.slots.length && ["G/W", pct(coverDone), "% goal hours / waking hours"],
       fill?.of > 0 && ["A/G", pct(fill.minutes / fill.of), "% active hours / goal hours"]].filter(Boolean);
-    // One line beside the heading; hovering or clicking says what the letters stand for.
-    const explain = pairNode("p", { className: "muted", hidden: true, textContent: shares.map(([, value, full]) => `${full}: ${value}`).join("\n") });
-    explain.style.whiteSpace = "pre-line";
-    const ratios = shares.length ? pairNode("button", { type: "button", className: "ratios muted", textContent: shares.map(([short, value]) => `${short} ${value}`).join(" · "),
-      title: shares.map(([, value, full]) => `${full}: ${value}`).join("\n"), ariaExpanded: "false",
-      onclick: event => { explain.hidden = !explain.hidden; event.currentTarget.setAttribute("aria-expanded", String(!explain.hidden)); } }) : null;
+    // Each share as a hero: the figure large, with its short form and then its full form below.
+    const heroes = shares.length ? pairNode("div", { className: "heroes" }, ...shares.map(([short, value, full]) =>
+      pairNode("div", { className: "hero", title: `${full}: ${value}` }, pairNode("strong", { className: "hero-value", textContent: value }),
+        pairNode("span", { className: "hero-short", textContent: short }), pairNode("small", { className: "hero-full muted", textContent: full })))) : null;
     const item = pairNode("li", { className: "item week-pair" },
-      pairNode("div", { className: "week-head" }, pairNode("strong", { textContent: `${week === here ? "This week, from" : "Week of"} ${say(week)}` }), ...(ratios ? [ratios] : [])),
-      explain,
+      pairNode("strong", { textContent: `${week === here ? "This week, from" : "Week of"} ${say(week)}` }),
+      ...(heroes ? [heroes] : []),
       pairNode("div", { className: "mini-pair" }, miniWeek(actual.slots, names, "Actual"), ...(ids.length ? [hoursChart(hoursDone, names)] : [])),
       pairNode("details", {}, pairNode("summary", { textContent: "Details" }),
         ids.length ? pairNode("ul", { className: "muted pair-hours" }, ...ids.map(id => pairNode("li", { textContent: total(id) }))) : pairNode("p", { className: "muted", textContent: "No goal hours." }),
