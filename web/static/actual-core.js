@@ -151,6 +151,60 @@ function hoursByGoal(slots) {
   return hours;
 }
 
+// Minutes of overlap between [a, b) and [c, d).
+const overlap = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+
+// The share (0 to 1) of a week's waking hours that its slots cover. "life" is lifeOf's list; a day's
+// waking hours run from when the user was up (or the planned wake time) to bed time, which may be
+// past midnight. Null if there are no waking hours.
+function wakingCover(slots, life) {
+  let waking = 0, covered = 0;
+  for (const d of life) {
+    const time = p => p.heard || (p.by ? laterBy(p.planned, p.by) : p.planned);
+    const up = timeMinutes(time(d.wake));
+    let bed = timeMinutes(time(d.sleep));
+    if (bed <= up) bed += 1440;
+    waking += bed - up;
+    // Slots of one goal never overlap each other, so their minutes add up.
+    for (const [, day, start, end] of slots) if (day === d.day) covered += overlap(start, end, up, bed);
+  }
+  return waking ? covered / waking : null;
+}
+
+// How much of a week's goal time (the slots, up to "now") was filled, { minutes, of }: with time on web
+// content linked to the goal in whose slot it fell, and with tasks that were done in the slot (a task is
+// taken to belong to the goal whose slot it was in). "spans" is [{ url, start, end }] (ms) from the
+// extension; a span belongs to the goal whose web resource fits its address best (belongs, usage-core.js).
+// "goals" is [{ id, videos }] and "tasks" the calendar's tasks (plan-core.js). Time that is both is counted once.
+function filledTime(week, slots, goals, spans, tasks = [], now = Date.now()) {
+  const owned = spans.map(span => {
+    let owner = null, score = 0;
+    for (const g of goals) for (const r of g.videos || []) { const b = belongs(r, span.url); if (b > score) { owner = g.id; score = b; } }
+    return { ...span, owner };
+  }).filter(s => s.owner);
+  let filled = 0, of = 0;
+  for (const [id, day, start, end] of slots) {
+    const date = addDays(week, [1, 2, 3, 4, 5, 6, 0].indexOf(day));
+    const [y, mo, dd] = date.split("-").map(Number);
+    const at = m => new Date(y, mo - 1, dd, 0, m).getTime();
+    const from = at(start), to = Math.min(at(end), now);
+    if (to <= from) continue;
+    of += to - from;
+    const spots = owned.filter(s => s.owner === id).map(s => [s.start, s.end]);
+    for (const o of dayPlan(tasks.filter(t => !kindOf(t)), date)) {
+      if (!o.time || !o.done) continue;
+      const m = timeMinutes(o.time);
+      spots.push([at(m), at(m + o.length)]);
+    }
+    // The stretches inside the slot, joined where they overlap.
+    let last = from;
+    for (const [s, e] of spots.map(([s, e]) => [Math.max(s, from), Math.min(e, to)]).filter(([s, e]) => e > s).sort((x, y) => x[0] - y[0])) {
+      if (e > last) { filled += e - Math.max(s, last); last = e; }
+    }
+  }
+  return { minutes: Math.round(filled / 60000), of: Math.round(of / 60000) };
+}
+
 // The wake and bed time of each day of a week, planned and actual, for keeping with the week:
 // [{ day, date, wake: { planned, by, heard, deferrals }, sleep: { ... } }]. "planned" is the time
 // the routine sets, "by" the minutes deferred, "heard" the time of day the user was up (or getting
@@ -211,4 +265,4 @@ function lifeText(day) {
   return `${say("Up", day.wake)}; ${say("To bed", day.sleep)}`;
 }
 
-if (typeof module !== "undefined") module.exports = { delayNext, goalEdit, sameDayEdits, RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };
+if (typeof module !== "undefined") module.exports = { delayNext, goalEdit, sameDayEdits, RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, wakingCover, filledTime, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };

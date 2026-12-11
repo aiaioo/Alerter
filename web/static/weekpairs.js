@@ -31,7 +31,7 @@ function miniWeek(slots, names, label) {
 }
 
 // The pairs, newest week first, as nodes. "say" turns a day into words.
-function weekPairs({ history, actuals, goalEdits, goals, routine, shifts, today, say }) {
+function weekPairs({ filled, history, actuals, goalEdits, goals, routine, shifts, today, say }) {
   const here = mondayOf(today);
   const weeks = [...new Set([here, ...(history?.weeks || []).map(w => w.week), ...Object.keys(actuals || {})])].sort().reverse();
   return weeks.map(week => {
@@ -43,12 +43,18 @@ function weekPairs({ history, actuals, goalEdits, goals, routine, shifts, today,
     const total = id => `${names[id]?.name || "Goal"}: intended ${+(hoursPlanned[id] || 0).toFixed(2)} h, actual ${+(hoursDone[id] || 0).toFixed(2)} h`;
     const ids = [...new Set([...Object.keys(hoursPlanned), ...Object.keys(hoursDone)])];
     const life = actual.painted && actuals[week].life?.length ? actuals[week].life : lifeOf(routine, shifts, week);
+    const pct = x => `${Math.round(x * 100)}%`;
+    const [coverPlanned, coverDone] = [wakingCover(planned, life), wakingCover(actual.slots, life)];
+    const fill = filled?.[week];
+    const shares = [coverPlanned !== null && planned.length && `Goals covered ${pct(coverPlanned)} of waking hours as intended${actual.painted ? ` and ${pct(coverDone)} as done` : ""}.`,
+      fill?.of > 0 && `${pct(fill.minutes / fill.of)} of the time given to goals was filled with tasks and content linked to the goal (${fill.minutes} of ${fill.of} min).`].filter(Boolean);
     const edited = sameDayEdits(actuals?.[week], (goalEdits?.edits || []).filter(e => e.week === week));
     const item = pairNode("li", { className: "item week-pair" },
       pairNode("strong", { textContent: `${week === here ? "This week, from" : "Week of"} ${say(week)}` }),
       pairNode("div", { className: "mini-pair" }, miniWeek(planned, names, "Intended"),
         miniWeek(actual.slots, names, actual.painted ? "Actual" : "Actual (as intended: nothing painted)")),
       ids.length ? pairNode("ul", { className: "muted pair-hours" }, ...ids.map(id => pairNode("li", { textContent: total(id) }))) : pairNode("p", { className: "muted", textContent: "No goal hours." }),
+      ...(shares.length ? [pairNode("p", { className: "muted", textContent: shares.join(" ") })] : []),
       ...(Object.keys(edited).length ? [pairNode("p", { className: "muted", textContent: `Hours changed on the day itself: ${Object.entries(edited).map(([date, n]) => `${DAYS_SHORT[weekdayOf(date)]} ${say(date)} (${n} ${n === 1 ? "time" : "times"})`).join(", ")}. Many changes on a day suggest the goals were hard to keep to.` })] : []),
       pairNode("details", {}, pairNode("summary", { textContent: "Wake and bed times" }),
         ...life.filter(d => d.date <= today || d.wake.heard || d.wake.by || d.sleep.heard || d.sleep.by).map(d =>

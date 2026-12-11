@@ -172,3 +172,30 @@ console.log("actual tests passed");
   assert.deepEqual(a.undoWeek(after, week)[week].slots, [["a", 1, 540, 600], ["b", 1, 600, 720]]);
 }
 console.log("delay tests passed");
+
+{
+  // Waking-hours cover, and goal time filled with linked content.
+  const life = [{ day: 1, wake: { planned: "06:00", by: 0, heard: null }, sleep: { planned: "22:00", by: 0, heard: null } }];
+  assert.equal(a.wakingCover([["g", 1, 360, 720]], life), 6 / 16);
+  assert.equal(a.wakingCover([["g", 1, 0, 300]], life), 0);
+  assert.equal(a.wakingCover([], []), null);
+  Object.assign(globalThis, require("./static/usage-core.js"));
+  const at = m => new Date(2026, 11, 7, 0, m).getTime();
+  const gs = [{ id: "g", videos: ["https://youtube.com/watch?v=1"] }, { id: "h", videos: ["https://youtube.com"] }];
+  const spans = [{ url: "https://www.youtube.com/watch?v=1", start: at(600), end: at(660) }, // g's video, in g's slot
+    { url: "https://www.youtube.com/watch?v=2", start: at(660), end: at(690) }, // h's site, in g's slot: no
+    { url: "https://www.youtube.com/watch?v=1", start: at(800), end: at(830) }]; // outside the slot
+  const got = a.filledTime(week, [["g", 1, 600, 720]], gs, spans, [], at(2000));
+  assert.deepEqual(got, { minutes: 60, of: 120 });
+  assert.deepEqual(a.filledTime(week, [["g", 1, 600, 720]], gs, spans, [], at(660)), { minutes: 60, of: 60 }); // the slot is part gone by
+}
+{
+  // A done task in the slot counts too, once where it overlaps content; undone, untimed and birthdays do not.
+  const at = m => new Date(2026, 11, 7, 0, m).getTime();
+  const gs = [{ id: "g", videos: ["https://youtube.com/watch?v=1"] }];
+  const task = (title, time, done) => ({ id: title, title, repeat: "once", done, places: [{ id: title, date: week, time, length: 30, moved: {}, done: {} }] });
+  const spans = [{ url: "https://youtube.com/watch?v=1", start: at(600), end: at(630) }];
+  const tasks = [task("a", "10:15", true), task("b", "11:00", true), task("c", "11:30", false), task("d", null, true), task("Sam birthday", "11:30", true)];
+  assert.deepEqual(a.filledTime(week, [["g", 1, 600, 720]], gs, spans, tasks, at(2000)), { minutes: 75, of: 120 }); // 10:00-10:45 and 11:00-11:30
+}
+console.log("share tests passed");
