@@ -170,10 +170,13 @@
     document.getElementById("saves-log").replaceChildren(...[...days].map(([day, entries]) => {
       const item = document.createElement("li");
       item.className = "item";
-      item.textContent = `${day.slice(0, -5)}: ${entries.length}`;
+      // Just the count; the individual interruptions and times are behind a collapsed list.
+      const details = document.createElement("details");
+      details.append(Object.assign(document.createElement("summary"), { textContent: `${day.slice(0, -5)}: ${entries.length}` }));
       const list = document.createElement("ul");
       for (const entry of entries) list.append(Object.assign(document.createElement("li"), { textContent: entry }));
-      item.append(list);
+      details.append(list);
+      item.append(details);
       return item;
     }));
     // The two years by month, in this browser's time, newest first.
