@@ -656,7 +656,7 @@ footer { margin-top: 64px; text-align: center; }
 .goal-tag.selected:hover { background: color-mix(in srgb, var(--goal) 30%, transparent); }
 .content-link { display: block; padding: 6px 0; font-weight: 600; }
 .drop { cursor: pointer; }
-.drop.selected { background: color-mix(in srgb, var(--goal) 30%, transparent); border-style: solid; font-weight: 600; }
+.drop.selected { background: color-mix(in srgb, var(--goal) 14%, #fff); border-style: solid; font-weight: 600; }
 
 /* Events as a list on paper, down a timeline. */
 .timeline { list-style: none; margin: 8px 0 0; padding: 4px 8px 12px 34px; position: relative; display: block;
