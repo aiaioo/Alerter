@@ -491,6 +491,9 @@ footer { margin-top: 64px; text-align: center; }
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 18%, transparent) 0 4px, transparent 4px 8px); }
 /* Wake and bed times: a line across the day, with its label above it. */
 .life-line { position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; border-top: 2px dashed var(--accent); }
+.life-line.grab { pointer-events: auto; cursor: ns-resize; touch-action: none; }
+.life-line.grab::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; height: 14px; }
+.life-line.grab:hover { border-top-width: 3px; }
 .life-line.bed { border-top-color: var(--danger); }
 /* A wake-up or bedtime that was put off, and when it was finally heard. */
 .life-line.deferred { border-top: 2px dotted var(--muted); }

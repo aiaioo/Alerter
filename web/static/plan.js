@@ -604,13 +604,49 @@ function routineHours(key, from, to) {
   return [node];
 }
 
-// Lines across the day at the wake-up and bed times.
+// Lines across the day at the wake-up and bed times. The wake and bed lines of today and later days can be grabbed and moved.
 function lifeLines(key, from, to) {
   return routineLines(store.get("routine"), weekdayOf(key), (store.get("shifts") || {})[key]).filter(l => l.at >= from && l.at <= to).map(l => {
     const node = element("div", { className: `life-line ${l.kind}`, title: l.label }, element("span", { textContent: l.label }));
     node.style.top = `${(l.at - from) / 60 * HOUR}px`;
+    if ((l.kind === "wake" || l.kind === "bed") && key >= todayKey()) grabLine(node, l, key, from);
     return node;
   });
+}
+
+// Dragging a wake or bed line changes the routine itself: the wake time of working days or of holidays, whichever this
+// day is, or the bed time. Deferrals made on the day stay as they were.
+function grabLine(node, line, key, from) {
+  const word = line.kind === "wake" ? "Wake" : "Bed";
+  const weekday = weekdayOf(key);
+  const holiday = routineOf(store.get("routine")).offDays.includes(weekday);
+  const applies = line.kind === "bed" ? "every day" : holiday ? "holidays" : "working days";
+  node.classList.add("grab");
+  node.title = `${line.label}: drag to change it for ${applies}`;
+  node.onpointerdown = event => {
+    event.preventDefault();
+    node.setPointerCapture(event.pointerId);
+    resizing = true;
+    const column = node.parentElement;
+    let at = line.at;
+    node.onpointermove = move => {
+      const minutes = from + (move.clientY - column.getBoundingClientRect().top) / HOUR * 60;
+      at = Math.max(0, Math.min(23 * 60 + 45, Math.round(minutes / 15) * 15));
+      node.style.top = `${(at - from) / 60 * HOUR}px`;
+      node.firstChild.textContent = `${word} ${timeOf(at)}`;
+    };
+    node.onpointerup = node.onpointercancel = end => {
+      node.onpointermove = node.onpointerup = node.onpointercancel = null;
+      resizing = false;
+      if (end.type === "pointercancel" || at === line.at) return render();
+      // A day's deferrals moved the line from the routine's own time; the routine moves by as much as the line did.
+      const routine = routineOf(store.get("routine"));
+      const base = line.kind === "bed" ? routine.bed : profileOn(routine, weekday).wake;
+      const next = timeOf(Math.max(0, Math.min(23 * 60 + 45, timeMinutes(base) + at - line.at)));
+      store.set("routine", line.kind === "bed" ? { ...routine, bed: next } : holiday ? { ...routine, off: { ...routine.off, wake: next } } : { ...routine, wake: next });
+      render();
+    };
+  };
 }
 
 // The quarter hour a drop lands on, for the pointer at some minute of the day: that of the pointer itself, or when a card
