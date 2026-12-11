@@ -10,7 +10,7 @@ const assert = require("assert");
 // Websites and PDFs: they get past blocked sites and allowed-only lists.
 {
   const { excepted, goalWindows, blockedPath, blockingRules } = require("./rules.js");
-  const goalHours = goalWindows([{ id: "g", slots: [], videos: ["https://docs.a.com/", "https://b.com/book/", "https://c.com/f.pdf", "https://d.com/view?id=1&utm_source=x"] }]);
+  const goalHours = goalWindows([{ id: "g", slots: [{ day: 0, start: 0, end: 60 }, { day: 1, start: 0, end: 60 }, { day: 2, start: 0, end: 60 }, { day: 3, start: 0, end: 60 }, { day: 4, start: 0, end: 60 }, { day: 5, start: 0, end: 60 }, { day: 6, start: 0, end: 60 }], videos: ["https://docs.a.com/", "https://b.com/book/", "https://c.com/f.pdf", "https://d.com/view?id=1&utm_source=x"] }]);
   const now = new Date(2026, 11, 7, 12);
   const windows = [{ days: [1], start: "09:00", end: "18:00" }];
   const state = { enabled: true, breaks: [], goalHours, groups: [{ windows, topics: [], sites: ["a.com", "b.com", "c.com", "d.com"] }] };
@@ -57,7 +57,7 @@ const assert = require("assert");
     const now2 = new Date(2026, 11, 14, 10, 0);
     assert(rules2(chState, now2).some(r => r.action.type === "allow" && /youtube/.test(r.condition.regexFilter || "") && r.condition.isUrlFilterCaseSensitive === false));
   }
-  const goalHours = goalWindows([{ id: "g", slots: [], videos: [link] }]);
+  const goalHours = goalWindows([{ id: "g", slots: [{ day: 0, start: 0, end: 60 }, { day: 1, start: 0, end: 60 }, { day: 2, start: 0, end: 60 }, { day: 3, start: 0, end: 60 }, { day: 4, start: 0, end: 60 }, { day: 5, start: 0, end: 60 }, { day: 6, start: 0, end: 60 }], videos: [link] }]);
   const state = { enabled: true, breaks: [], goalHours, groups: [{ windows: [], sites: [], topics: [], allowOnly: true, allowed: ["a.com"] }] };
   const other = "https://www.youtube.com/watch?v=other&list=PL221E2BBF13BECF6C";
   assert(excepted(state, other) && !excepted(state, "https://www.youtube.com/watch?v=other"));

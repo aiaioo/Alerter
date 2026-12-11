@@ -378,9 +378,8 @@ function covers(resource, page) {
 
 // What active goals are learnt from: a goal's learning resources ("videos" also holds channels,
 // websites and PDFs, as it began with videos only). No limit applies to any of it.
-// Only those of goals active on the day count: a goal with hours on other days only has no say today.
-// (A goal with no hours at all is not tied to any day, so its resources are always let through.)
-const goalToday = (goal, now) => !list(goal.windows).length || list(goal.windows).some(w => list(w.days).includes(now.getDay()));
+// Only those of goals planned for the day count: a goal with no hours today, or none at all, has no say today.
+const goalToday = (goal, now) => list(goal.windows).some(w => list(w.days).includes(now.getDay()));
 const resources = (state, now = new Date()) => (state.goalHours || []).filter(g => goalToday(g, now)).flatMap(g => list(g.videos));
 const learning = (state, now) => new Set(resources(state, now).flatMap(videoKeys));
 
