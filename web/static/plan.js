@@ -87,6 +87,7 @@ function place(date, time) {
   const task = picked && find(picked.id);
   if (!task) return;
   const { move } = picked;
+  const length = placingLength();
   const from = move && task.places.find(p => p.id === move.placeId);
   const old = from && (from.moved[move.orig] ?? from).time;
   const at = time === undefined ? old ?? null : time;
@@ -99,20 +100,26 @@ function place(date, time) {
   const session = { ...task, length: task.places.filter(p => p.time).at(-1)?.length ?? task.length };
   if (!move) replace({ ...addPlace(session, date, at, newId), length: task.length }, `${shortName(task)}: ${when}`);
   // Moving something already on the calendar is only saved once it is said to be wanted.
-  else if (move.onlyThis) confirmMove(`Move this ${shortName(task)} to ${when}?`, () => replace(moveOne(task, from.id, move.orig, date, at), `Moved this one to ${when}`));
-  else confirmMove(`Move ${shortName(task)} to ${when}?`, () => replace(movePlace(task, from.id, date, at), `${shortName(task)}: ${when}`));
+  else if (move.onlyThis) confirmMove(`Move this one to ${when}?`, date, at, length, () => replace(moveOne(task, from.id, move.orig, date, at), `Moved this one to ${when}`));
+  else confirmMove(`Move to ${when}?`, date, at, length, () => replace(movePlace(task, from.id, date, at), `${shortName(task)}: ${when}`));
 }
 
-// Asks before a move is saved; until then the event stays where it was.
-function confirmMove(question, apply) {
-  $("move-text").textContent = question;
-  $("move-ask").hidden = false;
-  $("move-yes").onclick = () => { $("move-ask").hidden = true; apply(); };
-  $("move-no").onclick = () => { $("move-ask").hidden = true; };
+// A move waiting to be confirmed, drawn on the calendar where the event would go: { question, date, time, length, apply }.
+let pending = null;
+function confirmMove(question, date, time, length, apply) {
+  pending = { question, date, time, length, apply };
   render();
-  $("move-yes").focus();
+  $("grid").querySelector(".chip.pending button")?.focus();
 }
-addEventListener("keydown", event => { if (event.key === "Escape" && !$("move-ask").hidden) $("move-ask").hidden = true; });
+function pendingNode() {
+  const { question, apply } = pending;
+  return element("div", { className: "chip pending", role: "alertdialog", ariaLabel: question },
+    element("span", { textContent: question }),
+    element("span", { className: "pending-actions" },
+      button("Confirm Move", () => { pending = null; apply(); }, { className: "danger" }),
+      button("Cancel", () => { pending = null; render(); })));
+}
+addEventListener("keydown", event => { if (event.key === "Escape" && pending) { pending = null; render(); } });
 // How dragging treats something already on the calendar.
 const moveOf = o => ({ placeId: o.place.id, orig: o.orig, onlyThis: o.task.repeat !== "once" });
 
@@ -626,6 +633,7 @@ function timeGrid(keys, from, to) {
 
     const top = dropTarget(element("div", { className: "col" + isToday }), key, null);
     top.append(...plan.filter(o => !o.time).map(chip));
+    if (pending?.date === key && !pending.time) top.append(pendingNode());
     top.append(button("", () => choose(key, null), { className: `slot${isSelected(key, null) ? " selected" : ""}`,
       ariaLabel: `Any time on ${format(key, { dateStyle: "full" })}` }));
     anytime.append(top);
@@ -674,6 +682,11 @@ function timeGrid(keys, from, to) {
       if (end <= to) node.append(handle(node, o, "bottom", from));
       column.append(node);
     }
+    if (pending?.date === key && pending.time && minutesOf(pending.time) >= from && minutesOf(pending.time) < to) {
+      const node = pendingNode(), start = minutesOf(pending.time);
+      node.style.cssText = `top:${(start - from) / 60 * HOUR}px;height:${Math.max(pending.length / 60 * HOUR - 1, 52)}px;left:${GUTTER}px;right:3px`;
+      column.append(node);
+    }
     if (isToday && minutesNow() >= from && minutesNow() < to) {
       column.append(element("div", { className: "now", style: `top:${(minutesNow() - from) / 60 * HOUR}px` }));
     }
@@ -696,7 +709,7 @@ function monthGrid() {
     if (isSelected(key, undefined)) cell.classList.add("selected");
     const number = button(String(dateOf(key).getDate()), () => picked ? place(key, undefined) : show("day", key),
       { className: "number", ariaLabel: format(key, { dateStyle: "full" }) });
-    cell.append(number, ...dayPlan(tasks, key).map(chip));
+    cell.append(number, ...dayPlan(tasks, key).map(chip), ...(pending?.date === key ? [pendingNode()] : []));
     cell.onclick = event => { if (event.target === cell) choose(key, undefined); };
     grid.append(cell);
   }
