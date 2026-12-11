@@ -3,6 +3,15 @@
 {% block heading %}Account{% endblock %}
 {% block tagline %}Signed in as {{ email }}.{% endblock %}
 {% block content %}
+<section class="card score" id="weeks" hidden>
+  <h2>Weeks</h2>
+  <p class="muted">For a week, the goal calendar as it stood at the end of the week (as painted on the Plan page, or as set on the Goals page if you didn't paint it), with the week's wake and bed times.</p>
+  <div class="actions week-nav">
+    <button type="button" id="week-prev" aria-label="Earlier week">‹</button>
+    <button type="button" id="week-next" aria-label="Later week">›</button>
+  </div>
+  <ul class="items" id="week-pairs"></ul>
+</section>
 <section class="card score" id="wandering" hidden>
   <h2>Attention channeling score</h2>
   <p class="muted">Each time the extension stopped you from going somewhere you'd limited, your attention was channeled back to what you chose, and it was counted as one interruption saved.</p>
@@ -24,11 +33,6 @@
       <ul class="items" id="breaks-log"></ul>
     </div>
   </div>
-</section>
-<section class="card score" id="weeks" hidden>
-  <h2>Weeks</h2>
-  <p class="muted">For each week, the goal calendar as it stood at the end of the week (as painted on the Plan page, or as set on the Goals page if you didn't paint it), with the week's wake and bed times.</p>
-  <ul class="items" id="week-pairs"></ul>
 </section>
 <section class="card score" id="content-time">
   <h2>Time spent on goal content</h2>
@@ -252,9 +256,19 @@
     const saved2 = store.get(ACTUAL_KEY) || {}, before2 = mondayWeeks(saved2);
     const actuals = refreshLife(before2, store.get("routine"), store.get("shifts"));
     if (actuals !== saved2) store.set(ACTUAL_KEY, actuals);
-    const showWeeks = () => document.getElementById("week-pairs").replaceChildren(...weekPairs({ history, actuals: store.get(ACTUAL_KEY) || actuals, goalEdits: store.get("goal-edits"), goals: store.get("goals") || [],
-      routine: store.get("routine"), shifts: store.get("shifts"), today: keyOf(new Date()), say,
-      filled: { ...Object.fromEntries(Object.entries(store.get(ACTUAL_KEY) || {}).filter(([, w]) => w.filled).map(([k, w]) => [k, w.filled])), ...seen } }));
+    // One week at a time, this week first; ‹ goes to an earlier week and › to a later one, where there is one.
+    let shown = 0;
+    const showWeeks = () => {
+      const pairs = weekPairs({ history, actuals: store.get(ACTUAL_KEY) || actuals, goalEdits: store.get("goal-edits"), goals: store.get("goals") || [],
+        routine: store.get("routine"), shifts: store.get("shifts"), today: keyOf(new Date()), say,
+        filled: { ...Object.fromEntries(Object.entries(store.get(ACTUAL_KEY) || {}).filter(([, w]) => w.filled).map(([k, w]) => [k, w.filled])), ...seen } });
+      shown = Math.min(Math.max(shown, 0), pairs.length - 1);
+      document.getElementById("week-pairs").replaceChildren(pairs[shown]);
+      document.getElementById("week-prev").disabled = shown >= pairs.length - 1;
+      document.getElementById("week-next").disabled = shown <= 0;
+    };
+    document.getElementById("week-prev").onclick = () => { shown++; showWeeks(); };
+    document.getElementById("week-next").onclick = () => { shown--; showWeeks(); };
     // Time on goal content falling in goal slots, from the extension's log of tabs (the last 35 days, this
     // device): asked for a week at a time, plus the tasks done in goal slots (each taken to belong to the
     // goal whose slot it was in). A painted week keeps its figure once the week is over.
