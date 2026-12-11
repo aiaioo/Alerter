@@ -187,6 +187,8 @@ function describe(task) {
   return parts.join(" · ");
 }
 
+let confirmingDone = null; // The event whose Done button is waiting to be confirmed.
+
 function row(task) {
   const done = task.repeat === "once" && task.done;
   // With a place selected, choosing the event fills it; otherwise it opens.
@@ -212,8 +214,15 @@ function row(task) {
   const next = task.repeat === "once" ? null : nextOccurrence(task, todayKey());
   if (task.repeat === "once" || next) {
     const marked = task.repeat === "once" ? task.done : Boolean(next.done);
-    actions.append(button(marked ? "✓ Done" : "Done", () => replace(withDone(task, next?.place.id, next?.orig, !marked), `${shortName(task)}: ${marked ? "not done" : "done"}`),
-      { className: "done-button", ariaPressed: String(marked), ariaLabel: `${marked ? "Mark not done" : "Mark done"}: ${shortName(task)}` }));
+    // Marking done asks first; taking it back doesn't.
+    const finish = () => { confirmingDone = null; replace(withDone(task, next?.place.id, next?.orig, true), `${shortName(task)}: done`); };
+    actions.append(confirmingDone === task.id && !marked
+      ? confirmCapsule("Confirm Done", finish, () => { confirmingDone = null; render(); }, `Mark ${shortName(task)} done`)
+      : button(marked ? "✓ Done" : "Done", () => {
+          if (marked) return replace(withDone(task, next?.place.id, next?.orig, false), `${shortName(task)}: not done`);
+          confirmingDone = task.id;
+          render();
+        }, { className: "done-button", ariaPressed: String(marked), ariaLabel: `${marked ? "Mark not done" : "Mark done"}: ${shortName(task)}` }));
   }
   actions.append(button("Details", () => openEditor(task.id), { className: "details-button", ariaLabel: `Details of ${shortName(task)}` }));
   const item = element("li", { className: done ? "done" : "" }, name, actions);
@@ -806,7 +815,10 @@ function renderFocus() {
   const part = (label, o) => focusCard(label, o.task.repeat === "once" ? [...o.task.title][0].toUpperCase() : "↻",
     button(shortName(o.task), () => openEditor(o.task.id, o), { className: "name" }),
     element("span", { className: "muted", textContent: o.time }),
-    button("Done", () => replace(withDone(o.task, o.place.id, o.orig, true), `Nice work: ${shortName(o.task)} ✓`)));
+    confirmingDone === o.task.id
+      ? confirmCapsule("Confirm Done", () => { confirmingDone = null; replace(withDone(o.task, o.place.id, o.orig, true), `Nice work: ${shortName(o.task)} ✓`); },
+          () => { confirmingDone = null; render(); }, `Mark ${shortName(o.task)} done`)
+      : button("Done", () => { confirmingDone = o.task.id; render(); }));
   // The goals whose hours these are: more than one if sub-goals share them.
   const day = weekdayOf(todayKey()), minutes = minutesNow();
   const current = activeGoals().flatMap(g => g.slots

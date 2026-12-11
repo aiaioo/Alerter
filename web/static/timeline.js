@@ -61,3 +61,10 @@ function drawTimeline(host, rows, makeItem, mode, today) {
   }, { rootMargin: "300px" });
   watch.observe(more);
 }
+
+// A two-tone capsule asking to be sure: the label in red (pressing it does the thing) and an ✕ to cancel.
+function confirmCapsule(label, ok, cancel, what) {
+  return element("span", { className: "pending-capsule", role: "group", ariaLabel: what },
+    element("button", { type: "button", className: "confirm-move", textContent: label, onclick: ok }),
+    element("button", { type: "button", className: "cancel-move", textContent: "✕", ariaLabel: "Cancel", title: "Cancel", onclick: cancel }));
+}

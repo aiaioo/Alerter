@@ -32,57 +32,48 @@ function summary(task, today, minutes) {
   return parts.join(" · ");
 }
 
-function card(task, sortable = true) {
+let confirmingDone = null; // The event whose Done button is waiting to be confirmed.
+
+// An event as on the Plan page: its name and when, with Show, Done, Details and Delete along the bottom.
+function card(task) {
   const now = new Date();
   const today = keyOf(now), minutes = now.getHours() * 60 + now.getMinutes();
   const href = `${$("open").dataset.plan}#todo=${encodeURIComponent(task.id)}`;
-  const picture = element("a", { className: "thumb", href, tabIndex: -1, draggable: false },
-    element("span", { className: "letter", textContent: glyphOf(kindOf(task), DEATH.test(task.title)) || (task.repeat !== "once" ? "↻" : [...task.title][0].toUpperCase()) }));
-  picture.setAttribute("aria-hidden", "true");
-  const name = element("a", { className: "name", href, textContent: task.title, draggable: false });
-  const meta = element("span", { className: isOverdue(task, today, minutes) ? "late" : "muted", textContent: summary(task, today, minutes) });
-  const item = element("li", { className: "item" });
-  item.dataset.id = task.id;
-  // The occasions are listed by date, so only the others can be put in an order.
-  const grip = sortable ? gripFor(item, task.title, keepOrder) : null;
-  if (sortable) item.onpointerdown = event => startDrag(item, event, keepOrder);
+  const done = isDone(task);
+  const name = element("a", { className: "task", href, draggable: false },
+    element("span", { textContent: `${task.repeat === "once" ? "" : "↻ "}${task.title}` }),
+    element("small", { textContent: summary(task, today, minutes), className: isOverdue(task, today, minutes) ? "late" : "" }));
+  const item = element("li", { className: done ? "done" : "" });
   const show = () => {
-    const remove = element("button", { type: "button", className: "close", textContent: "✕", title: "Delete", ariaLabel: `Delete ${task.title}`, onclick: () => {
-      const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
-      const confirm = element("button", { type: "button", className: "danger", textContent: "Delete", onclick: () => {
-        store.set("tasks", load().filter(t => t.id !== task.id));
-        render();
-      } });
-      item.append(element("span", { className: "confirm", role: "alert" },
-        element("span", { textContent: "Delete this event and its scheduled times?" }), confirm, cancel));
-      remove.disabled = true;
-      cancel.focus();
-    } });
-    // Done (for a repeating event, the next one's), and Show, which turns the Plan page's calendar to the event.
+    const actions = element("div", { className: "task-actions" });
+    if (task.places.length) actions.append(element("a", { href: `${$("open").dataset.plan}#show=${encodeURIComponent(task.id)}`,
+      textContent: task.repeat === "once" && task.places.length === 1 ? "Show" : "Show next", ariaLabel: `Show ${task.title} on the calendar`, draggable: false }));
+    // Done, for a repeating event, is for the next one that comes. Marking it asks first; taking it back doesn't.
     const next = task.repeat === "once" ? null : nextOccurrence(task, today);
-    const marked = task.repeat === "once" ? task.done : Boolean(next?.done);
-    const buttons = element("span", { className: "card-actions" });
-    if (task.repeat === "once" || next) buttons.append(element("button", { type: "button", textContent: marked ? "✓ Done" : "Done", ariaPressed: String(marked),
-      ariaLabel: `${marked ? "Mark not done" : "Mark done"}: ${task.title}`,
-      onclick: () => { store.set("tasks", load().map(t => t.id === task.id ? withDone(t, next?.place.id, next?.orig, !marked) : t)); render(); } }));
-    if (task.places.length) buttons.append(element("a", { href: `${$("open").dataset.plan}#show=${encodeURIComponent(task.id)}`, textContent: "Show",
-      ariaLabel: `Show ${task.title} on the calendar`, draggable: false }));
-    item.replaceChildren(picture, name, meta, buttons, ...(grip ? [element("span", { className: "notch left" }, grip)] : []),
-      element("span", { className: "notch right" }, remove));
+    if (task.repeat === "once" || next) {
+      const marked = task.repeat === "once" ? task.done : Boolean(next.done);
+      const mark = value => { confirmingDone = null; store.set("tasks", load().map(t => t.id === task.id ? withDone(t, next?.place.id, next?.orig, value) : t)); render(); };
+      actions.append(confirmingDone === task.id && !marked
+        ? confirmCapsule("Confirm Done", () => mark(true), () => { confirmingDone = null; render(); }, `Mark ${task.title} done`)
+        : element("button", { type: "button", textContent: marked ? "✓ Done" : "Done", ariaPressed: String(marked),
+            ariaLabel: `${marked ? "Mark not done" : "Mark done"}: ${task.title}`, onclick: () => { if (marked) return mark(false); confirmingDone = task.id; render(); } }));
+    }
+    actions.append(element("a", { href, textContent: "Details", ariaLabel: `Details of ${task.title}`, draggable: false }),
+      element("button", { type: "button", textContent: "Delete", ariaLabel: `Delete ${task.title}`, onclick: () => {
+        const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
+        const confirm = element("button", { type: "button", className: "danger", textContent: "Delete", onclick: () => {
+          store.set("tasks", load().filter(t => t.id !== task.id));
+          render();
+        } });
+        item.append(element("span", { className: "confirm", role: "alert" },
+          element("span", { textContent: "Delete this event and its scheduled times?" }), confirm, cancel));
+        cancel.focus();
+      } }));
+    item.replaceChildren(name, actions);
   };
   show();
   return item;
 }
-
-// Saves the order the cards of one list are now in.
-function keepOrder(list) {
-  const tasks = load();
-  const ids = [...list.children].map(node => node.dataset.id).reverse();
-  const moved = ids.map(id => tasks.find(t => t.id === id)).filter(Boolean);
-  // The other list's tasks stay where they are.
-  store.set("tasks", tasks.map(t => ids.includes(t.id) ? moved.shift() : t));
-}
-
 
 // Festivals, in a section of their own: the coming ones by date, soonest first, and the
 // ones that have gone by folded away below, the latest first. Unlike birthdays, their
@@ -94,9 +85,9 @@ function renderFestivals(tasks) {
   const coming = list.filter(o => day(o) >= today).sort((a, b) => day(a).localeCompare(day(b)));
   const gone = list.filter(o => day(o) < today).sort((a, b) => day(b).localeCompare(day(a)));
   const nodes = [];
-  if (coming.length) nodes.push(element("h3", { textContent: `Coming (${coming.length})` }), element("ul", { className: "items cards" }, ...coming.map(o => card(o.t, false))));
+  if (coming.length) nodes.push(element("h3", { textContent: `Coming (${coming.length})` }), element("ul", { className: "todo" }, ...coming.map(o => card(o.t))));
   if (gone.length) nodes.push(element("details", { open: renderFestivals.open === true, ontoggle: event => { renderFestivals.open = event.target.open; } },
-    element("summary", { textContent: `Gone by (${gone.length})` }), element("ul", { className: "items cards" }, ...gone.map(o => card(o.t, false)))));
+    element("summary", { textContent: `Gone by (${gone.length})` }), element("ul", { className: "todo" }, ...gone.map(o => card(o.t)))));
   $("festival-lists").replaceChildren(...nodes);
   $("festivals").hidden = !list.length;
 }
@@ -113,22 +104,28 @@ function occasionCard(record, today) {
   const when = `${record.what === "death" ? "Death anniversary · " : ""}${shortDay(next)}${next === today ? " (today)" : ""}${years > 0 ? ` · ${record.kind === "birthday" ? "turns" : "year"} ${years}` : ""}`;
   const item = element("li", { className: "item" });
   const show = () => {
-    const remove = element("button", { type: "button", className: "close", textContent: "✕", title: "Delete", ariaLabel: `Delete ${record.name}'s ${record.kind}`, onclick: () => {
+    // Deleting, like changing the sort, asks first: the question is shown on the card, and Cancel puts it back.
+    const ask = (question, yes, label, danger) => {
+      item.querySelector(".confirm")?.remove();
       const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
-      const confirm = element("button", { type: "button", className: "danger", textContent: "Delete", onclick: () => deleteOccasion(record) });
-      item.append(element("span", { className: "confirm", role: "alert" },
-        element("span", { textContent: `Delete ${record.name}'s ${record.kind}, and its dates on the calendar?` }), confirm, cancel));
-      remove.disabled = true;
+      const confirm = element("button", { type: "button", className: danger ? "danger" : "primary", textContent: label, onclick: yes });
+      item.append(element("span", { className: "confirm", role: "alert" }, element("span", { textContent: question }), confirm, cancel));
       cancel.focus();
-    } });
+    };
+    const remove = element("button", { type: "button", className: "icon", textContent: "✕", title: "Delete", ariaLabel: `Delete ${record.name}'s ${record.kind}`,
+      onclick: () => ask(`Delete ${record.name}'s ${record.kind}, and its dates on the calendar?`, () => deleteOccasion(record), "Delete", true) });
     // Changing the sort corrects an entry Google's title gave the wrong one.
     const current = record.what === "death" ? "death" : record.kind;
-    const change = element("select", { ariaLabel: `Change the sort of ${record.name}'s ${record.kind}`, title: "Change the sort", onchange: () => changeOccasion(record, change.value) },
+    const change = element("select", { ariaLabel: `Change the sort of ${record.name}'s ${record.kind}`, title: "Change the sort", onchange: () => {
+      const sort = change.value;
+      if (!sort) return;
+      ask(`Change ${record.name}'s ${SORTS[current].toLowerCase()} to a ${SORTS[sort].toLowerCase()}?`, () => changeOccasion(record, sort), "Change");
+    } },
       element("option", { value: "", textContent: "Change to…" }),
       ...Object.entries(SORTS).filter(([value]) => value !== current).map(([value, text]) => element("option", { value, textContent: text })));
     item.replaceChildren(element("span", { className: "thumb", ariaHidden: "true" }, element("span", { className: "letter", textContent: glyphOf(record.kind, record.what === "death") })),
-      element("span", { className: "name", textContent: record.name }), element("span", { className: "muted", textContent: when }),
-      change, element("span", { className: "notch right" }, remove));
+      element("span", { className: "name", textContent: record.name }),
+      element("div", { className: "row" }, element("span", { className: "when muted", textContent: when }), change, remove));
   };
   show();
   return item;
@@ -163,6 +160,7 @@ function deleteOccasion(record) {
   render();
 }
 
+renderPeople.closed = new Set(); // The lists folded away.
 function renderPeople() {
   const today = keyOf(new Date());
   const records = updateOccasions(store, load());
@@ -171,7 +169,9 @@ function renderPeople() {
   const lists = Object.entries(sorts).map(([title, is]) => [title, records.filter(is)
     .sort((a, b) => nextOccasionDay(a, today).localeCompare(nextOccasionDay(b, today)) || a.name.localeCompare(b.name))]).filter(([, list]) => list.length);
   $("people-lists").replaceChildren(...(lists.length ? lists : [element("p", { className: "muted", textContent: "None yet." })]).map(entry => !Array.isArray(entry) ? entry :
-    element("section", {}, element("h3", { textContent: `${entry[0]} (${entry[1].length})` }),
+    // Each list folds away on its own; all are open to begin with.
+    element("details", { open: !renderPeople.closed.has(entry[0]), ontoggle: event => renderPeople.closed[event.target.open ? "delete" : "add"](entry[0]) },
+      element("summary", { textContent: `${entry[0]} (${entry[1].length})` }),
       element("ul", { className: "items cards" }, ...entry[1].map(r => occasionCard(r, today))))));
 }
 
@@ -233,7 +233,7 @@ function render() {
   const timeline = (title, id, list, mode, folds) => {
     if (!list.length) return;
     const box = element("div", { id });
-    const draw = () => drawTimeline(box, timelineOf(list, mode, today), t => card(t, false), mode, today);
+    const draw = () => drawTimeline(box, timelineOf(list, mode, today), card, mode, today);
     if (!folds) { nodes.push(element("h3", { textContent: `${title} (${list.length})` }), box); return draw(); }
     const details = element("details", { open: render.open?.has(title) }, element("summary", { textContent: `${title} (${list.length})` }), box);
     details.ontoggle = () => (render.open ||= new Set())[details.open ? "add" : "delete"](title);
