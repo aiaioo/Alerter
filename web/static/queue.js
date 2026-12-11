@@ -113,6 +113,7 @@ function show() {
   const goal = (store.get("goals") || []).find(g => g.id === selected);
   if (selected && !goal) selected = null;
   $("filter").hidden = !goal;
+  $("filter-clear").hidden = !goal;
   if (goal) {
     $("filter-goal").textContent = goal.name;
     $("filter-goal").style.setProperty("--goal", goal.colour || "var(--accent)");
