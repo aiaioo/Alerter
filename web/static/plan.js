@@ -134,10 +134,13 @@ function draggable(node, id, move) {
     // Where on the card it was grabbed (in minutes down from its top), so that the card's top, not the pointer, picks the time.
     const card = move && node.closest(".chip");
     if (card) picked.grab = (event.clientY - card.getBoundingClientRect().top) / HOUR * 60;
+    // While an event is dragged, the events on the calendar let it through, so that it can be dropped over where it already is
+    // (to move it by a quarter hour) or over another event. Not at once, or the browser would cancel the drag.
+    setTimeout(() => picked && document.body.classList.add("dragging-event"));
     event.dataTransfer.setData("text/plain", find(id).title);
     // Redrawing here would remove the node mid-drag and cancel the drag.
   };
-  node.ondragend = () => { if (picked) { picked = null; render(); } };
+  node.ondragend = () => { document.body.classList.remove("dragging-event"); if (picked) { picked = null; render(); } };
   return node;
 }
 

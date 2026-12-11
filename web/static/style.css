@@ -240,6 +240,7 @@ button.slot { display: block; width: 100%; border: 0; border-radius: 0; padding:
 button.open { flex: 1; min-width: 0; border: 0; border-radius: 0; padding: 0; text-align: left; overflow-wrap: anywhere; cursor: grab; }
 .open small { margin-left: 6px; }
 .times .chip { cursor: grab; align-items: stretch; }
+body.dragging-event .times .chip { pointer-events: none; }
 /* The button is what is dragged, so it fills the whole block, with its words at the top. */
 .times button.open { display: flex; align-items: flex-start; justify-content: flex-start; }
 .times button.open > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
