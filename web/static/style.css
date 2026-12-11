@@ -171,8 +171,12 @@ summary { cursor: pointer; font-weight: 600; }
 .todo { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 0 8px; align-items: start;
   list-style: none; margin: 0; padding: 0; }
 /* Each to-do is one box: its name, then "Insert" along the bottom. */
-.todo li { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.todo li { position: relative; margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .todo li[draggable="true"] { cursor: grab; }
+li > .remove { position: absolute; top: 4px; right: 4px; width: 1.75rem; height: 1.75rem; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); line-height: 1; }
+li > .remove:hover, li > .remove:focus-visible { background: var(--inset); color: var(--ink); }
+li > a.task:has(+ .remove) { padding-right: 2.25rem; }
 button.task { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; padding: 8px 12px; overflow-wrap: anywhere; }
 .task span, .task small { display: block; }
 small { color: var(--muted); font-size: 0.8125rem; }

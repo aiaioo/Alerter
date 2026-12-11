@@ -58,18 +58,19 @@ function card(task) {
         : element("button", { type: "button", textContent: marked ? "✓ Done" : "Done", ariaPressed: String(marked),
             ariaLabel: `${marked ? "Mark not done" : "Mark done"}: ${task.title}`, onclick: () => { if (marked) return mark(false); confirmingDone = task.id; render(); } }));
     }
-    actions.append(element("a", { href, textContent: "Details", ariaLabel: `Details of ${task.title}`, draggable: false }),
-      element("button", { type: "button", textContent: "Delete", ariaLabel: `Delete ${task.title}`, onclick: () => {
-        const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
-        const confirm = element("button", { type: "button", className: "danger", textContent: "Delete", onclick: () => {
-          store.set("tasks", load().filter(t => t.id !== task.id));
-          render();
-        } });
-        item.append(element("span", { className: "confirm", role: "alert" },
-          element("span", { textContent: "Delete this event and its scheduled times?" }), confirm, cancel));
-        cancel.focus();
-      } }));
-    item.replaceChildren(name, actions);
+    actions.append(element("a", { href, textContent: "Details", ariaLabel: `Details of ${task.title}`, draggable: false }));
+    // A small ✕ in the corner deletes the event, after asking.
+    const remove = element("button", { type: "button", className: "remove", textContent: "✕", ariaLabel: `Delete ${task.title}`, title: "Delete", onclick: () => {
+      const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
+      const confirm = element("button", { type: "button", className: "danger", textContent: "Delete", onclick: () => {
+        store.set("tasks", load().filter(t => t.id !== task.id));
+        render();
+      } });
+      item.append(element("span", { className: "confirm", role: "alert" },
+        element("span", { textContent: "Delete this event and its scheduled times?" }), confirm, cancel));
+      cancel.focus();
+    } });
+    item.replaceChildren(name, remove, actions);
   };
   show();
   return item;
