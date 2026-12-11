@@ -4,6 +4,13 @@
 {% block tagline %}Give each goal some hours each week, until it is met.{% endblock %}
 {% block content %}
 <div class="week" id="overview">
+  <section class="card" id="create">
+    <h2>New goal</h2>
+    <form id="new-goal" class="actions">
+      <input id="goal-name" aria-label="New goal" placeholder="Your goal" required pattern=".*\S.*">
+      <button class="primary">Create</button>
+    </form>
+  </section>
   <section class="card">
     <h2>Your week</h2>
     <div class="actions" id="which-week" role="group" aria-label="Which week's calendar"></div>
@@ -14,11 +21,6 @@
     <div id="week"></div>
   </section>
   <aside class="card" aria-label="Goals">
-    <h2>New goal</h2>
-    <form id="new-goal" class="actions">
-      <input id="goal-name" aria-label="New goal" placeholder="Your goal" required pattern=".*\S.*">
-      <button class="primary">Create</button>
-    </form>
     <ul class="items cards" id="goal-list"></ul>
     <section id="finished" hidden>
       <h2>Completed</h2>

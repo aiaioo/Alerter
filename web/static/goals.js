@@ -433,6 +433,11 @@ function linksPanel(goal, { key, noun, type, placeholder }) {
     element("ul", { className: "items hour-list" }, ...rows), pick, form];
 }
 
+// A goal's web resources are its content: a link to the Content page with this goal selected.
+// (They are added and removed on the goal's own page.)
+const contentLink = goal => element("a", { className: "content-link", href: `/queue/?goal=${encodeURIComponent(goal.id)}`,
+  textContent: `Web resources (${(goal.videos || []).length}) →`, title: `Show the content of ${goal.name}` });
+
 // The link and sub-goal sections that are expanded.
 const showingSections = new Set();
 
@@ -587,7 +592,7 @@ function card(goal) {
     ...(finishText(goal, new Date()) ? [finishLine(goal)] : []),
     element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove),
     stateBand(goal));
-  if (!goal.met) item.append(hoursSection(goal), ...LINKS.map(kind => linksSection(goal, kind)), subgoalsSection(goal));
+  if (!goal.met) item.append(hoursSection(goal), contentLink(goal), subgoalsSection(goal));
   // On a goal's own page, it asks there.
   if (doomed === goal.id && !shown()) item.append(confirmDelete(goal));
   return item;
@@ -629,7 +634,9 @@ $("detail-form").onsubmit = event => {
   event.preventDefault();
   change(shown().id, g => ({ ...g, name: $("d-name").value.trim() }));
 };
-addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
+// A link to "#create" (from the Content page, say) lands on the form for a new goal.
+const toCreate = () => { if (location.hash === "#create") { $("create").scrollIntoView(); $("goal-name").focus(); } };
+addEventListener("hashchange", () => { render(); if (location.hash === "#create") toCreate(); else scrollTo(0, 0); });
 
 // How far down the week is scrolled, kept while a goal's page hides it.
 let weekTop = 8 * HOUR;
@@ -695,5 +702,6 @@ sendEvents(); // any that could not be sent before
 if (goals.some(g => mergeWork(g) !== g)) goals = goals.map(mergeWork);
 render();
 keepHistory(dayKey(new Date()));
+toCreate();
 // Goals already active when tracking began are counted from the first visit.
 if (goals.some(g => track(g, dayKey(new Date())) !== g || "work" in g)) save();

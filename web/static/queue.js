@@ -14,6 +14,10 @@ const today = () => new Date().getDay();
 const allowedToday = url => (store.get("goals") || []).some(goal => isActive(goal) && goal.videos?.includes(url)
   && goal.slots?.some(slot => slot.day === today()));
 
+// The goal whose content alone is shown, picked by clicking its capsule; one at a time.
+let selected = new URLSearchParams(location.search).get("goal");
+const select = id => { selected = selected === id ? null : id; show(); };
+
 function card({ url, title, added, image, done }) {
   const date = new Date(added).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const link = element("a", { className: "name", href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" });
@@ -38,7 +42,8 @@ function card({ url, title, added, image, done }) {
     } });
     remove.innerHTML = TRASH;
     const tags = inGoals.map(goal => {
-      const tag = element("a", { className: "goal-tag", href: `/goals/#${goal.id}`, textContent: goal.name, title: `A resource of ${goal.name}` });
+      const tag = element("button", { type: "button", className: goal.id === selected ? "goal-tag selected" : "goal-tag", textContent: goal.name,
+        title: goal.id === selected ? "Click to show all content again" : `Show only the content of ${goal.name}`, onclick: () => select(goal.id) });
       tag.style.setProperty("--goal", goal.colour || "var(--accent)");
       return tag;
     });
@@ -100,10 +105,18 @@ function flash(chip, text) {
 }
 
 function show() {
-  const list = items().filter(item => /^https?:\/\//.test(item.url)).sort((a, b) => b.added - a.added);
+  const goal = (store.get("goals") || []).find(g => g.id === selected);
+  if (selected && !goal) selected = null;
+  $("filter").hidden = !goal;
+  if (goal) {
+    $("filter-goal").textContent = goal.name;
+    $("filter-goal").style.setProperty("--goal", goal.colour || "var(--accent)");
+  }
+  const list = items().filter(item => /^https?:\/\//.test(item.url) && (!goal || goal.videos?.includes(item.url))).sort((a, b) => b.added - a.added);
   $("queue").replaceChildren(...list.map(card));
   $("empty").hidden = list.length > 0;
 }
+$("filter-clear").onclick = () => select(selected);
 show();
 addEventListener("store", event => { if (event.detail === "queue") show(); });
 

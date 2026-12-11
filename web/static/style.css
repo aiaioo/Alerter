@@ -632,3 +632,9 @@ footer { margin-top: 64px; text-align: center; }
 .goal-tag:hover { background: color-mix(in srgb, var(--goal) 15%, transparent); }
 .cards > .item.viewable { border: 3px solid #2e9e5b; }
 .free-tag { align-self: flex-start; padding: 4px 14px; border-radius: 999px; font-size: 1.0625rem; font-weight: 600; background: color-mix(in srgb, #2e9e5b 20%, transparent); color: var(--ink); }
+.goal-tag { background: none; font-family: inherit; cursor: pointer; }
+.goal-tag.selected { background: color-mix(in srgb, var(--goal) 30%, transparent); font-weight: 600; }
+.filter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.goal-tag:hover { background: color-mix(in srgb, var(--goal) 15%, transparent); }
+.goal-tag.selected:hover { background: color-mix(in srgb, var(--goal) 30%, transparent); }
+.content-link { display: block; padding: 6px 0; font-weight: 600; }
