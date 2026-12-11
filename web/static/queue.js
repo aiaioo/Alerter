@@ -109,6 +109,21 @@ addEventListener("store", event => {
   show();
 });
 
+// Saved without a picture (by the extension, say), and not a video whose picture follows from its address: ask the server,
+// which finds a playlist's first video, a page's hero image and so on.
+function fillPictures() {
+  const bare = items().filter(item => !item.image && /^https?:\/\//.test(item.url) && !thumbnail(item.url, "").querySelector("img"));
+  for (const { url } of bare) {
+    pageDetails(url).then(({ title, image }) => {
+      if (!image && !title) return;
+      store.set("queue", items().map(item => item.url !== url ? item : {
+        ...item, image: image || "", title: item.title === url && title ? title : item.title }));
+      show();
+    });
+  }
+}
+fillPictures();
+
 $("add-url").onsubmit = event => {
   event.preventDefault();
   const input = $("new-url"), error = $("add-error");
