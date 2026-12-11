@@ -1,0 +1,45 @@
+// Keeps the time spent on the web resources of goals. The browser extension has the log of which address was in
+// front and for how long, for the last 35 days, on this device only; this asks it (as the Plan page does) for what
+// is new since last time and adds it up in the account ("content-time": { ms: { address: milliseconds }, since: { device: time } }),
+// so the totals outlast the log and add up across devices.
+(() => {
+  const KEY = "content-time", FIRST = 35 * 86400000, EVERY = 5 * 60000;
+  const device = localStorage.getItem("content-time-device") || (() => {
+    const id = crypto.randomUUID();
+    localStorage.setItem("content-time-device", id);
+    return id;
+  })();
+  const doc = () => store.get(KEY) || { ms: {}, since: {} };
+  const resources = () => [...new Set((store.get("goals") || []).flatMap(goal => goal.videos || []))];
+  let asked = null, answered = false;
+
+  function ask() {
+    if (asked) return;
+    const last = doc().since[device];
+    const start = last ?? Date.now() - FIRST;
+    asked = { start, end: Date.now(), last };
+    window.postMessage({ from: "minclutter-page", type: "tabs", start: asked.start, end: asked.end }, location.origin);
+    // Unanswered: there is no extension here, or it isn't signed in yet. It tries again when it next speaks, or in a few minutes.
+  }
+
+  addEventListener("message", event => {
+    const msg = event.data;
+    if (event.source !== window || event.origin !== location.origin || msg?.from !== "minclutter-extension") return;
+    const reply = msg.tabSpans;
+    if (!reply) { if (!answered) { asked = null; ask(); } return; }
+    // Another page of the plan asked for something else (the Plan page), or this was already added.
+    if (!asked || reply.start !== asked.start || reply.end !== asked.end) return;
+    const { start, end, last } = asked;
+    asked = null;
+    answered = true;
+    if (!reply.tracking) return;
+    const now = doc();
+    // Another tab of this page may have added these already.
+    if (now.since[device] !== last) return;
+    const ms = addTime(now.ms, resources(), reply.spans);
+    store.set(KEY, { ms, since: { ...now.since, [device]: end } });
+  });
+
+  ask();
+  setInterval(() => { asked = null; ask(); }, EVERY);
+})();

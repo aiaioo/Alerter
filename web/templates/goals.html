@@ -12,7 +12,7 @@
     </form>
   </section>
   <section class="card">
-    <h2>Your week</h2>
+    <h2>Intended goals for two weeks</h2>
     <div class="actions" id="which-week" role="group" aria-label="Which week's calendar"></div>
     <p class="muted" id="week-note" aria-live="polite"></p>
     <div class="actions" id="modes" role="group" aria-label="How to fill the calendar"></div>
@@ -50,5 +50,7 @@
 <script src="{{ url_for('static', filename='switch.js') }}"></script>
 <script src="{{ url_for('static', filename='cards.js') }}"></script>
 <script src="{{ url_for('static', filename='resourcecard.js') }}"></script>
+<script src="{{ url_for('static', filename='usage-core.js') }}"></script>
+<script src="{{ url_for('static', filename='usage.js') }}"></script>
 <script src="{{ url_for('static', filename='goals.js') }}"></script>
 {% endblock %}

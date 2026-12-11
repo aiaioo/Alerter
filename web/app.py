@@ -22,7 +22,7 @@ import preview
 from db import close_db, db, one
 
 HERE = Path(__file__).parent
-KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions", "routine", "goal-history", "shifts", "actuals", "nextweek", "goal-events", "goal-edits"}
+KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions", "routine", "goal-history", "shifts", "actuals", "nextweek", "goal-events", "goal-edits", "content-time"}
 
 
 def secret_key():

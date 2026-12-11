@@ -30,6 +30,11 @@
   <p class="muted">For each week, the goal calendar you intended (from the Goals page) beside the one you actually did, painted on the Plan page, with the week's wake and bed times.</p>
   <ul class="items" id="week-pairs"></ul>
 </section>
+<section class="card score" id="content-time" hidden>
+  <h2>Time spent on goal content</h2>
+  <p class="muted">For each goal, the time its web resources were in front of you in the browser (counted by the extension, in the browser where it is installed, and added up here). A page is credited to the resource that fits it best. A YouTube channel's videos can't be told apart, so they aren't counted.</p>
+  <ul class="items" id="time-goals"></ul>
+</section>
 <section class="card score" id="goal-history" hidden>
   <h2>Goal history</h2>
   <p class="muted">Each week's goals calendar is saved at the end of your last working day (or of Saturday, if that is earlier), if it changed since the week saved before. These are kept for as long as the account lasts, even for goals you have deleted.</p>
@@ -86,6 +91,8 @@
 <script src="{{ url_for('static', filename='history-core.js') }}"></script>
 <script src="{{ url_for('static', filename='actual-core.js') }}"></script>
 <script src="{{ url_for('static', filename='weekpairs.js') }}"></script>
+<script src="{{ url_for('static', filename='usage-core.js') }}"></script>
+<script src="{{ url_for('static', filename='usage.js') }}"></script>
 <script>
   // Google Calendar copying is the extension's setting, so it is asked for and changed by message.
   const gcalSwitch = document.getElementById("gcal-sync");
@@ -245,6 +252,23 @@
       routine: store.get("routine"), shifts: store.get("shifts"), today: keyOf(new Date()), say }));
     document.getElementById("weeks").hidden = false;
   })();
+  // The time on each goal's content, most first.
+  function showContentTime() {
+    const totals = store.get("content-time")?.ms || {};
+    const rows = (store.get("goals") || []).map(goal => ({ goal, urls: byTime(goal, totals) })).filter(row => row.urls.length)
+      .sort((a, b) => b.urls.reduce((n, u) => n + totals[u], 0) - a.urls.reduce((n, u) => n + totals[u], 0));
+    const make = (tag, props, ...kids) => { const node = Object.assign(document.createElement(tag), props); node.append(...kids); return node; };
+    document.getElementById("time-goals").replaceChildren(...rows.map(({ goal, urls }) => {
+      const link = url => make("a", { href: url, target: "_blank", rel: "noopener noreferrer",
+        textContent: (store.get("queue") || []).find(i => i.url === url)?.title || resourceLabel(url) || url });
+      return make("li", { className: "item" },
+        make("strong", {}, goal.name), make("span", { className: "muted", textContent: ` · ${spent(urls.reduce((n, u) => n + totals[u], 0))} in all` }),
+        make("ul", { className: "items hour-list" }, ...urls.map(url => make("li", {}, link(url), make("span", { className: "muted", textContent: ` · ${spent(totals[url])}` })))));
+    }));
+    document.getElementById("content-time").hidden = !rows.length;
+  }
+  showContentTime();
+  addEventListener("store", event => { if (event.detail === "content-time" || event.detail === "goals" || event.detail === "queue") showContentTime(); });
   // A last chance to turn back.
   document.querySelector("button.danger").form.onsubmit = () => confirm("Delete your account for good? This can't be undone.");
 </script>

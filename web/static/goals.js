@@ -565,8 +565,18 @@ function activityPanel(goal) {
 }
 
 // The goal's initial on its colour, or a tick once it is met.
-const pictureOf = goal => element("span", { className: "thumb", ariaHidden: "true" },
-  element("span", { className: "letter", textContent: goal.met ? "✓" : [...goal.name][0].toUpperCase() }));
+// A goal that has had its content looked at takes the picture of the content it has spent the most time on.
+function pictureOf(goal) {
+  const initial = element("span", { className: "letter", textContent: goal.met ? "✓" : [...goal.name][0].toUpperCase() });
+  const saved = store.get("queue") || [];
+  for (const url of byTime(goal, store.get("content-time")?.ms || {})) {
+    const item = saved.find(i => i.url === url);
+    const found = thumbnail(url, item?.image, item?.title);
+    if (found.querySelector("img")) return element("span", { className: "thumb", ariaHidden: "true", title: `Picture of the content with the most time spent on it` },
+      ...found.childNodes);
+  }
+  return element("span", { className: "thumb", ariaHidden: "true" }, initial);
+}
 
 // Asks before a goal is deleted.
 const confirmDelete = goal => element("span", { className: "confirm", role: "alert" },
@@ -693,6 +703,7 @@ $("new-goal").onsubmit = event => {
 };
 
 addEventListener("store", event => {
+  if (event.detail === "content-time") render();
   if (event.detail === "goals" || event.detail === NEXT_KEY) { goals = load(); known = snapshot(goals); render(); }
   // The wake and bed lines come from the routine, which is edited on the Shepherd page.
   if (event.detail === "routine") $("week").replaceChildren(weekGrid());
