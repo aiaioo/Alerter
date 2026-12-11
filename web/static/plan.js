@@ -176,6 +176,13 @@ function row(task) {
       reveal(o);
     }, { ariaLabel: `${label}: ${shortName(task)}` }));
   }
+  // Done, for a repeating event, is for the next one that comes.
+  const next = task.repeat === "once" ? null : nextOccurrence(task, todayKey());
+  if (task.repeat === "once" || next) {
+    const marked = task.repeat === "once" ? task.done : Boolean(next.done);
+    actions.append(button(marked ? "Not done" : "Done", () => replace(withDone(task, next?.place.id, next?.orig, !marked), `${shortName(task)}: ${marked ? "not done" : "done"}`),
+      { className: "done-button", ariaLabel: `${marked ? "Mark not done" : "Mark done"}: ${shortName(task)}` }));
+  }
   actions.append(button("Details", () => openEditor(task.id), { className: "details-button", ariaLabel: `Details of ${shortName(task)}` }));
   const item = element("li", { className: done ? "done" : "" }, name, actions);
   return done || narrow.matches ? item : draggable(item, task.id, null);
@@ -286,7 +293,7 @@ function handle(node, o, edge, from) {
       const { task } = o;
       const time = timeOf(result.start);
       const message = `${shortName(task)}: ${time}, ${result.length} minutes`;
-      if (task.repeat === "once") replace(changePlace(task, o.place.id, p => ({ ...p, time, length: result.length })), message);
+      if (task.repeat === "once") replace(changePlace(task.places.length === 1 ? { ...task, length: result.length } : task, o.place.id, p => ({ ...p, time, length: result.length })), message);
       else replace(moveOne(task, o.place.id, o.orig, o.date, time, result.length), `${message} (this one)`);
     };
   };
@@ -585,19 +592,21 @@ function timeGrid(keys, from, to) {
     if (painting) column.onpointerdown = startPainting;
     for (let m = from; m < to; m += 60) {
       const time = timeOf(m);
-      // A click in the lower half of the hour picks the half hour.
+      // A click picks the quarter hour under the pointer (a press of Enter, with no pointer, the hour).
       const slot = button("", event => {
-        const lower = (event.clientY - event.currentTarget.getBoundingClientRect().top) / HOUR >= 0.5;
-        choose(key, lower && event.detail > 0 ? timeOf(m + 30) : time);
+        const down = (event.clientY - event.currentTarget.getBoundingClientRect().top) / HOUR;
+        choose(key, event.detail > 0 ? timeOf(m + Math.max(0, Math.min(3, Math.floor(down * 4))) * 15) : time);
       }, { className: "slot", style: `height:${HOUR}px` });
       slot.ariaLabel = `${format(key, { dateStyle: "full" })} at ${time}`;
       slot.title = time;
       if (endsBlock(m)) slot.classList.add("boundary");
-      // An hour picked from half past runs over into the next box.
+      // An hour picked from a quarter past, half past or a quarter to runs over into the next box.
       const at = selected?.date === key && selected.time ? minutesOf(selected.time) : null;
-      if (at !== null && at >= m && at < m + 30) slot.classList.add("selected");
-      if (at !== null && at >= m + 30 && at < m + 60) slot.classList.add("selected", "lower");
-      if (at === m - 30) slot.classList.add("carry");
+      if (at !== null && at >= m && at < m + 60) {
+        slot.classList.add("selected");
+        if (at > m) { slot.classList.add("lower"); slot.style.setProperty("--q", (at - m) / 60); }
+      }
+      if (at !== null && at > m - 60 && at < m) { slot.classList.add("carry"); slot.style.setProperty("--carry", (at + 60 - m) / 60); }
       // A drop lands on the quarter hour under the pointer.
       column.append(dropTarget(slot, key, event => {
         const down = (event.clientY - slot.getBoundingClientRect().top) / HOUR;
@@ -879,10 +888,13 @@ function openEditor(id, occurrence = null, at = null) {
   $("e-due-time").value = task.dueTime || "";
   $("e-hours").value = task.hours || "";
   $("e-days").value = task.days || "";
+  // The minutes it takes up on the calendar (changed by resizing it there), else those it was given.
+  const minutes = occurrence?.length ?? task.places[0]?.length ?? task.length;
+  editing.length = minutes;
   const lengths = Array.from({ length: 16 }, (_, i) => (i + 1) * 15);
-  if (!lengths.includes(task.length)) lengths.push(task.length);
-  $("e-length").replaceChildren(...lengths.map(value => element("option", { value, textContent: lengthName(value) })));
-  $("e-length").value = task.length;
+  if (!lengths.includes(minutes)) lengths.push(minutes);
+  $("e-length").replaceChildren(...lengths.sort((a, b) => a - b).map(value => element("option", { value, textContent: lengthName(value) })));
+  $("e-length").value = minutes;
   $("e-kind").replaceChildren(element("option", { value: "", textContent: "Event" }),
     ...Object.entries(OCCASIONS).map(([value, name]) => element("option", { value, textContent: name.replace(/ies$/, "y").replace(/s$/, "") })));
   $("e-kind").value = kindOf(task);
@@ -955,7 +967,7 @@ function save(event) {
     next.done = false;
     next.places = next.places.map(p => ({ ...p, moved: {}, done: {} }));
   }
-  if (length !== task.length) next.places = next.places.map(p => ({ ...p, length, moved: {} }));
+  if (length !== editing.length) next.places = next.places.map(p => ({ ...p, length, moved: {} }));
   if ($("e-done").checked !== editing.done) next = withDone(next, occurrence?.place.id, occurrence?.orig, $("e-done").checked);
   if (at) commit([...tasks, addPlace(next, at.date, at.time ?? null, newId)], `Added ${shortName(next)}`);
   else replace(next, `Saved ${shortName(next)}`);
@@ -1048,6 +1060,13 @@ if (SPANS[view]) from = windowFor(SPANS[view], minutesNow());
 narrow.addEventListener("change", render);
 render();
 importCalendar();
+// "Show" on the Events page links here to turn the calendar to that event.
+if (location.hash.startsWith("#show=")) {
+  const task = find(decodeURIComponent(location.hash.slice(6)));
+  history.replaceState(null, "", location.pathname);
+  const o = task && showAfter(task, todayKey(), undefined);
+  if (o) { lastShown.set(task.id, o); reveal(o); }
+}
 // A card on the Events page links here to open that event's details.
 if (location.hash.startsWith("#todo=")) {
   const id = decodeURIComponent(location.hash.slice(6));

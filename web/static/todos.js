@@ -57,7 +57,16 @@ function card(task, sortable = true) {
       remove.disabled = true;
       cancel.focus();
     } });
-    item.replaceChildren(picture, name, meta, ...(grip ? [element("span", { className: "notch left" }, grip)] : []),
+    // Done (for a repeating event, the next one's), and Show, which turns the Plan page's calendar to the event.
+    const next = task.repeat === "once" ? null : nextOccurrence(task, today);
+    const marked = task.repeat === "once" ? task.done : Boolean(next?.done);
+    const buttons = element("span", { className: "card-actions" });
+    if (task.repeat === "once" || next) buttons.append(element("button", { type: "button", textContent: marked ? "Not done" : "Done",
+      ariaLabel: `${marked ? "Mark not done" : "Mark done"}: ${task.title}`,
+      onclick: () => { store.set("tasks", load().map(t => t.id === task.id ? withDone(t, next?.place.id, next?.orig, !marked) : t)); render(); } }));
+    if (task.places.length) buttons.append(element("a", { href: `${$("open").dataset.plan}#show=${encodeURIComponent(task.id)}`, textContent: "Show",
+      ariaLabel: `Show ${task.title} on the calendar`, draggable: false }));
+    item.replaceChildren(picture, name, meta, buttons, ...(grip ? [element("span", { className: "notch left" }, grip)] : []),
       element("span", { className: "notch right" }, remove));
   };
   show();
