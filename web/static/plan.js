@@ -128,6 +128,9 @@ function draggable(node, id, move) {
   node.draggable = true;
   node.ondragstart = event => {
     picked = { id, move };
+    // Where on the card it was grabbed (in minutes down from its top), so that the card's top, not the pointer, picks the time.
+    const card = move && node.closest(".chip");
+    if (card) picked.grab = (event.clientY - card.getBoundingClientRect().top) / HOUR * 60;
     event.dataTransfer.setData("text/plain", find(id).title);
     // Redrawing here would remove the node mid-drag and cancel the drag.
   };
@@ -585,6 +588,13 @@ function lifeLines(key, from, to) {
   });
 }
 
+// The quarter hour a drop lands on, for the pointer at some minute of the day: that of the pointer itself, or when a card
+// on the calendar is being moved, that of the card's top, which is where the pointer was on the card above it.
+function landing(pointer) {
+  const grab = picked?.move ? picked.grab : undefined;
+  return grab === undefined ? Math.floor(pointer / 15) * 15 : Math.round((pointer - grab) / 15) * 15;
+}
+
 // The minutes the event being placed will take up: those it has now if it is being moved, else those it is given.
 function placingLength() {
   const task = picked && find(picked.id);
@@ -600,7 +610,7 @@ function previewIn(column, from, to) {
   const show = event => {
     if (painting || resizing || event.target.closest?.(".handle")) return hide();
     const down = (event.clientY - column.getBoundingClientRect().top) / HOUR * 60;
-    const start = Math.max(from, Math.min(to - 15, from + Math.floor(Math.max(0, down) / 15) * 15));
+    const start = Math.max(from, Math.min(to - 15, landing(from + Math.max(0, down))));
     const length = Math.min(placingLength(), to - start);
     box.style.top = `${(start - from) / 60 * HOUR}px`;
     box.style.height = `${length / 60 * HOUR - 1}px`;
@@ -661,8 +671,8 @@ function timeGrid(keys, from, to) {
       if (at !== null && at > m - 60 && at < m) { slot.classList.add("carry"); slot.style.setProperty("--carry", (at + 60 - m) / 60); }
       // A drop lands on the quarter hour under the pointer. The box shown there is drawn by the column, not the hour.
       column.append(dropTarget(slot, key, event => {
-        const down = (event.clientY - slot.getBoundingClientRect().top) / HOUR;
-        return timeOf(m + Math.max(0, Math.min(3, Math.floor(down * 4))) * 15);
+        const pointer = m + (event.clientY - slot.getBoundingClientRect().top) / HOUR * 60;
+        return timeOf(Math.max(0, Math.min(24 * 60 - 15, landing(pointer))));
       }));
       slot.ondragleave = () => {};
       slot.ondragover = event => { if (picked) event.preventDefault(); };
