@@ -109,15 +109,14 @@ let pending = null;
 function confirmMove(question, date, time, length, apply) {
   pending = { question, date, time, length, apply };
   render();
-  $("grid").querySelector(".chip.pending button")?.focus();
+  $("grid").querySelector(".pending-capsule .confirm-move")?.focus();
 }
+// A two-tone capsule: "Confirm Move" in red, and an ✕ to cancel.
 function pendingNode() {
   const { question, apply } = pending;
-  return element("div", { className: "chip pending", role: "alertdialog", ariaLabel: question },
-    element("span", { textContent: question }),
-    element("span", { className: "pending-actions" },
-      button("Confirm Move", () => { pending = null; apply(); }, { className: "danger" }),
-      button("Cancel", () => { pending = null; render(); })));
+  return element("div", { className: "pending-capsule", role: "group", ariaLabel: question, title: question },
+    button("Confirm Move", () => { pending = null; apply(); }, { className: "confirm-move" }),
+    button("✕", () => { pending = null; render(); }, { className: "cancel-move", ariaLabel: "Cancel the move", title: "Cancel the move" }));
 }
 addEventListener("keydown", event => { if (event.key === "Escape" && pending) { pending = null; render(); } });
 // How dragging treats something already on the calendar.
@@ -693,9 +692,10 @@ function timeGrid(keys, from, to) {
       column.append(node);
     }
     if (pending?.date === key && pending.time && minutesOf(pending.time) >= from && minutesOf(pending.time) < to) {
-      const node = pendingNode(), start = minutesOf(pending.time);
-      node.style.cssText = `top:${(start - from) / 60 * HOUR}px;height:${Math.max(pending.length / 60 * HOUR - 1, 52)}px;left:${GUTTER}px;right:3px`;
-      column.append(node);
+      // Where the event would be, dashed in red, with the capsule at its top.
+      const start = minutesOf(pending.time), box = element("div", { className: "pending-box" }, pendingNode());
+      box.style.cssText = `top:${(start - from) / 60 * HOUR}px;height:${Math.max(pending.length / 60 * HOUR - 1, 28)}px;left:${GUTTER}px;right:3px`;
+      column.append(box);
     }
     if (isToday && minutesNow() >= from && minutesNow() < to) {
       column.append(element("div", { className: "now", style: `top:${(minutesNow() - from) / 60 * HOUR}px` }));

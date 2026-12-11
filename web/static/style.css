@@ -679,9 +679,11 @@ footer { margin-top: 64px; text-align: center; }
 .end-of-day > .actions { margin-top: 12px; }
 .card-actions { display: flex; gap: 6px; }
 .card-actions > * { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 0.8125rem; background: none; color: var(--accent); text-decoration: none; cursor: pointer; }
-/* A move waiting to be confirmed: drawn where the event would go, in red, with its own buttons. */
-.chip.pending { flex-direction: column; gap: 4px; overflow: visible; z-index: 5; border: 2px solid var(--danger); background: var(--danger-bg); color: var(--danger); cursor: default; font-weight: 600; }
-.times .chip.pending { padding: 3px 6px; line-height: 1.25; min-height: 52px; }
-.chip.pending .pending-actions { display: flex; gap: 6px; }
-.chip.pending button { padding: 2px 12px; font-size: 0.8125rem; }
-.chip.pending button:not(.danger) { color: var(--danger); border-color: var(--danger); background: var(--card); }
+/* A move waiting to be confirmed: where the event would go, dashed in red, with a two-tone capsule at its top. */
+.pending-box { position: absolute; z-index: 5; box-sizing: border-box; padding: 2px; border: 2px dashed var(--danger); border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 10%, transparent); pointer-events: none; }
+.pending-capsule { display: inline-flex; align-items: stretch; overflow: hidden; border: 1.5px solid var(--danger); border-radius: 999px; background: var(--danger);
+  font-size: 0.75rem; font-weight: 600; line-height: 1.3; pointer-events: auto; }
+.pending-capsule button { border: 0; border-radius: 0; padding: 2px 10px; font-size: 0.75rem; }
+.pending-capsule .confirm-move { background: var(--danger); color: var(--card); }
+.pending-capsule .cancel-move { background: var(--card); color: var(--danger); padding: 2px 9px; }
