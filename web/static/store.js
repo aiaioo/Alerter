@@ -40,6 +40,8 @@ const store = (() => {
   }
 
   function set(key, value) {
+    // Saving what is already saved only makes the page slow, and warn about leaving it.
+    if (docs[key]?.version && JSON.stringify(docs[key].value) === JSON.stringify(value)) return queued[key] || Promise.resolve();
     docs[key] = { version: 0, ...docs[key], value: copy(value) };
     waiting[key] = (waiting[key] || 0) + 1;
     queued[key] = (queued[key] || Promise.resolve())
