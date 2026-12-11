@@ -126,3 +126,32 @@ pause.onclick = async () => {
   // Give the background page a moment to lift the blocking rules.
   setTimeout(() => location.replace(wanted), 600);
 };
+
+// What was blocked, as its own page describes it: title, summary and picture.
+// Cookies are left out, so this sees what a signed-out visitor would.
+(async () => {
+  if (!wanted) return;
+  let found = { image: "", title: "", description: "" };
+  try {
+    const response = await fetch(wanted, { credentials: "omit", signal: AbortSignal.timeout(8000) });
+    if (response.ok && response.headers.get("content-type")?.includes("text/html")) {
+      found = pagePreview((await response.text()).slice(0, 300000), response.url);
+    }
+  } catch {}
+  if (!found.image && /^https:\/\/(www|m)\.youtube\.com\//.test(wanted)) {
+    try {
+      const o = await (await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(wanted)}`)).json();
+      found = { ...found, image: o.thumbnail_url || "", title: found.title || o.title || "" };
+    } catch {}
+  }
+  if (!found.title && !found.description && !found.image) return;
+  document.getElementById("ctitle").textContent = found.title || new URL(wanted).hostname;
+  document.getElementById("csummary").textContent = found.description.slice(0, 300);
+  if (found.image) {
+    const thumb = document.getElementById("thumb");
+    thumb.onerror = () => { thumb.hidden = true; };
+    thumb.src = found.image;
+    thumb.hidden = false;
+  }
+  document.getElementById("card").hidden = false;
+})();

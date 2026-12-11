@@ -652,8 +652,8 @@ function addToQueue(queue, pages, now = Date.now()) {
   return [...added, ...queue].sort((a, b) => b.added - a.added);
 }
 
-// The preview image and title a page declares for itself. The image is "" if it
-// has none (or only an insecure one).
+// The preview image, title and summary a page declares for itself. The image is
+// "" if it has none (or only an insecure one).
 function pagePreview(html, url) {
   const decode = text => text.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&#x27;/g, "'").trim();
   let image = "";
@@ -667,7 +667,14 @@ function pagePreview(html, url) {
     } catch {}
     if (image) break;
   }
-  return { image, title: decode(html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] || "") };
+  let description = "";
+  for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
+    if (!/\b(property|name)\s*=\s*["'](og:description|description|twitter:description)["']/i.test(tag)) continue;
+    const content = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    description = decode(content?.[1] ?? content?.[2] ?? "");
+    if (description) break;
+  }
+  return { image, title: decode(html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] || ""), description };
 }
 
 function cleanSettings(s) {

@@ -235,7 +235,8 @@ assert.strictEqual(blockingRules(sites, d(7, 10), "ext://id/")[0].action.redirec
   `ext://id/blocked.html?reason=site&site=a.com&until=${d(7, 18).getTime()}#\\0`);
 assert.deepStrictEqual(
   pagePreview('<title>A &amp; B</title><meta content="/p.png?a=1&amp;b=2" property="og:image">', "https://a.com/x"),
-  { image: "https://a.com/p.png?a=1&b=2", title: "A & B" });
+  { image: "https://a.com/p.png?a=1&b=2", title: "A & B", description: "" });
+assert.strictEqual(pagePreview('<meta name="description" content="About &amp; more"><meta property="og:image" content="/i.png">', "https://a.com").description, "About & more");
 assert.strictEqual(pagePreview('<meta property="og:image" content="http://a.com/p.png">', "https://a.com").image, "");
 // A goal's limits add to the groups' during its hours, and only then.
 const goalHours = goalWindows([{ id: "g", slots: [{ day: 1, start: 600, end: 720 }] },
