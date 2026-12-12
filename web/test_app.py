@@ -202,10 +202,10 @@ assert ann.get("/api/data?saves=versions").json["saves-2026-12"] == {"value": No
 assert ann.get("/api/data/saves-2026-12").json == {"value": [{"time": 1}], "version": 1}
 assert ann.get("/api/data/saves-2026-11").status_code == 404
 assert month("2026-12", [], 0).json == {"value": [{"time": 1}], "version": 1}
-assert b"saves-2026-12" not in ann.get("/plan/").data and b"saves-2026-12" in ann.get("/account/").data
+assert b"saves-2026-12" not in ann.get("/plan/").data and b"saves-2026-12" in ann.get("/metrics/").data
 
 assert 'action="/signin"' not in ann.get("/home/").get_data(as_text=True)
-for path in ("/home/", "/plan/", "/goals/", "/events/", "/limits/", "/queue/", "/account/"):
+for path in ("/home/", "/plan/", "/goals/", "/events/", "/limits/", "/queue/", "/metrics/", "/account/"):
     assert ann.get(path).status_code == 200, path
 
 result = app.test_cli_runner().invoke(args=["set-password", "ann@example.com"], input="another one\nanother one\n")

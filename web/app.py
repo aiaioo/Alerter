@@ -96,12 +96,12 @@ def no_store(response):
     return response
 
 
-def page(template):
-    """A page for a signed-in user, carrying their data for store.js."""
+def page(template, saves=None):
+    """A page for a signed-in user, carrying their data for store.js (saves as for documents)."""
     user = current_user_id()
     if not user:
         return redirect(url_for("auth.signin", next=request.path))
-    docs = documents(user)
+    docs = documents(user, saves)
     return render_template(template, user=user, docs=docs, theme=docs.get("prefs", {}).get("value", {}).get("theme"))
 
 
@@ -153,6 +153,11 @@ def plan():
     return page("plan.html") if current_user_id() else render_template("index.html")
 
 
+@app.route("/metrics/")
+def metrics():
+    return page("metrics.html", "all")
+
+
 @app.route("/privacy/")
 def privacy():
     return render_template("privacy.html")
@@ -178,7 +183,7 @@ def user_devices(user):
 
 
 def account_page(user, status=200, **context):
-    return render_template("account.html", user=user.id, devices=user_devices(user), docs=documents(user.id, "all"), email=user.email, password_captcha=auth.new_captcha(),
+    return render_template("account.html", user=user.id, devices=user_devices(user), docs=documents(user.id), email=user.email, password_captcha=auth.new_captcha(),
                            delete_captcha=auth.new_captcha(), **context), status
 
 

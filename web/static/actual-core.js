@@ -137,6 +137,29 @@ function undoWeek(actuals, week) {
   return { ...actuals, [week]: { ...kept, slots: kept.undo[kept.undo.length - 1].slots.map(s => [...s]), undo } };
 }
 
+// Foresight: how many hours ahead the week's goals were planned, on average over its stretches of goal
+// hours, each measured to its middle. Changes are logged by date, not by stretch, so a stretch counts as
+// planned at the last change to its day made before its middle (later ones record what happened): a
+// stroke of paint on that date ("record" is the week's actuals), or a change on the Goals page
+// ("goalEdits") to that weekday, in this week or an earlier one, as hours repeat from week to week.
+// Goals page changes made after the week was first painted don't reach it. Stretches with no change
+// logged are left out; null if that is all of them.
+function foresight(slots, week, record, goalEdits = []) {
+  const painted = record?.edits || [];
+  const frozen = painted[0]?.at ?? Infinity;
+  const weekly = goalEdits.filter(e => e.week <= week && !(e.week === week && e.at > frozen));
+  const leads = [];
+  for (const [, day, start, end] of slots) {
+    const date = addDays(week, [1, 2, 3, 4, 5, 6, 0].indexOf(day));
+    const [y, mo, dd] = date.split("-").map(Number);
+    const middle = new Date(y, mo - 1, dd, 0, (start + end) / 2).getTime();
+    const times = [...painted.filter(e => e.dates?.includes(date)), ...weekly.filter(e => e.dates?.some(d => weekdayOf(d) === day))]
+      .map(e => e.at).filter(at => at <= middle);
+    if (times.length) leads.push((middle - Math.max(...times)) / 3600000);
+  }
+  return leads.length ? leads.reduce((a, b) => a + b, 0) / leads.length : null;
+}
+
 // Of some weeks, the one whose latest stroke of paint is the newest: what an undo takes back. Null if none.
 function lastPainted(actuals, weeks) {
   const newest = week => actuals?.[week]?.undo?.at(-1)?.at ?? -1;
@@ -265,4 +288,4 @@ function lifeText(day) {
   return `${say("Up", day.wake)}; ${say("To bed", day.sleep)}`;
 }
 
-if (typeof module !== "undefined") module.exports = { delayNext, goalEdit, sameDayEdits, RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, wakingCover, filledTime, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };
+if (typeof module !== "undefined") module.exports = { delayNext, goalEdit, sameDayEdits, RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, wakingCover, foresight, filledTime, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };

@@ -199,3 +199,20 @@ console.log("delay tests passed");
   assert.deepEqual(a.filledTime(week, [["g", 1, 600, 720]], gs, spans, tasks, at(2000)), { minutes: 75, of: 120 }); // 10:00-10:45 and 11:00-11:30
 }
 console.log("share tests passed");
+
+// Foresight: hours from the last change to a day before a stretch's middle, to that middle.
+{
+  const a = require("./static/actual-core.js");
+  const week = "2026-12-07", at = (day, hour) => new Date(2026, 11, day, hour).getTime();
+  const slots = [["g", 1, 600, 720]]; // Monday 10:00 to 12:00: the middle is 11:00
+  const edit = (w, time, date) => ({ at: time, on: "", week: w, dates: [date] });
+  assert.equal(a.foresight(slots, week, undefined, []), null);
+  assert.equal(a.foresight(slots, week, undefined, [edit(week, at(6, 11), "2026-12-07")]), 24);
+  // Carried over from the week before, and a later week's change doesn't count.
+  assert.equal(a.foresight(slots, week, undefined, [edit("2026-11-30", new Date(2026, 10, 30, 11).getTime(), "2026-11-30"), edit("2026-12-14", at(6, 11), "2026-12-14")]), 168);
+  // Paint after the middle records what was done; a change on the Goals page after the first paint doesn't reach the week.
+  const record = { edits: [{ at: at(7, 1), on: "2026-12-07", dates: ["2026-12-07"] }, { at: at(7, 20), on: "2026-12-07", dates: ["2026-12-07"] }] };
+  assert.equal(a.foresight(slots, week, record, [edit(week, at(7, 9), "2026-12-07")]), 10);
+  assert.equal(a.foresight([...slots, ["g", 2, 600, 720]], week, record), 10); // nothing logged for Tuesday
+}
+console.log("foresight tests passed");

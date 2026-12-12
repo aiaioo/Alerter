@@ -102,14 +102,14 @@ browsing history and alerts you to these patterns:
   inactive or deleted, the time is kept (`goal-events`: goal, from, to, the
   time in UTC and the user's offset), added to by `POST /api/goal-events` and
   never rewritten, for analysis later, such as how long goals wait before they are
-  activated. The Account page shows each goal's changes.
+  activated. The Metrics page shows each goal's changes.
 
   *Actual weeks.* On the Plan page, "Paint over goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
   eraser), with Undo for the last stroke. The Goals page keeps the intended
   hours. Each week (Sunday to Saturday) starts as a copy of its intended
   calendar and is kept in the `actuals` document with that week's wake and bed
-  times, planned and actual. The Account page shows each week's intended and
+  times, planned and actual. The Metrics page shows each week's intended and
   actual calendars side by side.
 
   *All devices.* Pressing "I heard you" is recorded on the site (`/api/heard`),

@@ -442,7 +442,7 @@ button.close:hover { color: var(--danger); }
 @media (max-width: 640px) { .home { grid-template-columns: minmax(0, 1fr); } }
 .parts .allow-switch { font-size: 1rem; font-weight: 500; }
 
-/* The attention channeling score, across the width of the account page. */
+/* The attention channeling score, across the width of the Metrics page. */
 .score { margin-bottom: 16px; }
 .score .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 24px; margin-top: 12px; }
 .score h4 { margin: 16px 0 0; font-size: var(--text); font-weight: 600; }
@@ -615,7 +615,7 @@ footer { margin-top: 64px; text-align: center; }
 .actual-paint .col.times { touch-action: none; cursor: crosshair; user-select: none; }
 .actual-paint .col.times > * { pointer-events: none; }
 
-/* The Account page's weeks: the intended calendar beside the actual one. */
+/* The Metrics page's weeks: the intended calendar beside the actual one. */
 .mini-pair { display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0; }
 .mini-week { margin: 0; flex: 1 1 14rem; max-width: 22rem; }
 .mini-week figcaption { font-size: 0.85rem; font-weight: 600; margin-bottom: 2px; }

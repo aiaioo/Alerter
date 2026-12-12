@@ -1,6 +1,6 @@
-// The Account page's weekly goal calendars: for each week, the calendar as it stood at the end of the week (the one
+// The Metrics page's weekly goal calendars: for each week, the calendar as it stood at the end of the week (the one
 // painted on the Plan page, actual-core.js, or else the Goals page's), with the share of waking hours it covers,
-// the share of its time filled with tasks and content, the hours each goal had and the week's wake and bed
+// how far ahead it was planned, the share of its time filled with tasks and content, the hours each goal had and the week's wake and bed
 // times. Uses plan-core.js, routine-core.js and actual-core.js.
 
 const PAIR_LETTERS = "SMTWTFS"; // by day, 0 being Sunday
@@ -62,10 +62,12 @@ function weekPairs({ filled, history, actuals, goalEdits, goals, routine, shifts
     const coverDone = wakingCover(actual.slots, life);
     const fill = filled?.[week];
     const edited = sameDayEdits(actuals?.[week], (goalEdits?.edits || []).filter(e => e.week === week));
-    // Only the two shares and the diagrams show; the rest is behind "Details".
+    const ahead = foresight(actual.slots, week, actuals?.[week], goalEdits?.edits);
+    // Only the two shares, Foresight and the diagrams show; the rest is behind "Details".
     // Both are on the goals as they stand at the end of the week: the painted calendar, or the intended one if nothing was painted.
     const shares = [coverDone !== null && actual.slots.length && ["G/W", pct(coverDone), "% goal hours / waking hours"],
-      fill?.of > 0 && ["A/G", pct(fill.minutes / fill.of), "% active hours / goal hours"]].filter(Boolean);
+      fill?.of > 0 && ["A/G", pct(fill.minutes / fill.of), "% active hours / goal hours"],
+      ahead !== null && ["Foresight", `${Math.round(ahead)} h`, "average hours planned ahead"]].filter(Boolean);
     // Each share as a hero: the figure large, with its short form and then its full form below.
     const heroes = shares.length ? pairNode("div", { className: "heroes" }, ...shares.map(([short, value, full]) =>
       pairNode("div", { className: "hero", title: `${full}: ${value}` }, pairNode("strong", { className: "hero-value", textContent: value }),
