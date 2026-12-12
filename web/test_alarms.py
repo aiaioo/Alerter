@@ -65,6 +65,15 @@ routines = [
 dates = ["2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-21", "2026-12-22", "2027-01-31"]
 
 
+def timed(id, time, length=60, **more):
+    return {"id": id, "title": id, "repeat": "daily", "done": False, "due": None, "dueTime": None,
+            "places": [{"id": id, "date": "2026-12-01", "time": time, "length": length, "moved": {}, "done": {}}], **more}
+
+
+# Gaps of exactly and just over an hour and two, an overlap, a meeting over 1 pm, and evening events.
+gappy = [timed("a", "08:00"), timed("b", "10:00"), timed("c", "12:01", 30), timed("m", "12:45", 45, title="Meeting"),
+         timed("d", "15:31"), timed("e", "17:00"), timed("f", "17:00"), timed("g", "19:30", None)]
+
 SHIFTS = [None, {"wake": 30, "sleep": 0}, {"wake": 0, "sleep": 60}, {"wake": 90, "sleep": 30}]
 
 
@@ -84,6 +93,7 @@ console.log(JSON.stringify(cases.map(c => c.dates.map(d =>
 """
     cases = [{"routine": r, "goals": g, "tasks": tasks, "dates": dates, "shift": s}
              for r in routines for g in ([], [goal], [goal, other], [late, goal]) for s in SHIFTS]
+    cases += [{"routine": r, "goals": [goal], "tasks": gappy, "dates": dates, "shift": s} for r in routines for s in SHIFTS]
     done = subprocess.run(["node", "-e", script], input=json.dumps({"cases": cases}), cwd=HERE, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     expected = json.loads(done.stdout)
@@ -93,9 +103,21 @@ console.log(JSON.stringify(cases.map(c => c.dates.map(d =>
             py = python_alarms(case["routine"], case["goals"], case["tasks"], day, case["shift"])
             assert py == js, f"{day} {json.dumps(case['routine'])[:80]} goals={len(case['goals'])}:\n python {py}\n js     {js}"
             count += 1
-    assert count == len(routines) * 4 * len(SHIFTS) * len(dates)
+    assert count == len(routines) * 5 * len(SHIFTS) * len(dates)
 else:
     print("(node not found: not comparing with routine-core.js)")
+
+# ---- Well ahead of an event with free time before it, and the evening's events early in the afternoon ----
+made = alarms.alarms_for("2026-12-14", {"enabled": True}, [], gappy)
+ahead = {(a["id"].split()[1], a["at"]) for a in made if " ahead" in a["id"]}
+# "a" has 2½ hours since waking (05:30); "b" only 1 hour since "a"; "c" 1 hour 1 minute; "d" 2 hours 1 minute since the meeting.
+assert ahead == {("a", 360), ("a", 420), ("c", 661), ("d", 811), ("d", 871), ("g", 1110)}, ahead
+told = [a for a in made if a["id"].startswith("evening ")]
+# The meeting from 12:45 to 13:30 puts the 1 pm word off until it is over.
+assert [(a["at"], a["text"]) for a in told] == [(810, "This evening you have e at 17:00, f at 17:00, g at 19:30.")], told
+assert [a["at"] for a in alarms.alarms_for("2026-12-14", {"enabled": True}, [], [timed("x", "18:00")]) if a["id"].startswith("evening ")] == [780]
+for none in ([timed("x", "16:59")], [timed("x", "18:00", done=True, repeat="once")]):
+    assert not any(a["id"].startswith("evening ") for a in alarms.alarms_for("2026-12-01", {"enabled": True}, [], none))
 
 # ---- Deferring waking up and going to bed ----
 base = {"enabled": True, "wake": "05:30", "bed": "22:30", "stages": [{"name": "A", "minutes": 15}]}
@@ -151,7 +173,7 @@ assert alarms.instructions_for(docs, "2026-12-19")["locks"] == []
 assert alarms.instructions_for({"routine": {"lockUntilReady": False}}, "2026-12-14")["locks"] == []
 # Tasks in the older form still give their warnings.
 old = alarms.instructions_for({"tasks": [tasks[-2]]}, "2026-12-14")
-assert [a["id"] for a in old["alarms"] if a["date"] == "2026-12-14" and a["id"].startswith("event")] == ["event old 11:00", "event old 11:00 again"]
+assert [a["id"] for a in old["alarms"] if a["date"] == "2026-12-14" and a["id"].startswith("event")] == ["event old 11:00 ahead120", "event old 11:00 ahead60", "event old 11:00", "event old 11:00 again"]
 assert alarms.upgrade(task("x", "T", "once", place("2026-12-14", "09:00"))) == task("x", "T", "once", place("2026-12-14", "09:00"))  # newer form unchanged
 print("alarm tests passed")
 

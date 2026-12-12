@@ -48,7 +48,8 @@ READY_AFTER_WAKING = 180  # minutes
 # What wakes the user, unless they have their own words (wakeSay); as in routine-core.js.
 WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush, but the day is waiting for you."
 DEFAULTS = {"enabled": True, "lockUntilReady": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
-            "warnSound": "voice", "warnMinutes": 15, "warnAgain": 5, "nightWarnMinutes": 60, "eventWarnSound": "voice", "eventWarnMinutes": 10, "eventWarnAgain": 5, "bedName": "Get into bed"}
+            "warnSound": "voice", "warnMinutes": 15, "warnAgain": 5, "nightWarnMinutes": 60, "eventWarnSound": "voice", "eventWarnMinutes": 10, "eventWarnAgain": 5, "bedName": "Get into bed",
+            "eventAheadMinutes": [120, 60], "eveningFrom": "17:00", "eveningNoticeAt": "13:00"}
 
 
 
@@ -239,11 +240,22 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
     # A warning before each timed event that is not done, from the calendar.
     # The first, and then a closer one ("eventWarnAgain"), unless it is the same time.
     event_warn, event_again = int(routine["eventWarnMinutes"] or 0), int(routine["eventWarnAgain"] or 0)
+    # An event with a long free stretch before it is also warned of well ahead ("eventAheadMinutes"): each of
+    # these only if more than that long is free, since waking and since the end of every earlier event.
+    day_events = [(_minutes(o["time"]), _minutes(o["time"]) + (o["length"] or 60)) for task in tasks or []
+                  for o in _occurrences(task, key) if o["time"]]
     for task in tasks or []:
         for o in _occurrences(task, key):
             if not o["time"] or o["done"]:
                 continue
             title = ((task.get("title") or "An event").split("\n")[0])[:60]
+            start = _minutes(o["time"])
+            gap = start - max([wake, *(end for begin, end in day_events if begin < start)])
+            for ahead in routine["eventAheadMinutes"] or []:
+                if gap > ahead and ahead not in (event_warn, event_again):
+                    said = "1 hour" if ahead == 60 else f"{ahead // 60} hours" if ahead % 60 == 0 else f"{ahead} minutes"
+                    add(f"event {task.get('id')} {o['time']} ahead{ahead}", start - ahead,
+                        f"{title} starts in {said}", routine["eventWarnSound"], routine.get("eventWarnRepeat"))
             if event_warn:
                 add(f"event {task.get('id')} {o['time']}", _minutes(o["time"]) - event_warn,
                     f"{title} starts in {event_warn} minutes", routine["eventWarnSound"], routine.get("eventWarnRepeat"))
@@ -251,6 +263,19 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
                 add(f"event {task.get('id')} {o['time']} again", _minutes(o["time"]) - event_again,
                     f"{title} starts in {event_again} minutes", routine["eventWarnSound"], routine.get("eventWarnRepeat"))
     busy = meeting_times(tasks or [], key)
+    # Early in the afternoon ("eveningNoticeAt"), one alarm tells of the evening's events (from "eveningFrom").
+    # A meeting then only puts it off until the meeting is over.
+    if routine["eveningNoticeAt"] and routine["eveningFrom"]:
+        notice = _minutes(routine["eveningNoticeAt"])
+        for s, e in sorted(busy):
+            if s <= notice < e:
+                notice = e
+        evening = sorted(((o["time"], ((task.get("title") or "An event").split("\n")[0])[:60]) for task in tasks or []
+                          for o in _occurrences(task, key) if o["time"] and not o["done"]
+                          and _minutes(o["time"]) >= _minutes(routine["eveningFrom"]) and _minutes(o["time"]) > notice), key=lambda e: e[0])
+        if evening:
+            add("evening " + ",".join(time for time, _ in evening), notice,
+                "This evening you have " + ", ".join(f"{title} at {time}" for time, title in evening) + ".", routine["eventWarnSound"])
     return sorted((a for a in alarms if not any(s <= a["at"] < e for s, e in busy)), key=lambda a: a["at"])
 
 

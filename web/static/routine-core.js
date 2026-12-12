@@ -22,6 +22,8 @@ const DEFAULT_ROUTINE = {
   // On unless switched off. The working-day morning is the one alerter.py has always
   // run: up at 5:30, then a stage every 15 minutes.
   enabled: true, offDays: [0, 6], lockUntilReady: true,
+  // Events: warnings well ahead of one with free time before it, and the early afternoon's word of the evening's.
+  eventAheadMinutes: [120, 60], eveningFrom: "17:00", eveningNoticeAt: "13:00",
   off: {
     wake: "07:00", wakeSound: "voice", wakeRepeat: true,
     stages: [
@@ -274,16 +276,38 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
         `You have ${said}${night.some(t => t.soon) ? "" : " scheduled in your sleeping hours"}. Set an alarm to wake up in time.`, routine.bedSound, false);
     }
   }
+  // An event with a long free stretch before it is also warned of well ahead ("eventAheadMinutes"): each of
+  // these only if more than that long is free, since waking and since the end of every earlier event.
+  const dayEvents = dayPlan(tasks, key).filter(o => o.time).map(o => ({ start: minutesOf(o.time), end: minutesOf(o.time) + (o.length || 60) }));
   // A warning before each timed event that is not done, from the calendar.
   // The first, and then a closer one ("eventWarnAgain"), unless it is the same time.
   const eventWarn = Number(routine.eventWarnMinutes) || 0, eventAgain = Number(routine.eventWarnAgain) || 0;
   for (const o of dayPlan(tasks, key)) {
     if (!o.time || o.done) continue;
     const title = (o.task.title || "An event").split("\n")[0].slice(0, 60);
+    const start = minutesOf(o.time);
+    const gap = start - Math.max(wake, ...dayEvents.filter(e => e.start < start).map(e => e.end));
+    for (const ahead of routine.eventAheadMinutes || []) {
+      if (gap <= ahead || ahead === eventWarn || ahead === eventAgain) continue;
+      const said = ahead === 60 ? "1 hour" : ahead % 60 === 0 ? `${ahead / 60} hours` : `${ahead} minutes`;
+      add(`event ${o.task.id} ${o.time} ahead${ahead}`, start - ahead, `${title} starts in ${said}`, routine.eventWarnSound, routine.eventWarnRepeat);
+    }
     if (eventWarn) add(`event ${o.task.id} ${o.time}`, minutesOf(o.time) - eventWarn, `${title} starts in ${eventWarn} minutes`, routine.eventWarnSound, routine.eventWarnRepeat);
     if (eventAgain && eventAgain !== eventWarn) add(`event ${o.task.id} ${o.time} again`, minutesOf(o.time) - eventAgain, `${title} starts in ${eventAgain} minutes`, routine.eventWarnSound, routine.eventWarnRepeat);
   }
   const busy = meetingTimes(tasks, key);
+  // Early in the afternoon ("eveningNoticeAt"), one alarm tells of the evening's events (from "eveningFrom").
+  // A meeting then only puts it off until the meeting is over.
+  if (routine.eveningNoticeAt && routine.eveningFrom) {
+    let notice = timeMinutes(routine.eveningNoticeAt);
+    for (const m of [...busy].sort((a, b) => a.start - b.start || a.end - b.end)) if (m.start <= notice && notice < m.end) notice = m.end;
+    const evening = dayPlan(tasks, key).filter(o => o.time && !o.done && minutesOf(o.time) >= timeMinutes(routine.eveningFrom) && minutesOf(o.time) > notice)
+      .sort((a, b) => minutesOf(a.time) - minutesOf(b.time));
+    if (evening.length) {
+      const said = evening.map(o => `${(o.task.title || "An event").split("\n")[0].slice(0, 60)} at ${o.time}`).join(", ");
+      add(`evening ${evening.map(o => o.time).join(",")}`, notice, `This evening you have ${said}.`, routine.eventWarnSound);
+    }
+  }
   return list.filter(a => !busy.some(m => a.at >= m.start && a.at < m.end)).sort((a, b) => a.at - b.at);
 }
 

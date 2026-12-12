@@ -123,7 +123,7 @@ assert cy.put("/api/data/tasks", json={"value": [event], "version": 0}).status_c
 made = cy.get("/api/alarms?date=2026-12-14").json["instructions"]
 assert made["voice"] == "Daniel" and made["locks"][0] == {"date": "2026-12-14", "from": 360, "until": 390}
 assert [(x["id"], x["at"]) for x in made["alarms"] if x["date"] == "2026-12-14" and x["id"].startswith("event ")] == \
-    [("event t 09:00", 530), ("event t 09:00 again", 535)]
+    [("event t 09:00 ahead120", 420), ("event t 09:00 ahead60", 480), ("event t 09:00", 530), ("event t 09:00 again", 535)]
 # Junk in saved data (not the right shape) is skipped, not an error.
 assert ann.get("/api/alarms?date=2026-12-14").status_code == 200 and bob.get("/api/alarms?date=2026-12-14").status_code == 200
 assert "Dentist" not in str(ann.get("/api/alarms?date=2026-12-14").json) + str(bob.get("/api/alarms?date=2026-12-14").json)  # only the user's own data
