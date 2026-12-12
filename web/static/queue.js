@@ -5,6 +5,8 @@ const TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" strok
 // The saved pages live in the account, so this page needs nothing from the extension.
 const items = () => store.get("queue") || [];
 const save = list => { store.set("queue", list); show(); };
+// For use in a card, which has a "show" of its own.
+const redraw = () => show();
 
 const DRAG_TYPE = "application/x-goalshepherd-resource";
 
@@ -28,24 +30,36 @@ function card({ url, title, added, image, done }) {
   const show = () => {
     // The goals this page is already a resource of.
     const inGoals = (store.get("goals") || []).filter(goal => goal.videos?.includes(url));
-    const remove = element("button", { type: "button", className: "icon", title: "Remove", ariaLabel: `Remove ${title}`, onclick: () => {
-      const cancel = element("button", { type: "button", textContent: "Cancel", onclick: show });
-      const confirm = element("button", { type: "button", className: "danger", textContent: "Delete",
-        onclick: () => {
-          if (inGoals.length) store.set("goals", (store.get("goals") || []).map(g => ({ ...g, videos: g.videos?.filter(v => v !== url) })));
-          save(items().filter(i => i.url !== url));
-        } });
-      item.append(element("span", { className: "confirm", role: "alert" },
-        element("span", { textContent: inGoals.length ? `Delete this from your queue and from ${inGoals.map(g => g.name).join(", ")}?` : "Delete this from your queue?" }), confirm, cancel));
-      remove.disabled = true;
+    // Takes the page off the resources of these goals.
+    const unlink = ids => store.set("goals", (store.get("goals") || []).map(g => ids.includes(g.id) ? { ...g, videos: g.videos?.filter(v => v !== url) } : g));
+    // Asks on the card before anything is deleted; "from" is the button pressed. One question at a time.
+    const ask = (question, label, act, from) => {
+      item.querySelector(".confirm")?.remove();
+      item.querySelectorAll("button:disabled").forEach(b => { b.disabled = false; });
+      const cancel = element("button", { type: "button", textContent: "Cancel", onclick: () => { show(); item.querySelector(`[aria-label="${CSS.escape(from.ariaLabel)}"]`)?.focus(); } });
+      const confirm = element("button", { type: "button", className: "danger", textContent: label, onclick: act });
+      item.append(element("span", { className: "confirm", role: "alert" }, element("span", { textContent: question }), confirm, cancel));
+      from.disabled = true;
       cancel.focus();
-    } });
+    };
+    const remove = element("button", { type: "button", className: "icon", title: "Remove", ariaLabel: `Remove ${title}`, onclick: () =>
+      ask(inGoals.length ? `Delete this from your queue and from ${inGoals.map(g => g.name).join(", ")}?` : "Delete this from your queue?", "Delete", () => {
+        if (inGoals.length) unlink(inGoals.map(g => g.id));
+        save(items().filter(i => i.url !== url));
+      }, remove) });
     remove.innerHTML = TRASH;
     const tags = inGoals.map(goal => {
-      const tag = element("a", { className: "goal-tag", href: `/goals/#${goal.id}`, textContent: goal.name,
+      const link = element("a", { href: `/goals/#${goal.id}`, textContent: goal.name,
         title: `A resource of ${goal.name}. Click to show only its content (Ctrl-click or Cmd-click opens the goal)`,
         // A plain click selects the goal here; the address still serves a new tab or window.
         onclick: event => { if (event.ctrlKey || event.metaKey || event.shiftKey || event.button) return; event.preventDefault(); select(goal.id); } });
+      const cross = element("button", { type: "button", textContent: "✕", title: `Remove from ${goal.name}`, ariaLabel: `Remove ${title} from ${goal.name}`, onclick: () =>
+        ask(`Remove this from ${goal.name}? It stays in your saved content.`, "Remove", () => {
+          unlink([goal.id]);
+          // The whole list, since the card leaves it when only this goal's content is shown.
+          redraw();
+        }, cross) });
+      const tag = element("span", { className: "goal-tag removable" }, link, cross);
       tag.style.setProperty("--goal", goal.colour || "var(--accent)");
       return tag;
     });
