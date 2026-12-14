@@ -14,8 +14,7 @@ $("s-defer").onclick = async () => { await window.deferAlarm(); draw(); };
 
 // The day is sixteen cells of an hour and a half (half an eighth). The one we are in is
 // blown up to fill a tall cell: half-hours down the side, the getting-ready steps shaded
-// in (as on the calendar), the wake-up and bed lines, and the red line for now. The strip
-// above it shows the sixteen, with the current one shaded.
+// in (as on the calendar), the wake-up and bed lines, and the red line for now.
 const EIGHTH = 90, PX_PER_MIN = 6;
 const EVENING_FROM = 17 * 60; // minutes: from when the evening begins, the Shepherd page tells of the night ahead
 const DONE_SHOWN = 15; // minutes that "The steps are done" stays, once the last step ends
@@ -174,9 +173,6 @@ function drawEighth(routine, times, state, now) {
     line(timeMinutes(routine.bed), `Bed ${hhmm(timeMinutes(routine.bed))}`, true);
     kids.push(element("div", { className: "now", id: "s-now" }));
     box.replaceChildren(...kids);
-
-    $("s-days").replaceChildren(...Array.from({ length: 1440 / EIGHTH }, (_, i) =>
-      element("span", { className: i * EIGHTH === from ? "here" : "", textContent: i % 2 ? ":30" : pad2(i * EIGHTH / 60) })));
   }
   $("s-now").style.top = `${(minutes - from) * PX_PER_MIN}px`;
 }
