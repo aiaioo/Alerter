@@ -24,7 +24,8 @@
   <p class="muted">Counts your work in a terminal, and in Claude Code, toward your goals. For macOS and Linux, with zsh or bash.</p>
   {% if install_command %}
   <p>Run this in a terminal. It is shown only now.</p>
-  <pre class="command"><code>{{ install_command }}</code></pre>
+  <pre class="command"><code id="install-command">{{ install_command }}</code></pre>
+  <p><button type="button" class="link" id="copy-command">Copy</button> <span class="muted" id="copy-note" role="status"></span></p>
   {% endif %}
   {% if terminals %}
   <ul class="items">
@@ -117,6 +118,18 @@
     if (gcalSwitch.disabled) document.getElementById("gcal-note").textContent =
       "This needs the Goal Shepherd extension, version 1.9 or later, in this browser. Install or update it, then reload this page.";
   }, 3000);
+
+  // Copies the terminal command. Where the browser won't allow it, the command is selected to copy by hand.
+  document.getElementById("copy-command")?.addEventListener("click", async () => {
+    const command = document.getElementById("install-command"), note = document.getElementById("copy-note");
+    try {
+      await navigator.clipboard.writeText(command.textContent);
+      note.textContent = "Copied";
+    } catch {
+      getSelection().selectAllChildren(command);
+      note.textContent = "Selected: press Ctrl+C, or ⌘C on a Mac";
+    }
+  });
 
   // A last chance to turn back.
   document.querySelector("button.danger").form.onsubmit = () => confirm("Delete your account for good? This can't be undone.");
