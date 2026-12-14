@@ -704,7 +704,7 @@ function render() {
   modeBar();
   $("goal-list").replaceChildren(...goals.filter(g => !g.met).map(card));
   $("done-list").replaceChildren(...goals.filter(g => g.met).map(card));
-  $("finished").hidden = !goals.some(g => g.met);
+  searchGoals();
   $("how").textContent = painting
     ? (erasing ? "Sweep over the calendar to erase hours, three hours at a time."
       : current ? `Sweep over the calendar to paint “${goalOf(current).name}”, three hours at a time. Choose another goal in the palette or on its card.`
@@ -714,8 +714,23 @@ function render() {
     : "Create a goal, then give it hours on the calendar.";
 }
 
+// Shows only the cards whose goal's name has what is typed in the search box, in any letter case.
+function searchGoals() {
+  const wanted = $("goal-search").value.trim().toLowerCase();
+  let found = 0, met = 0;
+  for (const item of document.querySelectorAll("#goal-list > li, #done-list > li")) {
+    const goal = goalOf(item.dataset.id);
+    item.hidden = !goal.name.toLowerCase().includes(wanted);
+    if (!item.hidden) { found++; if (goal.met) met++; }
+  }
+  $("finished").hidden = !met;
+  $("no-match").hidden = !wanted || found > 0;
+}
+$("goal-search").oninput = searchGoals;
+
 $("new-goal").onsubmit = event => {
   event.preventDefault();
+  $("goal-search").value = ""; // so that the new goal's card is seen
   const colour = COLOURS.find(c => !goals.some(g => !g.met && g.colour === c)) ?? COLOURS[goals.length % COLOURS.length];
   const goal = { id: crypto.randomUUID(), name: $("goal-name").value.trim(), colour, type: "Work", met: false, inactive: true, slots: [] };
   goals.push(goal);
