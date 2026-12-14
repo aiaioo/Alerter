@@ -777,3 +777,4 @@ header .menu { flex-wrap: wrap; max-width: 100%; }
 button.link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
 #goal-search { display: block; width: 100%; max-width: 28rem; margin-bottom: 12px; }
 .events-link { margin-right: 8px; color: var(--accent); }
+.pitch-lead { display: block; margin-bottom: 12px; }

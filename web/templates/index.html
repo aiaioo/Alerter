@@ -5,7 +5,7 @@
 {% block content %}
 {# Signed out, the Goals page is this one. #}
 {% if request.endpoint == "goals" %}<h2 class="instruction">Write down your goals. Paint a few of them into your calendar each week.</h2>{% endif %}
-<h2 class="pitch">Never lose sight of a goal again.<br>Set goals + plan ahead + stop derailments + set reminders = meet goals</h2>
+<h2 class="pitch"><span class="pitch-lead">Never lose sight of a goal again.</span>Set goals + plan ahead + stop derailments + set reminders = meet goals</h2>
 <div class="home">
 <div>
 {% if not user %}
