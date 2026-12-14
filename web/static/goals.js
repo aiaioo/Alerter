@@ -63,8 +63,9 @@ async function sendEvents(events = []) {
 }
 
 function save() {
-  keep();
+  const sent = keep();
   render();
+  return sent;
 }
 
 // Saves, then tells the extension, which enforces any limits on a goal's hours.
@@ -87,7 +88,9 @@ function keep() {
   if (viewNext && (nextWeekDoc() || goals.some((g, i) => JSON.stringify(g.slots) !== JSON.stringify(mine[i].slots)))) {
     store.set(NEXT_KEY, nextWeekOf(goals, keyOf(new Date())));
   }
-  store.set("goals", mine).then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
+  const sent = store.set("goals", mine);
+  sent.then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
+  return sent;
 }
 
 // Goals deleted since the history was last brought up to date.
@@ -105,7 +108,7 @@ function keepHistory(today, mine = goals) {
 
 function change(id, edit) {
   goals = goals.map(g => g.id === id ? edit(g) : g);
-  save();
+  return save();
 }
 
 function pick(id) {
@@ -551,14 +554,22 @@ function finishForm(goal) {
   const form = element("form", { className: "slot-form" }, element("label", {}, "Estimated hours ", estimate),
     element("label", {}, "Day ", due), element("label", {}, "Time (optional) ", dueTime),
     element("label", {}, "Buffer for fixing and checking (days) ", buffer),
-    element("button", { className: "primary", textContent: "Save" }));
-  form.oninput = () => due.setCustomValidity("");
+    element("button", { className: "primary", textContent: "Save" }),
+    element("span", { id: "finish-state", role: "status" }));
+  form.oninput = () => { due.setCustomValidity(""); $("finish-state").textContent = ""; };
   form.onsubmit = event => {
     event.preventDefault();
     due.setCustomValidity(dueTime.value && !due.value ? "Pick the day to finish by, or clear the time." : "");
     if (!form.reportValidity()) return;
     change(goal.id, g => ({ ...g, estimate: Number(estimate.value) || null, due: due.value || null, dueTime: dueTime.value || null,
-      buffer: Number(buffer.value) || null }));
+      buffer: Number(buffer.value) || null })).then(() => {
+      // Found by id, as saving redraws the panel. The store puts up a warning if the save failed.
+      const state = $("finish-state");
+      if (!state) return;
+      const failed = $("store-warning");
+      state.textContent = failed ? "Not saved: see the message at the top of the page." : "Saved.";
+      if (!failed) state.closest(".card").classList.add("flash-saved");
+    });
   };
   return form;
 }

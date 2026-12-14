@@ -745,3 +745,7 @@ a.task:hover span:first-child { color: var(--accent); }
 .hero-value { font-size: 3.5rem; line-height: 1; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
 .hero-short { font-size: 1.1rem; font-weight: 700; color: var(--accent); }
 .hero-full { font-size: 0.8rem; }
+
+/* A card flashes green as what was entered in it is saved. */
+.flash-saved { animation: flash-saved 1.2s ease-out; }
+@keyframes flash-saved { from { border-color: #22a559; box-shadow: 0 0 0 2px #22a559; } }
