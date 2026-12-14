@@ -31,8 +31,9 @@ def command(token):
 
 
 def connected(user_id):
-    """[{id, made, used}] of the user's tokens, for the account page."""
-    rows = db().execute("SELECT id, created_at, used_at FROM terminal_tokens WHERE user_id = %s ORDER BY id", (user_id,))
+    """[{id, made, used}] of the user's connected terminals, for the account page: those whose command has
+    been run (the installer checks in with the token, which sets used_at)."""
+    rows = db().execute("SELECT id, created_at, used_at FROM terminal_tokens WHERE user_id = %s AND used_at IS NOT NULL ORDER BY id", (user_id,))
     return [{"id": i, "made": made, "used": used} for i, made, used in rows]
 
 
@@ -87,6 +88,15 @@ def add():
                 db().execute("INSERT INTO terminal_spans (user_id, url, start_at, end_at) VALUES (%s, %s, %s, %s)", (user, url, start, end))
         if one("SELECT count(*) FROM terminal_spans WHERE user_id = %s", user)[0] > MOST_SPANS:
             abort(429)  # which undoes this send
+    return jsonify(ok=True)
+
+
+@bp.route("/api/terminal", methods=["DELETE"])
+def forget():
+    """Disconnects the terminal whose token this is: the installer does it to the one it replaces."""
+    if not auth.terminal_user():
+        abort(401)
+    db().execute("DELETE FROM terminal_tokens WHERE token_hash = %s", (auth.bearer_hash(),))
     return jsonify(ok=True)
 
 

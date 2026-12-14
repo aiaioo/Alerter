@@ -23,7 +23,7 @@
   <h2>Terminal time tracking</h2>
   <p class="muted">Counts your work in a terminal, and in Claude Code, toward your goals. For macOS and Linux, with zsh or bash.</p>
   {% if install_command %}
-  <p>Run this in a terminal. It is shown only now.</p>
+  <p>Run this in a terminal within a day. It is shown only now. The terminal appears here once you have run it and reload this page.</p>
   <pre class="command"><code id="install-command">{{ install_command }}</code></pre>
   <p><button type="button" class="link" id="copy-command">Copy</button> <span class="muted" id="copy-note" role="status"></span></p>
   {% endif %}
@@ -31,7 +31,7 @@
   <ul class="items">
     {% for t in terminals %}
     <li class="item row">
-      <span class="details">Made {{ t.made.date().isoformat() }}, {% if t.used %}last received {{ t.used.date().isoformat() }}{% else %}nothing received yet{% endif %}</span>
+      <span class="details">Connected {{ t.made.date().isoformat() }}, last heard from {{ t.used.date().isoformat() }}</span>
       <form method="post" action="{{ url_for('terminal.disconnect', token_id=t.id) }}">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <button>Disconnect</button>

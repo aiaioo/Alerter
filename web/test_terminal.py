@@ -70,6 +70,18 @@ assert client.get("/api/terminal").json["spans"] == [{"url": url, "start": (now 
 clear()
 
 
+# A connection is listed only once its command has been run; one never run stops working after a day.
+with app.app_context():
+    unrun = auth.create_terminal_token(user.id)
+    assert len(terminal.connected(user.id)) == 1  # the one used above
+    db().execute("UPDATE terminal_tokens SET created_at = now() - interval '2 days'")
+assert send("", headers={"Authorization": f"Bearer {unrun}"}).status_code == 401
+assert send("").status_code == 200  # one that has been used carries on
+with app.app_context():
+    auth.create_terminal_token(user.id)  # clears away the unrun one
+    assert db().execute("SELECT count(*) FROM terminal_tokens").fetchone()[0] == 2
+
+
 # ---- The installer and the hooks, against a real server. ----
 class Quiet(WSGIRequestHandler):
     def log(self, *args):
@@ -99,9 +111,28 @@ assert run("git", "-C", str(project), "remote", "add", "origin", "git@github.com
 install = lambda key: run("sh", "-c", f"curl -fsSL {site}/install.sh | sh -s -- {key}")
 refused = install("wrong-token")
 assert refused.returncode != 0 and not (home / ".goalshepherd").exists() and (home / ".zshrc").read_text() == startup[".zshrc"]
-for _ in range(2):  # Installing again adds nothing twice.
-    done = install(token)
-    assert done.returncode == 0, done.stderr
+done = install(token)
+assert done.returncode == 0, done.stderr
+# Running it again changes no file, and leaves alone what is waiting to be sent and a Claude reply under way.
+(home / ".goalshepherd" / "queue").write_text("1 2 https://github.com/me/waiting\n")
+(home / ".goalshepherd" / "claude" / "under-way").write_text("1\n/somewhere\n")
+snapshot = lambda: {str(p.relative_to(home)): (p.read_bytes(), p.stat().st_mode) for p in home.rglob("*") if p.is_file() and ".git" not in p.parts}
+first = snapshot()
+for _ in range(3):
+    again = install(token)
+    assert again.returncode == 0, again.stderr
+    assert snapshot() == first, {k for k in set(first) | set(snapshot()) if first.get(k) != snapshot().get(k)}
+assert json.loads((home / ".claude" / "settings.json.before-goalshepherd").read_text()) == theirs
+# With a new token, the computer's old connection is replaced, not added to.
+with app.app_context():
+    newer = auth.create_terminal_token(user.id)
+    before = len(terminal.connected(user.id))
+assert install(newer).returncode == 0
+assert send("").status_code == 401 and send("", headers={"Authorization": f"Bearer {newer}"}).status_code == 200
+with app.app_context():
+    assert len(terminal.connected(user.id)) == before
+token, bearer = newer, {"Authorization": f"Bearer {newer}"}
+(home / ".goalshepherd" / "queue").unlink()
 for name in startup:
     assert (home / name).read_text().count("# goalshepherd") == 1, name
 hooks = json.loads(settings.read_text())["hooks"]
@@ -182,8 +213,16 @@ assert len(stored()) == 2 and not (home / ".goalshepherd" / "queue").exists()
 assert run("sh", str(home / ".goalshepherd" / "uninstall.sh")).returncode == 0
 assert not (home / ".goalshepherd").exists()
 for name, text in startup.items():
-    assert (home / name).read_text().rstrip("\n") == text.rstrip("\n"), name
+    assert (home / name).read_text() == text, name
 assert json.loads(settings.read_text()) == theirs
+# Installing and removing again and again adds up to nothing.
+for _ in range(2):
+    assert install(token).returncode == 0
+    assert run("sh", str(home / ".goalshepherd" / "uninstall.sh")).returncode == 0
+for name, text in startup.items():
+    assert (home / name).read_text() == text, name
+assert json.loads(settings.read_text()) == theirs
+assert json.loads((home / ".claude" / "settings.json.before-goalshepherd").read_text()) == theirs
 
 # A settings file that can't be read is left as it is.
 settings.write_text("{ // not JSON\n")

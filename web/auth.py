@@ -119,11 +119,20 @@ def password_error(password: str, confirm: str) -> str:
     return "" if password == confirm else "The two passwords don't match."
 
 
+# A command not run within a day stops working.
+UNRUN = "used_at IS NULL AND created_at <= now() - interval '1 day'"
+
+
 def create_terminal_token(user_id: int) -> str:
     """A token for terminal time tracking. It is not a sign-in: it can only add time records."""
     token = secrets.token_urlsafe(32)
+    db().execute(f"DELETE FROM terminal_tokens WHERE user_id = %s AND {UNRUN}", (user_id,))
     db().execute("INSERT INTO terminal_tokens (token_hash, user_id) VALUES (%s, %s)", (_hash_token(token), user_id))
     return token
+
+
+def bearer_hash() -> str:
+    return _hash_token(request.headers.get("Authorization", "")[7:])
 
 
 def terminal_user() -> int | None:
@@ -131,7 +140,7 @@ def terminal_user() -> int | None:
     header = request.headers.get("Authorization", "")
     if not header.startswith("Bearer "):
         return None
-    row = one("UPDATE terminal_tokens SET used_at = now() WHERE token_hash = %s RETURNING user_id", _hash_token(header[7:]))
+    row = one(f"UPDATE terminal_tokens SET used_at = now() WHERE token_hash = %s AND NOT ({UNRUN}) RETURNING user_id", _hash_token(header[7:]))
     return row and row[0]
 
 

@@ -26,9 +26,18 @@ main() {
 
   mkdir -p "$dir/claude"
   chmod 700 "$dir"
+  # A computer is listed once on the Account page: a new token takes the place of the one it had.
+  if [ -f "$dir/header" ] && [ "$(cat "$dir/header")" != "Authorization: Bearer $token" ]; then
+    curl -fsS -m 20 -X DELETE -H @"$dir/header" "$site/api/terminal" >/dev/null 2>&1 || true
+  fi
   (umask 077; printf 'Authorization: Bearer %s\n' "$token" > "$dir/header")
   printf '%s\n' "$site" > "$dir/site"
-  write_files
+  # Written aside and then moved into place, so that nothing running just now reads half a script.
+  fresh="$dir/new.$$"
+  mkdir -p "$fresh"
+  write_files "$fresh"
+  mv -f "$fresh"/* "$dir/"
+  rmdir "$fresh"
   echo "Added $dir"
 
   # The line that loads the hook, in the start-up file of each shell in use.
@@ -72,12 +81,14 @@ fail() { echo "goalshepherd: $1" >&2; exit 1; }
 
 add_line() { # file, line: added once
   if [ -f "$1" ] && grep -qF '# goalshepherd' "$1"; then return 0; fi
-  printf '\n%s\n' "$2" >> "$1"
+  # On a line of its own, with no more added than that, so that uninstalling gives back the file as it was.
+  if [ -s "$1" ] && [ -n "$(tail -c 1 "$1")" ]; then echo >> "$1"; fi
+  printf '%s\n' "$2" >> "$1"
   echo "Added a line to $1"
 }
 
 write_files() {
-  cat > "$dir/record.sh" <<'EOF'
+  cat > "$1/record.sh" <<'EOF'
 # record.sh START END FOLDER: notes one stretch of work (times in seconds) and, if an hour has passed
 # since the last send, sends what is waiting.
 dir=$(dirname "$0")
@@ -121,7 +132,7 @@ fi
 rm -f "$dir/sending.$$"
 EOF
 
-  cat > "$dir/hook.zsh" <<'EOF'
+  cat > "$1/hook.zsh" <<'EOF'
 # Times each command for Goal Shepherd (see record.sh). The command itself is not kept.
 zmodload zsh/datetime
 _gs_preexec() {
@@ -139,7 +150,7 @@ add-zsh-hook preexec _gs_preexec
 add-zsh-hook precmd _gs_precmd
 EOF
 
-  cat > "$dir/hook.bash" <<'EOF'
+  cat > "$1/hook.bash" <<'EOF'
 # Times each command for Goal Shepherd (see record.sh). The command itself is not kept.
 # For interactive shells, bash 3.2 (a Mac's own) and later.
 _gs_preexec() {
@@ -173,7 +184,7 @@ if [[ $- == *i* && -z ${_gs_loaded:-} ]]; then
 fi
 EOF
 
-  cat > "$dir/claude.sh" <<'EOF'
+  cat > "$1/claude.sh" <<'EOF'
 # Claude Code's hooks: claude.sh start (a prompt was sent) or stop (the reply is finished).
 # Only the session's id and folder are read. It prints nothing, and never stops Claude.
 dir=$(dirname "$0")
@@ -192,7 +203,7 @@ fi
 exit 0
 EOF
 
-  cat > "$dir/claude_settings.py" <<'EOF'
+  cat > "$1/claude_settings.py" <<'EOF'
 """Adds (or removes) Goal Shepherd's two hooks in Claude Code's settings.json. Other hooks and
 settings are kept as they are, and a file that can't be read as expected is left alone."""
 import json
@@ -226,20 +237,23 @@ try:
         del settings["hooks"]
 except (OSError, ValueError, AttributeError, TypeError) as error:
     sys.exit(f"goalshepherd: {path} was left as it is: {error}")
-if add or text:
-    if text:
+result = json.dumps(settings, indent=2, ensure_ascii=False) + "\n"
+# Written only if something changes, so that running the installer again leaves the file alone.
+if (add or text) and settings != (json.loads(text) if text.strip() else {}):
+    # The copy is of the file as it was before Goal Shepherd, so a later run must not replace it.
+    if text and MINE not in text:
         shutil.copy2(path, f"{path}.before-goalshepherd")
     # Written through a link, if the file is one.
     real = Path(os.path.realpath(path))
     new = real.with_name(real.name + ".new")
-    new.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
+    new.write_text(result)
     if text:
         shutil.copymode(real, new)
     os.replace(new, real)
     print(f"{'Added hooks to' if add else 'Removed hooks from'} {path}")
 EOF
 
-  cat > "$dir/uninstall.sh" <<'EOF'
+  cat > "$1/uninstall.sh" <<'EOF'
 # Removes Goal Shepherd's terminal time tracking. Then disconnect it on the Account page.
 dir="$HOME/.goalshepherd"
 for file in "${ZDOTDIR:-$HOME}/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
