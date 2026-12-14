@@ -37,7 +37,7 @@
 </section>
 <section class="card score" id="content-time">
   <h2>Time spent on goal content</h2>
-  <p class="muted">For each week, the time the web resources of your goals were in front of you in the browser (counted by the extension, in the browser where it is installed, and kept in your account). Open a week to see it by goal. A page is credited to the resource that fits it best. A YouTube channel's videos can't be told apart, so they aren't counted.</p>
+  <p class="muted">For each week, the time the web resources of your goals were in front of you in the browser (counted by the extension, in the browser where it is installed, and kept in your account). Open a week to see it by goal. Time from connected terminals (see the Account page) is added to the project's address. A page is credited to the resource that fits it best. A YouTube channel's videos can't be told apart, so they aren't counted.</p>
   <p class="muted" id="time-why"></p>
   <ul class="items" id="time-goals"></ul>
 </section>
@@ -216,7 +216,7 @@
         if (!reply.tracking) continue;
         const intended = intendedNow(history, goals, week, keyOf(new Date()));
         const slots = actualOf(store.get(ACTUAL_KEY), week, intended).slots;
-        const result = { ...filledTime(week, slots, goals, reply.spans, (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID())), now), at: now };
+        const result = { ...filledTime(week, slots, goals, [...reply.spans, ...await window.terminalSpans], (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID())), now), at: now };
         seen[week] = result;
         const current = store.get(ACTUAL_KEY) || {};
         if (current[week]) store.set(ACTUAL_KEY, { ...current, [week]: { ...current[week], filled: result } });
@@ -254,7 +254,8 @@
   // had ended when it was worked out is final; this week is worked out again each time. Only the week and its total
   // show; the time on each goal's resources is put in when the week is opened.
   const WEEKS_KEY = "content-weeks";
-  let contentWhy = "";
+  let contentWhy = "", terminal = [];
+  window.terminalSpans.then(spans => { terminal = spans; showContentTime(); });
   async function refreshContentWeeks() {
     const goals = store.get("goals") || [];
     const resources = [...new Set(goals.flatMap(g => g.videos || []))];
@@ -279,14 +280,21 @@
     const goals = store.get("goals") || [];
     const say = key => dateOf(key).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
     const kept = store.get(WEEKS_KEY)?.weeks || {};
-    const items = Object.keys(kept).sort().reverse().map(week => {
-      const totals = kept[week].ms || {};
+    // Each week's time from the extension, with that from terminals added.
+    const weeks = Object.fromEntries(Object.keys(kept).map(week => [week, kept[week].ms || {}]));
+    const resources = [...new Set(goals.flatMap(g => g.videos || []))];
+    for (const span of terminal) {
+      const week = mondayOf(keyOf(new Date(span.start)));
+      weeks[week] = addTime(weeks[week] || {}, resources, [span]);
+    }
+    const items = Object.keys(weeks).sort().reverse().map(week => {
+      const totals = weeks[week];
       const total = Object.values(totals).reduce((n, ms) => n + ms, 0);
       if (!total) return null;
       const details = make("details", {}, make("summary", {}, `${week === mondayOf(keyOf(new Date())) ? "This week, from" : "Week of"} ${say(week)}: `, make("strong", { textContent: spent(total) })));
       details.addEventListener("toggle", () => {
         if (!details.open || details.querySelector(".week-detail")) return;
-        const link = url => make("a", { href: url, target: "_blank", rel: "noopener noreferrer",
+        const link = url => folderName(url) ? make("span", { textContent: resourceLabel(url) }) : make("a", { href: url, target: "_blank", rel: "noopener noreferrer",
           textContent: (store.get("queue") || []).find(i => i.url === url)?.title || resourceLabel(url) || url });
         const rows = goals.map(goal => ({ goal, urls: byTime(goal, totals) })).filter(row => row.urls.length)
           .sort((a, b) => b.urls.reduce((n, u) => n + totals[u], 0) - a.urls.reduce((n, u) => n + totals[u], 0));

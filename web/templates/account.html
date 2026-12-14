@@ -42,6 +42,32 @@
   {% else %}<p class="muted">No browser with the extension has checked in yet.</p>{% endif %}
   <p class="muted">Of the devices seen lately, the one that checked in first sounds the alarms; the others stay quiet. That one checks in every 15 minutes, the others every 30 minutes with a small request. If it stops checking in, the next one takes over.</p>
 </section>
+<section class="card account" id="terminal">
+  <h2>Terminal time tracking</h2>
+  <p class="muted">Counts your work in a terminal, and in Claude Code, toward your goals. For macOS and Linux, with zsh or bash.</p>
+  {% if install_command %}
+  <p>Run this in a terminal. It is shown only now.</p>
+  <pre class="command"><code>{{ install_command }}</code></pre>
+  {% endif %}
+  {% if terminals %}
+  <ul class="items">
+    {% for t in terminals %}
+    <li class="item row">
+      <span class="details">Made {{ t.made.date().isoformat() }}, {% if t.used %}last received {{ t.used.date().isoformat() }}{% else %}nothing received yet{% endif %}</span>
+      <form method="post" action="{{ url_for('terminal.disconnect', token_id=t.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button>Disconnect</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="{{ url_for('connect_terminal') }}" class="actions">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button>Connect a terminal</button>
+  </form>
+  <p class="muted">It sends when each command started and ended and the address of the project's git remote, never the command or its output. A folder with no remote is sent as its name alone, not its path. It sends at most once an hour, when you next run a command, so recent work can take a while to show. Work in your home folder itself is not recorded. To count the time toward a goal, add the address, or <code>folder:Name</code>, to the goal's web resources. To remove it from a computer: <code>sh ~/.goalshepherd/uninstall.sh</code></p>
+</section>
 <form method="post" action="{{ url_for('account') }}" class="card account">
   <h2>Delete account</h2>
   <p>This permanently deletes your account and everything saved in it.</p>

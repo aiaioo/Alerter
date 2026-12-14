@@ -12,6 +12,14 @@
   const doc = () => store.get(KEY) || { ms: {}, since: {} };
   const resources = () => [...new Set((store.get("goals") || []).flatMap(goal => goal.videos || []))];
   let asked = null, answered = false;
+  // Time in terminals (terminal/install.sh), kept by the site as spans like the extension's. It is
+  // added when shown, not to "content-time", so that a resource added later counts its earlier time.
+  let terminal = [];
+  window.terminalSpans = fetch("/api/terminal", { credentials: "same-origin" })
+    .then(reply => reply.ok ? reply.json() : { spans: [] }).then(reply => terminal = reply.spans).catch(() => terminal);
+  window.terminalSpans.then(spans => { if (spans.length) dispatchEvent(new CustomEvent("store", { detail: KEY })); });
+  // All the time on each resource, { address: ms }.
+  window.timeSpent = () => addTime(doc().ms, resources(), terminal);
 
   function ask() {
     // Once a day is enough: the extension keeps the log for 35 days, so nothing is lost by waiting.

@@ -119,11 +119,28 @@ def password_error(password: str, confirm: str) -> str:
     return "" if password == confirm else "The two passwords don't match."
 
 
+def create_terminal_token(user_id: int) -> str:
+    """A token for terminal time tracking. It is not a sign-in: it can only add time records."""
+    token = secrets.token_urlsafe(32)
+    db().execute("INSERT INTO terminal_tokens (token_hash, user_id) VALUES (%s, %s)", (_hash_token(token), user_id))
+    return token
+
+
+def terminal_user() -> int | None:
+    """Whose terminal token this request carries, else None."""
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None
+    row = one("UPDATE terminal_tokens SET used_at = now() WHERE token_hash = %s RETURNING user_id", _hash_token(header[7:]))
+    return row and row[0]
+
+
 def set_password(user_id: int, password: str) -> None:
     """Saves a new password, signs the account out everywhere (whoever knew the
     old one included) and cancels any reset links."""
     db().execute("UPDATE users SET password_hash = %s WHERE id = %s", (User.hash_password(password), user_id))
     db().execute("DELETE FROM user_sessions WHERE user_id = %s", (user_id,))
+    db().execute("DELETE FROM terminal_tokens WHERE user_id = %s", (user_id,))
     db().execute("DELETE FROM email_tokens WHERE user_id = %s AND purpose = 'reset'", (user_id,))
 
 

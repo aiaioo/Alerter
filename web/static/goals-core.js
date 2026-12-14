@@ -204,7 +204,23 @@ function stateChanges(before, after, now = new Date()) {
 }
 
 // A typed address with "https://" added if it was left out.
-const webAddress = text => (text.includes("://") ? text.trim() : `https://${text.trim()}`);
+// A folder on the user's computer, known by its name alone, is kept as an address at folder.invalid (a name
+// no site can have), so that it is a web resource like any other. It is typed as "folder:Name", and
+// terminal/install.sh sends the same address, escaping the same characters.
+const FOLDER_HOST = "folder.invalid";
+const folderAddress = name => `https://${FOLDER_HOST}/${name.replace(/%/g, "%25").replace(/ /g, "%20").replace(/\?/g, "%3F").replace(/#/g, "%23").replace(/@/g, "%40")}`;
+// The folder's name, or "" if the address isn't a folder's.
+function folderName(link) {
+  try {
+    const url = new URL(link);
+    return url.hostname === FOLDER_HOST ? decodeURIComponent(url.pathname.slice(1)) : "";
+  } catch { return ""; }
+}
+
+const webAddress = text => {
+  const folder = text.trim().match(/^folder:\s*([^/]+?)\/*$/i)?.[1];
+  return folder ? folderAddress(folder) : text.includes("://") ? text.trim() : `https://${text.trim()}`;
+};
 
 // What a link allows, in words, or "" if it can't be a learning resource. On
 // YouTube that takes a video, playlist or channel (a creator's page); elsewhere any website, page or PDF.
@@ -214,6 +230,7 @@ function resourceLabel(link) {
   try { url = new URL(link); } catch { return ""; }
   // A single word is more likely a slip than a website.
   if (!/^https?:$/.test(url.protocol) || !url.hostname.includes(".")) return "";
+  if (folderName(link)) return `Folder ${folderName(link)}`;
   const plain = url.hostname.replace(/^www\./, "");
   const host = plain.replace(/^m\./, "");
   if (host !== "youtube.com" && host !== "youtu.be") {

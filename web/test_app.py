@@ -9,7 +9,7 @@ os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "dbname=minclut
 from app import app, db
 
 with app.app_context():
-    db().execute("DROP TABLE IF EXISTS devices, signup_captchas, documents, email_tokens, user_sessions, users")
+    db().execute("DROP TABLE IF EXISTS terminal_tokens, terminal_spans, devices, signup_captchas, documents, email_tokens, user_sessions, users")
 assert app.test_cli_runner().invoke(args=["init-db"]).exit_code == 0
 
 

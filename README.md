@@ -615,6 +615,16 @@ website (the extension's own requests don't count), and lets them mark others as
 administrators. From the server: `flask --app app set-admin EMAIL`, or with
 `--off` to take it away.
 
+**Terminal time tracking** (macOS and Linux; zsh and bash). "Connect a terminal" on the
+Account page gives a one-line command, `curl -fsSL https://goalshepherd.com/install.sh | sh -s -- TOKEN`.
+It records when each command, and each Claude Code reply, started and ended, with the address of the
+project's git remote (or, without one, the folder's name, never its path), and sends that to the account at most once an hour (when a command or reply next finishes);
+never the command or its output. The time counts
+toward a goal that has that address, or `folder:Name`, among its web resources. Work in the home
+folder itself is not recorded. The token can only add such records.
+Claude Code's hooks are added beside any already there. To remove it: `sh ~/.goalshepherd/uninstall.sh`.
+The installer is `web/terminal/install.sh`; test it with `python3 test_terminal.py` in `web/`.
+
 To test:
 `createdb minclutter_test && python3 test_app.py`, then `node test_routine.js`,
 `node test_plan.js`, `node test_goals.js`, `node test_playback.js` and

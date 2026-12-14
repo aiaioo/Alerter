@@ -147,3 +147,17 @@ console.log("goal tests passed");
   assert.deepEqual(gs[1].slots, [slot(1, 360, 540)]);
 }
 console.log("paint ok");
+
+// A folder with no git remote is a resource by its name, and terminal time under that name is credited to it.
+{
+  const { webAddress, resourceLabel } = require("./static/goals-core.js");
+  const { belongs } = require("./static/usage-core.js");
+  const kept = webAddress("Folder: My notes #1 @50%?");
+  assert.strictEqual(kept, "https://folder.invalid/My%20notes%20%231%20%4050%25%3F"); // as install.sh sends it (test_terminal.py)
+  assert.strictEqual(resourceLabel(kept), "Folder My notes #1 @50%?");
+  assert.ok(belongs(kept, kept) > 0);
+  assert.ok(belongs(webAddress("folder:café & co"), "https://folder.invalid/café%20&%20co") > 0);
+  assert.strictEqual(belongs(kept, "https://folder.invalid/other"), 0);
+  assert.strictEqual(belongs(webAddress("folder:draft"), "https://folder.invalid/draft-2"), 0);
+}
+console.log("folder tests passed");

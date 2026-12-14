@@ -95,3 +95,22 @@ BEGIN
     UPDATE users u SET last_active_at = (SELECT max(s.created_at) FROM user_sessions s WHERE s.user_id = u.id);
   END IF;
 END $$;
+
+-- Terminal time tracking (terminal/install.sh). Its tokens can only add time records, so they
+-- are kept apart from sign-ins. Only the token's SHA-256 is kept.
+CREATE TABLE IF NOT EXISTS terminal_tokens (
+  id BIGSERIAL PRIMARY KEY,
+  token_hash TEXT NOT NULL UNIQUE,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  used_at TIMESTAMPTZ
+);
+-- Stretches of work on a project, known by its web address, in seconds since 1970. Those of one
+-- address that are close together are joined.
+CREATE TABLE IF NOT EXISTS terminal_spans (
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  url TEXT NOT NULL,
+  start_at BIGINT NOT NULL,
+  end_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS terminal_spans_idx ON terminal_spans (user_id, url, end_at);

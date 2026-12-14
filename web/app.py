@@ -19,6 +19,7 @@ from psycopg.types.json import Jsonb
 import alarms
 import auth
 import preview
+import terminal
 from db import close_db, db, one
 
 HERE = Path(__file__).parent
@@ -50,6 +51,7 @@ app.config.update(
 
 app.teardown_appcontext(close_db)
 app.register_blueprint(auth.bp)
+app.register_blueprint(terminal.bp)
 
 
 def current_user_id():
@@ -195,7 +197,7 @@ def user_devices(user):
 
 
 def account_page(user, status=200, **context):
-    return render_template("account.html", user=user.id, devices=user_devices(user), docs=documents(user.id), email=user.email, is_admin=user.is_admin, password_captcha=auth.new_captcha(),
+    return render_template("account.html", user=user.id, devices=user_devices(user), docs=documents(user.id), email=user.email, is_admin=user.is_admin, terminals=terminal.connected(user.id), password_captcha=auth.new_captcha(),
                            delete_captcha=auth.new_captcha(), **context), status
 
 
@@ -224,6 +226,17 @@ def account():
         return account_page(user, 400, delete_error=error)
     db().execute("DELETE FROM users WHERE id = %s", (user.id,))
     return auth.end_session(url_for("auth.signup"))
+
+
+@app.route("/account/terminal", methods=["POST"])
+def connect_terminal():
+    """Makes a token for terminal time tracking and shows, this once, the command that uses it."""
+    user = auth.current_user()
+    if not user:
+        return redirect(url_for("auth.signin", next=url_for("account")))
+    if len(terminal.connected(user.id)) >= 20:
+        abort(400, "Disconnect a terminal you no longer use first.")
+    return account_page(user, install_command=terminal.command(auth.create_terminal_token(user.id)))
 
 
 @app.route("/account/password", methods=["POST"])

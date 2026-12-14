@@ -762,3 +762,4 @@ a.task:hover span:first-child { color: var(--accent); }
 .users th { color: var(--muted); font-weight: 600; }
 .users td.email { white-space: normal; overflow-wrap: anywhere; min-width: 14rem; }
 .pager { margin-top: 16px; justify-content: center; }
+.command { margin: 8px 0 0; padding: 12px; background: var(--inset); border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }

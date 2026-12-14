@@ -22,7 +22,7 @@ const select = id => { selected = selected === id ? null : id; showDrops(); show
 function card({ url, title, added, image, done }) {
   const date = new Date(added).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const link = element("a", { className: "name", href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" });
-  const time = store.get("content-time")?.ms?.[url];
+  const time = timeSpent()[url];
   const meta = element("span", { className: "muted", textContent: `${new URL(url).hostname.replace(/^www\./, "")} · ${date}${time ? ` · ${spent(time)} spent` : ""}` });
   const item = element("li", { className: done ? "item done" : "item" });
   const word = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com)$/.test(new URL(url).hostname) ? "watched" : "read";

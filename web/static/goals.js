@@ -397,14 +397,16 @@ function hoursSection(goal) {
 // playlists, video creators' pages, websites or PDF pages. They are saved as "videos", which is all
 // they once were. (Websites needed for work were a list of their own, now merged into this one; "Learning resources" is the old name.)
 const LINKS = [
-  { key: "videos", title: "Web resources needed", noun: "Web resource", type: "text", placeholder: "Video, channel, playlist, creator's page, website or PDF link" },
+  { key: "videos", title: "Web resources needed", noun: "Web resource", type: "text", placeholder: "Video, channel, playlist, creator's page, website, PDF link or folder:Name" },
 ];
 
 function linksPanel(goal, { key, noun, type, placeholder }) {
   const links = goal[key] || [];
   const rows = links.map(url => {
-    const link = element("a", { href: url, textContent: resourceLabel(url), target: "_blank", rel: "noopener noreferrer" });
-    attachPreview(link, url);
+    // A folder has no page to open.
+    const link = folderName(url) ? element("span", { textContent: resourceLabel(url) })
+      : element("a", { href: url, textContent: resourceLabel(url), target: "_blank", rel: "noopener noreferrer" });
+    if (!folderName(url)) attachPreview(link, url);
     const row = element("li", {}, link,
       button("✕", () => askBeforeRemoving(row, `Remove ${resourceLabel(url)}?`, () => change(goal.id, g => ({ ...g, [key]: g[key].filter(v => v !== url) }))),
         { title: "Remove", ariaLabel: `Remove ${resourceLabel(url)} from ${goal.name}` }));
@@ -591,7 +593,7 @@ function activityPanel(goal) {
 function pictureOf(goal) {
   const initial = element("span", { className: "letter", textContent: goal.met ? "✓" : [...goal.name][0].toUpperCase() });
   const saved = store.get("queue") || [];
-  for (const url of byTime(goal, store.get("content-time")?.ms || {})) {
+  for (const url of byTime(goal, timeSpent())) {
     const item = saved.find(i => i.url === url);
     const found = thumbnail(url, item?.image, item?.title);
     if (found.querySelector("img")) return element("span", { className: "thumb", ariaHidden: "true", title: `Picture of the content with the most time spent on it` },

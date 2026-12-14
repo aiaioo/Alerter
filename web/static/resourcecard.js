@@ -70,7 +70,7 @@ function pageDetails(url) {
 // each one's title and picture. "after" is called whenever the saved list has changed.
 function saveToContent(urls, after = () => {}) {
   const have = new Set((store.get("queue") || []).map(item => item.url));
-  const fresh = [...new Set(urls)].filter(url => /^https?:\/\//.test(url) && !have.has(url));
+  const fresh = [...new Set(urls)].filter(url => /^https?:\/\//.test(url) && !have.has(url) && !new URL(url).hostname.endsWith(".invalid"));
   if (!fresh.length) return;
   // image: "" says a picture isn't wanted from the extension, which would otherwise look for one itself (and find none for
   // a PDF or a YouTube playlist) and then, when it syncs, replace the picture found here.
