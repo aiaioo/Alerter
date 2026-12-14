@@ -53,6 +53,7 @@ routines = [
     {"enabled": True, "wake": "06:00", "bed": "22:00", "warnMinutes": 10, "warnAgain": 0,
      "stages": [{"name": "Wash", "minutes": 15, "sound": "voice"}, {"name": "Dress", "minutes": 5, "sound": "chime"}]},
     {"enabled": True, "stages": [], "off": {"wake": "08:15", "stages": []}, "wakeSay": "Rise and shine.", "voice": "Daniel",
+     "wakeMusic": "https://youtu.be/dQw4w9WgXcQ?t=1",
      "bed": "23:10", "bedMinutes": 10, "bedName": "Settle", "bedSay": "Lie down.", "bedRepeat": True,
      "sleepBefore": [{"name": "A", "minutes": 10, "sound": "voice", "repeat": True, "afterHeard": "Done."},
                      {"name": "B", "minutes": 5, "sound": "chime", "repeat": True}],
@@ -61,6 +62,7 @@ routines = [
      "offDays": [1, 2], "off": {"wake": "07:30", "wakeRepeat": False, "stages": [{"name": "Only", "minutes": 30, "sound": "bell", "say": "Go."}]}},
     {"enabled": True, "eventWarnMinutes": 5, "eventWarnAgain": 5, "warnMinutes": 20, "warnAgain": 5, "warnRepeat": True, "lockUntilReady": True},
     {"enabled": False},
+    {"wakeMusic": "youtube.com/watch?list=x&v=dQw4w9WgXcQ", "off": {"wakeMusic": "https://example.com/song"}},
 ]
 dates = ["2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-21", "2026-12-22", "2027-01-31"]
 

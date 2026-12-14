@@ -606,3 +606,33 @@ console.log("popup tests passed");
     console.log("delay popup tests passed");
   })().catch(e => { console.error(e); process.exit(1); });
 }
+
+// A prelude: the waking up is held while a page of the website plays, and sounds when it is over.
+{
+  const { soundDueAlarms, preludeOver, preludeAddress } = require("./alarmsound.js");
+  assert.strictEqual(preludeAddress("/player?v=a", "https://x.example"), "https://x.example/player?v=a");
+  assert.strictEqual(preludeAddress("https://evil.example/", "https://x.example"), null);
+  const day = "2026-12-14";
+  const wake = { date: day, id: "wake", at: 330, text: "Wake.", sound: "voice", repeat: true, prelude: "/player?v=a" };
+  const step = { date: day, id: "stage0", at: 330, text: "Brush.", sound: "voice" };
+  const store = { instructions: { alarms: [wake, step] }, account: { token: "t", base: "https://x.example" } };
+  const spoken = [], sent = [];
+  const api = { storage: { local: { get: async () => ({ ...store }), set: async o => Object.assign(store, o), remove: async keys => [].concat(keys).forEach(k => delete store[k]) } },
+    tabs: { query: async () => [{ url: "https://x.example/", id: 1 }], update: async () => {}, create: async () => {} }, windows: { create: async () => {}, update: async () => {} },
+    alarms: { create() {}, clear() {} }, action: { setBadgeText() {}, setBadgeBackgroundColor() {} },
+    offscreen: { createDocument: async () => {} }, runtime: { sendMessage: async m => { sent.push(m); }, getURL: u => u },
+    tts: { getVoices: async () => [], speak: text => spoken.push(text), stop() {} } };
+  // After the tests above, which also stand in for "request".
+  setTimeout(() => (async () => {
+    globalThis.request = async () => ({ ok: true, status: 200, json: async () => ({ ids: {} }) });
+    await soundDueAlarms(api, new Date(2026, 11, 14, 5, 30));
+    assert.deepStrictEqual([spoken, sent], [[], [{ type: "play-prelude", url: "https://x.example/player?v=a" }]]);
+    assert.deepStrictEqual([store.alarmPopup.lines, store.prelude.alarms.map(a => a.id)], [["Wake."], ["wake", "stage0"]]);
+    await preludeOver(api);
+    assert.deepStrictEqual(spoken, ["Wake. Brush."]);
+    assert.deepStrictEqual([store.prelude, store.ringing.id, store.alarmPopup.lines], [undefined, "wake", ["Wake.", "Brush."]]);
+    await preludeOver(api); // said again (the browser alarm after the page): nothing more
+    assert.strictEqual(spoken.length, 1);
+    console.log("prelude tests passed");
+  })().catch(e => { console.error(e); process.exit(1); }), 500);
+}

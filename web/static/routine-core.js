@@ -69,12 +69,16 @@ const routineOf = saved => ({
   off: { ...DEFAULT_ROUTINE.off, ...(saved?.off || {}), stages: copyStages(saved?.off?.stages || DEFAULT_ROUTINE.off.stages) },
 });
 
+// The video of a YouTube link (a watch, youtu.be, shorts, live or embed address), or "" if it isn't one.
+const youtubeVideo = text => String(text || "").trim()
+  .match(/^(?:https?:\/\/)?(?:(?:www|m|music)\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})(?![\w-])/i)?.[1] || "";
+
 // The morning for a weekday (0 is Sunday): its wake time, sound and stages, and
 // whether it is a working day or a holiday.
 function profileOn(routine, weekday) {
   const off = routine.offDays.includes(weekday);
-  const { wake, wakeSound, wakeRepeat, wakeSay, stages } = off ? routine.off : routine;
-  return { kind: off ? "off" : "work", wake, wakeSound, wakeRepeat, wakeSay, stages };
+  const { wake, wakeSound, wakeRepeat, wakeSay, wakeMusic, stages } = off ? routine.off : routine;
+  return { kind: off ? "off" : "work", wake, wakeSound, wakeRepeat, wakeSay, wakeMusic, stages };
 }
 
 // When each step of a morning starts and ends, in minutes, and when it is over.
@@ -228,7 +232,9 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
   const todays = dayPlan(tasks, key).filter(o => o.time && !o.done).sort((a, b) => minutesOf(a.time) - minutesOf(b.time))
     .map(o => `${(o.task.title || "An event").split("\n")[0].slice(0, 60)} at ${o.time}`);
   const eventsToday = todays.length ? { afterHeard: `Today you have ${todays.length === 1 ? "one event" : `${todays.length} events`}: ${todays.join(", ")}.` } : {};
-  add(`wake${wakeTag}`, wake, wakeText(morning.wake, morning.wakeSay), morning.wakeSound, morning.wakeRepeat, "gentle", { defer: "wake", ...eventsToday });
+  // With music, the wake-up (and what else of the morning is due with it) sounds once the song has played (see PRELUDE in playback-core.js).
+  const video = youtubeVideo(morning.wakeMusic);
+  add(`wake${wakeTag}`, wake, wakeText(morning.wake, morning.wakeSay), morning.wakeSound, morning.wakeRepeat, "gentle", { defer: "wake", ...eventsToday, ...(video ? { prelude: `/player?v=${video}` } : {}) });
   let at = wake;
   morning.stages.forEach((stage, i) => {
     add(`stage${i}${wakeTag}`, at, stageText(stage), stage.sound, stage.repeat);
@@ -378,4 +384,4 @@ function routineLines(saved, weekday, record) {
   return lines;
 }
 
-if (typeof module !== "undefined") module.exports = { goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes };
+if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes };

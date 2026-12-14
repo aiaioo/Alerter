@@ -177,6 +177,13 @@ def privacy():
     return render_template("privacy.html")
 
 
+@app.route("/player")
+def player():
+    """A YouTube video on a page of its own, framed to play a song before an alarm: no sign-in,
+    since the browser extension frames it too, and nothing of any user's is on it."""
+    return render_template("player.html")
+
+
 @app.route("/terms/")
 def terms():
     return render_template("terms.html")

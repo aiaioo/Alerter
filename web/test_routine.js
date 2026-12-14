@@ -251,3 +251,12 @@ console.log("routine tests passed");
   assert(!r.farWarned(usual, { title: "Call", people: ["a@b.c"] }, "2026-12-14", "09:00"));
   assert(r.farWarned(usual, { title: "Call", people: ["a@b.c"] }, "2026-12-14", "08:30"));
 }
+
+// A song before the wake-up: only for a link to a YouTube video, and on the wake-up alarm alone.
+{
+  const rr = require("./static/routine-core.js");
+  for (const link of ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "youtu.be/dQw4w9WgXcQ", "https://music.youtube.com/watch?list=a&v=dQw4w9WgXcQ&t=2", "https://youtube.com/shorts/dQw4w9WgXcQ"]) assert.equal(rr.youtubeVideo(link), "dQw4w9WgXcQ", link);
+  for (const link of ["", undefined, "https://example.com/watch?v=dQw4w9WgXcQ", "https://youtube.com/@someone", "youtu.be/short", "https://evil.com/youtu.be/dQw4w9WgXcQ"]) assert.equal(rr.youtubeVideo(link), "", String(link));
+  const made = rr.alarmsFor("2026-12-14", rr.routineOf({ wakeMusic: "youtu.be/dQw4w9WgXcQ" }), [], []);
+  assert.deepEqual(made.filter(a => a.prelude).map(a => [a.id, a.prelude]), [["wake", "/player?v=dQw4w9WgXcQ"]]);
+}

@@ -123,6 +123,31 @@ function wakeSay(m) {
   return say;
 }
 
+// A song to wake to, if a YouTube link is given: it plays once, and then the wake-up sounds.
+let stopSample = null;
+function wakeMusic(m) {
+  stopSample?.();
+  const input = element("input", { type: "url", value: m.wakeMusic || "", placeholder: "YouTube link (optional)", ariaLabel: "Music before the wake-up: a YouTube link" });
+  const note = element("p", { className: "muted" });
+  const player = element("div", { className: "music-sample" });
+  const hear = button("Hear", () => {
+    if (stopSample) return stopSample();
+    const done = () => { stopSample = null; player.replaceChildren(); hear.textContent = "Hear"; };
+    const stop = playPrelude(`/player?v=${youtubeVideo(input.value)}`, done, player);
+    stopSample = () => { stop(); done(); };
+    hear.textContent = "Stop";
+  }, { ariaLabel: "Hear the wake-up music" });
+  const show = () => {
+    const text = input.value.trim();
+    hear.disabled = !youtubeVideo(text);
+    note.textContent = !text ? "Music first: it plays once, then the wake-up sounds. With the browser extension, this needs version 2.1 of it."
+      : youtubeVideo(text) ? "It plays once, then the wake-up sounds. Press Hear to check that it can be played." : "That isn't a link to a YouTube video, so there will be no music.";
+  };
+  input.oninput = () => { stopSample?.(); m.wakeMusic = input.value.trim() || undefined; show(); saveRoutine(); };
+  show();
+  return element("div", {}, element("div", { className: "routine-row" }, element("span", { textContent: "Music first" }), input, hear), note, player);
+}
+
 // Draws the card. The saved routine is shown again unless there are unsaved changes.
 function drawRoutine() {
   if (!unsaved) routine = routineOf(store.get("routine"));
@@ -150,6 +175,7 @@ function drawRoutine() {
     holidays, band,
     row("Voice", voiceSelect()),
     row("Tone volume", volumeSlider()),
+    wakeMusic(m),
     row("Wake up", timeInput("Wake up time", m.wake, v => { m.wake = v; saveRoutine(); }),
       soundSelect("wake-up sound", m.wakeSound, () => wakeText(m.wake, m.wakeSay), v => { m.wakeSound = v; saveRoutine(); }, "gentle")),
     repeatBox("wake up", m.wakeRepeat, v => { m.wakeRepeat = v; saveRoutine(); }),

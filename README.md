@@ -65,6 +65,16 @@ browsing history and alerts you to these patterns:
   sleep through. `alerter.py` speaks the steps; soft music needs the website or
   the extension.
 
+  *Music before the wake-up.* The wake routine takes a YouTube link ("Music
+  first", one for working days and one for holidays). At wake-up time the song
+  plays once, and then the wake-up (with the first getting-ready step) sounds.
+  It sounds at once if the video can't be played (some don't allow it outside
+  YouTube) or hasn't started within 20 seconds, and after 10 minutes at most.
+  "I heard you" stops the song and the alarm. The song is played by a page of
+  the site (`/player`), framed by the website's pages or, from version 2.1, by
+  the extension; older extensions sound the wake-up with no song. Without the
+  extension, a browser may refuse to start sound on a page not yet clicked.
+
   *Repeating.* An alarm set to repeat (the wake-up one is by default) sounds
   again every 30 seconds, for 10 minutes at most, until you press "I heard
   you" (in the popup, the extension's toolbar popup, or the big button on the

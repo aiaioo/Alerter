@@ -178,6 +178,7 @@ api.alarms.onAlarm.addListener(() => lookAhead().catch(console.error));
 
 api.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "heard") { heardHere(api).catch(console.error); return; }
+  if (msg?.type === "prelude-over") { preludeOver(api).catch(console.error); return; }
   // The alarm was put off, here (deferHere asks the site to) or on a page of the site, which asks it itself.
   if (msg?.type === "defer") { deferHere(api).then(done => done && sync()).catch(console.error); return; }
   if (msg?.type === "delay-goal") { delayHere(api).then(() => sync()).catch(console.error); return; }
@@ -252,6 +253,8 @@ updateLock().catch(console.error);
 
 api.alarms.onAlarm.addListener(({ name }) => {
   if (name === "hours") { updateLock().catch(console.error); soundDueAlarms(api).catch(console.error); expirePopup(api).catch(console.error); }
+  if (name === "hours") checkPrelude(api).catch(console.error);
+  if (name === "prelude") preludeOver(api).catch(console.error);
   if (name === "ring") { syncHeard(api).then(() => ringAgain(api)).catch(console.error); }
 });
 // "I heard you" in a popup removes "ringing"; the sounds and the icon follow.
@@ -259,6 +262,8 @@ api.storage.onChanged.addListener(changes => {
   // "I heard you" removed the popup or the ringing state; the sounds and the icon follow.
   const gone = [changes.alarmPopup, changes.ringing].filter(c => c && !c.newValue && c.oldValue);
   if (!gone.length) return;
+  // The popup gone, by "I heard you" or "Defer": the music before the alarm stops, and the alarm with it.
+  if (changes.alarmPopup && !changes.alarmPopup.newValue) dropPrelude(api).catch(console.error);
   stopRinging(api);
   // Tells the site, so that the user's other devices stop too.
   tellHeard(api, gone.flatMap(c => [...(c.oldValue.ids || []), ...(c.oldValue.hid ? [c.oldValue.hid] : [])]));

@@ -85,8 +85,43 @@ function playLullaby(ctx, minutes) {
   };
 }
 
+// Some alarms have a "prelude": a page of the website, such as one playing a song, to be played
+// first, the alarm sounding when it is over. The page tells its parent { from: "minclutter-player",
+// state: "playing", "ended" or "error" }. It is waited for "start" seconds to begin, and "cap"
+// seconds at most, so that the alarm always sounds.
+const PRELUDE = { start: 20, cap: 600 };
+
+// Plays such a page in a frame inside "parent", and calls done() once, when it is over or has
+// failed. Gives a function that stops it early, without calling done(). (Needs a page.)
+function playPrelude(url, done, parent = document.body) {
+  const frame = Object.assign(document.createElement("iframe"), { title: "Music", allow: "autoplay; encrypted-media" });
+  const origin = new URL(url, location.href).origin;
+  let over = false;
+  const stop = () => {
+    if (over) return false;
+    over = true;
+    clearTimeout(starting);
+    clearTimeout(cap);
+    removeEventListener("message", told);
+    frame.remove();
+    return true;
+  };
+  const finish = () => { if (stop()) done(); };
+  const starting = setTimeout(finish, PRELUDE.start * 1000);
+  const cap = setTimeout(finish, PRELUDE.cap * 1000);
+  const told = event => {
+    if (event.source !== frame.contentWindow || event.origin !== origin || event.data?.from !== "minclutter-player") return;
+    if (event.data.state === "playing") clearTimeout(starting);
+    else finish();
+  };
+  addEventListener("message", told);
+  frame.src = url;
+  parent.append(frame);
+  return stop;
+}
+
 // A date as "YYYY-MM-DD" in the user's own time zone, for asking the website for the day's alarms.
 const localDateKey = (date = new Date()) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
-if (typeof module !== "undefined") module.exports = { DEFAULT_VOLUME, toneLevel, REPEAT, SPEECH_STYLES, pickVoice, playLullaby, localDateKey };
+if (typeof module !== "undefined") module.exports = { DEFAULT_VOLUME, toneLevel, REPEAT, SPEECH_STYLES, pickVoice, playLullaby, PRELUDE, playPrelude, localDateKey };

@@ -136,6 +136,11 @@ def meeting_times(tasks, key):
 
 # ---- Alarms, as in routine-core.js ----
 
+# The video of a YouTube link, as youtubeVideo in routine-core.js.
+YOUTUBE_VIDEO = re.compile(r"(?:https?://)?(?:(?:www|m|music)\.)?(?:youtu\.be/|youtube\.com/(?:watch\?(?:[^#\s]*&)?v=|shorts/|embed/|live/))([\w-]{11})(?![\w-])",
+                           re.IGNORECASE | re.ASCII)
+
+
 def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
     """Every alarm of one day, in order, as dicts with id, at (minutes), text and
     sound. Nothing is left that falls inside a meeting. "shift" is how many minutes the
@@ -169,8 +174,11 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
                      for o in _occurrences(task, key) if o["time"] and not o["done"]), key=lambda e: e[0])
     n = len(todays)
     events_today = {"afterHeard": f"Today you have {'one event' if n == 1 else f'{n} events'}: " + ", ".join(f"{title} at {time}" for time, title in todays) + "."} if n else {}
+    # With music, the wake-up (and what else of the morning is due with it) sounds once the song has played.
+    video = YOUTUBE_VIDEO.match(str(morning.get("wakeMusic") or "").strip())
     add(f"wake{wake_tag}", wake, morning.get("wakeSay") or WAKE_TEXT.format(time=spoken),
-        morning["wakeSound"], morning.get("wakeRepeat"), "gentle", {"defer": "wake", **events_today})
+        morning["wakeSound"], morning.get("wakeRepeat"), "gentle",
+        {"defer": "wake", **events_today, **({"prelude": f"/player?v={video[1]}"} if video else {})})
     at = wake
     for i, stage in enumerate(stages):
         add(f"stage{i}{wake_tag}", at, stage.get("say") or f"{stage['name']}. {stage['minutes']} minutes.", stage.get("sound", "voice"), stage.get("repeat"))

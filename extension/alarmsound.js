@@ -34,6 +34,13 @@ async function chosenVolume(api) {
   return instructions?.volume ?? DEFAULT_VOLUME;
 }
 
+async function openOffscreen(api) {
+  if (!api.offscreen) throw new Error("Nowhere to play");
+  if (!(await api.runtime.getContexts?.({ contextTypes: ["OFFSCREEN_DOCUMENT"] }))?.length) {
+    await api.offscreen.createDocument({ url: "offscreen.html", reasons: ["AUDIO_PLAYBACK"], justification: "Sounds the alarms you set up" });
+  }
+}
+
 async function makeSound(api, alarm) {
   const voice = alarm.sound === "voice" ? await chosenVoice(api) : "";
   if (typeof document !== "undefined") return playSound(alarm.sound, alarm.text, voice, alarm.style, alarm.minutes, await chosenVolume(api)); // Firefox: the background page plays it
@@ -44,9 +51,7 @@ async function makeSound(api, alarm) {
     return api.tts.speak(alarm.text, { ...(chosen ? { voiceName: chosen.name } : {}), ...(SPEECH_STYLES[alarm.style] || {}) });
   }
   if (!api.offscreen) return;
-  if (!(await api.runtime.getContexts?.({ contextTypes: ["OFFSCREEN_DOCUMENT"] }))?.length) {
-    await api.offscreen.createDocument({ url: "offscreen.html", reasons: ["AUDIO_PLAYBACK"], justification: "Sounds the alarms you set up" });
-  }
+  await openOffscreen(api);
   await api.runtime.sendMessage({ type: "play-alarm", sound: alarm.sound, text: alarm.text, style: alarm.style, minutes: alarm.minutes, volume: await chosenVolume(api) });
 }
 
@@ -262,10 +267,90 @@ async function soundDueAlarmsNow(api, now) {
   // Marked first, so that a slow sound can't be repeated by the next minute's check.
   await api.storage.local.set({ soundedAlarms: sounded });
   const heard = await heardElsewhere(api);
-  for (const alarm of due) {
-    const hid = `${alarm.date} ${alarm.id}`;
-    if (!heard.includes(hid)) await playInBrowser(api, { ...alarm, hid }).catch(console.error);
-  }
+  const toSound = due.map(alarm => ({ ...alarm, hid: `${alarm.date} ${alarm.id}` })).filter(alarm => !heard.includes(alarm.hid));
+  // One with a prelude is held until that has played, and with it the rest of the waking up due now.
+  const first = toSound.find(alarm => alarm.prelude && preludeAddress(alarm.prelude, account.base));
+  const held = first ? [first, ...toSound.filter(alarm => alarm !== first && wakingUp(alarm))] : [];
+  // A later step of waking up doesn't wait for a song still on: it ends it.
+  if (!first && toSound.some(wakingUp)) await releasePrelude(api);
+  if (first) await startPrelude(api, held, preludeAddress(first.prelude, account.base)).catch(console.error);
+  for (const alarm of toSound) if (!held.includes(alarm)) await playInBrowser(api, alarm).catch(console.error);
 }
 
-if (typeof module !== "undefined") module.exports = { soundDueAlarms, someoneElseSounds, deferHere, delayHere, alarmsDue, ringsAgain, withLine, shepherdTarget, wakingUp };
+// ---- Preludes ----
+// An alarm's "prelude" is a page of the website to be played first (see playPrelude in playback-core.js):
+// the extension knows nothing of what it is. Its popup is shown at once, and it sounds when the page is
+// over. Meanwhile "prelude" in storage holds it: { alarms }, and a browser alarm sees that it sounds even
+// if the page never says it is over.
+
+// The page's full address, or null unless it is on the website itself.
+function preludeAddress(path, base) {
+  try {
+    const url = new URL(path, base);
+    return url.origin === new URL(base).origin ? url.href : null;
+  } catch { return null; }
+}
+
+// Firefox's background page plays it itself; Chrome asks its offscreen page to.
+let stopHere = null;
+async function playThere(api, url) {
+  if (typeof document !== "undefined") {
+    stopHere?.();
+    stopHere = playPrelude(url, () => preludeOver(api).catch(console.error));
+    return;
+  }
+  await openOffscreen(api);
+  await api.runtime.sendMessage({ type: "play-prelude", url });
+}
+
+async function startPrelude(api, alarms, url) {
+  await api.storage.local.set({ prelude: { alarms } });
+  api.alarms.create("prelude", { delayInMinutes: PRELUDE.cap / 60 + 0.5 });
+  if (!alarms[0].quiet) {
+    await showPopup(api, alarms[0]).catch(console.error);
+    await showShepherd(api).catch(console.error);
+  }
+  await playThere(api, url).catch(async error => { console.error(error); await releasePrelude(api); });
+}
+
+// Stops the music, and forgets what was waiting for it.
+async function dropPrelude(api) {
+  await api.storage.local.remove("prelude");
+  api.alarms.clear("prelude");
+  stopHere?.();
+  stopHere = null;
+  if (typeof document === "undefined") await api.runtime.sendMessage({ type: "stop-prelude" })?.catch(() => {});
+}
+
+// Sounds what was waiting for the music. What is spoken is said in one go, since one speech cuts off another.
+async function releasePrelude(api) {
+  const { prelude = null } = await api.storage.local.get("prelude");
+  if (!prelude) return;
+  await dropPrelude(api);
+  const heard = await heardElsewhere(api);
+  const held = prelude.alarms.filter(alarm => !heard.includes(alarm.hid));
+  for (const alarm of held.slice(1)) if (!alarm.quiet) await showPopup(api, alarm).catch(console.error);
+  for (const alarm of held.filter(a => a.sound !== "voice")) await makeSound(api, alarm).catch(console.error);
+  const spoken = held.filter(a => a.sound === "voice");
+  if (spoken.length) await makeSound(api, { ...spoken[0], text: spoken.map(a => a.text).join(" ") }).catch(console.error);
+  const repeating = held.filter(a => a.repeat && !a.quiet).pop();
+  if (repeating) await startRinging(api, repeating);
+}
+
+// Each minute while something is held: "I heard you" elsewhere stops the music too, and if the browser
+// has closed the page that was playing, what was held sounds now.
+async function checkPrelude(api) {
+  const { prelude = null } = await api.storage.local.get("prelude");
+  if (!prelude) return;
+  await syncHeard(api);
+  if (typeof document === "undefined" && !(await api.runtime.getContexts?.({ contextTypes: ["OFFSCREEN_DOCUMENT"] }))?.length) await preludeOver(api);
+}
+
+// The page says it is over: in turn with the alarms that are being sounded.
+function preludeOver(api) {
+  const run = soundingQueue.then(() => releasePrelude(api));
+  soundingQueue = run.catch(() => {});
+  return run;
+}
+
+if (typeof module !== "undefined") module.exports = { soundDueAlarms, preludeOver, checkPrelude, dropPrelude, preludeAddress, someoneElseSounds, deferHere, delayHere, alarmsDue, ringsAgain, withLine, shepherdTarget, wakingUp };

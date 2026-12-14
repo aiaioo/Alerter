@@ -120,6 +120,7 @@
 
   const shownIds = () => [...document.querySelectorAll("#alarm-banner p")].map(line => line.dataset.hid).filter(Boolean);
   const silence = () => {
+    dropMusic();
     stopRinging?.();
     document.querySelectorAll("#alarm-banner p").forEach(line => line.remove());
     window.speechSynthesis?.cancel();
@@ -208,7 +209,7 @@
     if (mine.some(id => heard.includes(id))) silence();
   }, 5000);
   // Whether an alarm is ringing, here or in the extension.
-  window.alarmRinging = () => !!sessionStorage.getItem("ringing") || document.documentElement.dataset.ringing === "1";
+  window.alarmRinging = () => !!sessionStorage.getItem("ringing") || !!sessionStorage.getItem("prelude") || document.documentElement.dataset.ringing === "1";
 
   function startRinging(alarm, started) {
     sessionStorage.setItem("ringing", JSON.stringify({ alarm, started }));
@@ -245,6 +246,40 @@
   }
   rollOver();
 
+  // An alarm with a prelude (a song before the wake-up): it, and what else of the morning is due with it,
+  // sound when that has played. Kept in the tab's session, so that it starts again on another page.
+  let stopSong = null;
+  function dropMusic() {
+    stopSong?.();
+    stopSong = null;
+    sessionStorage.removeItem("prelude");
+  }
+  function startMusic(held) {
+    dropMusic();
+    sessionStorage.setItem("prelude", JSON.stringify({ held, at: Date.now() }));
+    const [first] = held;
+    const gone = banner(first.text, first.hid, first.afterHeard, first.defer);
+    stopSong = playPrelude(first.prelude, () => { gone(); releaseMusic(held); },
+      document.querySelector(`#alarm-banner p[data-hid="${first.hid}"]`));
+  }
+  function releaseMusic(held) {
+    dropMusic();
+    const repeating = held.filter(a => a.repeat).pop();
+    for (const alarm of held) if (alarm !== repeating) banner(alarm.text, alarm.hid, alarm.afterHeard, alarm.defer);
+    for (const alarm of held.filter(a => a.sound !== "voice")) window.playAlarm(alarm.sound, alarm.text);
+    // What is spoken is said in one go, since one speech cuts off another.
+    const spoken = held.filter(a => a.sound === "voice");
+    if (spoken.length) window.playAlarm("voice", spoken.map(a => a.text).join(" "), undefined, spoken[0].style);
+    if (repeating) startRinging(repeating, Date.now());
+  }
+  addEventListener("DOMContentLoaded", () => {
+    try {
+      const { held, at } = JSON.parse(sessionStorage.getItem("prelude") || "null") || {};
+      if (held && Date.now() - at < PRELUDE.cap * 1000) startMusic(held);
+      else sessionStorage.removeItem("prelude");
+    } catch { sessionStorage.removeItem("prelude"); }
+  });
+
   // The alarms that have sounded today, so that each sounds once.
   const sounded = new Set();
   async function check() {
@@ -255,6 +290,7 @@
     const now = new Date(), key = keyOf(now);
     const minutes = now.getHours() * 60 + now.getMinutes();
     const tasks = (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
+    let waitingFor = null; // What waits for music.
     for (const alarm of alarmsFor(key, routineOf(saved), goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), key, key), tasks, shiftOf(store.get("shifts"), key), goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), addDays(key, 1), key))) {
       const id = `${key} ${alarm.id}`;
       // An alarm is still due for two minutes, in case the page was busy.
@@ -263,17 +299,27 @@
       if (!claim(id)) continue;
       // Already heard on another device: nothing to sound.
       if ((await heardElsewhere()).includes(id)) continue;
+      const waking = /^(wake|stage\d+)(\+\d+)?$/.test(alarm.id);
+      if (alarm.prelude || (waitingFor && waking)) { (waitingFor ||= []).push({ ...alarm, hid: id }); continue; }
+      // A later step of waking up doesn't wait for a song still on: it ends it.
+      const song = waking && JSON.parse(sessionStorage.getItem("prelude") || "null");
+      if (song) releaseMusic(song.held);
       window.playAlarm(alarm.sound, alarm.text, undefined, alarm.style, alarm.minutes);
       // A quiet alarm is only heard: no popup, and nothing to answer.
       if (alarm.quiet) continue;
-      const waking = /^(wake|stage\d+)(\+\d+)?$/.test(alarm.id) && location.pathname !== "/shepherds/";
+      const move = waking && location.pathname !== "/shepherds/";
       // While waking up, the Shepherd page (the clock, the steps) is where to be. The popup
       // follows: a repeating alarm resumes from the session, one that doesn't is handed on.
-      if (waking && !alarm.repeat) sessionStorage.setItem("popup", JSON.stringify({ text: alarm.text, hid: id, defer: alarm.defer, after: alarm.afterHeard, at: Date.now() }));
+      if (move && !alarm.repeat) sessionStorage.setItem("popup", JSON.stringify({ text: alarm.text, hid: id, defer: alarm.defer, after: alarm.afterHeard, at: Date.now() }));
       if (alarm.repeat) startRinging({ ...alarm, hid: id }, Date.now());
-      else if (!waking) banner(alarm.text, id, alarm.afterHeard, alarm.defer, alarm.delay);
-      if (waking) { location.href = "/shepherds/"; return; }
+      else if (!move) banner(alarm.text, id, alarm.afterHeard, alarm.defer, alarm.delay);
+      if (move) { location.href = "/shepherds/"; return; }
     }
+    if (!waitingFor) return;
+    // The Shepherds page is where to be while waking up: the music starts there.
+    if (location.pathname === "/shepherds/") return startMusic(waitingFor);
+    sessionStorage.setItem("prelude", JSON.stringify({ held: waitingFor, at: Date.now() }));
+    location.href = "/shepherds/";
   }
   setInterval(check, 15000);
   // Not at once, so that the extension has time to say it sounds the alarms.
