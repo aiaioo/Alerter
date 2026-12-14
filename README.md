@@ -106,7 +106,8 @@ browsing history and alerts you to these patterns:
 
   *Actual weeks.* On the Plan page, "Paint over goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
-  eraser), with Undo for the last stroke. The Goals page keeps the intended
+  eraser), with Undo for the last stroke. An inactive goal is listed too, and
+  becomes active once it is painted with. The Goals page keeps the intended
   hours. Each week (Sunday to Saturday) starts as a copy of its intended
   calendar and is kept in the `actuals` document with that week's wake and bed
   times, planned and actual. The Metrics page shows each week's intended and

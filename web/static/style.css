@@ -615,6 +615,10 @@ footer { margin-top: 64px; text-align: center; }
 .actual-bar[hidden] { display: none; }
 .actual-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .actual-bar p { flex-basis: 100%; margin: 0; font-size: 0.85rem; }
+.actual-bar .break { flex-basis: 100%; }
+/* The eraser, Empty space and Undo are tools, not goals: square-cornered and grey, with no colour stripe. */
+.actual-bar .tool { border-radius: 6px; border-color: var(--muted); background: var(--inset); }
+.actual-bar .tool[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); font-weight: 600; }
 .goal-hours.actual { background: color-mix(in srgb, var(--c) 35%, transparent); font-style: normal; color: var(--ink); }
 .actual-paint .col.times { touch-action: none; cursor: crosshair; user-select: none; }
 .actual-paint .col.times > * { pointer-events: none; }

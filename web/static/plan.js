@@ -431,7 +431,11 @@ function startPainting(event) {
   follow(stroke, ok => {
     const next = ok ? painted(base, changes) : base;
     draftActuals = null;
-    if (ok && next !== base) store.set(ACTUAL_KEY, next);
+    if (ok && next !== base) {
+      store.set(ACTUAL_KEY, next);
+      // Saved first, so that the week is kept as it was painted, without the hours the goal gets back.
+      activate([...changes.values()].flat().map(([id]) => id));
+    }
     render();
   });
 }
@@ -445,6 +449,27 @@ function painted(base, changes) {
     actuals = paintWeek(actuals, week, intendedWeek(week), list, names, lifeOf(store.get("routine"), store.get("shifts"), week), now);
   }
   return actuals;
+}
+
+// An inactive goal that is given time becomes active, as it does when painted on the Goals page: it
+// gets back those of its hours that no other goal has since taken.
+function activate(ids) {
+  const before = allGoals(), today = todayKey();
+  const woken = before.filter(g => g.inactive && !g.met && ids.includes(g.id)).map(g => g.id);
+  if (!woken.length) return;
+  let goals = before;
+  for (const id of woken) goals = goals.map(g => g.id === id ? track(reopened(goals, g), today) : g);
+  // Next week's own calendar, if it has one, gives the goal back only what is free there.
+  const next = store.get(NEXT_KEY);
+  if (hasNextWeek(next)) {
+    let coming = withNextWeek(before, next);
+    for (const id of woken) coming = coming.map(g => g.id === id ? reopened(coming, g) : g);
+    store.set(NEXT_KEY, { ...next, slots: { ...next.slots, ...Object.fromEntries(coming.filter(g => woken.includes(g.id)).map(g => [g.id, g.slots])) } });
+  }
+  sendEvents(stateChanges(before, goals));
+  store.set(HISTORY_KEY, advance(store.get(HISTORY_KEY), goals, new Date()));
+  // The extension is told, since it enforces any limits on a goal's hours.
+  store.set("goals", goals).then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
 }
 
 // Takes back the newest stroke of paint on the weeks in view.
@@ -503,7 +528,7 @@ function tabLines(spans) {
   });
 }
 
-// The bar above the calendar: turning painting on, the goals to paint with and the eraser, and Undo.
+// The bar above the calendar: turning painting on, beside it the eraser, Empty space and Undo, and below them the goals to paint with.
 function renderActualBar() {
   const bar = $("actual-bar");
   // The month has no hours to paint: the bar is gone, and painting is off when it is left.
@@ -514,23 +539,25 @@ function renderActualBar() {
   toggle.setAttribute("aria-pressed", painting);
   const parts = [toggle];
   if (painting) {
-    // Only active goals are listed to paint with.
-    const paintable = allGoals().filter(g => !g.met && !g.inactive);
-    if (!brush || !paintable.some(g => g.id === brush)) brush = paintable[0]?.id ?? null;
+    // Every goal not completed can be painted with; painting with an inactive one makes it active.
+    const paintable = allGoals().filter(g => !g.met);
+    if (!brush || !paintable.some(g => g.id === brush)) brush = (paintable.find(g => !g.inactive) ?? paintable[0])?.id ?? null;
     const swatches = paintable.map(g => {
-      const b = button(g.name, () => { brush = g.id; tool = "goal"; render(); }, { className: "swatch", title: `Paint with ${g.name}` });
+      const b = button(g.name, () => { brush = g.id; tool = "goal"; render(); }, { className: `swatch${g.inactive ? " inactive" : ""}`,
+        title: g.inactive ? `Paint with ${g.name} (not active: painting makes it active)` : `Paint with ${g.name}` });
       b.style.setProperty("--c", g.colour);
       b.classList.toggle("viewable", viewableToday(g));
       if (viewableToday(g)) b.title += " (its content is viewable today)";
       b.setAttribute("aria-pressed", tool === "goal" && g.id === brush);
       return b;
     });
-    const eraser = button("Eraser", () => { tool = "restore"; render(); }, { className: "swatch eraser", title: "Put back what the Goals page intended" });
+    const eraser = button("Eraser", () => { tool = "restore"; render(); }, { className: "tool", title: "Put back what the Goals page intended" });
     eraser.setAttribute("aria-pressed", tool === "restore");
-    const nothing = button("Empty space",() => { tool = "nothing"; render(); }, { className: "swatch eraser", title: "No goal: time not spent on a goal" });
+    const nothing = button("Empty space", () => { tool = "nothing"; render(); }, { className: "tool", title: "No goal: time not spent on a goal" });
     nothing.setAttribute("aria-pressed", tool === "nothing");
     const undo = button("Undo", undoPainting, { title: "Take back the last stroke of paint", disabled: !lastPainted(store.get(ACTUAL_KEY) || {}, viewWeeks()) });
     undo.id = "actual-undo";
+    undo.className = "tool";
     // On a single day, the tabs that were open, if the browser extension has them.
     const tabs = [];
     if (view === "day") {
@@ -541,8 +568,9 @@ function renderActualBar() {
           lines.length ? element("ul", { className: "items" }, ...lines) : element("p", { className: "muted", textContent: "None recorded on this day." })));
       }
     }
-    parts.push(...swatches, eraser, nothing, undo,
-      element("p", { className: "muted", textContent: "Sweep over the calendar to paint what you actually did, half an hour at a time. The eraser puts back what the Goals page intended; Empty space marks time spent on no goal. Each week is kept with its wake and bed times, apart from the intended one on the Goals page." }), ...tabs);
+    // The empty div ends the line of tools, so that the goals start on the next one.
+    parts.push(eraser, nothing, undo, element("div", { className: "break" }), ...swatches,
+      element("p", { className: "muted", textContent: "Sweep over the calendar to paint what you actually did, half an hour at a time. The eraser puts back what the Goals page intended; Empty space marks time spent on no goal. A dashed goal is inactive, and painting with it makes it active. Each week is kept with its wake and bed times, apart from the intended one on the Goals page." }), ...tabs);
   }
   bar.replaceChildren(...parts);
 }
