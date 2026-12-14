@@ -36,11 +36,11 @@ assert.equal(r.isMeeting({ title: "Call", link: "https://zoom.us/j/1" }), true);
 const milk = { ...meeting, title: "Buy milk\nfrom the shop" };
 assert.equal(r.alarmsFor("2026-12-14", routine, [goal], [milk]).length, plain.length + 2);
 const warned = r.alarmsFor("2026-12-14", routine, [], [milk]).find(a => a.id === "event m 09:00");
-assert.deepEqual([warned.at, warned.text, warned.sound], [530, "Buy milk starts in 10 minutes", "voice"]);
+assert.deepEqual([warned.at, warned.text, warned.sound], [510, "Buy milk starts in 30 minutes", "voice"]);
 // A second, closer warning, 5 minutes before by default; not twice at the same time.
 assert.deepEqual(r.alarmsFor("2026-12-14", routine, [], [milk]).filter(a => a.id.startsWith("event ")).map(a => [a.id, a.at, a.text]),
-  [["event m 09:00", 530, "Buy milk starts in 10 minutes"], ["event m 09:00 again", 535, "Buy milk starts in 5 minutes"]]);
-assert.equal(r.alarmsFor("2026-12-14", { ...routine, eventWarnAgain: 10 }, [], [milk]).filter(a => a.id.startsWith("event ")).length, 1);
+  [["event m 09:00", 510, "Buy milk starts in 30 minutes"], ["event m 09:00 again", 535, "Buy milk starts in 5 minutes"]]);
+assert.equal(r.alarmsFor("2026-12-14", { ...routine, eventWarnAgain: 30 }, [], [milk]).filter(a => a.id.startsWith("event ")).length, 1);
 assert.deepEqual(r.alarmsFor("2026-12-14", { ...routine, eventWarnMinutes: 0 }, [], [milk]).filter(a => a.id.startsWith("event ")).map(a => a.id), ["event m 09:00 again"]);
 const noEventWarn = id => !r.alarmsFor("2026-12-14", ...id).some(a => a.id.startsWith("event "));
 assert(noEventWarn([{ ...routine, eventWarnMinutes: 0, eventWarnAgain: 0 }, [], [milk]]));

@@ -23,7 +23,7 @@ agentCard({
     return [
       element("div", { className: "routine-row" }, element("span", { textContent: "Warn before an event" }),
         element("span", {}, minutes("eventWarnMinutes", "Minutes of warning before an event"), " min"),
-        soundSelect("event warning sound", draft.eventWarnSound, "Your meeting starts in 10 minutes", v => { draft.eventWarnSound = v; mark(); })),
+        soundSelect("event warning sound", draft.eventWarnSound, "Your meeting starts in 30 minutes", v => { draft.eventWarnSound = v; mark(); })),
       element("div", { className: "routine-row" }, element("span", { textContent: "And again" }),
         element("span", {}, minutes("eventWarnAgain", "Minutes before an event for the second warning"), " min")),
       element("p", { className: "muted", textContent: "Set a time to 0 for no warning at that time." }),

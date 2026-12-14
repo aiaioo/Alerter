@@ -143,9 +143,15 @@ def old_shepherd():
     return redirect(url_for("shepherd"), 301)
 
 
-@app.route("/limits/")
+@app.route("/shields/")
 def limits():
     return page("limits.html")
+
+
+# Where the page was; an extension not yet reloaded still links here.
+@app.route("/limits/")
+def old_limits():
+    return redirect(url_for("limits"), 301)
 
 
 @app.route("/queue/")

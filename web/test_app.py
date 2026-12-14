@@ -48,6 +48,7 @@ anonymous = app.test_client()
 assert anonymous.get("/").location == "/goals/"
 assert anonymous.get("/todos/").location == "/events/"
 assert anonymous.get("/shepherd/").location == "/shepherds/"
+assert anonymous.get("/limits/").location == "/shields/"
 assert anonymous.get("/events/").location.startswith("/signin")
 for path in ("/home/", "/plan/", "/goals/"):
     welcome = anonymous.get(path).get_data(as_text=True)
@@ -125,7 +126,7 @@ assert cy.put("/api/data/tasks", json={"value": [event], "version": 0}).status_c
 made = cy.get("/api/alarms?date=2026-12-14").json["instructions"]
 assert made["voice"] == "Daniel" and made["locks"][0] == {"date": "2026-12-14", "from": 360, "until": 390}
 assert [(x["id"], x["at"]) for x in made["alarms"] if x["date"] == "2026-12-14" and x["id"].startswith("event ")] == \
-    [("event t 09:00 ahead120", 420), ("event t 09:00 ahead60", 480), ("event t 09:00", 530), ("event t 09:00 again", 535)]
+    [("event t 09:00 ahead120", 420), ("event t 09:00 ahead60", 480), ("event t 09:00", 510), ("event t 09:00 again", 535)]
 # Junk in saved data (not the right shape) is skipped, not an error.
 assert ann.get("/api/alarms?date=2026-12-14").status_code == 200 and bob.get("/api/alarms?date=2026-12-14").status_code == 200
 assert "Dentist" not in str(ann.get("/api/alarms?date=2026-12-14").json) + str(bob.get("/api/alarms?date=2026-12-14").json)  # only the user's own data
@@ -227,7 +228,7 @@ assert month("2026-12", [], 0).json == {"value": [{"time": 1}], "version": 1}
 assert b"saves-2026-12" not in ann.get("/plan/").data and b"saves-2026-12" in ann.get("/metrics/").data
 
 assert 'action="/signin"' not in ann.get("/home/").get_data(as_text=True)
-for path in ("/home/", "/plan/", "/goals/", "/events/", "/limits/", "/queue/", "/metrics/", "/account/"):
+for path in ("/home/", "/plan/", "/goals/", "/events/", "/shields/", "/queue/", "/metrics/", "/account/"):
     assert ann.get(path).status_code == 200, path
 
 result = app.test_cli_runner().invoke(args=["set-password", "ann@example.com"], input="another one\nanother one\n")

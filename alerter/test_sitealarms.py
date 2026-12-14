@@ -27,7 +27,7 @@ assert ids(s.alarms_for("2026-12-14", routine, [goal], [meeting])) == ["wake", "
 milk = {**meeting, "title": "Buy milk\nfrom the shop"}
 assert len(s.alarms_for("2026-12-14", routine, [goal], [milk])) == len(plain) + 2
 warned = [a for a in s.alarms_for("2026-12-14", routine, [], [milk]) if a["id"] == "event m 09:00"][0]
-assert (warned["at"], warned["text"], warned["sound"]) == (530, "Buy milk starts in 10 minutes", "voice")
+assert (warned["at"], warned["text"], warned["sound"]) == (510, "Buy milk starts in 30 minutes", "voice")
 # The sleep routine: get ready (repeats until heard, then says the rest need no answer), go to
 # bed, then soft music for 15 minutes; everything after the first step is quiet.
 sl = [x for x in s.alarms_for("2026-12-14", routine, [], []) if x["id"].startswith(("sleep", "bed"))]
@@ -51,8 +51,8 @@ assert "style" not in [x for x in s.alarms_for("2026-12-14", routine, [], []) if
 assert [x for x in s.alarms_for("2026-12-14", {**routine, "wakeSay": "Rise and shine."}, [], []) if x["id"] == "wake"][0]["text"] == "Rise and shine."
 # A second, closer warning, 5 minutes before by default; not twice at the same time.
 assert [(a["id"], a["at"], a["text"]) for a in s.alarms_for("2026-12-14", routine, [], [milk]) if a["id"].startswith("event ")] == \
-    [("event m 09:00", 530, "Buy milk starts in 10 minutes"), ("event m 09:00 again", 535, "Buy milk starts in 5 minutes")]
-assert len([a for a in s.alarms_for("2026-12-14", {**routine, "eventWarnAgain": 10}, [], [milk]) if a["id"].startswith("event ")]) == 1
+    [("event m 09:00", 510, "Buy milk starts in 30 minutes"), ("event m 09:00 again", 535, "Buy milk starts in 5 minutes")]
+assert len([a for a in s.alarms_for("2026-12-14", {**routine, "eventWarnAgain": 30}, [], [milk]) if a["id"].startswith("event ")]) == 1
 assert [a["id"] for a in s.alarms_for("2026-12-14", {**routine, "eventWarnMinutes": 0}, [], [milk]) if a["id"].startswith("event ")] == ["event m 09:00 again"]
 no_event = lambda r, t: not any(a["id"].startswith("event ") for a in s.alarms_for("2026-12-14", r, [], t))
 assert no_event({**routine, "eventWarnMinutes": 0, "eventWarnAgain": 0}, [milk])
