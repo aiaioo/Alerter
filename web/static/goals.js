@@ -714,13 +714,14 @@ function render() {
     : "Create a goal, then give it hours on the calendar.";
 }
 
-// Shows only the cards whose goal's name has what is typed in the search box, in any letter case.
+// Shows only the cards whose goal's name or type (Work, Study...) has what is typed in the search box, or whose
+// state (active, inactive, completed) begins with it, in any letter case. ("active" must not find the inactive.)
 function searchGoals() {
   const wanted = $("goal-search").value.trim().toLowerCase();
   let found = 0, met = 0;
   for (const item of document.querySelectorAll("#goal-list > li, #done-list > li")) {
     const goal = goalOf(item.dataset.id);
-    item.hidden = !goal.name.toLowerCase().includes(wanted);
+    item.hidden = !(stateOf(goal).startsWith(wanted) || [goal.name, typeOf(goal)].some(text => text.toLowerCase().includes(wanted)));
     if (!item.hidden) { found++; if (goal.met) met++; }
   }
   $("finished").hidden = !met;
