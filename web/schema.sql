@@ -73,3 +73,25 @@ CREATE TABLE IF NOT EXISTS devices (
 -- How often the device is expected to check in: the one that sounds the alarms every 15 minutes, so
 -- that when it goes away another takes over quickly; the others hourly.
 ALTER TABLE devices ADD COLUMN IF NOT EXISTS every_minutes INTEGER NOT NULL DEFAULT 60;
+
+-- Administrators see the Admin page. The first one is named here, only as the column is made,
+-- so that taking the access away later stays done when this file is run again.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'is_admin') THEN
+    ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT FALSE;
+    UPDATE users SET is_admin = TRUE WHERE lower(email) = 'cohan.sujay@gmail.com';
+  END IF;
+END $$;
+
+-- When each user last did something on the website, for the Admin page. Kept on the user's row,
+-- not on the session, so that it survives signing out. Before this, the only trace was signing in.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'last_active_at') THEN
+    ALTER TABLE users ADD COLUMN last_active_at TIMESTAMPTZ;
+    UPDATE users u SET last_active_at = (SELECT max(s.created_at) FROM user_sessions s WHERE s.user_id = u.id);
+  END IF;
+END $$;

@@ -296,4 +296,65 @@ form = {"email": "eve@example.com", "password": "brand new one", "csrf": csrf(gu
 assert guest.post("/signin", data=form).status_code == 302
 with app.app_context():
     assert db().execute("SELECT count(*) FROM users WHERE terms_accepted_at IS NULL").fetchone()[0] == 0
+
+# Administrators: marked by hand, shown a link on the account page, and given the list of users.
+boss = signed_up("boss@example.com")
+assert "/admin/" not in boss.get("/account/").get_data(as_text=True)
+assert boss.get("/admin/").status_code == 403
+assert app.test_client().get("/admin/").location.startswith("/signin")
+run = lambda *args: app.test_cli_runner().invoke(args=list(args)).exit_code
+assert run("set-admin", "Boss@Example.com") == 0 and run("set-admin", "nobody@example.com") != 0
+assert 'href="/admin/"' in boss.get("/account/").get_data(as_text=True)
+with app.app_context():
+    ids = dict(db().execute("SELECT email, id FROM users").fetchall())
+    for n in range(30):
+        db().execute("INSERT INTO users (email, password_hash, created_at) VALUES (%s, '-', now() - interval '1 year' - %s * interval '1 day')",
+                     (f"old{n:02}@example.com", n))
+first, second = (boss.get(f"/admin/?page={n}").get_data(as_text=True) for n in (1, 2))
+assert "Page 1 of 2" in first and "boss@example.com" in first and "old29@" not in first
+assert "old29@" in second and "boss@example.com" not in second and "not recorded" in second
+assert "Page 2 of 2" in boss.get("/admin/?page=99").get_data(as_text=True)
+
+# Marking another user, and not oneself.
+amy = signed_up("amy@example.com")
+with app.app_context():
+    ids = dict(db().execute("SELECT email, id FROM users").fetchall())
+token = csrf(boss, "/admin/")
+mark = lambda who, on, **kw: boss.post(f"/admin/users/{ids[who]}", data={"csrf": token, "admin": on, **kw})
+assert mark("amy@example.com", "1", page="2").location == "/admin/?page=2"
+assert amy.get("/admin/").status_code == 200
+assert mark("amy@example.com", "0").status_code == 302 and amy.get("/admin/").status_code == 403
+assert mark("boss@example.com", "0").status_code == 400
+assert boss.post(f"/admin/users/{ids['amy@example.com']}", data={"admin": "1"}).status_code == 400  # No form token.
+assert amy.post(f"/admin/users/{ids['amy@example.com']}", data={"csrf": csrf(amy, "/account/"), "admin": "1"}).status_code == 403
+
+
+# Last active: what a person does on the website, not the extension or background reads.
+def active(email):
+    with app.app_context():
+        return db().execute("SELECT last_active_at > now() - interval '1 minute' FROM users WHERE email = %s", (email,)).fetchone()[0]
+
+
+quiet = signed_up("quiet@example.com")
+assert not active("quiet@example.com")
+bearer = quiet.post("/api/token", json={}).json["token"]
+with app.app_context():
+    db().execute("UPDATE users SET last_active_at = NULL WHERE email = 'quiet@example.com'")
+app.test_client().get("/account/", headers={"Authorization": f"Bearer {bearer}"})
+quiet.get("/api/data")
+assert not active("quiet@example.com")
+quiet.get("/account/")
+assert active("quiet@example.com")
+
+# Running the schema again keeps what was set, the first administrator's removal included.
+with app.app_context():
+    db().execute("INSERT INTO users (email, password_hash) VALUES ('cohan.sujay@gmail.com', '-')")
+assert run("init-db") == 0
+with app.app_context():
+    assert [r[0] for r in db().execute("SELECT email FROM users WHERE is_admin")] == ["boss@example.com"]
+    # When the column is first made, the named administrator gets it.
+    db().execute("ALTER TABLE users DROP COLUMN is_admin")
+assert run("init-db") == 0
+with app.app_context():
+    assert [r[0] for r in db().execute("SELECT email FROM users WHERE is_admin")] == ["cohan.sujay@gmail.com"]
 print("ok")

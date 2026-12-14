@@ -607,7 +607,15 @@ locally without a token, the link is printed in the server's log.
 The server backs up the database every night at 02:30 IST, keeping 14, in
 `/var/backups/minclutter`. To restore one, as root on the server:
 `cd /tmp && runuser -u postgres -- pg_restore --clean --if-exists -d minclutter < FILE`. To reset a forgotten
-password: `flask --app app set-password you@example.com`. To test:
+password: `flask --app app set-password you@example.com`.
+
+Administrators get a link on the Account page to the Admin page (`/admin/`),
+which lists the users, when each joined and when each was last active on the
+website (the extension's own requests don't count), and lets them mark others as
+administrators. From the server: `flask --app app set-admin EMAIL`, or with
+`--off` to take it away.
+
+To test:
 `createdb minclutter_test && python3 test_app.py`, then `node test_routine.js`,
 `node test_plan.js`, `node test_goals.js`, `node test_playback.js` and
 `python3 test_alarms.py` (which checks that `alarms.py` makes the same alarms as

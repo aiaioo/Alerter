@@ -4,6 +4,12 @@
 {% block tagline %}Signed in as {{ email }}.{% endblock %}
 {% block content %}
 {% if changed %}<p role="status">Your password has been changed. Other browsers have been signed out.</p>{% endif %}
+{% if is_admin %}
+<section class="card account">
+  <h2>Administration</h2>
+  <p><a href="{{ url_for('admin') }}">Open the Admin page</a></p>
+</section>
+{% endif %}
 <section class="card account" id="google-calendar">
   <h2>Google Calendar</h2>
   <label class="switch">Copy my Google Calendar events to Goal Shepherd <input type="checkbox" role="switch" id="gcal-sync" disabled></label>

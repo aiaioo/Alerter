@@ -195,7 +195,7 @@ def user_devices(user):
 
 
 def account_page(user, status=200, **context):
-    return render_template("account.html", user=user.id, devices=user_devices(user), docs=documents(user.id), email=user.email, password_captcha=auth.new_captcha(),
+    return render_template("account.html", user=user.id, devices=user_devices(user), docs=documents(user.id), email=user.email, is_admin=user.is_admin, password_captcha=auth.new_captcha(),
                            delete_captcha=auth.new_captcha(), **context), status
 
 
@@ -238,6 +238,50 @@ def change_password():
     # Signs out everywhere, then this browser back in.
     auth.set_password(user.id, password)
     return auth.start_session(user, url_for("account", changed=1))
+
+
+USERS_PER_PAGE = 25
+
+
+def require_admin():
+    """The signed-in administrator. Others are refused."""
+    user = auth.current_user()
+    if not user or not user.is_admin:
+        abort(403)
+    return user
+
+
+@app.route("/admin/")
+def admin():
+    """The Admin page. Its Users tab lists everyone, newest first, a page at a time."""
+    if not auth.current_user():
+        return redirect(url_for("auth.signin", next=request.path))
+    me = require_admin()
+    total = one("SELECT count(*) FROM users")[0]
+    pages = max(1, -(-total // USERS_PER_PAGE))
+    number = min(max(request.args.get("page", 1, type=int), 1), pages)
+    rows = db().execute("SELECT id, email, is_admin, created_at, last_active_at FROM users "
+                        "ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
+                        (USERS_PER_PAGE, (number - 1) * USERS_PER_PAGE)).fetchall()
+    users = [{"id": i, "email": email, "is_admin": is_admin, "joined": joined, "active": active}
+             for i, email, is_admin, joined, active in rows]
+    docs = documents(me.id)
+    return render_template("admin.html", user=me.id, docs=docs, theme=docs.get("prefs", {}).get("value", {}).get("theme"),
+                           users=users, total=total, number=number, pages=pages)
+
+
+@app.route("/admin/users/<int:user_id>", methods=["POST"])
+def set_user_admin(user_id):
+    """Marks a user as an administrator (admin=1) or not (admin=0)."""
+    me = require_admin()
+    on = request.form.get("admin")
+    if on not in ("0", "1"):
+        abort(400)
+    # Nobody takes away their own access, so there is always an administrator left.
+    if user_id == me.id and on == "0":
+        abort(400, "You can't remove your own administrator access.")
+    db().execute("UPDATE users SET is_admin = %s WHERE id = %s", (on == "1", user_id))
+    return redirect(url_for("admin", page=request.form.get("page", 1, type=int)))
 
 
 def api_user():
@@ -569,6 +613,16 @@ def alerter_token(email):
     if not row:
         raise click.ClickException("No such account.")
     click.echo(auth.create_session(row[0], auth.EXTENSION_LIFETIME))
+
+
+@app.cli.command("set-admin")
+@click.argument("email")
+@click.option("--off", is_flag=True, help="Take the access away instead.")
+def set_admin(email, off):
+    """Marks an account as an administrator, or not."""
+    if not one("UPDATE users SET is_admin = %s WHERE lower(email) = %s RETURNING id", not off, auth.normalize_email(email)):
+        raise click.ClickException("No such account.")
+    click.echo("No longer an administrator." if off else "Now an administrator.")
 
 
 @app.cli.command("set-password")

@@ -71,6 +71,7 @@ class User:
     id: int
     email: str
     password_hash: str
+    is_admin: bool = False
 
     @staticmethod
     def hash_password(password: str) -> str:
@@ -126,14 +127,24 @@ def set_password(user_id: int, password: str) -> None:
     db().execute("DELETE FROM email_tokens WHERE user_id = %s AND purpose = 'reset'", (user_id,))
 
 
+def _by_hand() -> bool:
+    """Whether this request is the person using the website: not the extension (which sends its
+    token and calls on its own), nor the reads that open pages repeat in the background."""
+    return "Authorization" not in request.headers and not (request.method == "GET" and request.path.startswith("/api/"))
+
+
 def current_user() -> User | None:
     """Who is signed in: by the extension's token, or else by the cookie."""
     header = request.headers.get("Authorization", "")
     token = header[7:] if header.startswith("Bearer ") else request.cookies.get(SESSION_COOKIE)
     if not token:
         return None
-    row = one("SELECT u.id, u.email, u.password_hash FROM user_sessions s JOIN users u ON u.id = s.user_id "
+    row = one("SELECT u.id, u.email, u.password_hash, u.is_admin FROM user_sessions s JOIN users u ON u.id = s.user_id "
               "WHERE s.token_hash = %s AND s.expires_at > now()", _hash_token(token))
+    if row and _by_hand():
+        # At most once a minute, so that most requests write nothing.
+        db().execute("UPDATE users SET last_active_at = now() WHERE id = %s "
+                     "AND (last_active_at IS NULL OR last_active_at < now() - interval '1 minute')", (row[0],))
     return row and User(*row)
 
 

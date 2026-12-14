@@ -754,3 +754,11 @@ a.task:hover span:first-child { color: var(--accent); }
 /* A card flashes green as what was entered in it is saved. */
 .flash-saved { animation: flash-saved 1.2s ease-out; }
 @keyframes flash-saved { from { border-color: #22a559; box-shadow: 0 0 0 2px #22a559; } }
+
+/* The Admin page's table scrolls sideways on a narrow screen. */
+.table-scroll { overflow-x: auto; margin-top: 12px; }
+.users { width: 100%; border-collapse: collapse; }
+.users th, .users td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.users th { color: var(--muted); font-weight: 600; }
+.users td.email { white-space: normal; overflow-wrap: anywhere; min-width: 14rem; }
+.pager { margin-top: 16px; justify-content: center; }

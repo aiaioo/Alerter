@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block heading %}Admin{% endblock %}
+{% block tagline %}For administrators of this site.{% endblock %}
+{% block content %}
+<div class="toolbar"><nav class="menu" aria-label="Admin sections"><a href="{{ url_for('admin') }}" aria-current="page">Users</a></nav></div>
+<section class="card">
+  <h2>Users</h2>
+  <p class="muted">{{ total }} user{{ "" if total == 1 else "s" }}, newest first.</p>
+  <div class="table-scroll">
+    <table class="users">
+      <thead><tr><th>Email</th><th>Joined</th><th>Last active</th><th>Admin</th><th></th></tr></thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td class="email">{{ u.email }}</td>
+          <td><time data-joined datetime="{{ u.joined.isoformat() }}">{{ u.joined.date().isoformat() }}</time></td>
+          <td>{% if u.active %}<time data-active datetime="{{ u.active.isoformat() }}">{{ u.active.date().isoformat() }}</time>{% else %}not recorded{% endif %}</td>
+          <td>{{ "Yes" if u.is_admin else "No" }}</td>
+          <td>
+            {% if u.id != user %}
+            <form method="post" action="{{ url_for('set_user_admin', user_id=u.id) }}" data-email="{{ u.email }}">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="page" value="{{ number }}">
+              <input type="hidden" name="admin" value="{{ 0 if u.is_admin else 1 }}">
+              <button>{{ "Remove admin" if u.is_admin else "Make admin" }}</button>
+            </form>
+            {% else %}<span class="muted">You</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <nav class="actions pager" aria-label="Pages of users">
+    {% if number > 1 %}<a href="{{ url_for('admin', page=number - 1) }}">← Newer</a>{% endif %}
+    <span class="muted">Page {{ number }} of {{ pages }}</span>
+    {% if number < pages %}<a href="{{ url_for('admin', page=number + 1) }}">Older →</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Dates in the reader's own time zone. "Active now" allows for activity being noted only once a minute.
+  const day = when => when.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const ago = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+  for (const cell of document.querySelectorAll("time[data-joined]")) cell.textContent = day(new Date(cell.dateTime));
+  for (const cell of document.querySelectorAll("time[data-active]")) {
+    const when = new Date(cell.dateTime), minutes = Math.floor((Date.now() - when) / 60000);
+    cell.textContent = minutes < 5 ? "Active now" : minutes < 60 ? ago(minutes, "minute")
+      : minutes < 1440 ? ago(Math.floor(minutes / 60), "hour") : ago(Math.floor(minutes / 1440), "day");
+    cell.title = when.toLocaleString();
+  }
+  for (const form of document.querySelectorAll("form[data-email]")) form.onsubmit = () =>
+    confirm(`${form.querySelector("button").textContent}: ${form.dataset.email}?`);
+</script>
+{% endblock %}
