@@ -658,8 +658,10 @@ function showGoal(goal) {
   $("d-delete").replaceChildren(doomed === goal.id ? confirmDelete(goal)
     : button("Delete goal", () => { doomed = goal.id; render(); }));
   const panel = (title, ...children) => element("section", { className: "card" }, element("h2", { textContent: title }), ...children);
-  $("d-panels").replaceChildren(panel("Type", typeSelect(goal)), panel("Finish by", finishForm(goal)), panel("Travel", travelForm(goal)), panel("Hours each week", ...hoursPanel(goal)),
-    ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal)), ...LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))]),
+  $("d-panels").replaceChildren(panel("Type", typeSelect(goal)),
+    ...(goal.met ? [] : LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))),
+    panel("Finish by", finishForm(goal)), panel("Travel", travelForm(goal)), panel("Hours each week", ...hoursPanel(goal)),
+    ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal))]),
     panel("Days active", ...activityPanel(goal)));
 }
 
