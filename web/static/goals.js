@@ -614,8 +614,8 @@ function card(goal) {
   item.onpointerdown = event => startDrag(item, event, keepOrder);
   item.onclick = event => { if (!goal.met && !event.target.closest("button, details, select, .confirm")) pick(goal.id); };
   const picture = pictureOf(goal);
-  const name = button(goal.name, () => { if (!goal.met) pick(goal.id); }, { className: "name" });
-  if (!goal.met) name.setAttribute("aria-pressed", goal.id === current);
+  // The title opens the goal's own page; a click elsewhere on the card picks the goal.
+  const name = button(goal.name, () => { if (!goal.met) current = goal.id; location.hash = goal.id; }, { className: "name", title: `Details of ${goal.name}` });
   const meta = element("span", { className: "muted", textContent: total(goal) });
   const type = goal.met ? element("span", { className: "muted", textContent: typeOf(goal) }) : typeSelect(goal);
   const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
