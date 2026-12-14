@@ -83,6 +83,17 @@ function drawOccasions(now) {
   }));
 }
 
+// Events a few days off, below them.
+function drawUpcoming(now) {
+  const routine = routineOf(store.get("routine"));
+  const soon = upcomingWarnings(store.get("tasks") || [], keyOf(now), o => farWarned(routine, o.task, o.date, o.time));
+  $("s-upcoming").hidden = !soon.length;
+  $("s-upcoming").replaceChildren(...soon.map(o => element("li", { className: "occasion-card" },
+    element("span", { className: "glyph", ariaHidden: "true", textContent: "⏳" }),
+    element("strong", { textContent: (o.task.title || "An event").split("\n")[0] }),
+    element("span", { textContent: `In ${o.days} days · ${dateOf(o.date).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}${o.time ? `, ${o.time}` : ""}` }))));
+}
+
 function drawList(id, list) {
   $(id).previousElementSibling.hidden = !list.length;
   $(id).replaceChildren(...list.map(item => {
@@ -193,6 +204,7 @@ function draw() {
   drawEighth(routine, times, state, now);
   drawToday(now);
   drawOccasions(now);
+  drawUpcoming(now);
   $("s-kind").textContent = times.kind === "off" ? "Holiday morning" : "Working-day morning";
 
   if (state.phase === "before") {

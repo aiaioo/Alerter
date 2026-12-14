@@ -23,7 +23,7 @@ const DEFAULT_ROUTINE = {
   // run: up at 5:30, then a stage every 15 minutes.
   enabled: true, offDays: [0, 6], lockUntilReady: true,
   // Events: warnings well ahead of one with free time before it, and the early afternoon's word of the evening's.
-  eventAheadMinutes: [120, 60], eveningFrom: "17:00", eveningNoticeAt: "13:00",
+  eventEarlyMinutes: [480, 240, 120, 60], eveningFrom: "17:00", eveningNoticeAt: "13:00",
   off: {
     wake: "07:00", wakeSound: "voice", wakeRepeat: true,
     stages: [
@@ -157,6 +157,12 @@ const readyMinutes = profile => profile.stages.reduce((sum, s) => sum + (Number(
 // Whether an event is a meeting: it has a link, a way of meeting or guests, or says so.
 const isMeeting = task => !!(task.link || task.how || task.people?.length || /\bmeeting\b/i.test(task.title || ""));
 
+// Whether an event gets the warnings far ahead (hours or days): any but a meeting does, and a
+// meeting only at an unusual time: before 9:00, from 18:00, or on a day off.
+const FAR_AHEAD = 240; // minutes: an early warning this long before an event, or longer, is a far one
+const farWarned = (routine, task, key, time) => !isMeeting(task) || routine.offDays.includes(weekdayOf(key))
+  || (!!time && (minutesOf(time) < 9 * 60 || minutesOf(time) >= 18 * 60));
+
 // The stretches of a day, as { start, end } minutes, taken up by meetings.
 function meetingTimes(tasks, key) {
   return dayPlan(tasks, key).filter(o => o.time && !o.done && isMeeting(o.task))
@@ -276,7 +282,7 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
         `You have ${said}${night.some(t => t.soon) ? "" : " scheduled in your sleeping hours"}. Set an alarm to wake up in time.`, routine.bedSound, false);
     }
   }
-  // An event with a long free stretch before it is also warned of well ahead ("eventAheadMinutes"): each of
+  // An event with a long free stretch before it is also warned of well ahead ("eventEarlyMinutes"): each of
   // these only if more than that long is free, since waking and since the end of every earlier event.
   const dayEvents = dayPlan(tasks, key).filter(o => o.time).map(o => ({ start: minutesOf(o.time), end: minutesOf(o.time) + (o.length || 60) }));
   // A warning before each timed event that is not done, from the calendar.
@@ -287,8 +293,9 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
     const title = (o.task.title || "An event").split("\n")[0].slice(0, 60);
     const start = minutesOf(o.time);
     const gap = start - Math.max(wake, ...dayEvents.filter(e => e.start < start).map(e => e.end));
-    for (const ahead of routine.eventAheadMinutes || []) {
+    for (const ahead of routine.eventEarlyMinutes || []) {
       if (gap <= ahead || ahead === eventWarn || ahead === eventAgain) continue;
+      if (ahead >= FAR_AHEAD && !farWarned(routine, o.task, key, o.time)) continue;
       const said = ahead === 60 ? "1 hour" : ahead % 60 === 0 ? `${ahead / 60} hours` : `${ahead} minutes`;
       add(`event ${o.task.id} ${o.time} ahead${ahead}`, start - ahead, `${title} starts in ${said}`, routine.eventWarnSound, routine.eventWarnRepeat);
     }
@@ -371,4 +378,4 @@ function routineLines(saved, weekday, record) {
   return lines;
 }
 
-if (typeof module !== "undefined") module.exports = { goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, travelOf, alarmsFor, routineLines, meetingTimes };
+if (typeof module !== "undefined") module.exports = { goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes };

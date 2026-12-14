@@ -6,13 +6,14 @@ const eventWarnings = draft => [draft.eventWarnMinutes, draft.eventWarnAgain].ma
 
 agentCard({
   id: "eventcard",
-  keys: ["eventWarnMinutes", "eventWarnAgain", "eventWarnSound", "eventWarnRepeat"],
+  keys: ["eventEarlyMinutes", "eventWarnMinutes", "eventWarnAgain", "eventWarnSound", "eventWarnRepeat"],
   saveLabel: "Save warnings",
   summary: draft => {
     const warnings = eventWarnings(draft);
-    return warnings.length
-      ? `Warns ${warnings.join(" and ")} minutes before each event on your calendar.`
-      : "No warning before events.";
+    const early = draft.eventEarlyMinutes;
+    return [warnings.length ? `Warns ${warnings.join(" and ")} minutes before each event on your calendar.` : "",
+      early.length ? `When you are free that long before one, warns ${early.join(", ").replace(/, (\d+)$/, " and $1")} minutes before it.` : ""]
+      .filter(Boolean).join(" ") || "No warning before events.";
   },
   build: (draft, mark, redraw) => {
     const minutes = (field, label) => {
@@ -20,7 +21,21 @@ agentCard({
       input.onchange = () => { draft[field] = Math.max(0, Number(input.value) || 0); redraw(); };
       return input;
     };
+    // The early warnings, furthest first; one set to 0 is dropped from the list.
+    const EARLY = 4;
+    const early = at => {
+      const input = element("input", { type: "number", min: 0, max: 720, value: draft.eventEarlyMinutes[at] || 0, ariaLabel: `Minutes of early warning ${at + 1}` });
+      input.onchange = () => {
+        const times = Array.from({ length: EARLY }, (_, i) => draft.eventEarlyMinutes[i] || 0);
+        times[at] = Math.max(0, Number(input.value) || 0);
+        draft.eventEarlyMinutes = times.filter((m, i) => m > 0 && times.indexOf(m) === i).sort((a, b) => b - a);
+        redraw();
+      };
+      return input;
+    };
     return [
+      ...Array.from({ length: EARLY }, (_, at) => element("div", { className: "routine-row" },
+        element("span", { textContent: at ? "And early again" : "Early, if you are free" }), element("span", {}, early(at), " min"))),
       element("div", { className: "routine-row" }, element("span", { textContent: "Warn before an event" }),
         element("span", {}, minutes("eventWarnMinutes", "Minutes of warning before an event"), " min"),
         soundSelect("event warning sound", draft.eventWarnSound, "Your meeting starts in 30 minutes", v => { draft.eventWarnSound = v; mark(); })),

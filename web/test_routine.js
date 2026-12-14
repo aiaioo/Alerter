@@ -3,7 +3,7 @@ const assert = require("node:assert");
 Object.assign(globalThis, require("./static/plan-core.js"));
 const r = require("./static/routine-core.js");
 
-const routine = r.routineOf({ enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10, warnAgain: 0, eventAheadMinutes: [],
+const routine = r.routineOf({ enabled: true, wake: "06:00", bed: "22:00", warnMinutes: 10, warnAgain: 0, eventEarlyMinutes: [],
   stages: [{ name: "Wash", minutes: 15, sound: "voice" }, { name: "Dress", minutes: 5, sound: "chime" }] });
 assert.equal(r.readyMinutes(routine), 20);
 assert.deepEqual(r.alarmsFor("2026-12-14", { ...routine, enabled: false }, [], []), []);
@@ -237,4 +237,17 @@ console.log("routine tests passed");
   assert.deepEqual(day("2026-12-14", "2026-12-14"), [{ day: 1, start: 360, end: 420 }]);
   assert.deepEqual(day("2026-12-15", "2026-12-14"), [{ day: 2, start: 255, end: 300 }]);
   assert.deepEqual(rr.goalsForAlarms([g], null, {}, "2026-12-14", "2026-12-14"), [g]);
+}
+
+// Far-ahead warnings: not for a meeting, unless it is at an unusual time.
+{
+  const usual = r.routineOf({ wake: "05:30", offDays: [0, 6] });
+  const ahead = (title, date, time) => r.alarmsFor(date, usual, [], [{ id: "x", title, repeat: "once", length: 30, done: false,
+    places: [{ id: "p", date, time, length: 30, moved: {}, done: {} }] }]).filter(a => a.id.includes("ahead")).map(a => Number(a.id.split("ahead")[1]));
+  assert.deepEqual(ahead("Dentist", "2026-12-14", "15:00"), [480, 240, 120, 60]);
+  assert.deepEqual(ahead("Team meeting", "2026-12-14", "15:00"), [120, 60]);
+  assert.deepEqual(ahead("Team meeting", "2026-12-14", "19:00"), [480, 240, 120, 60]);
+  assert.deepEqual(ahead("Team meeting", "2026-12-19", "16:00"), [480, 240, 120, 60]); // a Saturday
+  assert(!r.farWarned(usual, { title: "Call", people: ["a@b.c"] }, "2026-12-14", "09:00"));
+  assert(r.farWarned(usual, { title: "Call", people: ["a@b.c"] }, "2026-12-14", "08:30"));
 }

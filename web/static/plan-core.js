@@ -32,8 +32,8 @@ function addMonths(key, n) {
 
 // A task is { id, title, repeat, length, due, dueTime, done, places }. Each of
 // its places on the calendar is { id, date, time, length, moved, done }; for a
-// repeating task a place is the start of one series.
-const placeAt = (task, date, time, id) => ({ id, date, time, length: task.length, moved: {}, done: {} });
+// repeating task a place is the start of one series. "added" is when it was put there (ms).
+const placeAt = (task, date, time, id) => ({ id, date, time, length: task.length, moved: {}, done: {}, added: Date.now() });
 
 // Whether the place's pattern lands on this day, ignoring moved occurrences.
 function fallsOn(repeat, place, key) {
@@ -71,6 +71,18 @@ function occurrences(task, key) {
 // Timed things in order, after the ones with no time.
 const dayPlan = (tasks, key) => tasks.flatMap(t => occurrences(t, key))
   .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+
+// Events to tell of days ahead: on the day that is 7, 4 or 2 days before one, if it was put on the
+// calendar more than that many days before its day (one with no "added" was, long since). Not those
+// repeating by the day or the week, nor birthdays and such, nor what is done, nor what "wanted" refuses.
+const DAYS_AHEAD = [2, 4, 7];
+const SELDOM = ["once", "monthly", "nthweekday", "quarterly", "yearly"];
+function upcomingWarnings(tasks, today, wanted = () => true) {
+  const events = tasks.filter(t => SELDOM.includes(t.repeat) && !kindOf(t));
+  return DAYS_AHEAD.flatMap(days => dayPlan(events, addDays(today, days))
+    .filter(o => !o.done && wanted(o) && (!o.place.added || addDays(keyOf(new Date(o.place.added)), days) < o.date))
+    .map(o => ({ ...o, days })));
+}
 
 // Where to look for a task: its first occurrence from today on, or failing that
 // the latest day it was put.
@@ -121,7 +133,7 @@ function addPlace(task, date, time, newId) {
 const changePlace = (task, id, change) => ({ ...task, places: task.places.map(p => p.id === id ? change(p) : p) });
 
 // Moves a whole series (or a one-time place) to a new day and time.
-const movePlace = (task, id, date, time) => changePlace(task, id, p => ({ ...p, date, time, moved: {} }));
+const movePlace = (task, id, date, time) => changePlace(task, id, p => ({ ...p, date, time, moved: {}, added: Date.now() }));
 
 // Moves just one occurrence of a series. A date of null skips it.
 const moveOne = (task, id, orig, date, time, length) => changePlace(task, id, p =>
@@ -373,7 +385,7 @@ function importEvents(tasks, events, imported, newId, today) {
       next = next.map(t => t !== old ? t : sameEvent ? { ...old, title: rename ? title : old.title, details, gcalSeen: seen }
         : !follows ? { ...old, title: retitled, details, gcalSeen: seen }
         : { ...old, title, length, details, gcalSeen: seen,
-          places: place ? [{ ...place, date: e.date, time, length, moved: {} }] : old.places });
+          places: place ? [{ ...place, date: e.date, time, length, moved: {}, ...(place.date !== e.date && { added: Date.now() }) }] : old.places });
     } else if (!done.has(key)) {
       const task = { id: newId(), title, repeat: "once", length, due: null, dueTime: null, done: false, places: [], details, ...meetingFields(details), origin: "google", gcal: key, gcalSeen: seen };
       next = [...next, { ...task, places: [placeAt(task, e.date, time, newId)] }];
@@ -585,6 +597,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { keyOf, weekdayOf, minutesOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
+  module.exports = { upcomingWarnings, keyOf, weekdayOf, minutesOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }

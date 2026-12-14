@@ -7,6 +7,7 @@
 <div class="agent" id="waker-shepherd">
 <section class="card shepherd" aria-live="off">
   <ul class="occasion-cards" id="s-occasions" aria-label="Birthdays and anniversaries today" hidden></ul>
+  <ul class="occasion-cards" id="s-upcoming" aria-label="Events coming up" hidden></ul>
   <p class="muted" id="s-kind"></p>
   <p class="clock" id="s-clock" aria-label="Time now"></p>
   <p class="muted" id="s-date"></p>
@@ -46,7 +47,7 @@
 
 <div class="agent" id="event-shepherd">
 <h2 class="agent-name">Event Shepherd</h2>
-<p class="muted">Warns you before the events on your calendar: also 1 and 2 hours ahead when you are free that long before one, and at 1 pm about those from 5 pm.</p>
+<p class="muted">Warns you before the events on your calendar: earlier too when you are free before one, and at 1 pm about those from 5 pm. It shows events at the top of this page 7, 4 and 2 days ahead. Meetings between 9 am and 6 pm on working days get neither these nor the warnings 4 hours or more ahead.</p>
 <section class="card" id="eventcard"></section>
 </div>
 {% endblock %}

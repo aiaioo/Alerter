@@ -173,8 +173,16 @@ assert alarms.instructions_for(docs, "2026-12-19")["locks"] == []
 assert alarms.instructions_for({"routine": {"lockUntilReady": False}}, "2026-12-14")["locks"] == []
 # Tasks in the older form still give their warnings.
 old = alarms.instructions_for({"tasks": [tasks[-2]]}, "2026-12-14")
-assert [a["id"] for a in old["alarms"] if a["date"] == "2026-12-14" and a["id"].startswith("event")] == ["event old 11:00 ahead120", "event old 11:00 ahead60", "event old 11:00", "event old 11:00 again"]
+assert [a["id"] for a in old["alarms"] if a["date"] == "2026-12-14" and a["id"].startswith("event")] == ["event old 11:00 ahead240", "event old 11:00 ahead120", "event old 11:00 ahead60", "event old 11:00", "event old 11:00 again"]
 assert alarms.upgrade(task("x", "T", "once", place("2026-12-14", "09:00"))) == task("x", "T", "once", place("2026-12-14", "09:00"))  # newer form unchanged
+# Far-ahead warnings: not for a meeting, unless it is at an unusual time.
+def aheads(title, date, time):
+    made = alarms.alarms_for(date, {"wake": "05:30"}, [], [task("x", title, "once", place(date, time))])
+    return [int(a["id"].split("ahead")[1]) for a in made if "ahead" in a["id"]]
+assert aheads("Dentist", "2026-12-14", "15:00") == [480, 240, 120, 60]
+assert aheads("Team meeting", "2026-12-14", "15:00") == [120, 60]
+assert aheads("Team meeting", "2026-12-14", "19:00") == [480, 240, 120, 60]
+assert aheads("Team meeting", "2026-12-19", "16:00") == [480, 240, 120, 60]
 print("alarm tests passed")
 
 # ---- Next week's own calendar: a week runs Monday to Sunday ----

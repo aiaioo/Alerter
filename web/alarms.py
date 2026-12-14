@@ -49,7 +49,7 @@ READY_AFTER_WAKING = 180  # minutes
 WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush, but the day is waiting for you."
 DEFAULTS = {"enabled": True, "lockUntilReady": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
             "warnSound": "voice", "warnMinutes": 30, "warnAgain": 5, "nightWarnMinutes": 60, "eventWarnSound": "voice", "eventWarnMinutes": 30, "eventWarnAgain": 5, "bedName": "Get into bed",
-            "eventAheadMinutes": [120, 60], "eveningFrom": "17:00", "eveningNoticeAt": "13:00"}
+            "eventEarlyMinutes": [480, 240, 120, 60], "eveningFrom": "17:00", "eveningNoticeAt": "13:00"}
 
 
 
@@ -111,6 +111,17 @@ def _occurrences(task, key):
 def is_meeting(task):
     return bool(task.get("link") or task.get("how") or task.get("people")
                 or re.search(r"\bmeeting\b", task.get("title") or "", re.I))
+
+
+# An early warning this many minutes before an event, or longer, is a far one.
+FAR_AHEAD = 240
+
+
+def far_warned(routine, task, key, time):
+    """Whether an event gets the warnings far ahead: any but a meeting does, and a meeting only
+    at an unusual time: before 9:00, from 18:00, or on a day off (as farWarned in routine-core.js)."""
+    return (not is_meeting(task) or _js_weekday(key) in routine["offDays"]
+            or not 9 * 60 <= _minutes(time) < 18 * 60)
 
 
 def _minutes(text):
@@ -240,7 +251,7 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
     # A warning before each timed event that is not done, from the calendar.
     # The first, and then a closer one ("eventWarnAgain"), unless it is the same time.
     event_warn, event_again = int(routine["eventWarnMinutes"] or 0), int(routine["eventWarnAgain"] or 0)
-    # An event with a long free stretch before it is also warned of well ahead ("eventAheadMinutes"): each of
+    # An event with a long free stretch before it is also warned of well ahead ("eventEarlyMinutes"): each of
     # these only if more than that long is free, since waking and since the end of every earlier event.
     day_events = [(_minutes(o["time"]), _minutes(o["time"]) + (o["length"] or 60)) for task in tasks or []
                   for o in _occurrences(task, key) if o["time"]]
@@ -251,8 +262,9 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
             title = ((task.get("title") or "An event").split("\n")[0])[:60]
             start = _minutes(o["time"])
             gap = start - max([wake, *(end for begin, end in day_events if begin < start)])
-            for ahead in routine["eventAheadMinutes"] or []:
-                if gap > ahead and ahead not in (event_warn, event_again):
+            for ahead in routine["eventEarlyMinutes"] or []:
+                if gap > ahead and ahead not in (event_warn, event_again) and (
+                        ahead < FAR_AHEAD or far_warned(routine, task, key, o["time"])):
                     said = "1 hour" if ahead == 60 else f"{ahead // 60} hours" if ahead % 60 == 0 else f"{ahead} minutes"
                     add(f"event {task.get('id')} {o['time']} ahead{ahead}", start - ahead,
                         f"{title} starts in {said}", routine["eventWarnSound"], routine.get("eventWarnRepeat"))
