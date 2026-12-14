@@ -2,6 +2,7 @@
 
 import os
 import re
+import time
 
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "dbname=minclutter_test")
 
@@ -142,6 +143,26 @@ assert kept["value"]["2026-12-14"]["wake"] == {"by": 60, "heard": "07:02", "defe
 assert ann.get("/api/data/shifts").status_code == 404  # only the user's own
 assert cy.put("/api/data/routine", json={"value": {"enabled": False}, "version": 1}).status_code == 200
 assert cy.get("/api/alarms?date=2026-12-14").json == {"instructions": None}
+# A spell with restrictions switched off is counted as a break once they are on again.
+dee = signed_up("dee@example.com")
+def switch(on, version):
+    assert dee.put("/api/data/settings", json={"value": {"enabled": on}, "version": version}).status_code == 200
+switch(True, 0)
+switch(False, 1)
+switch(False, 2)  # another setting saved while off: the spell goes on
+assert dee.get("/api/data/breaks").status_code == 404
+with app.app_context():
+    db().execute("UPDATE documents SET value = '{\"at\": 1000}' WHERE key = 'off-since'")
+switch(True, 3)
+switch(True, 4)
+assert dee.get("/api/data/breaks").json == {"value": [1000], "version": 1}
+switch(False, 5)
+assert dee.put("/api/data/settings", json={"value": {"enabled": True}, "version": 1}).status_code == 409  # not saved, so still off
+assert dee.get("/api/data/breaks").json["value"] == [1000]
+switch(True, 6)
+kept = dee.get("/api/data/breaks").json
+assert kept["version"] == 2 and kept["value"][0] == 1000
+assert time.time() * 1000 - kept["value"][1] >= 5 * 60 * 1000  # already over
 # The calendar saved for a week that is over is never changed; weeks can only be added.
 week1 = {"week": "2026-12-07", "savedOn": "2026-12-13", "goals": []}
 assert cy.put("/api/data/goal-history", json={"value": {"weeks": [week1], "draft": None}, "version": 0}).status_code == 200

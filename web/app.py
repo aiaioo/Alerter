@@ -357,15 +357,41 @@ def write(key):
         if not isinstance(new, list) or new[:len(old)] != old:
             return jsonify(documents(user, "all").get(key, {"value": None, "version": 0})), 409
     value, version = Jsonb(body["value"]), body["version"]
-    if version == 0:
-        row = one("INSERT INTO documents (user_id, key, value) VALUES (%s, %s, %s) "
-                  "ON CONFLICT DO NOTHING RETURNING version", user, key, value)
-    else:
-        row = one("UPDATE documents SET value = %s, version = version + 1, updated_at = now() "
-                  "WHERE user_id = %s AND key = %s AND version = %s RETURNING version", value, user, key, version)
+    with db().transaction():
+        if version == 0:
+            row = one("INSERT INTO documents (user_id, key, value) VALUES (%s, %s, %s) "
+                      "ON CONFLICT DO NOTHING RETURNING version", user, key, value)
+        else:
+            row = one("UPDATE documents SET value = %s, version = version + 1, updated_at = now() "
+                      "WHERE user_id = %s AND key = %s AND version = %s RETURNING version", value, user, key, version)
+        if row and key == "settings":
+            note_switch(user, body["value"])
     if row:
         return jsonify(version=row[0])
     return jsonify(documents(user, "all").get(key, {"value": None, "version": 0})), 409
+
+
+# A spell with restrictions switched off counts as a break.
+BREAK_MS = 5 * 60 * 1000
+
+
+def note_switch(user, settings):
+    """Keeps when restrictions were switched off and, once they are on again, adds that
+    time to the breaks, which the extension merges with its own."""
+    off = isinstance(settings, dict) and settings.get("enabled") is False
+    if off:
+        db().execute("INSERT INTO documents (user_id, key, value) VALUES (%s, 'off-since', %s) "
+                     "ON CONFLICT DO NOTHING", (user, Jsonb({"at": int(time.time() * 1000)})))
+        return
+    since = one("DELETE FROM documents WHERE user_id = %s AND key = 'off-since' RETURNING value", user)
+    if not since:
+        return
+    # A break lasts 5 minutes from its start, so a shorter spell is dated back to be already over:
+    # otherwise restrictions would stay paused after being switched on.
+    start = min(since[0]["at"], int(time.time() * 1000) - BREAK_MS)
+    db().execute("INSERT INTO documents (user_id, key, value) VALUES (%s, 'breaks', %s) "
+                 "ON CONFLICT (user_id, key) DO UPDATE SET value = documents.value || EXCLUDED.value, "
+                 "version = documents.version + 1, updated_at = now()", (user, Jsonb([start])))
 
 
 # Alarms the user has said they heard, { "2026-12-10|wake": time in ms }, so that
