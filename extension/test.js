@@ -505,7 +505,7 @@ console.log("ring tests passed");
   assert.strictEqual(rules[0].priority, 3);
   assert(rules[0].condition.excludedRequestDomains.includes("x.com"));
   assert(blockedPath("https://news.example.com/a", state, at(6, 0)).startsWith("/blocked.html?reason=morning"));
-  assert.strictEqual(blockedPath("https://x.com/shepherd/", state, at(6, 0)), null);
+  assert.strictEqual(blockedPath("https://x.com/shepherds/", state, at(6, 0)), null);
   assert.strictEqual(blockedPath("https://news.example.com/a", state, at(7, 0)), null); // after it ends
 }
 console.log("lock tests passed");
@@ -531,10 +531,10 @@ console.log("lock tests passed");
   assert(!wakingUp({ id: "bed" }) && !wakingUp({ id: "abc 0 warn" }));
   const tab = (url, active = false, id = 1) => ({ id, url, active, windowId: 1 });
   let t = shepherdTarget([tab("https://goalshepherd.com/goals/", true)], "https://goalshepherd.com", "https://minclutter.com");
-  assert.strictEqual(t.url, "https://goalshepherd.com/shepherd/");
-  t = shepherdTarget([tab("https://goalshepherd.com/plan/", true, 1), tab("https://goalshepherd.com/shepherd/", false, 2)], null, null);
+  assert.strictEqual(t.url, "https://goalshepherd.com/shepherds/");
+  t = shepherdTarget([tab("https://goalshepherd.com/plan/", true, 1), tab("https://goalshepherd.com/shepherds/", false, 2)], null, null);
   assert.strictEqual(t.tab.id, 2);
-  assert.deepStrictEqual(shepherdTarget([], "https://goalshepherd.com", "https://minclutter.com"), { url: "https://goalshepherd.com/shepherd/" });
+  assert.deepStrictEqual(shepherdTarget([], "https://goalshepherd.com", "https://minclutter.com"), { url: "https://goalshepherd.com/shepherds/" });
   assert.strictEqual(shepherdTarget([], null, null), null);
 }
 console.log("popup tests passed");

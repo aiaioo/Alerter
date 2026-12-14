@@ -132,9 +132,15 @@ def goals():
     return page("goals.html") if current_user_id() else render_template("index.html")
 
 
-@app.route("/shepherd/")
+@app.route("/shepherds/")
 def shepherd():
     return page("shepherd.html")
+
+
+# Where the page was; the extension still opens this address.
+@app.route("/shepherd/")
+def old_shepherd():
+    return redirect(url_for("shepherd"), 301)
 
 
 @app.route("/limits/")

@@ -16,10 +16,10 @@ if (params.get("reason") === "morning") {
   document.getElementById("heading").textContent = "Get ready for work first";
   document.getElementById("lead").textContent = "Other sites open again when you are ready, or in";
   const back = document.getElementById("back");
-  back.textContent = "Go to Shepherd";
-  back.href = "https://goalshepherd.com/shepherd/";
+  back.textContent = "Go to Shepherds";
+  back.href = "https://goalshepherd.com/shepherds/";
   (globalThis.browser || globalThis.chrome).storage.local.get(["account", "siteOrigin"])
-    .then(({ account, siteOrigin }) => { const base = siteOrigin || account?.base; if (base) back.href = `${base}/shepherd/`; }).catch(() => {});
+    .then(({ account, siteOrigin }) => { const base = siteOrigin || account?.base; if (base) back.href = `${base}/shepherds/`; }).catch(() => {});
 }
 if (params.get("reason") === "long") {
   document.getElementById("heading").textContent = "Your long video budget is used up";

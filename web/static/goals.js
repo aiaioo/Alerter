@@ -191,7 +191,7 @@ function startDrawing(event, column, day) {
 // hours. It is shown as it goes and saved when the pointer is let go.
 function startPainting(event) {
   const goal = goalOf(current);
-  if (event.button !== 0 || (!erasing && (!goal || !isActive(goal)))) return;
+  if (event.button !== 0 || (!erasing && (!goal || goal.met))) return;
   event.preventDefault();
   const before = goals;
   let last = "";
@@ -227,9 +227,11 @@ function modeBar() {
     return b;
   });
   $("modes").replaceChildren(...modes);
-  // Only active goals can be painted with; a goal that is inactive or completed is made active on its card.
-  const swatches = goals.filter(isActive).map(g => {
-    const b = button(g.name, () => pick(g.id), { className: "swatch", title: `Paint with ${g.name}` });
+  // Every goal not completed can be painted with, so that a new one is here at once; painting
+  // with one that is not active makes it active.
+  const swatches = goals.filter(g => !g.met).map(g => {
+    const b = button(g.name, () => pick(g.id), { className: `swatch${g.inactive ? " inactive" : ""}`,
+      title: g.inactive ? `Paint with ${g.name} (not active yet: painting makes it active)` : `Paint with ${g.name}` });
     b.style.setProperty("--c", g.colour);
     b.classList.toggle("viewable", viewableToday(g));
     if (viewableToday(g)) b.title += " (its content is viewable today)";
@@ -703,8 +705,7 @@ function render() {
   $("finished").hidden = !goals.some(g => g.met);
   $("how").textContent = painting
     ? (erasing ? "Sweep over the calendar to erase hours, three hours at a time."
-      : current && isActive(goalOf(current)) ? `Sweep over the calendar to paint “${goalOf(current).name}”, three hours at a time. Choose another goal in the palette or on its card.`
-      : current ? "Choose an active goal in the palette to paint with. A goal that is not active is made active on its card."
+      : current ? `Sweep over the calendar to paint “${goalOf(current).name}”, three hours at a time. Choose another goal in the palette or on its card.`
       : "Create a goal, then paint its hours on the calendar.")
     : current
     ? `Drag on the calendar to give hours to “${goalOf(current).name}” (on a touchscreen, tap). Drag a block to move it, or its edge to resize it.`

@@ -3,6 +3,8 @@
 {% block heading %}Goal Shepherd{% endblock %}
 {% block tagline %}A smart calendar for smart goals.{% endblock %}
 {% block content %}
+{# Signed out, the Goals page is this one. #}
+{% if request.endpoint == "goals" %}<h2 class="instruction">Write down your goals. Paint a few of them into your calendar each week.</h2>{% endif %}
 <h2 class="pitch">Set goals + plan ahead + stop derailments + set reminders = meet goals</h2>
 <div class="home">
 <div>
@@ -10,27 +12,27 @@
 {% with mode="signin", signup=false, title="Sign in", next=url_for("plan" if request.endpoint == "plan" else "goals") %}{% include "_auth_form.html" %}{% endwith %}
 {% endif %}
 <div class="areas">
-  <a class="card tile" href="{{ url_for('goals') }}">
+  <a class="card tile" draggable="false" href="{{ url_for('goals') }}">
     <h2>Goals</h2>
     <p class="muted">Give each goal some hours each week.</p>
   </a>
-  <a class="card tile" href="{{ url_for('plan') }}">
+  <a class="card tile" draggable="false" href="{{ url_for('plan') }}">
     <h2>Plan</h2>
     <p class="muted">A calendar that superimposes goals and goal tasks.</p>
   </a>
-  <a class="card tile" href="{{ url_for('shepherd') }}">
-    <h2>Shepherd</h2>
+  <a class="card tile" draggable="false" href="{{ url_for('shepherd') }}">
+    <h2>Shepherds</h2>
     <p class="muted">Shepherds that look after your day, such as the Waker Shepherd, who wakes you and walks you through getting ready.</p>
   </a>
-  <a class="card tile" href="{{ url_for('todos') }}">
+  <a class="card tile" draggable="false" href="{{ url_for('todos') }}">
     <h2>Events</h2>
     <p class="muted">Your to-dos, tasks, meetings and happenings, as cards.</p>
   </a>
-  <a class="card tile" href="{{ url_for('limits') }}">
+  <a class="card tile" draggable="false" href="{{ url_for('limits') }}">
     <h2>Limits</h2>
     <p class="muted">Apply content and browsing restrictions during certain hours.</p>
   </a>
-  <a class="card tile" href="{{ url_for('queue') }}">
+  <a class="card tile" draggable="false" href="{{ url_for('queue') }}">
     <h2>Content</h2>
     <p class="muted">Videos and articles you saved to watch or read later.</p>
   </a>
@@ -63,4 +65,7 @@
   </div>
 </section>
 </div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='home.js') }}"></script>
 {% endblock %}

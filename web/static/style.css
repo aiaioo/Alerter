@@ -133,6 +133,8 @@ a { color: var(--accent); overflow-wrap: anywhere; }
 .menu a[aria-current] { background: var(--accent); color: var(--on-accent); }
 .tile { display: block; text-decoration: none; color: var(--ink); break-inside: avoid; }
 .tile:hover { border-color: var(--accent); }
+.tile[draggable="false"] { -webkit-user-drag: none; user-select: text; cursor: auto; }
+.tile[draggable="false"] :is(h2, p) { cursor: text; }
 /* Content and Goals entries as a grid of cards with previews. */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 16px; }
 .cards > .item { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 12px; background: var(--card); border-radius: 18px; }
@@ -380,6 +382,7 @@ button.close:hover { color: var(--danger); }
 #modes button[aria-pressed="true"], #which-week button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: default; }
 .swatch { border-left: 8px solid var(--c, var(--muted)); }
 .swatch.viewable { outline: 2px solid #2e9e5b; outline-offset: 3px; font-weight: 600; }
+.swatch.inactive { border-style: dashed; border-left-style: solid; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--c, var(--accent)); font-weight: 600; }
 .block.other { opacity: .45; cursor: pointer; touch-action: auto; }
 .block span, .block small { display: block; overflow-wrap: anywhere; }
@@ -628,6 +631,8 @@ footer { margin-top: 64px; text-align: center; }
 /* Space under the calendar heading on the Goals page, before the choice of week. */
 #overview > .card > h2 { margin-bottom: 18px; }
 #which-week { margin-bottom: 4px; }
+#instruction { margin: 0; font-size: 1.05rem; }
+.instruction { margin: 40px 0; font-size: 1.05rem; text-align: center; }
 
 .actual-bar .tab-times { flex-basis: 100%; }
 .tab-times ul { max-height: 14rem; overflow: auto; font-size: 0.85rem; }

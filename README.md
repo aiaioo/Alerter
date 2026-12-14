@@ -31,7 +31,7 @@ browsing history and alerts you to these patterns:
   arrival time and commute duration, so you leave home with enough margin
   to get there on time.
 
-- **Website alarms** — the alarms set on the website's Shepherd page (the Waker
+- **Website alarms** — the alarms set on the website's Shepherds page (the Waker
   Shepherd's wake time, getting-ready stages, and travel before goal hours, the
   Sleep Shepherd's bed time, the Goal Shepherd's warnings before goals, and the
   Event Shepherd's warnings before calendar events; none during a meeting) are
@@ -68,10 +68,10 @@ browsing history and alerts you to these patterns:
   *Repeating.* An alarm set to repeat (the wake-up one is by default) sounds
   again every 30 seconds, for 10 minutes at most, until you press "I heard
   you" (in the popup, the extension's toolbar popup, or the big button on the
-  Shepherd page). The icon shows "!" meanwhile.
+  Shepherds page). The icon shows "!" meanwhile.
 
   *Deferring.* The wake-up alarm and the first step of getting ready for bed
-  also offer "Defer 30 minutes" (in the website's popup, the Shepherd page and
+  also offer "Defer 30 minutes" (in the website's popup, the Shepherds page and
   the extension's popup). The whole flow then comes 30 minutes later: the
   wake-up and its steps, or the bed time and its steps (and the browser lock
   on working days). It can be repeated, but going to bed can't be put off past
@@ -585,7 +585,7 @@ custom window.
 
 Accounts and everything saved in them are kept in PostgreSQL. The extension
 keeps a copy so that it can block while offline, and syncs it with the account
-once you open a Goal Shepherd page while signed in.
+once you open a Goal Shepherds page while signed in.
 
 ```bash
 cd web

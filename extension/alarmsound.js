@@ -197,19 +197,19 @@ async function expirePopup(api, now = Date.now()) {
 const SITE_PATTERNS = ["https://goalshepherd.com/*", "https://www.goalshepherd.com/*", "https://goalshepherd.in/*", "https://www.goalshepherd.in/*",
   "https://minclutter.com/*", "https://www.minclutter.com/*", "http://localhost/*"];
 
-// Where to show the Shepherd page: a tab of the site already open, which goes to it (one
+// Where to show the Shepherds page: a tab of the site already open, which goes to it (one
 // already there, or else the one in view) so that no new tab is made, on the address the
 // user is signed in at; otherwise a new tab on the address the site was last used at.
 function shepherdTarget(tabs, siteOrigin, base) {
   const open = tabs.filter(t => t.url);
   const best = open.find(t => new URL(t.url).pathname.startsWith("/shepherd"))
     || open.find(t => t.active && t.url.startsWith(siteOrigin || "\0")) || open.find(t => t.active) || open[0];
-  if (best) return { tab: best, url: `${new URL(best.url).origin}/shepherd/` };
+  if (best) return { tab: best, url: `${new URL(best.url).origin}/shepherds/` };
   const origin = siteOrigin || base;
-  return origin ? { url: `${origin}/shepherd/` } : null;
+  return origin ? { url: `${origin}/shepherds/` } : null;
 }
 
-// Opens, or brings forward, the site's Shepherd page, which shows the morning's clock.
+// Opens, or brings forward, the site's Shepherds page, which shows the morning's clock.
 async function showShepherd(api) {
   const { account = null, siteOrigin = null } = await api.storage.local.get(["account", "siteOrigin"]);
   const target = shepherdTarget(await api.tabs.query({ url: SITE_PATTERNS }), siteOrigin, account?.base);
@@ -231,7 +231,7 @@ async function playInBrowser(api, alarm) {
   // A quiet alarm is only heard: no popup, and nothing to answer.
   if (alarm.quiet) return;
   await showPopup(api, alarm).catch(console.error);
-  // While waking up, the Shepherd page (the clock, the steps) is where to be.
+  // While waking up, the Shepherds page (the clock, the steps) is where to be.
   if (wakingUp(alarm)) await showShepherd(api).catch(console.error);
   if (alarm.repeat) await startRinging(api, alarm);
 }

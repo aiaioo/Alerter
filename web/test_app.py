@@ -47,6 +47,7 @@ def signed_up(email):
 anonymous = app.test_client()
 assert anonymous.get("/").location == "/goals/"
 assert anonymous.get("/todos/").location == "/events/"
+assert anonymous.get("/shepherd/").location == "/shepherds/"
 assert anonymous.get("/events/").location.startswith("/signin")
 for path in ("/home/", "/plan/", "/goals/"):
     welcome = anonymous.get(path).get_data(as_text=True)

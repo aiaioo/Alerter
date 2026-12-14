@@ -266,13 +266,13 @@
       window.playAlarm(alarm.sound, alarm.text, undefined, alarm.style, alarm.minutes);
       // A quiet alarm is only heard: no popup, and nothing to answer.
       if (alarm.quiet) continue;
-      const waking = /^(wake|stage\d+)(\+\d+)?$/.test(alarm.id) && location.pathname !== "/shepherd/";
+      const waking = /^(wake|stage\d+)(\+\d+)?$/.test(alarm.id) && location.pathname !== "/shepherds/";
       // While waking up, the Shepherd page (the clock, the steps) is where to be. The popup
       // follows: a repeating alarm resumes from the session, one that doesn't is handed on.
       if (waking && !alarm.repeat) sessionStorage.setItem("popup", JSON.stringify({ text: alarm.text, hid: id, defer: alarm.defer, after: alarm.afterHeard, at: Date.now() }));
       if (alarm.repeat) startRinging({ ...alarm, hid: id }, Date.now());
       else if (!waking) banner(alarm.text, id, alarm.afterHeard, alarm.defer, alarm.delay);
-      if (waking) { location.href = "/shepherd/"; return; }
+      if (waking) { location.href = "/shepherds/"; return; }
     }
   }
   setInterval(check, 15000);
