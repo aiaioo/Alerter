@@ -3,6 +3,8 @@
 {% block heading %}Account{% endblock %}
 {% block tagline %}Signed in as {{ email }}.{% endblock %}
 {% block content %}
+<div class="account-columns">
+<div>
 {% if changed %}<p role="status">Your password has been changed. Other browsers have been signed out.</p>{% endif %}
 {% if is_admin %}
 <section class="card account">
@@ -10,38 +12,13 @@
   <p><a href="{{ url_for('admin') }}">Open the Admin page</a></p>
 </section>
 {% endif %}
-<section class="card account" id="google-calendar">
-  <h2>Google Calendar</h2>
-  <label class="switch">Copy my Google Calendar events to Goal Shepherd <input type="checkbox" role="switch" id="gcal-sync" disabled></label>
-  <p class="muted" id="gcal-note">Looking for the Goal Shepherd extension…</p>
-  <div class="actions"><button type="button" id="gcal-check" disabled>Check Google Calendar now</button></div>
-  <p class="muted" id="gcal-check-note" role="status" hidden></p>
-  <p class="muted">When on, the extension copies Google Calendar events from any open calendars in this browser to the Goal Shepherd planning calendar for the next 90 days.  To do this, the extension opens one extra tab in the background.  You may see the tab flash open and shut.</p>
-</section>
 <form method="post" action="{{ url_for('auth.signout') }}" class="card account">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <button>Sign out</button>
   <p class="muted">The browser extension stays signed in, so your limits stay in force.</p>
 </form>
-<form method="post" action="{{ url_for('change_password') }}" class="card account">
-  <h2>Change password</h2>
-  {% if password_error %}<p class="late" role="alert">{{ password_error }}</p>{% endif %}
-  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
-  <label>New password <input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
-  <label>New password again <input type="password" name="confirm" autocomplete="new-password" required></label>
-  {% with captcha=password_captcha %}{% include "_captcha.html" %}{% endwith %}
-  <button class="primary">Change password</button>
-</form>
-<section class="card account" id="devices">
-  <h2>Your devices</h2>
-  {% if devices %}
-  <ul class="items">
-    {% for d in devices %}<li class="item">{{ d.label }}: seen {{ d.seen }}{% if d.sounds %}, sounds the alarms{% elif not d.active %}, not seen lately{% endif %}</li>{% endfor %}
-  </ul>
-  {% else %}<p class="muted">No browser with the extension has checked in yet.</p>{% endif %}
-  <p class="muted">Of the devices seen lately, the one that checked in first sounds the alarms; the others stay quiet. That one checks in every 15 minutes, the others every 30 minutes with a small request. If it stops checking in, the next one takes over.</p>
-</section>
+</div>
+<div class="account-main">
 <section class="card account" id="terminal">
   <h2>Terminal time tracking</h2>
   <p class="muted">Counts your work in a terminal, and in Claude Code, toward your goals. For macOS and Linux, with zsh or bash.</p>
@@ -68,6 +45,35 @@
   </form>
   <p class="muted">It sends when each command started and ended and the address of the project's git remote, never the command or its output. A folder with no remote is sent as its name alone, not its path. It sends at most once an hour, when you next run a command, so recent work can take a while to show. Work in your home folder itself is not recorded. To count the time toward a goal, add the address, or <code>folder:Name</code>, to the goal's web resources. To remove it from a computer: <code>sh ~/.goalshepherd/uninstall.sh</code></p>
 </section>
+<section class="card account" id="google-calendar">
+  <h2>Google Calendar</h2>
+  <label class="switch">Copy my Google Calendar events to Goal Shepherd <input type="checkbox" role="switch" id="gcal-sync" disabled></label>
+  <p class="muted" id="gcal-note">Looking for the Goal Shepherd extension…</p>
+  <div class="actions"><button type="button" id="gcal-check" disabled>Check Google Calendar now</button></div>
+  <p class="muted" id="gcal-check-note" role="status" hidden></p>
+  <p class="muted">When on, the extension copies Google Calendar events from any open calendars in this browser to the Goal Shepherd planning calendar for the next 90 days.  To do this, the extension opens one extra tab in the background.  You may see the tab flash open and shut.</p>
+</section>
+<section class="card account" id="devices">
+  <h2>Your devices</h2>
+  {% if devices %}
+  <ul class="items">
+    {% for d in devices %}<li class="item">{{ d.label }}: seen {{ d.seen }}{% if d.sounds %}, sounds the alarms{% elif not d.active %}, not seen lately{% endif %}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted">No browser with the extension has checked in yet.</p>{% endif %}
+  <p class="muted">Of the devices seen lately, the one that checked in first sounds the alarms; the others stay quiet. That one checks in every 15 minutes, the others every 30 minutes with a small request. If it stops checking in, the next one takes over.</p>
+</section>
+</div>
+<div>
+<form method="post" action="{{ url_for('change_password') }}" class="card account">
+  <h2>Change password</h2>
+  {% if password_error %}<p class="late" role="alert">{{ password_error }}</p>{% endif %}
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+  <label>New password <input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+  <label>New password again <input type="password" name="confirm" autocomplete="new-password" required></label>
+  {% with captcha=password_captcha %}{% include "_captcha.html" %}{% endwith %}
+  <button class="primary">Change password</button>
+</form>
 <form method="post" action="{{ url_for('account') }}" class="card account">
   <h2>Delete account</h2>
   <p>This permanently deletes your account and everything saved in it.</p>
@@ -79,6 +85,8 @@
     <span>Yes, permanently delete my account and its data</span></label>
   <button class="danger">Delete account</button>
 </form>
+</div>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>

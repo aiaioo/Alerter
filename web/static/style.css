@@ -288,8 +288,9 @@ dialog::backdrop { background: #0007; }
   header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 12px; margin-bottom: 20px; }
   header nav { display: contents; }
   #theme { grid-area: 1 / 2; align-self: start; white-space: nowrap; }
-  header .menu { grid-area: 2 / 1 / auto / -1; }
+  header .menu { grid-area: 2 / 1 / auto / -1; border-radius: 20px; }
   .menu > * { flex: 1; text-align: center; white-space: nowrap; }
+  header .menu > * { flex: 1 0 auto; }
   header .menu a { padding: 10px 4px; }
   #views { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
   #views button { padding: 8px 4px; }
@@ -763,3 +764,13 @@ a.task:hover span:first-child { color: var(--accent); }
 .users td.email { white-space: normal; overflow-wrap: anywhere; min-width: 14rem; }
 .pager { margin-top: 16px; justify-content: center; }
 .command { margin: 8px 0 0; padding: 12px; background: var(--inset); border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+/* The Account page: the main cards in a wider column in the middle, the rest on either side. */
+.account-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); gap: 0 16px; align-items: start; }
+.account-columns .account { max-width: none; grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 900px) {
+  .account-columns { grid-template-columns: minmax(0, 36rem); justify-content: center; }
+  .account-columns > .account-main { order: -1; } /* first on a narrow screen */
+}
+/* The page links go onto further lines rather than off the screen. */
+header > nav { max-width: 100%; }
+header .menu { flex-wrap: wrap; max-width: 100%; }
