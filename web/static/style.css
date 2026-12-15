@@ -640,7 +640,7 @@ footer { margin-top: 64px; text-align: center; }
 #overview > .card > h2 { margin-bottom: 18px; }
 #which-week { margin-bottom: 4px; }
 #instruction { margin: 0; font-size: 1.05rem; }
-.planner #instruction { margin: 16px 0; line-height: 1.6; }
+.planner #instruction { margin: 0 0 16px; line-height: 1.6; }
 #instruction .second-line { display: block; margin-top: 16px; }
 .instruction { margin: 40px 0; font-size: 1.05rem; text-align: center; }
 
