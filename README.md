@@ -114,7 +114,7 @@ browsing history and alerts you to these patterns:
   never rewritten, for analysis later, such as how long goals wait before they are
   activated. The Metrics page shows each goal's changes.
 
-  *Actual weeks.* On the Plan page, "Paint over goals" paints the goals you
+  *Actual weeks.* On the Plan page, "Paint to update goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
   eraser), with Undo for the last stroke. An inactive goal is listed too, and
   becomes active once it is painted with. The Goals page keeps the intended

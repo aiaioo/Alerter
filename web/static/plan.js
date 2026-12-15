@@ -538,8 +538,8 @@ function renderActualBar() {
   // The month has no hours to paint: the bar is gone, and painting is off when it is left.
   bar.hidden = view === "month";
   if (bar.hidden) { painting = false; return; }
-  const toggle = button(painting ? "Done painting" : "Paint over goals", () => { painting = !painting; render(); },
-    { className: painting ? "primary" : "" });
+  const toggle = button(painting ? "Done painting" : "Paint to update goals", () => { painting = !painting; render(); },
+    { className: painting ? "primary" : "paint-glow" });
   toggle.setAttribute("aria-pressed", painting);
   const parts = [toggle];
   if (painting) {
@@ -956,8 +956,10 @@ function showDetails(details) {
 
 // Asks before something is removed or deleted, in the editor: the question, then the
 // button that does it and one that doesn't. Cancel has the focus, so Enter is safe.
-function ask(question, yes, action) {
+function ask(question, yes, action, below = null) {
   const box = $("e-confirm");
+  // The question to take it off the calendar appears just below that button; the others, above Save.
+  if (below) below.after(box); else $("e-save").parentElement.before(box);
   const cancel = button("Cancel", () => { box.hidden = true; });
   box.replaceChildren(element("span", { textContent: question }), button(yes, () => { box.hidden = true; action(); }, { className: "danger" }), cancel);
   box.hidden = false;
@@ -1191,13 +1193,13 @@ $("e-done").onchange = () => {
 };
 $("e-move-all").onclick = closeThen(({ task, occurrence }) => pickUp(task.id, { ...moveOf(occurrence), onlyThis: false }));
 // Each of these asks first, then closes the editor and does it.
-const askThen = (question, yes, action) => () => ask(question, yes, closeThen(action));
+const askThen = (question, yes, action, below = null) => () => ask(question, yes, closeThen(action), below);
 $("e-skip").onclick = askThen("Skip this one?", "Skip", ({ task, occurrence }) =>
   replace(moveOne(task, occurrence.place.id, occurrence.orig, null, null), `Skipped ${shortName(task)} this time`));
 $("e-remove").onclick = askThen("Take this off the calendar?", "Take off", ({ task, occurrence }) =>
-  replace({ ...task, places: task.places.filter(p => p.id !== occurrence.place.id) }, `Took ${shortName(task)} off the calendar`));
+  replace({ ...task, places: task.places.filter(p => p.id !== occurrence.place.id) }, `Took ${shortName(task)} off the calendar`), $("e-clear"));
 $("e-clear").onclick = askThen("Take this off the calendar? It goes back on your list.", "Take off", ({ task }) =>
-  replace({ ...task, places: [] }, `${shortName(task)} is back on your list`));
+  replace({ ...task, places: [] }, `${shortName(task)} is back on your list`), $("e-clear"));
 $("e-delete").onclick = askThen("Delete this event and its scheduled times?", "Delete", ({ task }) =>
   commit(tasks.filter(t => t.id !== task.id), `Deleted ${shortName(task)}`));
 addEventListener("keydown", event => {

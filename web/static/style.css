@@ -81,7 +81,9 @@ button.danger { background: var(--danger); border-color: var(--danger); color: v
 .confirm > span { flex: 1 1 14rem; font-weight: 600; }
 /* A card is narrow, so there the question has a line to itself, above the buttons. */
 .cards .confirm { padding: 10px 8px; }
-.cards .confirm > span { flex-basis: 100%; }
+.cards .confirm > span, #e-confirm > span { flex-basis: 100%; }
+#e-confirm { margin: 10px 0 14px; }
+#e-top > #e-confirm { flex: 1 1 100%; margin: 4px 0 0; }
 
 /* Day pickers shown as pills. */
 label.day {
@@ -315,7 +317,7 @@ textarea { font: inherit; color: inherit; width: 100%; resize: vertical; backgro
 /* Closes the details without saving, from the top right corner. */
 #e-close { float: right; width: 32px; height: 32px; padding: 0; margin: -12px -12px 0 8px; border: 0; color: var(--muted); }
 #e-top + label { clear: both; }
-#e-top { float: left; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 12px; }
+#e-top { float: left; width: calc(100% - 44px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 12px; }
 
 /* Six views: wrap onto a second row where they don't fit. */
 #views { flex-wrap: wrap; border-radius: 22px; }
@@ -379,6 +381,8 @@ button.close:hover { color: var(--danger); }
 .block { position: absolute; left: 1px; right: 3px; overflow: hidden; padding: 0 4px; border: 1px solid var(--c); border-left-width: 4px;
   border-radius: 6px; background: color-mix(in srgb, var(--c) 22%, var(--card)); font-size: 0.8125rem; line-height: 13px;
   cursor: grab; touch-action: none; }
+/* The button that starts painting glows green so that it is noticed. */
+button.paint-glow { border: 3px solid #22c55e; font-weight: 700; animation: alarm-glow 1.6s ease-in-out infinite; }
 #week.painting .times { touch-action: none; cursor: cell; }
 #week.painting .block, #week.painting .block * { pointer-events: none; }
 #modes, #palette { margin-bottom: 8px; }
