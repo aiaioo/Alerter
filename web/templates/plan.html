@@ -23,7 +23,6 @@
   <aside class="card" id="drawer" aria-label="Event list">
     <div id="focus" aria-live="polite"></div>
     <section id="todos">
-      <h2>Events</h2>
       <div id="lists"></div>
       <p class="muted" id="no-todos" hidden>No events yet. Create your first one.</p>
       <p class="muted" id="occasions" hidden><span id="occasions-count"></span> on the <a href="{{ url_for('todos') }}">Events page</a>.</p>
@@ -48,10 +47,15 @@
     <label>What <textarea id="e-title" rows="4" required autofocus></textarea></label>
     <label>How often <select id="e-repeat"></select></label>
     <label>How long <select id="e-length"></select></label>
-    <label>Kind <select id="e-kind"></select></label>
-    <label>Where <input id="e-where" type="text" maxlength="200"></label>
-    <label>How <select id="e-how"></select></label>
-    <label>Meeting link <input id="e-link" type="url" placeholder="https://" maxlength="500"></label>
+    <label>Type <select id="e-kind"></select></label>
+    <label id="e-where-line">Where <input id="e-where" type="text" maxlength="200"></label>
+    <fieldset id="e-travel-line">
+      <legend>Travel time</legend>
+      <label>Hours <input id="e-travel-h" type="number" min="0" max="99" step="1"></label>
+      <label>Minutes <input id="e-travel-m" type="number" min="0" max="59" step="1"></label>
+    </fieldset>
+    <label id="e-how-line">Meeting type <select id="e-how"></select></label>
+    <label id="e-link-line">Meeting link <input id="e-link" type="url" placeholder="https://" maxlength="500"></label>
     <fieldset id="e-with">
       <legend>With</legend>
       <ul class="items people" id="e-people"></ul>

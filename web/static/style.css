@@ -272,6 +272,9 @@ dialog::backdrop { background: #0007; }
 #e-details { margin-bottom: 12px; }
 #e-details p { margin: 0 0 6px; overflow-wrap: anywhere; }
 #e-details .notes { white-space: pre-wrap; max-height: 10rem; overflow: auto; }
+#edit fieldset#e-travel-line { display: flex; gap: 12px; margin: 0 0 12px; padding: 0; border: 0; }
+#edit fieldset#e-travel-line legend { padding: 0; margin-bottom: 4px; }
+#edit fieldset#e-travel-line label { display: grid; gap: 4px; }
 #edit fieldset#e-finish { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 #e-finish label { display: grid; gap: 4px; }
 #edit > label.switch { display: flex; font-size: var(--text); font-weight: 400; margin: 4px 0 16px; padding-top: 12px; border-top: 1px solid var(--line); }

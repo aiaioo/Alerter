@@ -388,3 +388,10 @@ assert.equal(p.importEvents([], { "a@2026-12-09": gev("Dentist", "2026-12-09") }
   assert.deepEqual(soon([at("done", "2026-12-16", null, { done: true }), at("Sam's birthday", "2026-12-16"), at("daily", "2026-12-16", null, { repeat: "daily" }),
     at("weekly", "2026-12-16", null, { repeat: "weekly" })]), []);
 }
+
+// A timed event's type: a task unless it has people or a link (meeting) or a place (event); a set type wins.
+assert.equal(p.typeOf({}), "task");
+assert.equal(p.typeOf({ where: "Cafe" }), "event");
+assert.equal(p.typeOf({ people: [{ email: "a@b.co" }] }), "meeting");
+assert.equal(p.typeOf({ link: "https://zoom.us/j/1", where: "Cafe" }), "meeting");
+assert.equal(p.typeOf({ type: "task", where: "Cafe" }), "task");

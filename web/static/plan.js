@@ -279,7 +279,7 @@ function renderLists() {
     else details.addEventListener("toggle", () => details.open && drawTimeline(box, timelineOf(list, mode, today), row, mode, today), { once: true });
   };
   timeline("To-dos", "tl-todos", todos, "todos");
-  timeline("Pending events", "tl-pending", pending, "pending");
+  timeline("Pending tasks and meetings", "tl-pending", pending, "pending");
   folded("Past events", "tl-past", past, "past");
   folded("Done", "tl-done", finished, "done");
   $("lists").replaceChildren(...nodes);
@@ -1047,9 +1047,12 @@ function openEditor(id, occurrence = null, at = null) {
   $("e-length").value = minutes;
   $("e-length").disabled = several;
   $("e-length").title = several ? "The total of its times on the calendar. Resize them there to change it." : "";
-  $("e-kind").replaceChildren(element("option", { value: "", textContent: "Event" }),
+  // The timed types, then the all-day ones.
+  $("e-kind").replaceChildren(...Object.entries(TYPES).map(([value, textContent]) => element("option", { value, textContent })),
     ...Object.entries(OCCASIONS).map(([value, name]) => element("option", { value, textContent: name.replace(/ies$/, "y").replace(/s$/, "") })));
-  $("e-kind").value = kindOf(task);
+  $("e-kind").value = kindOf(task) || typeOf(task);
+  $("e-travel-h").value = task.travel >= 60 ? Math.floor(task.travel / 60) : "";
+  $("e-travel-m").value = task.travel % 60 || "";
   $("e-how").replaceChildren(...["", "Zoom", "Google Meet", "Teams", "Webex", "Phone", "In person", "Other"].map(v => element("option", { value: v, textContent: v || "Not said" })));
   $("e-where").value = task.where || "";
   $("e-how").value = task.how || "";
@@ -1077,6 +1080,9 @@ function openEditor(id, occurrence = null, at = null) {
 
 // Finishing by a date only makes sense for something done once.
 function syncEditor() {
+  // Each type shows only its own fields; what is typed into the others is kept, hidden.
+  const type = $("e-kind").value;
+  for (const [id, shown] of [["e-where-line", "event"], ["e-travel-line", "event"], ["e-how-line", "meeting"], ["e-link-line", "meeting"], ["e-with", "meeting"]]) $(id).hidden = type !== shown;
   $("e-finish").hidden = $("e-repeat").value !== "once";
 }
 
@@ -1110,10 +1116,14 @@ function save(event) {
     $("e-warning").hidden = false;
     return;
   }
-  const meeting = { where: $("e-where").value.trim(), how: $("e-how").value || meetingFields({ links: [link] }).how, link, people: editing.people };
+  const travel = (Number($("e-travel-h").value) || 0) * 60 + (Number($("e-travel-m").value) || 0);
+  const meeting = { travel, where: $("e-where").value.trim(), how: $("e-how").value || meetingFields({ links: [link] }).how, link, people: editing.people };
   // The kind is kept as it was unless it has been changed.
-  const kind = $("e-kind").value === kindOf(task) ? {} : { kind: $("e-kind").value };
-  let next = { ...task, ...meeting, ...kind, title, repeat, due, dueTime, hours, days, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
+  // A timed type is kept as "type"; moving off a birthday, anniversary or festival sets the kind to none.
+  const chosen = $("e-kind").value, was = kindOf(task);
+  const kind = OCCASIONS[chosen] ? (chosen === was ? {} : { kind: chosen }) : was ? { kind: "" } : {};
+  const type = OCCASIONS[chosen] ? {} : { type: chosen };
+  let next = { ...task, ...meeting, ...kind, ...type, title, repeat, due, dueTime, hours, days, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
   // A new pattern or length applies everywhere the event already is.
   if (repeat !== task.repeat) {
     next.done = false;
@@ -1124,7 +1134,7 @@ function save(event) {
   if (at) commit([...tasks, addPlace(next, at.date, at.time ?? null, newId)], `Added ${shortName(next)}`);
   else replace(next, `Saved ${shortName(next)}`);
   // A kind chosen here puts the event on the permanent list of birthdays and anniversaries.
-  if (kind.kind !== undefined) updateOccasions(store, tasks);
+  if (kind.kind) updateOccasions(store, tasks);
 }
 
 function closeThen(action) {
@@ -1133,6 +1143,7 @@ function closeThen(action) {
 
 // ---- Set up ----
 
+$("e-kind").onchange = syncEditor;
 $("e-p-add").onclick = () => {
   const problem = addPerson();
   $("e-warning").textContent = problem;

@@ -444,6 +444,15 @@ function fillMeeting(task, details) {
 // Words that make an event a death anniversary: "Uncle Sam passed away", "Aunt's punyatithi".
 const DEATH = /\b(passed away|passed on|passing|died|death|demise|remembrance|in memory|in memoriam|punyatithi|barsi|shraddh|shradh|memorial)\b/i;
 const OCCASIONS = { birthday: "Birthdays", anniversary: "Anniversaries", festival: "Festivals" };
+// What a timed event is: a "task" (the default), an "event" (held somewhere, with travel to it) or a
+// "meeting" (with people, and perhaps a video link). One that was never given a type is a meeting if it has
+// people or a link, an event if it has a place, else a task. Switching type keeps every field.
+const TYPES = { task: "Task", event: "Event", meeting: "Meeting" };
+function typeOf(task) {
+  if (TYPES[task.type]) return task.type;
+  if ((task.people || []).length || task.link) return "meeting";
+  return task.where || task.travel ? "event" : "task";
+}
 const FESTIVALS = /\b(navami|naraka|chaturd(?:ash|as)i|chaturthi|saptami|ashtami|panchami|s(?:has|as)h?thi|d(?:ash|as)ami|ekad(?:ash|as)i|dwad(?:ash|as)i|trayod(?:ash|as)i|(?:purnima|pournami|poornima)|(?:amavasya|amavasai)|bhai\s+(?:dooj|duj|dhooj)|milad[\s-]*(?:un|e)?[\s-]*nabi|eid[\s-]*e[\s-]*milad|mawlid|martyr(?:dom|s|'s)?\s+day|shaheedi\s+(?:diwas|purab)|diwali|deepavali|dhanteras|bhai dooj|govardhan puja|christmas|eid|id-ul-fitr|id-ul-zuha|bakrid|bakri id|ramadan|muharram|holi|holika|easter|good friday|dussehra|dasara|vijayadashami|navratri|durga puja|durga ashtami|ganesh chaturthi|ganesh utsav|raksha bandhan|rakhi|janmashtami|onam|thiruvonam|vishu|pongal|makar sankranti|sankranti|lohri|baisakhi|vaisakhi|bihu|ugadi|gudi padwa|maha shivaratri|shivaratri|ram navami|hanuman jayanti|vasant panchami|basant panchami|karva chauth|chh?ath(?:\s+(?:puja|pooja))?|chhat\s+(?:puja|pooja)|(?:lakshmi|laxmi|kali|saraswati|vishwakarma|vishvakarma|annapurna|jagaddhatri)\s+(?:puja|pooja)|rath yatra|buddha purnima|mahavir jayanti|guru nanak jayanti|gurpurab|guru purnima|parsi new year|navroz|thanksgiving|halloween|new year'?s?( day| eve)?|republic day|independence day|gandhi jayanti)\b/i;
 function kindOf(task) {
   if (task.kind !== undefined) return OCCASIONS[task.kind] ? task.kind : "";
@@ -597,6 +606,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { upcomingWarnings, keyOf, weekdayOf, minutesOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
+  module.exports = { upcomingWarnings, keyOf, weekdayOf, minutesOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, typeOf, TYPES, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }
