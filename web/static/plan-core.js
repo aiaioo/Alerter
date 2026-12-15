@@ -447,9 +447,9 @@ const OCCASIONS = { birthday: "Birthdays", anniversary: "Anniversaries", festiva
 // What a timed event is: a "task" (the default), an "event" (held somewhere, with travel to it) or a
 // "meeting" (with people, and perhaps a video link). One that was never given a type is a meeting if it has
 // people or a link, an event if it has a place, else a task. Switching type keeps every field.
-const TYPES = { task: "Task", event: "Event", meeting: "Meeting" };
-function typeOf(task) {
-  if (TYPES[task.type]) return task.type;
+const EVENT_TYPES = { task: "Task", event: "Event", meeting: "Meeting" };
+function eventTypeOf(task) {
+  if (EVENT_TYPES[task.type]) return task.type;
   if ((task.people || []).length || task.link) return "meeting";
   return task.where || task.travel ? "event" : "task";
 }
@@ -606,6 +606,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { upcomingWarnings, keyOf, weekdayOf, minutesOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, typeOf, TYPES, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
+  module.exports = { upcomingWarnings, keyOf, weekdayOf, minutesOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, eventTypeOf, EVENT_TYPES, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }

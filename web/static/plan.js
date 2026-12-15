@@ -1027,9 +1027,9 @@ function openEditor(id, occurrence = null, at = null) {
   $("e-length").disabled = several;
   $("e-length").title = several ? "The total of its times on the calendar. Resize them there to change it." : "";
   // The timed types, then the all-day ones.
-  $("e-kind").replaceChildren(...Object.entries(TYPES).map(([value, textContent]) => element("option", { value, textContent })),
+  $("e-kind").replaceChildren(...Object.entries(EVENT_TYPES).map(([value, textContent]) => element("option", { value, textContent })),
     ...Object.entries(OCCASIONS).map(([value, name]) => element("option", { value, textContent: name.replace(/ies$/, "y").replace(/s$/, "") })));
-  $("e-kind").value = kindOf(task) || typeOf(task);
+  $("e-kind").value = kindOf(task) || eventTypeOf(task);
   $("e-travel-h").value = task.travel >= 60 ? Math.floor(task.travel / 60) : "";
   $("e-travel-m").value = task.travel % 60 || "";
   $("e-how").replaceChildren(...["", "Zoom", "Google Meet", "Teams", "Webex", "Phone", "In person", "Other"].map(v => element("option", { value: v, textContent: v || "Not said" })));
