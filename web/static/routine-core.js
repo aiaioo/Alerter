@@ -248,8 +248,11 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
   sleep.then.forEach((stage, i) => add(`sleepAfter${i}${bedTag}`, stage.start, stageText(stage), stage.sound, false, undefined, { quiet: true, ...(stage.sound === "lullaby" ? { minutes: Number(stage.minutes) || 0 } : {}) }));
   const warn = Number(routine.warnMinutes) || 0, warnAgain = Number(routine.warnAgain) || 0;
   for (const goal of goals.filter(g => !g.met && !g.inactive)) {
-    const { before } = travelOf(goal);
-    goal.slots.filter(s => s.day === day).forEach((s, i) => {
+    const todays = goal.slots.filter(s => s.day === day);
+    const firstStart = Math.min(...todays.map(s => s.start));
+    todays.forEach((s, i) => {
+      // "Once a day" (the default): only the first stretch of the day needs leaving for.
+      const before = goal.travelOnce !== false && s.start !== firstStart ? 0 : travelOf(goal).before;
       // "delay" names the goal's start: the popups' "Delay next goal" puts back that goal, which the goal under way then goes on for.
       const DELAYABLE = { delay: `goal@${s.start}` };
       // The start is in the id, so that a goal moved to another time (on the Plan page) sounds afresh and
@@ -347,9 +350,13 @@ function goalsForAlarms(goals, next, actuals, key, today) {
 function travelBands(goals, weekday) {
   return goals.filter(g => !g.met && !g.inactive).flatMap(goal => {
     const { before, after } = travelOf(goal);
-    return goal.slots.filter(s => s.day === weekday).flatMap(s => [
-      before && { goal, start: Math.max(0, s.start - before), end: s.start, label: `Travel to ${goal.name}` },
-      after && { goal, start: s.end, end: Math.min(1440, s.end + after), label: `Travel from ${goal.name}` },
+    const slots = goal.slots.filter(s => s.day === weekday);
+    // "Once a day" (the default): travel to the first stretch of the day and from the last.
+    const once = goal.travelOnce !== false;
+    const first = Math.min(...slots.map(s => s.start)), last = Math.max(...slots.map(s => s.end));
+    return slots.flatMap(s => [
+      before && (!once || s.start === first) && { goal, start: Math.max(0, s.start - before), end: s.start, label: `Travel to ${goal.name}` },
+      after && (!once || s.end === last) && { goal, start: s.end, end: Math.min(1440, s.end + after), label: `Travel from ${goal.name}` },
     ].filter(Boolean));
   });
 }

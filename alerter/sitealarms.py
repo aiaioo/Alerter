@@ -224,8 +224,11 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
     for goal in goals or []:
         if goal.get("met") or goal.get("inactive"):
             continue
-        before = int(goal.get("travelBefore") or 0)
-        for i, slot in enumerate(s for s in goal.get("slots", []) if s["day"] == day):
+        todays = [s for s in goal.get("slots", []) if s["day"] == day]
+        first_start = min((s["start"] for s in todays), default=0)
+        for i, slot in enumerate(todays):
+            # "Once a day" (the default): only the first stretch of the day needs leaving for.
+            before = 0 if goal.get("travelOnce") is not False and slot["start"] != first_start else int(goal.get("travelBefore") or 0)
             # The start is in the id, so that a goal moved to another time sounds afresh and isn't taken
             # for one already heard at its old time.
             id = f"{goal['id']} {i}@{slot['start']}"

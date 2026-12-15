@@ -530,8 +530,11 @@ function travelForm(goal) {
     minutes.onchange = () => change(goal.id, g => ({ ...g, [key]: Math.max(1, Number(minutes.value) || 30) }));
     return element("div", { className: "travel-row" }, on, element("span", {}, minutes, minutes.hidden ? "" : " minutes"));
   });
+  // On unless turned off: with several stretches in a day, travel is marked only to the first and from the last.
+  const once = switchBox("Once a day", goal.travelOnce !== false, checked => change(goal.id, g => ({ ...g, travelOnce: checked })));
+  once.className += " travel-row";
   return element("div", { className: "slot-form" },
-    element("p", { className: "muted", textContent: "If the goal's hours are somewhere you have to travel to, the alarm warns you earlier to leave in time." }), ...rows);
+    element("p", { className: "muted", textContent: "If the goal's hours are somewhere you have to travel to, the alarm warns you earlier to leave in time." }), ...rows, once);
 }
 
 // The estimate and time to finish by, as a line for the card and details.
