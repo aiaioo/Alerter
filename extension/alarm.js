@@ -16,3 +16,9 @@ document.getElementById("delay").onclick = () => api.runtime.sendMessage({ type:
 document.getElementById("heard").onclick = () => api.runtime.sendMessage({ type: "heard" });
 api.storage.onChanged.addListener(changes => { if (changes.alarmPopup) draw(); });
 draw();
+// The window opens small; it is made at least 60% of the screen's width, and kept in the middle.
+const wide = Math.round(screen.availWidth * 0.6);
+if (window.outerWidth < wide) {
+  window.resizeTo(wide, window.outerHeight);
+  window.moveTo(screen.availLeft + Math.round((screen.availWidth - wide) / 2), window.screenY);
+}

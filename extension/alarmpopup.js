@@ -18,10 +18,12 @@
     const style = document.createElement("style");
     style.textContent = `
       .back { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: rgba(0, 0, 0, .55); font: 18px system-ui, sans-serif; }
-      .box { box-sizing: border-box; width: min(26rem, calc(100vw - 32px)); padding: 28px; border-radius: 18px; background: #fff; color: #111; text-align: center; box-shadow: 0 12px 48px rgba(0, 0, 0, .5); }
+      .box { box-sizing: border-box; width: min(max(26rem, 60vw), calc(100vw - 32px)); padding: 28px; border-radius: 18px; background: #fff; color: #111; text-align: center; box-shadow: 0 12px 48px rgba(0, 0, 0, .5); }
       h1 { margin: 0 0 12px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: #666; }
       p { margin: 8px 0; font-size: 24px; font-weight: 700; line-height: 1.3; }
-      button { margin-top: 20px; padding: 14px 34px; border: 0; border-radius: 999px; background: #c00; color: #fff; font: 700 20px system-ui, sans-serif; cursor: pointer; }
+      button { margin-top: 20px; padding: 14px 34px; border: 4px solid #22c55e; border-radius: 999px; background: #fff; color: #111; font: 700 20px system-ui, sans-serif; cursor: pointer; }
+      @keyframes glow { 0%, 100% { box-shadow: 0 0 6px 1px rgba(34, 197, 94, .55); } 50% { box-shadow: 0 0 22px 7px rgba(34, 197, 94, .95); } }
+      button:not(.later) { animation: glow 1.6s ease-in-out infinite; }
       button.later { margin-left: 12px; background: #fff; color: #111; border: 2px solid #111; }
       button:focus-visible { outline: 3px solid #111; outline-offset: 3px; }`;
     const box = document.createElement("div");
