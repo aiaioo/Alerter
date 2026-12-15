@@ -277,7 +277,7 @@ dialog::backdrop { background: #0007; }
 #edit fieldset#e-travel-line label { display: grid; gap: 4px; }
 #edit fieldset#e-finish { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 #e-finish label { display: grid; gap: 4px; }
-#edit > label.switch { display: flex; font-size: var(--text); font-weight: 400; margin: 4px 0 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+#edit > label.switch { display: flex; font-size: var(--text); font-weight: 400; margin: 0 0 12px; }
 .task small.late { color: var(--warn); font-weight: 600; }
 #status button { margin-left: 8px; padding: 2px 14px; color: inherit; }
 /* A half-hour block has room for one line only. */

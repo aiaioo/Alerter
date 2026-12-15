@@ -45,9 +45,8 @@
   <form method="dialog" id="edit">
     <button type="button" id="e-close" aria-label="Close">✕</button>
     <label>What <textarea id="e-title" rows="4" required autofocus></textarea></label>
-    <label>How often <select id="e-repeat"></select></label>
-    <label>How long <select id="e-length"></select></label>
     <label>Type <select id="e-kind"></select></label>
+    <label class="switch" id="e-done-line">Done <input type="checkbox" role="switch" id="e-done"></label>
     <label id="e-where-line">Where <input id="e-where" type="text" maxlength="200"></label>
     <fieldset id="e-travel-line">
       <legend>Travel time</legend>
@@ -74,11 +73,12 @@
       <label>Takes, in hours (optional) <input id="e-hours" type="number" min="0" max="1000" step="0.5"></label>
       <label>Or in days (optional) <input id="e-days" type="number" min="0" max="365" step="0.5"></label>
     </fieldset>
+    <label>How often <select id="e-repeat"></select></label>
+    <label>How long <select id="e-length"></select></label>
     <details id="e-times">
       <summary></summary>
       <ul class="items" id="e-time-list"></ul>
     </details>
-    <label class="switch" id="e-done-line">Done <input type="checkbox" role="switch" id="e-done"></label>
     <p id="e-warning" class="warnings" role="alert" hidden></p>
     <p id="e-confirm" class="confirm" role="alert" hidden></p>
     <div class="actions">
