@@ -153,18 +153,10 @@ a { color: var(--accent); overflow-wrap: anywhere; }
 /* ---- Plan page: to-do list below the calendar. ---- */
 .planner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .planner .card { padding: 18px; }
-#focus { display: grid; gap: 14px; margin: 0 0 18px; }
-.focus-card .item { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 0; padding: 12px; border-radius: 18px; }
-.focus-card .thumb { aspect-ratio: 3 / 1; background: color-mix(in srgb, var(--c, var(--muted)) 20%, var(--card)); }
-.focus-card .name { padding: 0; border: 0; border-radius: 0; text-align: left; font-weight: 600; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
-.focus-card .name:hover { color: var(--accent); }
-.focus-card .row { justify-content: space-between; }
-.focus-card .row button { padding: 2px 12px; font-size: 0.8125rem; }
 select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
 #add { display: grid; gap: 8px; }
 #add h2 { margin: 0; }
 #add .actions { justify-content: flex-end; }
-#focus { max-width: 20rem; }
 #add select { flex: 1; }
 #todos { margin-top: 0; }
 #todos > p { margin-top: 18px; }

@@ -875,26 +875,6 @@ function renderCalendar() {
   scrollKey = key;
 }
 
-// A small version of the cards on the Goals and Events pages, under a label.
-function focusCard(label, letter, name, ...foot) {
-  const picture = element("span", { className: "thumb", ariaHidden: "true" }, element("span", { className: "letter", textContent: letter }));
-  return element("div", { className: "focus-card" }, element("strong", { textContent: label }),
-    element("div", { className: "item" }, picture, name, element("div", { className: "row" }, ...foot)));
-}
-
-function renderFocus() {
-  const { now } = nowAndNext(tasks, todayKey(), minutesNow());
-  const part = (label, o) => focusCard(label, o.task.repeat === "once" ? [...o.task.title][0].toUpperCase() : "↻",
-    button(shortName(o.task), () => openEditor(o.task.id, o), { className: "name" }),
-    element("span", { className: "muted", textContent: o.time }),
-    confirmingDone === o.task.id
-      ? confirmCapsule("Confirm Done", () => { confirmingDone = null; replace(withDone(o.task, o.place.id, o.orig, true), `Nice work: ${shortName(o.task)} ✓`); },
-          () => { confirmingDone = null; render(); }, `Mark ${shortName(o.task)} done`)
-      : button("Done", () => { confirmingDone = o.task.id; render(); }));
-  $("focus").hidden = !now;
-  $("focus").replaceChildren(...(now ? [part("Now", now)] : []));
-}
-
 function renderPicked() {
   const task = picked && find(picked.id);
   $("picked").hidden = !task && !selected;
@@ -914,7 +894,6 @@ function renderPicked() {
 }
 
 function render() {
-  renderFocus();
   renderLists();
   renderPicked();
   renderCalendar();
