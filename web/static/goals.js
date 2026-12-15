@@ -206,14 +206,17 @@ function redrawWeek() {
   $("week").querySelector(".scroll").scrollTop = top;
 }
 
-// Calendar mode or paint mode, and in paint mode the brush's goals and the eraser.
+// Calendar mode or paint mode, the eraser, and in paint mode the brush's goals.
 function modeBar() {
   const modes = [[true, "Paint"], [false, "Adjust"]].map(([on, label]) => {
     const b = button(label, () => { painting = on; render(); });
     b.setAttribute("aria-pressed", painting === on);
     return b;
   });
-  $("modes").replaceChildren(...modes);
+  // The eraser is a tool, not a goal, so it sits beside the modes; choosing it turns painting on.
+  const eraser = button("Eraser", () => { painting = erasing = true; render(); }, { className: "tool", title: "Clear painted time" });
+  eraser.setAttribute("aria-pressed", painting && erasing);
+  $("modes").replaceChildren(...modes, eraser);
   // Every goal not completed can be painted with, so that a new one is here at once; painting
   // with one that is not active makes it active.
   const swatches = goals.filter(g => !g.met).map(g => {
@@ -225,10 +228,8 @@ function modeBar() {
     b.setAttribute("aria-pressed", !erasing && g.id === current);
     return b;
   });
-  const eraser = button("Eraser", () => { erasing = true; render(); }, { className: "swatch eraser" });
-  eraser.setAttribute("aria-pressed", erasing);
   $("palette").hidden = !painting;
-  $("palette").replaceChildren(...swatches, eraser);
+  $("palette").replaceChildren(...swatches);
 }
 
 // Moves a slot, even to another day, or drags one of its edges. It never goes

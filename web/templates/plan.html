@@ -4,6 +4,7 @@
 {% block tagline %}A calendar that superimposes goals and goal tasks.{% endblock %}
 {% block content %}
 <div class="planner">
+  <h2 id="instruction">Overlay your goals with the todos and tasks needed to accomplish them. Paint over the goals if you have to. Each todo can be inserted multiple times into the calendar till it is done.</h2>
   <section class="card calendar">
     <div class="toolbar">
       <div class="menu" id="views" role="group" aria-label="Calendar view"></div>
@@ -20,7 +21,7 @@
     <div id="grid"></div>
   </section>
   <aside class="card" id="drawer" aria-label="Event list">
-    <div id="focus" aria-live="polite" data-goals="{{ url_for('goals') }}"></div>
+    <div id="focus" aria-live="polite"></div>
     <section id="todos">
       <h2>Events</h2>
       <div id="lists"></div>

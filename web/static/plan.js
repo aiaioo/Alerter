@@ -883,7 +883,7 @@ function focusCard(label, letter, name, ...foot) {
 }
 
 function renderFocus() {
-  const { now, next } = nowAndNext(tasks, todayKey(), minutesNow());
+  const { now } = nowAndNext(tasks, todayKey(), minutesNow());
   const part = (label, o) => focusCard(label, o.task.repeat === "once" ? [...o.task.title][0].toUpperCase() : "↻",
     button(shortName(o.task), () => openEditor(o.task.id, o), { className: "name" }),
     element("span", { className: "muted", textContent: o.time }),
@@ -891,20 +891,8 @@ function renderFocus() {
       ? confirmCapsule("Confirm Done", () => { confirmingDone = null; replace(withDone(o.task, o.place.id, o.orig, true), `Nice work: ${shortName(o.task)} ✓`); },
           () => { confirmingDone = null; render(); }, `Mark ${shortName(o.task)} done`)
       : button("Done", () => { confirmingDone = o.task.id; render(); }));
-  // The goals whose hours these are: more than one if sub-goals share them.
-  const day = weekdayOf(todayKey()), minutes = minutesNow();
-  const current = activeGoals().flatMap(g => g.slots
-    .filter(s => s.day === day && s.start <= minutes && minutes < s.end)
-    .map(s => {
-      const card = focusCard("Goal now", [...g.name][0].toUpperCase(),
-        element("a", { className: "name", href: $("focus").dataset.goals, textContent: g.name }),
-        element("span", { className: "muted", textContent: `Until ${timeOf(s.end % 1440)}` }));
-      card.style.setProperty("--c", g.colour);
-      return card;
-    }));
-  const parts = [...current, now && part("Now", now), next && part("Next event", next)].filter(Boolean);
-  $("focus").hidden = !parts.length;
-  $("focus").replaceChildren(...parts);
+  $("focus").hidden = !now;
+  $("focus").replaceChildren(...(now ? [part("Now", now)] : []));
 }
 
 function renderPicked() {
