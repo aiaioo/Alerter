@@ -7,7 +7,6 @@ const eventWarnings = draft => [draft.eventWarnMinutes, draft.eventWarnAgain].ma
 agentCard({
   id: "eventcard",
   keys: ["eventEarlyMinutes", "eventWarnMinutes", "eventWarnAgain", "eventWarnSound", "eventWarnRepeat"],
-  saveLabel: "Save warnings",
   summary: draft => {
     const warnings = eventWarnings(draft);
     const early = draft.eventEarlyMinutes;

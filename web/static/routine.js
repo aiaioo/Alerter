@@ -1,7 +1,7 @@
 // The Waker Shepherd's wake routine, on the Shepherd page: when to wake (on working days and on
 // holidays), the steps of getting ready, bed time and warnings before a goal, each
 // with a sound. Kept in the user's account (store.js) as "routine"; its rules are
-// in routine-core.js. Edits are a draft until "Save routine" is pressed.
+// in routine-core.js. Every Shepherd's card saves a field as soon as it is changed (saveFields).
 
 const $ = id => document.getElementById(id);
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -14,9 +14,40 @@ function element(tag, props = {}, ...children) {
 }
 const button = (text, onclick, props = {}) => element("button", { type: "button", textContent: text, onclick, ...props });
 
-// What is on the card is a draft until "Save routine" is pressed.
+// The field last changed on any of the cards: found again by its card, its label and which of
+// that label it is, since saving may draw the card again.
+let touched = null;
+const cardFields = card => [...card.querySelectorAll("input, select")];
+const fieldLabel = node => node.getAttribute("aria-label") || node.closest("label")?.textContent || "";
+function noteField(event) {
+  const node = event.target, card = node.closest?.("section.card");
+  if (!card?.id) return;
+  const label = fieldLabel(node);
+  touched = { card: card.id, label, nth: cardFields(card).filter(n => fieldLabel(n) === label).indexOf(node) };
+}
+addEventListener("input", noteField, true);
+addEventListener("change", noteField, true);
+addEventListener("click", event => { if (event.target.closest?.("button")) touched = null; }, true);
+
+// Saves the routine, then flashes the field that was changed: green once the server has it, red
+// if it couldn't be saved (store.js says why). The browser extension is told, so that its alarms
+// are up to date at once.
+async function saveFields(value) {
+  const field = touched;
+  touched = null;
+  await store.set("routine", value);
+  const failed = Boolean(document.getElementById("store-warning"));
+  if (!failed) window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin);
+  let node = field && cardFields(document.getElementById(field.card)).filter(n => fieldLabel(n) === field.label)[field.nth];
+  // A switch is small, so its whole line flashes.
+  if (node?.type === "checkbox") node = node.closest("label");
+  if (!node) return;
+  node.classList.remove("flash-saved", "flash-failed");
+  void node.offsetWidth; // so that the flash starts over
+  node.classList.add(failed ? "flash-failed" : "flash-saved");
+}
+
 let routine = routineOf(store.get("routine"));
-let unsaved = false;
 // The fields of the other Shepherds' cards (sleepshepherd.js, goalshepherd.js, eventshepherd.js).
 const OTHER_SHEPHERDS = ["bed", "bedSound", "bedRepeat", "bedName", "bedSay", "bedMinutes", "sleepBefore", "sleepAfter", "warnMinutes", "warnAgain", "warnSound", "warnRepeat",
   "eventEarlyMinutes", "eventWarnMinutes", "eventWarnAgain", "eventWarnSound", "eventWarnRepeat", "nightWarnMinutes"];
@@ -24,31 +55,17 @@ const OTHER_SHEPHERDS = ["bed", "bedSound", "bedRepeat", "bedName", "bedSay", "b
 let editing = "work";
 const morning = () => editing === "off" ? routine.off : routine;
 
-// A change to the draft: the card is drawn again if it must show something new.
+// A change on the card is saved at once; the card is drawn again if it must show something new.
 function saveRoutine(render = false) {
-  unsaved = true;
-  if (render) drawRoutine();
-  else showRoutineState();
-}
-
-function showRoutineState() {
-  const state = $("routine-state");
-  if (!state) return;
-  $("routine-total").textContent = `Getting ready: ${readyMinutes(morning())} minutes after waking`;
-  state.textContent = unsaved ? "You have unsaved changes." : "All changes are saved.";
-  state.className = unsaved ? "late" : "muted";
-  $("routine-discard").hidden = !unsaved;
-}
-
-function commitRoutine() {
   // The other Shepherds save their own fields, which this card's copy may not have seen.
   const saved = routineOf(store.get("routine"));
   for (const k of OTHER_SHEPHERDS) routine[k] = saved[k];
-  store.set("routine", routine);
-  unsaved = false;
-  showRoutineState();
-  $("routine-state").textContent = "Saved.";
+  saveFields(routine);
+  if (render) drawRoutine();
+  else showTotal();
 }
+
+const showTotal = () => { $("routine-total").textContent = `Getting ready: ${readyMinutes(morning())} minutes after waking`; };
 
 // A choice of sound, with a button to hear it.
 function soundSelect(label, value, text, set, style) {
@@ -107,7 +124,8 @@ function stageCard(stage, i) {
   minutes.onchange = () => { m.stages[i].minutes = Math.max(1, Number(minutes.value) || 1); saveRoutine(); };
   const say = element("input", { value: stage.say || "", placeholder: "What to say (optional)", ariaLabel: `What step ${i + 1} says` });
   say.onchange = () => { m.stages[i].say = say.value.trim() || undefined; saveRoutine(); };
-  const remove = button("✕", () => { m.stages.splice(i, 1); saveRoutine(true); }, { title: `Remove step ${i + 1}`, ariaLabel: `Remove step ${i + 1}, ${stage.name}` });
+  // Asked first, since it is saved at once.
+  const remove = button("✕", () => { if (confirm(`Remove the step ${stage.name}?`)) { m.stages.splice(i, 1); saveRoutine(true); } }, { title: `Remove step ${i + 1}`, ariaLabel: `Remove step ${i + 1}, ${stage.name}` });
   const sound = soundSelect(`sound for step ${i + 1}`, stage.sound, () => stageText(m.stages[i]), v => { m.stages[i].sound = v; saveRoutine(); });
   return element("li", { className: "stage" },
     element("div", { className: "stage-head" }, element("strong", { textContent: `Step ${i + 1}` }), name, remove),
@@ -143,14 +161,17 @@ function wakeMusic(m) {
     note.textContent = !text ? "Music first: it plays once, then the wake-up sounds. With the browser extension, this needs version 2.1 of it."
       : youtubeVideo(text) ? "It plays once, then the wake-up sounds. Press Hear to check that it can be played." : "That isn't a link to a YouTube video, so there will be no music.";
   };
-  input.oninput = () => { stopSample?.(); m.wakeMusic = input.value.trim() || undefined; show(); saveRoutine(); };
+  const keep = () => { m.wakeMusic = input.value.trim() || undefined; saveRoutine(); };
+  // A link is saved as soon as it is whole, such as when pasted; anything else when the box is left.
+  input.oninput = () => { stopSample?.(); show(); if (!input.value.trim() || youtubeVideo(input.value)) keep(); };
+  input.onchange = () => { if ((input.value.trim() || undefined) !== m.wakeMusic) keep(); };
   show();
   return element("div", {}, element("div", { className: "routine-row" }, element("span", { textContent: "Music first" }), input, hear), note, player);
 }
 
-// Draws the card. The saved routine is shown again unless there are unsaved changes.
+// Draws the card with the saved routine.
 function drawRoutine() {
-  if (!unsaved) routine = routineOf(store.get("routine"));
+  routine = routineOf(store.get("routine"));
   const m = morning();
   const row = (label, ...parts) => element("div", { className: "routine-row" }, element("span", { textContent: label }), ...parts);
   const kinds = [["work", "Working days"], ["off", "Holidays"]];
@@ -167,7 +188,7 @@ function drawRoutine() {
     })));
   $("routine").replaceChildren(
     element("h2", { textContent: "Wake routine" }),
-    element("p", { className: "muted", textContent: "Change anything below, then press Save routine at the bottom. Wake and bed times are drawn as lines on the calendars (bed time is set under the Sleep Shepherd, warnings before goals under the Goal Shepherd, and before events under the Event Shepherd). Alarms never sound during a meeting." }),
+    element("p", { className: "muted", textContent: "Each change is saved as you make it, and the field flashes green. Wake and bed times are drawn as lines on the calendars (bed time is set under the Sleep Shepherd, warnings before goals under the Goal Shepherd, and before events under the Event Shepherd). Alarms never sound during a meeting." }),
     switchBox("Sound alarms", routine.enabled, v => { routine.enabled = v; saveRoutine(); }, { small: false }),
     switchBox("Allow only this site until I am ready for work", routine.lockUntilReady,
       v => { routine.lockUntilReady = v; saveRoutine(); }, { small: false }),
@@ -182,12 +203,8 @@ function drawRoutine() {
     wakeSay(m),
     element("h3", { id: "routine-total" }),
     element("ul", { className: "items stages" }, ...m.stages.map(stageCard)),
-    button("Add a step", () => { m.stages.push({ name: "New step", minutes: 10, sound: "voice" }); saveRoutine(true); }),
-    element("div", { className: "routine-save" },
-      button("Save routine", commitRoutine, { id: "routine-save", className: "primary" }),
-      button("Discard changes", () => { unsaved = false; drawRoutine(); }, { id: "routine-discard" }),
-      element("span", { id: "routine-state", role: "status" })));
-  showRoutineState();
+    button("Add a step", () => { m.stages.push({ name: "New step", minutes: 10, sound: "voice" }); saveRoutine(true); }));
+  showTotal();
 }
 
 addEventListener("store", event => {

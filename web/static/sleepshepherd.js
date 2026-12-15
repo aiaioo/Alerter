@@ -55,7 +55,8 @@ function sleepStage(list, i, { first, mark, redraw }) {
   minutes.onchange = () => { stage.minutes = Math.max(1, Number(minutes.value) || 1); redraw(); };
   const say = element("input", { value: stage.say || "", placeholder: "What to say (optional)", ariaLabel: `What ${stage.name} says` });
   say.onchange = () => { stage.say = say.value.trim() || undefined; mark(); };
-  const remove = button("✕", () => { list.splice(i, 1); redraw(); }, { title: `Remove ${stage.name}`, ariaLabel: `Remove step ${i + 1}, ${stage.name}` });
+  // Asked first, since it is saved at once.
+  const remove = button("✕", () => { if (confirm(`Remove the step ${stage.name}?`)) { list.splice(i, 1); redraw(); } }, { title: `Remove ${stage.name}`, ariaLabel: `Remove step ${i + 1}, ${stage.name}` });
   const parts = [
     element("div", { className: "stage-head" }, element("strong", { textContent: `Step ${i + 1}` }), name, remove),
     element("div", { className: "stage-row" }, element("label", {}, "Takes ", minutes, " min"),
@@ -74,7 +75,6 @@ function sleepStage(list, i, { first, mark, redraw }) {
 const sleep = agentCard({
   id: "sleep",
   keys: SLEEP_KEYS,
-  saveLabel: "Save sleep routine",
   summary: draft => sleepSummary(draft),
   build: (draft, mark, redraw) => {
     const times = sleepTimes(withDraft(draft));

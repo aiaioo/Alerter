@@ -533,7 +533,6 @@ footer { margin-top: 64px; text-align: center; }
 #alarm-banner iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
 .music-sample iframe { width: 100%; max-width: 20rem; aspect-ratio: 16 / 9; border: 0; }
 .routine-row input[type="url"] { flex: 1 1 14rem; min-width: 0; }
-.routine-save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Switches: all on/off choices are sliders. The small ones sit in running text. */
@@ -754,6 +753,12 @@ a.task:hover span:first-child { color: var(--accent); }
 .hero-value { font-size: 3.5rem; line-height: 1; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
 .hero-short { font-size: 1.1rem; font-weight: 700; color: var(--accent); }
 .hero-full { font-size: 0.8rem; }
+
+/* The border of a field on the Shepherds page flashes green as it is saved, or red if it couldn't be. */
+input.flash-saved, select.flash-saved, label.switch.flash-saved { animation: flash-field 1.5s ease-out; --flash: #22a559; }
+input.flash-failed, select.flash-failed, label.switch.flash-failed { animation: flash-field 1.5s ease-out; --flash: var(--danger); }
+label.switch.flash-saved, label.switch.flash-failed { border-radius: 8px; }
+@keyframes flash-field { 0%, 40% { border-color: var(--flash); box-shadow: 0 0 0 3px var(--flash); } }
 
 /* A card flashes green as what was entered in it is saved. */
 .flash-saved { animation: flash-saved 1.2s ease-out; }

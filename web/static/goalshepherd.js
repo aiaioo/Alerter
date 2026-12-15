@@ -5,7 +5,6 @@
 agentCard({
   id: "goalcard",
   keys: ["warnMinutes", "warnAgain", "warnSound", "warnRepeat"],
-  saveLabel: "Save warning",
   summary: draft => {
     const warnings = [draft.warnMinutes, draft.warnAgain].map(Number).filter((m, i, all) => m > 0 && all.indexOf(m) === i);
     return warnings.length
