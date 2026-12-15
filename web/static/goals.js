@@ -39,7 +39,7 @@ let current = goals.find(g => !g.met)?.id;
 // The goal whose deletion is being confirmed.
 let doomed;
 // Paint mode: the pointer is a brush with the current goal's paint, or an eraser.
-let painting = true;
+let painting = false; // it starts in Adjust mode, with the palette of goals folded away until "Paint goals roughly" is clicked
 let erasing = false;
 
 const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
