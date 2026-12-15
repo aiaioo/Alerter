@@ -1178,6 +1178,17 @@ $("undo").onclick = () => {
 $("e-repeat").onchange = syncEditor;
 $("edit").onsubmit = save;
 $("e-close").onclick = () => $("editor").close();
+// Switching Done saves at once, and the capsule's border flashes green.
+$("e-done").onchange = () => {
+  const { task, occurrence } = editing, value = $("e-done").checked;
+  replace(withDone(task, occurrence?.place.id, occurrence?.orig, value), `${shortName(task)} marked ${value ? "done" : "not done"}`);
+  editing.task = find(task.id);
+  editing.done = value;
+  const line = $("e-done-line");
+  line.classList.remove("flash-saved", "flash-failed");
+  void line.offsetWidth; // so that the flash starts over
+  line.classList.add(document.getElementById("store-warning") ? "flash-failed" : "flash-saved");
+};
 $("e-move-all").onclick = closeThen(({ task, occurrence }) => pickUp(task.id, { ...moveOf(occurrence), onlyThis: false }));
 // Each of these asks first, then closes the editor and does it.
 const askThen = (question, yes, action) => () => ask(question, yes, closeThen(action));
