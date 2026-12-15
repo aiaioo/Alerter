@@ -381,9 +381,14 @@ button.close:hover { color: var(--danger); }
 #week.painting .block, #week.painting .block * { pointer-events: none; }
 #modes, #palette { margin-bottom: 8px; }
 #modes button[aria-pressed="true"], #which-week button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: default; }
-.swatch { border-left: 8px solid var(--c, var(--muted)); }
+/* A goal's colour is a mark inside its capsule: a dot on the Goals page, a triangle on the Plan page. */
+#palette .swatch, .actual-bar .swatch { padding-left: 12px; }
+#palette .swatch::before, .actual-bar .swatch::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px;
+  vertical-align: -1px; background: var(--c, var(--muted)); }
+#palette .swatch::before { border-radius: 50%; }
+.actual-bar .swatch::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .swatch.viewable { outline: 2px solid #2e9e5b; outline-offset: 3px; font-weight: 600; }
-.swatch.inactive { border-style: dashed; border-left-style: solid; }
+.swatch.inactive { border-style: dashed; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--c, var(--accent)); font-weight: 600; }
 .block.other { opacity: .45; cursor: pointer; touch-action: auto; }
 .block span, .block small { display: block; overflow-wrap: anywhere; }
