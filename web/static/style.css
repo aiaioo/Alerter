@@ -807,3 +807,7 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); tex
 #goal-search { display: block; width: 100%; max-width: 28rem; margin-bottom: 12px; }
 .events-link { margin-right: 8px; color: var(--accent); }
 .pitch-lead { display: block; margin-bottom: 12px; }
+.add-below[hidden], #drawer[hidden] { display: none; }
+button.add-glow { border: 3px solid #f97316; font-weight: 700; animation: add-glow 2.4s ease-in-out infinite; }
+button.add-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #f97316; }
+@keyframes add-glow { 0%, 100% { box-shadow: 0 0 3px 0 rgba(249, 115, 22, .3); } 50% { box-shadow: 0 0 10px 2px rgba(249, 115, 22, .65); } }

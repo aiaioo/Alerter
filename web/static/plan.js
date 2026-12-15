@@ -396,6 +396,7 @@ const activeGoals = (key = todayKey()) => goalsOn(key).filter(g => !g.met && !g.
 // Painting what was done, over the hours the Goals page intended, in half hours. It is kept for
 // each week in the "actuals" document (actual-core.js), with the week's wake and bed times.
 let painting = false; // Whether the pointer paints actual hours.
+let adding = true; // Whether the lists of events are open, to add tasks to the calendar. The usual mode; painting and adding take turns.
 let brush = null; // The goal painted with.
 let tool = "goal"; // "goal" paints the brush, "restore" is the eraser (back to what was intended), "nothing" marks time as not spent on a goal.
 let draftActuals = null; // The actuals as a stroke of paint leaves them, before it is saved.
@@ -557,10 +558,11 @@ function renderActualBar() {
   // The month has no hours to paint: the bar is gone, and painting is off when it is left.
   bar.hidden = view === "month";
   if (bar.hidden) { painting = false; return; }
-  const toggle = button(painting ? "Done painting" : "Paint to update goals", () => { painting = !painting; render(); },
+  const toggle = button(painting ? "Done painting" : "Paint to update goals", () => { painting = !painting; adding = !painting; render(); },
     { className: painting ? "primary" : "paint-glow" });
   toggle.setAttribute("aria-pressed", painting);
-  const parts = [toggle];
+  const add = addTasksButton();
+  const parts = [toggle, add];
   if (painting) {
     // Every goal not completed can be painted with; painting with an inactive one makes it active.
     const paintable = allGoals().filter(g => !g.met);
@@ -912,13 +914,26 @@ function renderPicked() {
     const when = `${format(date, { weekday: "short", day: "numeric", month: "short" })}${time ? ` at ${time}` : ""}`;
     $("picked").replaceChildren(element("span", { textContent: `${when} selected. Choose an event.` }),
       element("span", { className: "actions" },
-        button("Choose", () => $("todos").scrollIntoView(), { className: "narrow-only primary" }),
+        button("Choose", () => { adding = true; painting = false; render(); $("todos").scrollIntoView(); }, { className: "narrow-only primary" }),
         button("New", () => openNew(date, time ?? null)),
         button("Cancel", () => { selected = null; render(); })));
   }
 }
 
+// The button that opens the lists of events: painting stops and the goals' palette folds away.
+function addTasksButton() {
+  const b = button("Add tasks", () => { adding = true; painting = false; render(); }, { className: "add-glow" });
+  b.setAttribute("aria-pressed", adding);
+  return b;
+}
+
 function render() {
+  // The month has no painting, so its lists are always open.
+  const open = adding || view === "month";
+  $("drawer").hidden = !open;
+  const below = $("add-below");
+  below.hidden = open;
+  if (!open) below.replaceChildren(addTasksButton());
   renderLists();
   renderPicked();
   renderCalendar();
