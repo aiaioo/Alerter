@@ -382,7 +382,8 @@ button.close:hover { color: var(--danger); }
   border-radius: 6px; background: color-mix(in srgb, var(--c) 22%, var(--card)); font-size: 0.8125rem; line-height: 13px;
   cursor: grab; touch-action: none; }
 /* The button that starts painting glows green so that it is noticed. */
-button.paint-glow { border: 3px solid #22c55e; font-weight: 700; animation: alarm-glow 1.6s ease-in-out infinite; }
+button.paint-glow { border: 3px solid #22c55e; font-weight: 700; animation: paint-glow 2.4s ease-in-out infinite; }
+@keyframes paint-glow { 0%, 100% { box-shadow: 0 0 3px 0 rgba(34, 197, 94, .3); } 50% { box-shadow: 0 0 10px 2px rgba(34, 197, 94, .6); } }
 #week.painting .times { touch-action: none; cursor: cell; }
 #week.painting .block, #week.painting .block * { pointer-events: none; }
 #modes, #palette { margin-bottom: 8px; }

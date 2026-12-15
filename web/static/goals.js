@@ -208,8 +208,8 @@ function redrawWeek() {
 
 // Calendar mode or paint mode, the eraser, and in paint mode the brush's goals.
 function modeBar() {
-  const modes = [[true, "Paint"], [false, "Adjust"]].map(([on, label]) => {
-    const b = button(label, () => { painting = on; render(); });
+  const modes = [[true, "Paint goals roughly"], [false, "Adjust"]].map(([on, label]) => {
+    const b = button(label, () => { painting = on; render(); }, on ? { className: "paint-glow" } : {});
     b.setAttribute("aria-pressed", painting === on);
     return b;
   });

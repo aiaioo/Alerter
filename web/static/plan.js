@@ -30,6 +30,16 @@ const minutesNow = () => new Date().getHours() * 60 + new Date().getMinutes();
 }
 // How long an event made by clicking the calendar is, in minutes.
 const NEW_LENGTH = 30;
+// The longest slot an estimate gives an event dragged onto the calendar, in minutes.
+const MOST_LENGTH = 180;
+// How long the slot is for an event put on the calendar from the list: what is left of its estimate in hours (up to
+// three hours, in quarter hours), else half an hour (or as long as its last time on the calendar). A one-time event's earlier times on the calendar count against it.
+function slotLength(task) {
+  const left = task.hours > 0 ? task.hours * 60 - (task.repeat === "once" ? timeAllocated(task) ?? 0 : 0) : 0;
+  if (left >= 15) return Math.min(MOST_LENGTH, Math.round(left / 15) * 15);
+  // With no estimate, another time is as long as the last one.
+  return task.hours > 0 ? NEW_LENGTH : task.places.filter(p => p.time).at(-1)?.length ?? NEW_LENGTH;
+}
 let tasks = load();
 let view = store.get("prefs")?.view || "day";
 if (!VIEWS[view]) view = "day";
@@ -101,7 +111,8 @@ function place(date, time) {
   const lands = move ? date : firstDay(task.repeat, date);
   const when = `${lands === date ? "" : "starts "}${shortDay(lands)}${at ? ` at ${at}` : ""}`;
   // Another time for an event already on the calendar is as long as the last one; its own minutes are the total of them all.
-  const session = { ...task, length: task.places.filter(p => p.time).at(-1)?.length ?? task.length };
+  // It stays within the day.
+  const session = { ...task, length: Math.min(slotLength(task), at ? 1440 - minutesOf(at) : 1440) };
   if (!move) replace({ ...addPlace(session, date, at, newId), length: task.length }, `${shortName(task)}: ${when}`);
   // Moving an event is saved at once, unless other people are in it: then it waits to be confirmed.
   else {
@@ -699,7 +710,7 @@ function placingLength() {
   const task = picked && find(picked.id);
   if (!task) return NEW_LENGTH;
   const place = picked.move && task.places.find(p => p.id === picked.move.placeId);
-  return place ? (place.moved[picked.move.orig]?.length ?? place.length) : task.length;
+  return place ? (place.moved[picked.move.orig]?.length ?? place.length) : slotLength(task);
 }
 
 // A box under the pointer as big as the event will be, snapped to the quarter hour that a click or a drop would pick.
