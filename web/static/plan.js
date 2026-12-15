@@ -597,7 +597,7 @@ function renderActualBar() {
     }
     // The empty div ends the line of tools, so that the goals start on the next one.
     parts.push(eraser, nothing, undo, element("div", { className: "break" }), ...swatches,
-      element("p", { className: "muted", textContent: "Sweep over the calendar to paint what you actually did, half an hour at a time. The eraser puts back what the Goals page intended; Empty space marks time spent on no goal. A dashed goal is inactive, and painting with it makes it active. Each week is kept with its wake and bed times, apart from the intended one on the Goals page." }), ...tabs);
+      element("p", { className: "muted", textContent: "Select a goal and sweep over the calendar to paint what you actually did, half an hour at a time. The eraser puts back what the Goals page intended; Empty space marks time spent on no goal. A dashed goal is inactive, and painting with it makes it active. Each week is kept with its wake and bed times, apart from the intended one on the Goals page." }), ...tabs);
   }
   bar.replaceChildren(...parts);
 }
