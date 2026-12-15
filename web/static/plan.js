@@ -299,8 +299,8 @@ function renderLists() {
   };
   timeline("To-dos", "tl-todos", todos, "todos");
   timeline("Pending tasks and meetings", "tl-pending", pending, "pending");
-  folded("Past events", "tl-past", past, "past");
   folded("Done", "tl-done", finished, "done");
+  folded("Past events", "tl-past", past, "past");
   $("lists").replaceChildren(...nodes);
   $("no-todos").hidden = tasks.length > 0;
   $("how").hidden = !tasks.length;
