@@ -477,6 +477,7 @@ function undoPainting() {
   const actuals = store.get(ACTUAL_KEY) || {};
   const week = lastPainted(actuals, viewWeeks());
   if (week) store.set(ACTUAL_KEY, undoWeek(actuals, week));
+  flashed = "actual-undo";
   render();
 }
 
@@ -528,6 +529,9 @@ function tabLines(spans) {
   });
 }
 
+// The button just clicked (Undo), which flashes green when the bar is redrawn, to show that the click worked.
+let flashed = null;
+
 // The bar above the calendar: turning painting on, beside it the eraser, Empty space and Undo, and below them the goals to paint with.
 function renderActualBar() {
   const bar = $("actual-bar");
@@ -558,6 +562,8 @@ function renderActualBar() {
     const undo = button("Undo", undoPainting, { title: "Take back the last stroke of paint", disabled: !lastPainted(store.get(ACTUAL_KEY) || {}, viewWeeks()) });
     undo.id = "actual-undo";
     undo.className = "tool";
+    if (undo.id === flashed) undo.classList.add("flash");
+    flashed = null;
     // On a single day, the tabs that were open, if the browser extension has them.
     const tabs = [];
     if (view === "day") {
