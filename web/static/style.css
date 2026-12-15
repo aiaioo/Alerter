@@ -617,7 +617,7 @@ footer { margin-top: 64px; text-align: center; }
 /* The eraser, Empty space and Undo are tools, not goals: square-cornered and grey, with no colour stripe. */
 .actual-bar .tool, #modes .tool { border-radius: 6px; border-color: var(--muted); background: var(--inset); }
 .actual-bar .tool.flash { animation: tool-flash 0.7s ease-out; }
-@keyframes tool-flash { 0% { background: #2e9e5b; color: #fff; border-color: #2e9e5b; } 100% { background: var(--inset); } }
+@keyframes tool-flash { 0% { border-color: #2e9e5b; box-shadow: 0 0 0 2px #2e9e5b; } 100% { border-color: var(--muted); box-shadow: 0 0 0 0 transparent; } }
 .actual-bar .tool[aria-pressed="true"], #modes .tool[aria-pressed="true"] { background: var(--inset); color: inherit; box-shadow: 0 0 0 2px var(--accent); font-weight: 600; }
 .goal-hours.actual { background: color-mix(in srgb, var(--c) 35%, transparent); font-style: normal; color: var(--ink); }
 .actual-paint .col.times { touch-action: none; cursor: crosshair; user-select: none; }
