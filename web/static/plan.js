@@ -155,6 +155,14 @@ function draggable(node, id, move) {
     // (to move it by a quarter hour) or over another event. Not at once, or the browser would cancel the drag.
     setTimeout(() => picked && document.body.classList.add("dragging-event"));
     event.dataTransfer.setData("text/plain", find(id).title);
+    // An event from the list is dragged as a small label held above and to the left of the pointer, so that it does not
+    // cover the box showing where it would land.
+    if (!move) {
+      const tag = element("div", { className: "drag-tag", textContent: find(id).title });
+      document.body.append(tag);
+      event.dataTransfer.setDragImage(tag, tag.offsetWidth, tag.offsetHeight);
+      setTimeout(() => tag.remove());
+    }
     // Redrawing here would remove the node mid-drag and cancel the drag.
   };
   node.ondragend = () => { document.body.classList.remove("dragging-event"); if (picked) { picked = null; render(); } };
