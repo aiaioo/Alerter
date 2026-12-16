@@ -4,7 +4,7 @@
 {% block tagline %}{% endblock %}
 {% block content %}
 <section class="card">
-  <p>{{ text }}</p>
+  <p{% if button %} class="spaced"{% endif %}>{{ text }}</p>
   {% if button or choices %}
   <form method="post" class="actions">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
