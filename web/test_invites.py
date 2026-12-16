@@ -25,6 +25,7 @@ meeting = {"people": [{"email": "Bo@x.example", "group": 1, "in_charge": True}, 
            "message": "<script>alert(1)</script>", "timezone": "Asia/Kolkata", "reply_to": "someone.else@z.example"}
 assert app.test_client().post("/api/invites", json=meeting).status_code == 401
 assert "Confirm your email" in ann.post("/api/invites", json=meeting).json["error"]
+assert ann.get("/api/verify-email").json == {"verified": False}
 
 # Confirming the address: opening the link does nothing, pressing the button does.
 assert ann.post("/api/verify-email", json={}).status_code == 200
@@ -32,6 +33,7 @@ path = re.search(r"/confirm-email/[\w-]+", sent.pop()["text"])[0]
 token = csrf(ann, path)
 assert "Confirm your email" in ann.post("/api/invites", json=meeting).json["error"]
 assert ann.post(path, data={"csrf": token}).status_code == 200
+assert ann.get("/api/verify-email").json == {"verified": True}
 
 assert "person in charge" in ann.post("/api/invites", json={**meeting, "people": [{"email": "a@b.co", "group": 1}]}).json["error"]
 assert "https" in ann.post("/api/invites", json={**meeting, "url": "javascript:alert(1)"}).json["error"]
@@ -162,6 +164,11 @@ assert ann.put("/api/data/tasks", json={"value": [by_hand], "version": version})
 assert "since been taken" in guest.get(links["fy"]).get_data(as_text=True)
 assert answer("fy", "yes", [[at(13), at(14)]]).status_code == 409
 assert "stretch" in ann.post("/api/invites", json={**two, "slots": [[at(13), at(14)]]}).json["error"]
+
+sent.clear()
+assert ann.post("/api/invites", json={**meeting, "url": "", "slots": [[at(16), at(17)]], "people": [{"email": "hu@x.example", "group": 1, "in_charge": True}]}).status_code == 200  # a video call needs no link
+assert ann.post(f"/api/invites/{latest()['id']}/cancel", json={}).status_code == 200
+assert ann.post(f"/api/invites/{latest()['id']}/remove", json={}).status_code == 200  # out of the way of what follows
 
 # With a name on the account, its first word is in the title, and nothing can add a header line.
 assert ann.post("/account/name", data={"csrf": csrf(ann, "/account/"), "name": " Ann\r\nLee "}).status_code == 302

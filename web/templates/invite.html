@@ -29,13 +29,14 @@
     <label>Email title <input type="text" id="subject" maxlength="200" value="{{ called }} checking about next steps"></label>
     <label>Message <textarea id="message" rows="5" maxlength="5000" placeholder="What is the meeting about?">Wanted to touch base on next steps.  Will any of these slots work for a quick catch up?</textarea></label>
     <label>How you will meet <select id="mode"><option value="video">Video call</option><option value="in-person">In person</option><option value="phone">Phone call</option></select></label>
-    <label id="url-line">Video meeting link <input type="url" id="url" placeholder="https://" maxlength="500"></label>
+    <label id="url-line">Video meeting link (optional) <input type="url" id="url" placeholder="https://" maxlength="500"></label>
     <label>How long <select id="duration"></select></label>
   </section>
   <section class="card">
     <p id="problem" class="late" role="alert" hidden></p>
     <p id="replacing" class="muted" hidden>This will replace the earlier invitation.</p>
-    <button type="button" class="primary" id="send"{% if not verified %} disabled{% endif %}>Send invitations</button>
+    <button type="button" class="primary" id="send" aria-describedby="missing" disabled>Send invitations</button>
+    <p id="missing" class="muted" role="status"></p>
   </section>
   <h2>Sent invitations</h2>
   <div id="sent"></div>

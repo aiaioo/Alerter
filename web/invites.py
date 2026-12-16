@@ -390,6 +390,12 @@ def verified(user_id):
     return bool(one("SELECT 1 FROM users WHERE id = %s AND email_verified_at IS NOT NULL", user_id))
 
 
+@bp.route("/api/verify-email")
+def verification():
+    """Asked by the invite page, which may be open while the address is confirmed in another tab."""
+    return jsonify(verified=verified(api_user().id))
+
+
 @bp.route("/api/verify-email", methods=["POST"])
 def send_verification():
     user = api_user()

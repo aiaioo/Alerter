@@ -25,13 +25,14 @@
   findTaken();
 
   const painted = new Set();
-  const calendar = paintCalendar({ busy: taken, offered: new Set(), painted,
+  const calendar = paintCalendar({ busy: taken, offered: new Set(), painted, onChange: () => check(),
     canPaint: q => !taken.has(q) && q * QUARTER_MS >= Date.now() && q * QUARTER_MS < Date.now() + WEEKS_AHEAD * 7 * 86400000 });
   addEventListener("store", event => {
     if (event.detail !== "tasks") return;
     findTaken();
     for (const q of painted) if (taken.has(q)) painted.delete(q);
     calendar.render();
+    check();
   });
 
   // ---- Who to invite ----
@@ -39,6 +40,7 @@
   let groups = [[]]; // Each a list of { email, inCharge }.
 
   function drawGroups() {
+    queueMicrotask(check); // Once the rest of this script, which check needs, has run.
     $("groups").replaceChildren(...groups.map((people, g) => {
       const input = element("input", { type: "email", placeholder: "Email address (or several)", ariaLabel: `New person for group ${g + 1}` });
       const add = () => { if (addPeople(g, input.value)) { drawGroups(); $("groups").querySelectorAll(".add-person input")[g].focus(); } };
@@ -107,6 +109,40 @@
     return null;
   }
 
+  // ---- What is still needed ----
+
+  const isEmail = e => /^[^@<>"]+@[^@<>"]+\.[^@<>"]+$/.test(e);
+  let sending = false;
+
+  // The button works only once an invitation can go out; till then, what is missing is listed.
+  function check() {
+    const typed = [...$("groups").querySelectorAll(".add-person input")].flatMap(box => box.value.split(/[\s,;]+/).filter(Boolean));
+    const duration = Number($("duration").value);
+    const long = slotsOf(painted).some(([a, b]) => b - Math.max(a, Math.ceil(Date.now() / 900000) * 15) >= duration);
+    const url = $("url").value.trim();
+    const missing = [
+      $("send-verify") || $("verify") ? "confirm your email address (at the top of this page)" : "",
+      !typed.length && !groups.some(g => g.length) ? "add someone to invite" : "",
+      typed.some(e => !isEmail(e)) ? "finish or clear the email address being typed" : "",
+      !long ? `paint at least ${lengthName(duration)} in one stretch on the calendar` : "",
+      $("mode").value === "video" && url && (!url.startsWith("https://") || /\s/.test(url)) ? "make the video link start with https://, or leave it empty" : "",
+    ].filter(Boolean);
+    $("send").disabled = sending || missing.length > 0;
+    $("missing").textContent = missing.length ? `To send: ${missing.join("; ")}.` : "";
+  }
+  // Typing and choosing, anywhere on the page.
+  for (const type of ["input", "change"]) document.addEventListener(type, check);
+  // The address may have been confirmed in another tab.
+  addEventListener("focus", async () => {
+    if (!$("verify")) return;
+    const response = await fetch("/api/verify-email").catch(() => null);
+    if (response?.ok && (await response.json()).verified) {
+      $("verify").remove();
+      problem("");
+      check();
+    }
+  });
+
   $("send").onclick = async () => {
     // An address typed but not yet added counts too.
     const boxes = [...$("groups").querySelectorAll(".add-person input")];
@@ -116,11 +152,13 @@
     if (!people.length) return problem("Add the email address of someone to invite.");
     if (!painted.size) return problem("Paint the times you propose on the calendar.");
     problem("");
-    $("send").disabled = true;
+    sending = true;
+    check();
     const sent = await post("/api/invites", { people, replaces, slots: slotsOf(painted), busy: slotsOf(taken),
       message: $("message").value, subject: ownTitle(), mode: $("mode").value, url: $("url").value,
       duration: Number($("duration").value), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-    $("send").disabled = false;
+    sending = false;
+    check();
     if (!sent) return;
     painted.clear();
     groups = [[]];
@@ -136,7 +174,7 @@
   };
 
   if ($("send-verify")) $("send-verify").onclick = async () => {
-    if (await post("/api/verify-email", {})) $("send-verify").replaceWith("Sent. Open the link in the email, then reload this page.");
+    if (await post("/api/verify-email", {})) $("send-verify").replaceWith("Sent. Open the link in the email, then come back here.");
   };
 
   // ---- Sent invitations ----
@@ -273,5 +311,5 @@
   }
   list();
   addEventListener("focus", list);
-  setInterval(() => { if (document.visibilityState === "visible") list(); }, 20000);
+  setInterval(() => { if (document.visibilityState === "visible") { list(); check(); } }, 20000); // Painted times pass, too.
 }
