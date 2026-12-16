@@ -8,10 +8,12 @@
   {% if not verified %}
   <section class="card" id="verify">
     <h2>First, confirm your address</h2>
-    <p>Invitations are sent in your name, so show that {{ email }} is yours. This is needed once.</p>
+    <p>Invitations are sent in your name, so show that {{ email }} is yours. This is needed once, and the rest of the page unlocks when you have.</p>
     <p><button type="button" class="primary" id="send-verify">Email me a confirmation link</button></p>
   </section>
   {% endif %}
+  {# inert: nothing inside can be typed in, clicked or painted on until the address is confirmed. #}
+  <div class="planner{% if not verified %} locked{% endif %}" id="form"{% if not verified %} inert{% endif %}>
   <section class="card">
     <h2>Who to invite</h2>
     <p class="muted">Any one person in a group can confirm the time for the whole group. Only the person in charge gets reminders. With several groups, the meeting is at a time that all of them pick.</p>
@@ -38,6 +40,7 @@
     <button type="button" class="primary" id="send" aria-describedby="missing" disabled>Send invitations</button>
     <p id="missing" class="muted" role="status"></p>
   </section>
+  </div>
   <h2>Sent invitations</h2>
   <p id="done" class="sent-note" role="status"></p>
   <div id="sent"></div>

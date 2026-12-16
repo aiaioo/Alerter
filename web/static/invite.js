@@ -144,6 +144,8 @@
     const response = await fetch("/api/verify-email").catch(() => null);
     if (response?.ok && (await response.json()).verified) {
       $("verify").remove();
+      $("form").inert = false;
+      $("form").classList.remove("locked");
       problem("");
       check();
     }

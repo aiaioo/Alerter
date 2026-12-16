@@ -851,5 +851,6 @@ button.add-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #f97316; }
 .sent-flash { animation: sent-flash 2.5s ease-out; }
 @keyframes sent-flash { 0%, 40% { border-color: #22a559; box-shadow: 0 0 0 4px #22a559; } 100% { box-shadow: 0 0 0 0 transparent; } }
 p.spaced { margin-bottom: 2.5em; }
+.invite .locked { opacity: .45; }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 8px; }
 .legend i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 4px; }
