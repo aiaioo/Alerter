@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Coordinate meeting{% endblock %}
+{% block heading %}Coordinate meeting{% endblock %}
+{% block tagline %}Propose times, and let the others pick.{% endblock %}
+{% block content %}
+<div class="planner invite">
+  <p><a href="{{ url_for('plan') }}">← Plan page</a></p>
+  {% if not verified %}
+  <section class="card" id="verify">
+    <h2>First, confirm your address</h2>
+    <p>Invitations are sent in your name, so show that {{ email }} is yours. This is needed once.</p>
+    <p><button type="button" class="primary" id="send-verify">Email me a confirmation link</button></p>
+  </section>
+  {% endif %}
+  <section class="card">
+    <h2>Who to invite</h2>
+    <p class="muted">Any one person in a group can confirm the time for the whole group. Only the person in charge gets reminders. With several groups, the meeting is at a time that all of them pick.</p>
+    <div id="groups"></div>
+    <button type="button" id="add-group">Add another group</button>
+  </section>
+  <section class="card">
+    <h2>The meeting</h2>
+    <label>Reply-to address <input type="email" id="reply-to" value="{{ email }}" maxlength="254"></label>
+    <label>Message <textarea id="message" rows="5" maxlength="5000" placeholder="What is the meeting about?"></textarea></label>
+    <label>How you will meet <select id="mode"><option value="video">Video call</option><option value="in-person">In person</option><option value="phone">Phone call</option></select></label>
+    <label id="url-line">Video meeting link <input type="url" id="url" placeholder="https://" maxlength="500"></label>
+    <label>How long <select id="duration"></select></label>
+  </section>
+  <section class="card calendar">
+    <h2>Proposed times</h2>
+    <p class="muted">Your timed events are shown as taken, without their details. The people invited see those taken times too.</p>
+    {% include "_calendar.html" %}
+  </section>
+  <section class="card">
+    <p id="problem" class="late" role="alert" hidden></p>
+    <p id="replacing" class="muted" hidden>This will replace the earlier invitation.</p>
+    <button type="button" class="primary" id="send"{% if not verified %} disabled{% endif %}>Send invitations</button>
+  </section>
+  <section class="card">
+    <h2>Sent invitations</h2>
+    <ul class="items" id="sent"></ul>
+    <p class="muted" id="none" hidden>None yet.</p>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='invite-grid.js') }}"></script>
+<script src="{{ url_for('static', filename='invite.js') }}"></script>
+{% endblock %}

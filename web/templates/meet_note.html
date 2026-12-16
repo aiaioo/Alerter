@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block tagline %}{% endblock %}
+{% block content %}
+<section class="card">
+  <p>{{ text }}</p>
+  {% if button or choices %}
+  <form method="post" class="actions">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if button %}<button class="primary">{{ button }}</button>{% endif %}
+    {% for value, label in choices or [] %}<button name="choice" value="{{ value }}">{{ label }}</button>{% endfor %}
+  </form>
+  {% endif %}
+  {% if href %}<p><a href="{{ href }}">{{ label }}</a></p>{% endif %}
+</section>
+{% endblock %}

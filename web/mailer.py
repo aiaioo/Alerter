@@ -30,7 +30,9 @@ def base_url(host: str) -> str:
     return f"https://{name if name in DOMAINS else DOMAINS[0]}"
 
 
-def send_email(to: str, subject: str, text: str) -> None:
+def send_email(to: str, subject: str, text: str, html: str | None = None, reply_to: str | None = None,
+               wait: bool = False) -> None:
+    """With wait=True the message is sent before returning, for commands that exit straight after."""
     token = os.environ.get("POSTMARK_TOKEN")
     if not token:
         if os.environ.get("COOKIE_SECURE") == "1":  # Production: keep links out of the logs.
@@ -40,6 +42,13 @@ def send_email(to: str, subject: str, text: str) -> None:
         return
     payload = {"From": f"{SITE_NAME} <{SENDER}>", "To": to, "Subject": subject, "TextBody": text,
                "MessageStream": "outbound"}
+    if html:
+        payload["HtmlBody"] = html
+    if reply_to:
+        payload["ReplyTo"] = reply_to
+    if wait:
+        _deliver(token, payload)
+        return
     threading.Thread(target=_deliver, args=(token, payload), daemon=True).start()
 
 

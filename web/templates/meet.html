@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Meeting invitation{% endblock %}
+{% block heading %}Meeting invitation{% endblock %}
+{% block tagline %}From {{ meeting.sender }}, for {{ person.email }}.{% endblock %}
+{% block content %}
+<div class="planner invite">
+  <section class="card">
+    {% if problem %}<p class="late" role="alert">{{ problem }}</p>{% endif %}
+    {% if state == "confirmed" %}<h2 id="confirmed" data-start="{{ meeting.start_at }}">The meeting is confirmed.</h2>
+    {% elif state == "cancelled" %}<h2>This meeting has been cancelled.</h2>
+    {% elif state == "replaced" %}<h2>A newer invitation has replaced this one. Look for it in your email.</h2>
+    {% elif state == "over" %}<h2>The proposed times have passed.</h2>
+    {% elif saved %}<h2 role="status">Your answer is saved.</h2>{% endif %}
+    {% if gone %}<p class="late">The proposed times have since been taken. Please propose others.</p>{% endif %}
+    <p><strong>{{ mode | capitalize }}</strong>, {{ length }}.
+      {% if meeting.url %}<a href="{{ meeting.url }}" rel="noopener noreferrer" target="_blank">{{ meeting.url }}</a>{% endif %}</p>
+    {% if meeting.message %}<p class="message">{{ meeting.message }}</p>{% endif %}
+    {% if group | length > 1 %}<p class="muted">Any one of you can answer for all of:
+      {% for p in group %}{{ p.email }}{% if p.in_charge %} (in charge){% endif %}{{ ", " if not loop.last else "." }}{% endfor %}</p>{% endif %}
+    {% if answer %}<p>{{ "You" if answer.id == person.id else answer.email }} {{ {"yes": "picked times", "no": "declined", "counter": "proposed other times"}[answer.answer] }}.{% if state == "open" %} You can change the answer.{% endif %}</p>{% endif %}
+  </section>
+  <section class="card calendar">
+    {% if state == "open" %}
+    <p><label class="inline"><input type="radio" name="kind" value="yes" checked> Pick from the proposed times</label>
+      &nbsp; <label class="inline"><input type="radio" name="kind" value="counter"> None work: propose other times</label></p>
+    <p class="muted">Paint every time that suits you. The meeting takes the earliest one that suits everyone.</p>
+    {% endif %}
+    {% include "_calendar.html" %}
+    <p class="muted" id="zone"></p>
+  </section>
+  {% if state == "open" %}
+  <section class="card">
+    <p id="chosen" class="message"></p>
+    <form method="post" class="actions" id="answer">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="slots" id="slots">
+      <button class="primary" name="action" value="yes" id="confirm">Confirm these times</button>
+      <button name="action" value="no" id="decline">Decline the meeting</button>
+    </form>
+  </section>
+  {% endif %}
+  <p><a href="{{ stop }}">I do not wish to receive any further emails</a></p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="application/json" id="meet">{{ data | tojson }}</script>
+<script src="{{ url_for('static', filename='plan-core.js') }}"></script>
+<script src="{{ url_for('static', filename='invite-grid.js') }}"></script>
+<script src="{{ url_for('static', filename='meet.js') }}"></script>
+{% endblock %}

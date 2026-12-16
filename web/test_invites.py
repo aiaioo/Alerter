@@ -1,0 +1,153 @@
+"""Run with a throwaway database: createdb minclutter_test && python3 test_invites.py"""
+
+import re
+import time
+
+from test_app import app, csrf, db, signed_up  # sets the database up afresh
+
+import invites
+import mailer
+
+sent = []
+mailer.send_email = lambda to, subject, text, html=None, reply_to=None, wait=False: sent.append(
+    {"to": to, "subject": subject, "text": text, "html": html, "reply_to": reply_to})
+
+assert invites.merge([[30, 45], [0, 15], [15, 30]]) == [[0, 45]]
+assert invites.intersect([[0, 60]], [[30, 90]]) == [[30, 60]]
+assert invites.subtract([[0, 90]], [[30, 45]]) == [[0, 30], [45, 90]]
+
+ann = signed_up("ann@host.example")
+base = (int(time.time()) // 60 // 1440 + 3) * 1440  # midnight UTC, three days on
+at = lambda hour, minutes=0: base + hour * 60 + minutes
+meeting = {"people": [{"email": "Bo@x.example", "group": 1, "in_charge": True}, {"email": "cy@x.example", "group": 1, "in_charge": False},
+                      {"email": "di@y.example", "group": 2, "in_charge": True}],
+           "slots": [[at(9), at(12)]], "busy": [[at(10), at(10, 30)]], "duration": 60, "mode": "video", "url": "https://meet.example/abc",
+           "message": "<script>alert(1)</script>", "timezone": "Asia/Kolkata", "reply_to": ""}
+assert app.test_client().post("/api/invites", json=meeting).status_code == 401
+assert "Confirm your email" in ann.post("/api/invites", json=meeting).json["error"]
+
+# Confirming the address: opening the link does nothing, pressing the button does.
+assert ann.post("/api/verify-email", json={}).status_code == 200
+path = re.search(r"/confirm-email/[\w-]+", sent.pop()["text"])[0]
+token = csrf(ann, path)
+assert "Confirm your email" in ann.post("/api/invites", json=meeting).json["error"]
+assert ann.post(path, data={"csrf": token}).status_code == 200
+
+assert "person in charge" in ann.post("/api/invites", json={**meeting, "people": [{"email": "a@b.co", "group": 1}]}).json["error"]
+assert "https" in ann.post("/api/invites", json={**meeting, "url": "javascript:alert(1)"}).json["error"]
+assert "stretch" in ann.post("/api/invites", json={**meeting, "duration": 120}).json["error"]
+made = ann.post("/api/invites", json=meeting)
+assert made.status_code == 200, made.json
+assert [m["to"] for m in sent] == ["bo@x.example", "cy@x.example", "di@y.example"]
+assert all(m["reply_to"] == "ann@host.example" for m in sent)
+assert "video call" in sent[0]["text"] and "<script>" not in sent[0]["html"] and "<table" in sent[0]["html"]
+links = {m["to"].split("@")[0]: re.search(r"/meet/[\w.=-]+", m["text"])[0] for m in sent}
+assert len(set(links.values())) == 3
+
+guest = app.test_client()
+page = guest.get(links["bo"])
+assert page.status_code == 200 and "bo@x.example" in page.get_data(as_text=True) and page.headers["Referrer-Policy"] == "no-referrer"
+assert guest.get(links["bo"][:-2] + "zz").status_code == 404
+assert guest.get("/meet/999.abc").status_code == 404
+
+
+def answer(who, action, slots=None):
+    return guest.post(links[who], data={"csrf": csrf(guest, "/signin"), "action": action, "slots": str(slots or [])})
+
+
+def latest():
+    return ann.get("/api/invites").json["meetings"][0]
+
+
+# The person in charge alone is reminded, a day later, and only while their group is silent.
+sent.clear()
+with app.test_request_context():
+    assert invites.send_reminders() == 0
+    db().execute("UPDATE meetings SET created_at = now() - interval '2 days'")
+    assert invites.send_reminders() == 2 and [m["to"] for m in sent] == ["bo@x.example", "di@y.example"]
+    assert invites.send_reminders() == 0
+
+sent.clear()
+assert answer("bo", "yes", [[at(10), at(10, 30)]]).status_code == 400  # not long enough
+assert answer("bo", "counter", [[at(9), at(12)]]).status_code == 400  # overlaps what was proposed
+assert answer("cy", "yes", [[at(9), at(12)]]).status_code == 200
+assert latest()["status"] == "open" and latest()["groups"][0]["by"] == "cy@x.example"
+assert answer("di", "yes", [[at(10, 30), at(11, 30)]]).status_code == 200
+done = latest()
+assert done["status"] == "confirmed" and done["start"] == at(10, 30), done
+assert {m["to"] for m in sent if m["subject"].startswith("Meeting confirmed")} == {"ann@host.example", "bo@x.example", "cy@x.example", "di@y.example"}
+assert answer("bo", "no").status_code == 409
+# The confirmed meeting is on the sender's calendar, in the sender's time zone (+05:30).
+def plan():
+    return ann.get("/api/data/tasks").json["value"]
+
+
+[event] = plan()
+local = time.gmtime((at(10, 30) + 330) * 60)
+assert event["id"] == f"meet-{done['id']}" and event["type"] == "meeting" and event["link"] == "https://meet.example/abc"
+assert (event["places"][0]["date"], event["places"][0]["time"], event["length"]) == (time.strftime("%Y-%m-%d", local), time.strftime("%H:%M", local), 60)
+assert [p["email"] for p in event["people"]] == ["bo@x.example", "cy@x.example", "di@y.example"]
+sent.clear()
+with app.test_request_context():
+    db().execute("UPDATE meetings SET start_at = %s, reminded = FALSE", (invites.now_minutes() + 60,))
+    assert invites.send_reminders() == 2 and invites.send_reminders() == 0
+assert ann.post(f"/api/invites/{done['id']}/cancel", json={}).status_code == 200
+assert plan() == []
+
+# One group proposing other times, which the sender accepts.
+solo = {**meeting, "people": meeting["people"][:2], "mode": "phone"}
+sent.clear()
+assert ann.post("/api/invites", json=solo).status_code == 200
+links["bo"] = re.search(r"/meet/[\w.=-]+", sent[0]["text"])[0]
+assert answer("bo", "counter", [[at(14), at(15)]]).status_code == 200
+made = latest()
+assert made["url"] == "" and made["groups"][0]["slots"] == [[at(14), at(15)]]
+assert ann.post(f"/api/invites/{made['id']}/accept", json={"start": at(9)}).status_code == 400
+bea = signed_up("bea@host.example")
+assert bea.post(f"/api/invites/{made['id']}/accept", json={"start": at(14)}).status_code == 404
+assert ann.post(f"/api/invites/{made['id']}/accept", json={"start": at(14)}).status_code == 200
+assert latest()["start"] == at(14)
+assert [(e["id"], e["how"]) for e in plan()] == [(f"meet-{made['id']}", "Phone")]
+
+# Asking for no more: looking at the page does nothing.
+stop = links["bo"] + "/stop"
+token = csrf(guest, stop)
+assert latest()["people"][0]["stopped"] is False
+assert guest.post(stop, data={"csrf": token, "choice": "sender"}).status_code == 200
+assert "no more invitations" in ann.post("/api/invites", json=solo).json["error"]
+sent.clear()
+assert ann.post(f"/api/invites/{latest()['id']}/cancel", json={}).status_code == 200
+assert [m["to"] for m in sent] == ["cy@x.example"]
+assert guest.post(stop, data={"choice": "all"}).status_code == 400  # no form token
+
+# A time that another of the sender's meetings has taken since is not confirmed.
+one_to_one = {**meeting, "people": [{"email": "ed@x.example", "group": 1, "in_charge": True}], "busy": [], "slots": [[at(9), at(12)]]}
+two = {**one_to_one, "people": [{"email": "fy@x.example", "group": 1, "in_charge": True}]}
+assert ann.put("/api/data/tasks", json={"value": [], "version": ann.get("/api/data/tasks").json["version"]}).status_code == 200
+for who, body in (("ed", one_to_one), ("fy", two)):
+    sent.clear()
+    assert ann.post("/api/invites", json=body).status_code == 200
+    links[who] = re.search(r"/meet/[\w.=-]+", sent[0]["text"])[0]
+assert answer("ed", "yes", [[at(9), at(10)]]).status_code == 200 and latest()["status"] == "open"  # fy's, the newer
+assert [e["places"][0]["time"] for e in plan()] == ["14:30"]  # 09:00 UTC, in India
+refused = answer("fy", "yes", [[at(9), at(10)]])
+assert refused.status_code == 409 and "since been taken" in refused.get_data(as_text=True)
+assert answer("fy", "yes", [[at(9), at(12)]]).status_code == 200
+assert latest()["start"] == at(10) and len(plan()) == 2  # the earliest time still free
+
+# So is one put on the plan by hand: the page shows it, and nothing is left to propose over it.
+sent.clear()
+assert ann.post("/api/invites", json={**two, "slots": [[at(13), at(14)]]}).status_code == 200
+links["fy"] = re.search(r"/meet/[\w.=-]+", sent[0]["text"])[0]
+local = time.gmtime((at(13) + 330) * 60)
+by_hand = {"id": "h", "title": "Review", "type": "meeting", "repeat": "once", "length": 60, "done": False, "places": [
+    {"id": "h0", "date": time.strftime("%Y-%m-%d", local), "time": time.strftime("%H:%M", local), "length": 60, "moved": {}, "done": {}}]}
+version = ann.get("/api/data/tasks").json["version"]
+assert ann.put("/api/data/tasks", json={"value": [by_hand], "version": version}).status_code == 200
+assert "since been taken" in guest.get(links["fy"]).get_data(as_text=True)
+assert answer("fy", "yes", [[at(13), at(14)]]).status_code == 409
+assert "stretch" in ann.post("/api/invites", json={**two, "slots": [[at(13), at(14)]]}).json["error"]
+
+assert "at most" in ann.post("/api/invites", json={**meeting, "people": [
+    {"email": f"p{i}@z.example", "group": 1, "in_charge": i == 0} for i in range(199)]}).json["error"].lower()
+print("ok")

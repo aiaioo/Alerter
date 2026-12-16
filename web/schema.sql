@@ -114,3 +114,52 @@ CREATE TABLE IF NOT EXISTS terminal_spans (
   end_at BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS terminal_spans_idx ON terminal_spans (user_id, url, end_at);
+
+-- When the account's owner showed that the address is theirs, which is needed before the site
+-- will email other people in their name.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
+
+-- Meeting invitations (invites.py). Times are whole minutes since 1970, and slots are
+-- [[start, end], ...]. busy is the sender's taken time as it was when the invitation was sent.
+CREATE TABLE IF NOT EXISTS meetings (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  base_url TEXT NOT NULL,
+  timezone TEXT NOT NULL,
+  reply_to TEXT NOT NULL,
+  message TEXT NOT NULL DEFAULT '',
+  mode TEXT NOT NULL CHECK (mode IN ('in-person', 'video', 'phone')),
+  url TEXT NOT NULL DEFAULT '',
+  duration INTEGER NOT NULL,
+  proposed JSONB NOT NULL,
+  busy JSONB NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'confirmed', 'cancelled', 'replaced')),
+  start_at BIGINT,
+  reminded BOOLEAN NOT NULL DEFAULT FALSE
+);
+CREATE INDEX IF NOT EXISTS meetings_user_idx ON meetings (user_id, created_at);
+
+-- One row per person invited. grp numbers the confirmation groups: any one of a group answers
+-- for all of it, and the latest answer is the group's.
+CREATE TABLE IF NOT EXISTS meeting_invitees (
+  id BIGSERIAL PRIMARY KEY,
+  meeting_id BIGINT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  grp INTEGER NOT NULL,
+  in_charge BOOLEAN NOT NULL,
+  answer TEXT CHECK (answer IN ('yes', 'no', 'counter')),
+  slots JSONB NOT NULL DEFAULT '[]',
+  answered_at TIMESTAMPTZ,
+  reminders INTEGER NOT NULL DEFAULT 0,
+  reminded_at TIMESTAMPTZ,
+  UNIQUE (meeting_id, email)
+);
+
+-- Who has asked for no more invitations: from one sender, or from anyone (user_id NULL).
+CREATE TABLE IF NOT EXISTS mail_optouts (
+  email TEXT NOT NULL,
+  user_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mail_optouts_idx ON mail_optouts (lower(email), coalesce(user_id, 0));

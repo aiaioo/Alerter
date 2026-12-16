@@ -19,7 +19,7 @@ import terminal
 from app import app, db
 
 with app.app_context():
-    db().execute("DROP TABLE IF EXISTS terminal_tokens, terminal_spans, devices, signup_captchas, documents, email_tokens, user_sessions, users")
+    db().execute("DROP TABLE IF EXISTS mail_optouts, meeting_invitees, meetings, terminal_tokens, terminal_spans, devices, signup_captchas, documents, email_tokens, user_sessions, users")
 assert app.test_cli_runner().invoke(args=["init-db"]).exit_code == 0
 with app.app_context():
     user = auth.User.register("tess@example.com", "long enough")

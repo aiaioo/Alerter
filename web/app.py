@@ -18,6 +18,7 @@ from psycopg.types.json import Jsonb
 
 import alarms
 import auth
+import invites
 import preview
 import terminal
 from db import close_db, db, one
@@ -51,6 +52,7 @@ app.config.update(
 
 app.teardown_appcontext(close_db)
 app.register_blueprint(auth.bp)
+app.register_blueprint(invites.bp)
 app.register_blueprint(terminal.bp)
 
 
@@ -93,18 +95,19 @@ def no_store(response):
     if request.endpoint != "static":
         response.headers["Cache-Control"] = "no-store"
     # A reset link must not be passed on to other sites.
-    if request.endpoint == "auth.reset_password":
+    # Nor a personal invitation link, to the meeting's video site or any other.
+    if request.endpoint == "auth.reset_password" or (request.endpoint or "").startswith("invites."):
         response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 
-def page(template, saves=None):
+def page(template, saves=None, **context):
     """A page for a signed-in user, carrying their data for store.js (saves as for documents)."""
     user = current_user_id()
     if not user:
         return redirect(url_for("auth.signin", next=request.path))
     docs = documents(user, saves)
-    return render_template(template, user=user, docs=docs, theme=docs.get("prefs", {}).get("value", {}).get("theme"))
+    return render_template(template, user=user, docs=docs, theme=docs.get("prefs", {}).get("value", {}).get("theme"), **context)
 
 
 # Opening the app goes to the Goals page; Home has its own address.
@@ -165,6 +168,14 @@ def queue():
 def plan():
     # Signed out, this is where visitors land, so it introduces the app.
     return page("plan.html") if current_user_id() else render_template("index.html")
+
+
+@app.route("/invite/")
+def invite():
+    user = auth.current_user()
+    if not user:
+        return redirect(url_for("auth.signin", next=request.path))
+    return page("invite.html", email=user.email, verified=invites.verified(user.id))
 
 
 @app.route("/metrics/")

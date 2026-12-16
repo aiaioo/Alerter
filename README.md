@@ -114,6 +114,17 @@ browsing history and alerts you to these patterns:
   never rewritten, for analysis later, such as how long goals wait before they are
   activated. The Metrics page shows each goal's changes.
 
+  *Coordinating a meeting.* "Coordinate meeting" on the Plan page opens `/invite/`: paint proposed times on a calendar
+  (your timed events show as taken, without details), and give the people to invite, a reply-to address, a message, how you
+  will meet and for how long. Each person gets an email with the calendar and a personal link (no account needed) to pick
+  times, propose others, decline, or ask for no more emails. People are in confirmation groups: any one answers for the group,
+  and the person in charge alone gets reminders. The meeting is confirmed at the earliest time every group picked,
+  skipping times that any meeting on your calendar has since taken,
+  and is then put on your Plan page (cancelling it on `/invite/` takes it off). Senders
+  confirm their own address once, and can invite at most 200 people a day. Email clients run no scripts, so painting happens
+  on the web page; the email's calendar is a table whose times are links. Server code is `web/invites.py`; reminders are sent by
+  `flask --app app send-reminders`, which `deploy.py` runs hourly. Emails need `POSTMARK_TOKEN`; without it they are logged.
+
   *Actual weeks.* On the Plan page, "Paint to update goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
   eraser), with Undo for the last stroke. An inactive goal is listed too, and

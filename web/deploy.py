@@ -110,6 +110,33 @@ ProtectHome=true
 WantedBy=multi-user.target
 UNIT
 
+# Reminders to the person in charge of each group invited to a meeting.
+cat > /etc/systemd/system/minclutter-reminders.service <<UNIT
+[Unit]
+Description=Send Goal Shepherd meeting reminders
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=oneshot
+User=minclutter
+WorkingDirectory=$APP_DIR/web
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=$ENV_FILE
+ExecStart=$APP_DIR/.venv/bin/flask --app app send-reminders
+UNIT
+cat > /etc/systemd/system/minclutter-reminders.timer <<'UNIT'
+[Unit]
+Description=Send Goal Shepherd meeting reminders every hour
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+
 cat > /etc/systemd/system/minclutter-backup.service <<'UNIT'
 [Unit]
 Description=Back up the Goal Shepherd database
@@ -199,7 +226,7 @@ systemctl reload nginx
 
 systemctl daemon-reload
 systemctl enable --quiet minclutter
-systemctl enable --quiet --now minclutter-backup.timer
+systemctl enable --quiet --now minclutter-backup.timer minclutter-reminders.timer
 systemctl restart minclutter
 # A made-up token makes the app look it up, so 401 means the database answers.
 for _ in $(seq 1 20); do

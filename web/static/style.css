@@ -811,3 +811,25 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); tex
 button.add-glow { border: 3px solid #f97316; font-weight: 700; animation: add-glow 2.4s ease-in-out infinite; }
 button.add-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #f97316; }
 @keyframes add-glow { 0%, 100% { box-shadow: 0 0 3px 0 rgba(249, 115, 22, .3); } 50% { box-shadow: 0 0 10px 2px rgba(249, 115, 22, .65); } }
+
+/* Coordinating a meeting: the invite form, and the calendars it and the invitee's page paint on. */
+.button-link { margin-right: 8px; padding: 5px 16px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); font-weight: 600; text-decoration: none; }
+.button-link:hover { background: var(--accent); color: var(--on-accent); }
+.invite label { display: grid; gap: 4px; margin-bottom: 12px; }
+.invite label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.invite input[type=email], .invite input[type=url] { width: 100%; max-width: 30rem; box-sizing: border-box; }
+.invite select { justify-self: start; }
+.invite .group { margin: 0 0 12px; }
+.invite .group li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 4px 0; }
+.invite .group li > span { flex: 1 1 12rem; overflow-wrap: anywhere; }
+.invite .add-person input { flex: 1 1 14rem; min-width: 0; }
+.invite .message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.paint-grid .col.times { touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.paint-grid .col.times > * { pointer-events: none; }
+.paint-grid .col.times .slot { height: 64px; }
+.meet-block { position: absolute; left: 1px; right: 3px; box-sizing: border-box; overflow: hidden; padding: 0 4px; border-radius: 6px; font-size: 0.75rem; line-height: 14px; }
+.meet-block.busy { background: repeating-linear-gradient(45deg, #9a9aa3 0 6px, #b4b4bc 6px 12px); color: #1d1d1f; }
+.meet-block.offered { background: color-mix(in srgb, #22a559 28%, transparent); border: 1px solid #22a559; }
+.meet-block.painted { background: var(--accent); color: var(--on-accent); font-weight: 600; z-index: 2; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 8px; }
+.legend i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 4px; }
