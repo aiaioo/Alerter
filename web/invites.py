@@ -468,7 +468,7 @@ def create():
     try:
         ZoneInfo(zone)
     except Exception:
-        abort(400)
+        return refuse(f"The site doesn't know your browser's time zone, {str(zone)[:60]}.")
     if mode not in MODES or type(duration) is not int or not QUARTER <= duration <= 480 or duration % QUARTER or proposed is None or busy is None:
         abort(400)
     url = url if mode == "video" else ""

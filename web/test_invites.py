@@ -2,6 +2,7 @@
 
 import re
 import time
+import zoneinfo
 
 from test_app import app, csrf, db, signed_up  # sets the database up afresh
 
@@ -199,6 +200,17 @@ with app.app_context():
     db().execute("UPDATE meetings SET start_at = 15 WHERE id = %s", (past["id"],))
 before = plan()
 assert remove(ann, past["id"]) == 200 and card(past["id"]) is None and plan() == before
+
+# Browsers send old zone names. They must work on a server whose own files leave them out, so
+# they are tried with no system time zone files at all, only the tzdata package.
+zoneinfo.reset_tzpath([])
+zoneinfo.ZoneInfo.clear_cache()
+for number, old_name in enumerate(("Asia/Calcutta", "US/Pacific", "Europe/Kiev", "Asia/Saigon")):
+    body = {**two, "timezone": old_name, "slots": [[at(17 + number), at(18 + number)]], "people": [{"email": "iv@x.example", "group": 1, "in_charge": True}]}
+    made = ann.post("/api/invites", json=body)
+    assert made.status_code == 200, (old_name, made.json)
+assert "time zone" in ann.post("/api/invites", json={**two, "timezone": "Mars/Olympus"}).json["error"]
+zoneinfo.reset_tzpath()
 
 assert "at most" in ann.post("/api/invites", json={**meeting, "people": [
     {"email": f"p{i}@z.example", "group": 1, "in_charge": i == 0} for i in range(199)]}).json["error"].lower()

@@ -2,3 +2,5 @@ Flask>=3.0
 gunicorn>=22.0
 psycopg[binary]>=3.2
 captcha>=0.7
+# Browsers still send old zone names, such as Asia/Calcutta, which the server's Ubuntu leaves out.
+tzdata>=2026.6
