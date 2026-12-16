@@ -20,15 +20,17 @@ function slotsOf(set) {
 const slotText = ([a, b]) => `${new Date(a * 60000).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}, ${clockOf(a / 15)} to ${clockOf(b / 15)}`;
 
 // options: busy and offered (sets of quarters), painted (a set, changed by painting), canPaint(q),
-// onChange(), and start (a day to show first).
+// onChange(), start (a day to show first), and editable (false to show no painting tools).
 function paintCalendar(options) {
   const $ = id => document.getElementById(id);
   let view = matchMedia("(max-width: 820px)").matches ? "day" : "week";
   let cursor = options.start || keyOf(new Date());
+  let erasing = false;
+  const before = []; // The painted times as they were before each stroke, for Undo.
   const make = (tag, className, textContent = "") => Object.assign(document.createElement(tag), { className, textContent });
   const format = (key, o) => dateOf(key).toLocaleDateString(undefined, o);
 
-  function blocks(column, key) {
+  function blocks(column, key, paintedOnly) {
     const day = Array.from({ length: 96 }, (_, i) => quarterAt(key, i * 15));
     const add = (set, kind, label) => {
       for (let i = 0; i < 96; i++) {
@@ -42,12 +44,26 @@ function paintCalendar(options) {
         i = end - 1;
       }
     };
-    add(options.busy, "busy", () => "");
-    add(options.offered, "offered", () => "");
+    if (!paintedOnly) {
+      add(options.busy, "busy", () => "");
+      add(options.offered, "offered", () => "");
+    }
     add(options.painted, "painted", (a, b) => `${clockOf(a)} to ${clockOf(b)}`);
   }
 
+  function repaint() {
+    for (const column of $("grid").querySelectorAll(".col.times")) {
+      for (const node of column.querySelectorAll(".meet-block.painted")) node.remove();
+      blocks(column, column.dataset.key, true);
+    }
+  }
+
   function render() {
+    $("tool-paint").setAttribute("aria-pressed", !erasing);
+    // As the Plan page's paint button: filled while painting, else glowing.
+    $("tool-paint").className = erasing ? "paint-glow" : "primary";
+    $("tool-erase").setAttribute("aria-pressed", erasing);
+    $("tool-undo").disabled = !before.length;
     for (const node of $("views").children) node.toggleAttribute("aria-current", node.value === view);
     const monday = addDays(cursor, -((weekdayOf(cursor) + 6) % 7));
     const keys = view === "week" ? [0, 1, 2, 3, 4, 5, 6].map(i => addDays(monday, i)) : [cursor];
@@ -78,7 +94,7 @@ function paintCalendar(options) {
     }
     const scroller = make("div", "scroll");
     scroller.append(body);
-    const grid = make("div", `timegrid paint-grid days-${keys.length}`);
+    const grid = make("div", `timegrid paint-grid days-${keys.length}${erasing ? " erasing" : ""}`);
     grid.append(head, scroller);
     const old = $("grid").querySelector(".scroll");
     const at = old ? old.scrollTop : 7 * HOUR_PX;
@@ -86,40 +102,68 @@ function paintCalendar(options) {
     scroller.scrollTop = at;
   }
 
-  // The quarter under the pointer, or null off the calendar.
+  // The day and quarter of it under the pointer, or null off the calendar.
   function under(event) {
     const column = document.elementFromPoint(event.clientX, event.clientY)?.closest(".col.times");
     if (!column) return null;
     const i = Math.max(0, Math.min(95, Math.floor((event.clientY - column.getBoundingClientRect().top) / HOUR_PX * 4)));
-    return quarterAt(column.dataset.key, i * 15);
+    return { key: column.dataset.key, i };
   }
 
-  // A stroke paints, or erases if it begins on a painted time. It fills the quarters the
-  // pointer skipped over, in the same day.
+  // A stroke paints, or erases with the eraser, the rectangle from where it began to where the
+  // pointer is: down a day for a stretch of time, across for the same time on several days.
   function paint(event) {
     if (event.button !== 0) return;
     event.preventDefault();
-    let last = under(event);
-    if (last === null) return;
-    const erasing = options.painted.has(last);
+    const from = under(event);
+    if (!from) return;
+    const was = new Set(options.painted);
     const stroke = e => {
-      const q = under(e);
-      if (q === null) return;
-      const [a, b] = Math.abs(q - last) < 96 ? [Math.min(q, last), Math.max(q, last)] : [q, q];
-      for (let i = a; i <= b; i++) {
-        if (erasing) options.painted.delete(i);
-        else if (options.canPaint(i)) options.painted.add(i);
+      const to = under(e);
+      if (!to) return;
+      const [first, last] = [from.key, to.key].sort(), [top, bottom] = [from.i, to.i].sort((a, b) => a - b);
+      // Worked out afresh from before the stroke, so that drawing back takes back.
+      options.painted.clear();
+      for (const q of was) options.painted.add(q);
+      for (let key = first; key <= last; key = addDays(key, 1)) {
+        for (let i = top; i <= bottom; i++) {
+          const q = quarterAt(key, i * 15);
+          if (erasing) options.painted.delete(q);
+          else if (options.canPaint(q)) options.painted.add(q);
+        }
       }
-      last = q;
-      render();
+      repaint();
       options.onChange?.();
     };
     stroke(event);
-    const end = () => { removeEventListener("pointermove", stroke); removeEventListener("pointerup", end); removeEventListener("pointercancel", end); };
+    const end = () => {
+      removeEventListener("pointermove", stroke); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
+      // A stroke that changed nothing isn't a step to undo.
+      if (was.size !== options.painted.size || [...was].some(q => !options.painted.has(q))) before.push(was);
+      $("tool-undo").disabled = !before.length;
+    };
     addEventListener("pointermove", stroke);
     addEventListener("pointerup", end);
     addEventListener("pointercancel", end);
   }
+
+  function undo() {
+    const was = before.pop();
+    if (!was) return;
+    options.painted.clear();
+    for (const q of was) if (!options.busy.has(q)) options.painted.add(q); // Some may have been taken since.
+    render();
+    options.onChange?.();
+    // Flashes green, as on the Plan page, to show that the click worked.
+    const button = $("tool-undo");
+    button.classList.remove("flash");
+    void button.offsetWidth; // So that the flash starts over.
+    button.classList.add("flash");
+  }
+  $("paint-tools").hidden = options.editable === false;
+  $("tool-paint").onclick = () => { erasing = false; render(); };
+  $("tool-erase").onclick = () => { erasing = true; render(); };
+  $("tool-undo").onclick = undo;
 
   for (const [value, name] of [["day", "Day"], ["week", "Week"]]) {
     const b = make("button", "", name);
@@ -131,5 +175,6 @@ function paintCalendar(options) {
   $("next").onclick = () => step(1);
   $("today").onclick = () => { cursor = keyOf(new Date()); render(); };
   render();
-  return { render, show: key => { cursor = key; render(); } };
+  // forget() drops the steps to undo, when what is painted has been replaced.
+  return { render, show: key => { cursor = key; render(); }, forget: () => { before.length = 0; erasing = false; render(); } };
 }

@@ -632,10 +632,10 @@ footer { margin-top: 64px; text-align: center; }
 .actual-bar p { flex-basis: 100%; margin: 0; font-size: 0.85rem; }
 .actual-bar .break { flex-basis: 100%; }
 /* The eraser, Empty space and Undo are tools, not goals: square-cornered and grey, with no colour stripe. */
-.actual-bar .tool, #modes .tool { border-radius: 6px; border-color: var(--muted); background: var(--inset); }
-.actual-bar .tool.flash { animation: tool-flash 0.7s ease-out; }
+.actual-bar .tool, #modes .tool, .paint-tools .tool { border-radius: 6px; border-color: var(--muted); background: var(--inset); }
+.actual-bar .tool.flash, .paint-tools .tool.flash { animation: tool-flash 0.7s ease-out; }
 @keyframes tool-flash { 0% { border-color: #2e9e5b; box-shadow: 0 0 0 2px #2e9e5b; } 100% { border-color: var(--muted); box-shadow: 0 0 0 0 transparent; } }
-.actual-bar .tool[aria-pressed="true"], #modes .tool[aria-pressed="true"] { background: var(--inset); color: inherit; box-shadow: 0 0 0 2px var(--accent); font-weight: 600; }
+.actual-bar .tool[aria-pressed="true"], #modes .tool[aria-pressed="true"], .paint-tools .tool[aria-pressed="true"] { background: var(--inset); color: inherit; box-shadow: 0 0 0 2px var(--accent); font-weight: 600; }
 .goal-hours.actual { background: color-mix(in srgb, var(--c) 35%, transparent); font-style: normal; color: var(--ink); }
 .actual-paint .col.times { touch-action: none; cursor: crosshair; user-select: none; }
 .actual-paint .col.times > * { pointer-events: none; }
@@ -841,5 +841,8 @@ button.add-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #f97316; }
 .badge.good { border-color: #22a559; background: color-mix(in srgb, #22a559 18%, transparent); }
 .badge.warn { border-color: #d98a00; background: var(--warn-bg); }
 .badge.bad { border-color: var(--danger); background: var(--danger-bg); }
+.paint-tools { margin: 0 0 12px; }
+.paint-tools[hidden] { display: none; }
+.paint-grid.erasing .col.times { cursor: cell; }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 8px; }
 .legend i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 4px; }

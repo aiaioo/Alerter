@@ -131,7 +131,7 @@
     $("subject").value = $("subject").defaultValue;
     $("reply-to").value = $("reply-to").defaultValue; // Your own address again.
     drawGroups();
-    calendar.render();
+    calendar.forget();
     await list();
     $("sent").scrollIntoView({ block: "nearest" });
   };
@@ -152,6 +152,7 @@
     $("mode").onchange();
     painted.clear();
     for (const q of quartersOf(slots)) if (!taken.has(q)) painted.add(q);
+    calendar.forget();
     replaces = meeting.id;
     $("replacing").hidden = false;
     drawGroups();

@@ -6,6 +6,11 @@
     <button type="button" id="next" aria-label="Later">›</button>
   </div>
 </div>
+<div class="actions paint-tools" id="paint-tools" role="group" aria-label="Painting tools">
+  <button type="button" class="primary" id="tool-paint" aria-pressed="true">Paint proposed meeting times</button>
+  <button type="button" class="tool" id="tool-erase" aria-pressed="false">Eraser</button>
+  <button type="button" class="tool" id="tool-undo" disabled>Undo</button>
+</div>
 <h2 id="range"></h2>
 <p class="legend muted">
   <span><i style="background:#9a9aa3"></i>Not available</span>
@@ -13,4 +18,4 @@
   <span><i style="background:var(--accent)"></i>Painted by you</span>
 </p>
 <div id="grid"></div>
-<p class="muted">Sweep over the calendar to paint times, a quarter hour at a time; start on a painted time to erase. On a touch screen, scroll using the hour labels.</p>
+<p class="muted">Drag down to paint a stretch of time, or across to paint the same time on several days, or choose the eraser to take them off. Undo takes back the last stroke. On a touch screen, scroll using the hour labels.</p>

@@ -34,12 +34,12 @@
   }
 
   const first = Math.min(...(painted.size ? painted : offered.size ? offered : [Date.now() / QUARTER_MS]));
-  const calendar = paintCalendar({ busy, offered, painted, start: keyOf(new Date(first * QUARTER_MS)), onChange: chosen,
+  const calendar = paintCalendar({ busy, offered, painted, editable: data.open, start: keyOf(new Date(first * QUARTER_MS)), onChange: chosen,
     canPaint: q => data.open && free(q) && offered.has(q) === (kind() === "yes") });
   chosen();
 
   if (data.open) {
-    for (const radio of document.querySelectorAll("input[name=kind]")) radio.onchange = () => { painted.clear(); calendar.render(); chosen(); };
+    for (const radio of document.querySelectorAll("input[name=kind]")) radio.onchange = () => { painted.clear(); calendar.forget(); chosen(); };
     $("answer").onsubmit = event => {
       if (event.submitter?.value === "no") {
         if (!confirm("Decline this meeting?")) event.preventDefault();
