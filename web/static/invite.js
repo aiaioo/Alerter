@@ -109,6 +109,12 @@
     return null;
   }
 
+  // A green border that fades, to show that a click worked.
+  function flash(node) {
+    node.classList.add("sent-flash");
+    node.addEventListener("animationend", () => node.classList.remove("sent-flash"), { once: true });
+  }
+
   // ---- What is still needed ----
 
   const isEmail = e => /^[^@<>"]+@[^@<>"]+\.[^@<>"]+$/.test(e);
@@ -154,10 +160,13 @@
     problem("");
     sending = true;
     check();
+    $("done").textContent = "";
+    $("send").textContent = "Sending…";
     const sent = await post("/api/invites", { people, replaces, slots: slotsOf(painted), busy: slotsOf(taken),
       message: $("message").value, subject: ownTitle(), mode: $("mode").value, url: $("url").value,
       duration: Number($("duration").value), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     sending = false;
+    $("send").textContent = "Send invitations";
     check();
     if (!sent) return;
     painted.clear();
@@ -170,11 +179,17 @@
     drawGroups();
     calendar.forget();
     await list();
-    $("sent").scrollIntoView({ block: "nearest" });
+    // Says it worked, where the page is taken to: the new card, newest first.
+    $("done").textContent = `✓ Invitations sent to ${people.length === 1 ? "1 person" : `${people.length} people`}.`;
+    $("done").scrollIntoView();
+    if ($("sent").firstElementChild) flash($("sent").firstElementChild);
   };
 
   if ($("send-verify")) $("send-verify").onclick = async () => {
-    if (await post("/api/verify-email", {})) $("send-verify").replaceWith("Sent. Open the link in the email, then come back here.");
+    if (await post("/api/verify-email", {})) {
+      $("send-verify").replaceWith("✓ Sent. Open the link in the email, then come back here.");
+      flash($("verify"));
+    }
   };
 
   // ---- Sent invitations ----
