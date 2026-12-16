@@ -176,3 +176,6 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT '';
 -- A finished invitation the sender has removed from their list. It is kept, so that the day's
 -- limit still counts it and old links still say what became of it.
 ALTER TABLE meetings ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- The length of meeting each person answered with, which may not be the one asked for.
+ALTER TABLE meeting_invitees ADD COLUMN IF NOT EXISTS duration INTEGER;

@@ -5,7 +5,7 @@
 {% block content %}
 <div class="planner invite">
   <section class="card">
-    {% if problem %}<p class="late" role="alert">{{ problem }}</p>{% endif %}
+    {% if problem %}<p class="alert" role="alert">{{ problem }}</p>{% endif %}
     {% if state == "confirmed" %}<h2 id="confirmed" data-start="{{ meeting.start_at }}">The meeting is confirmed.</h2>
     {% elif state == "cancelled" %}<h2>This meeting has been cancelled.</h2>
     {% elif state == "replaced" %}<h2>A newer invitation has replaced this one. Look for it in your email.</h2>
@@ -32,9 +32,11 @@
   {% if state == "open" %}
   <section class="card">
     <p id="chosen" class="message"></p>
+    <p id="short" class="alert" role="alert" hidden></p>
     <form method="post" class="actions" id="answer">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <input type="hidden" name="slots" id="slots">
+      <label class="inline">How long <select name="duration" id="length"></select></label>
       <button class="primary" name="action" value="yes" id="confirm">Confirm these times</button>
       <button name="action" value="no" id="decline">Decline the meeting</button>
     </form>

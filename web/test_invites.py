@@ -68,8 +68,9 @@ assert guest.get(links["bo"][:-2] + "zz").status_code == 404
 assert guest.get("/meet/999.abc").status_code == 404
 
 
-def answer(who, action, slots=None):
-    return guest.post(links[who], data={"csrf": csrf(guest, "/signin"), "action": action, "slots": str(slots or [])})
+def answer(who, action, slots=None, length=None):
+    return guest.post(links[who], data={"csrf": csrf(guest, "/signin"), "action": action, "slots": str(slots or []),
+                                        **({"duration": length} if length else {})})
 
 
 def latest():
@@ -213,6 +214,22 @@ for number, old_name in enumerate(("Asia/Calcutta", "US/Pacific", "Europe/Kiev",
     assert made.status_code == 200, (old_name, made.json)
 assert "time zone" in ann.post("/api/invites", json={**two, "timezone": "Mars/Olympus"}).json["error"]
 zoneinfo.reset_tzpath()
+
+# Those answering may choose another length. With several groups, the shortest is booked.
+both = {**two, "slots": [[at(21), at(23)]], "people": [{"email": "jo@x.example", "group": 1, "in_charge": True}, {"email": "ka@x.example", "group": 2, "in_charge": True}]}
+sent.clear()
+assert ann.post("/api/invites", json=both).status_code == 200
+links["jo"], links["ka"] = (re.search(r"/meet/[\w.=-]+", m["text"])[0] for m in sent)
+assert answer("jo", "yes", [[at(21), at(21, 15)]]).status_code == 400  # shorter than asked, and no length given
+assert answer("jo", "yes", [[at(21), at(21, 15)]], 20).status_code == 400  # not quarters
+sent.clear()
+assert answer("jo", "yes", [[at(21), at(22, 30)]], 90).status_code == 200 and latest()["status"] == "open"
+assert "you asked for 1 hour" in sent[-1]["text"] and latest()["groups"][0]["duration"] == 90
+sent.clear()
+assert answer("ka", "yes", [[at(21, 30), at(21, 45)]], 15).status_code == 200
+assert (latest()["status"], latest()["start"], latest()["duration"]) == ("confirmed", at(21, 30), 15)
+assert plan()[-1]["length"] == 15
+assert any("You asked for 1 hour; it is booked for 15 minutes." in m["text"] for m in sent)
 
 assert "at most" in ann.post("/api/invites", json={**meeting, "people": [
     {"email": f"p{i}@z.example", "group": 1, "in_charge": i == 0} for i in range(199)]}).json["error"].lower()

@@ -77,6 +77,9 @@
   function problem(text) {
     $("problem").textContent = text;
     $("problem").hidden = !text;
+    $("problem").style.animation = "none";
+    void $("problem").offsetWidth; // So that the flash starts over.
+    $("problem").style.animation = "";
     if (text) $("problem").scrollIntoView({ block: "nearest" });
     return false;
   }
@@ -197,10 +200,10 @@
   // ---- Sent invitations ----
 
   // Fills the form with an earlier invitation and the times a group proposed instead.
-  function reuse(meeting, slots) {
+  function reuse(meeting, slots, duration) {
     groups = [...new Set(meeting.people.map(p => p.group))].map(g => meeting.people.filter(p => p.group === g).map(p => ({ email: p.email, inCharge: p.in_charge })));
     for (const key of ["message", "mode", "url"]) $(key).value = meeting[key];
-    setDuration(meeting.duration);
+    setDuration(duration);
     $("subject").value = meeting.subject || $("subject").defaultValue;
     $("mode").onchange();
     painted.clear();
@@ -260,9 +263,10 @@
   function personStatus(p) {
     const at = p.answered ? ` on ${dayTime(p.answered)}` : "";
     const seen = p.viewed ? `Opened their page on ${dayTime(p.viewed)}.` : "";
-    if (p.answer === "yes") return ["Picked a time", "good", `Answered${at}: ${times(p.slots)}`];
+    const length = `, for ${lengthName(p.duration)}`;
+    if (p.answer === "yes") return ["Picked a time", "good", `Answered${at}${length}: ${times(p.slots)}`];
     if (p.answer === "no") return ["Declined", "bad", `Answered${at}.`];
-    if (p.answer === "counter") return ["Proposed other times", "warn", `Answered${at}: ${times(p.slots)}`];
+    if (p.answer === "counter") return ["Proposed other times", "warn", `Answered${at}${length}: ${times(p.slots)}`];
     return p.viewed ? ["Viewed, no answer", "warn", seen] : ["Not viewed", "", ""];
   }
 
@@ -289,11 +293,11 @@
     })));
     if (g.answer !== "counter" || m.status !== "open") return block;
     const actions = element("div", { className: "actions" });
-    const start = g.free.find(([a, b]) => b - a >= m.duration && a * 60000 > Date.now())?.[0];
-    if (m.groups.length === 1 && start) actions.append(button(`Accept ${slotText([start, start + m.duration])}`, async () => {
+    const start = g.free.find(([a, b]) => b - a >= g.duration && a * 60000 > Date.now())?.[0];
+    if (m.groups.length === 1 && start) actions.append(button(`Accept ${slotText([start, start + g.duration])}`, async () => {
       if (await post(`/api/invites/${m.id}/accept`, { start })) { list(); store.refresh(true); }
     }, { className: "primary" }));
-    actions.append(button("Send these times to everyone", () => reuse(m, g.slots)));
+    actions.append(button("Send these times to everyone", () => reuse(m, g.slots, g.duration)));
     block.append(actions);
     return block;
   }

@@ -33,14 +33,43 @@
     }
   }
 
+  // A stroke of paint covers the length asked for, up to an hour.
+  const brush = Math.min(data.duration, 60);
+  // How long the meeting is: as asked, until one is chosen here. Erasing what was painted down
+  // to less than the brush shortens it to match.
+  const lengthName = m => [m >= 60 && `${Math.floor(m / 60)} hour${m >= 120 ? "s" : ""}`, m % 60 && `${m % 60} minutes`].filter(Boolean).join(" ");
+  const longest = () => Math.max(0, ...slotsOf(painted).map(([a, b]) => b - a));
+  let ownLength = data.answer?.duration ?? null;
+  if (data.open) {
+    const lengths = [...new Set([15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480, data.duration, ownLength ?? data.duration])].sort((a, b) => a - b);
+    $("length").replaceChildren(...lengths.map(m => new Option(lengthName(m), m)));
+    $("length").onchange = () => { ownLength = Number($("length").value); chosen(); };
+  }
+
   function chosen() {
     if (!data.open) return;
+    $("length").value = ownLength ?? (longest() && longest() < brush ? longest() : data.duration);
+    if (!$("length").value) $("length").value = data.duration; // A stretch with no option of its own, such as 75 minutes.
+    const length = Number($("length").value);
     $("chosen").textContent = painted.size ? `Your times:\n${slotsOf(painted).map(slotText).join("\n")}` : "No times painted yet.";
-    $("confirm").textContent = kind() === "counter" ? "Propose these times" : "Confirm these times";
+    if (length !== data.duration) $("chosen").textContent += `\nMeeting length: ${lengthName(length)} (you were asked for ${lengthName(data.duration)}).`;
+    $("confirm").textContent = `${kind() === "counter" ? "Propose these times" : "Confirm these times"} (${lengthName(length)})`;
+    $("short").hidden = true;
+  }
+
+  // Shows what is wrong where it can't be missed.
+  function complain(text) {
+    const box = $("short");
+    box.textContent = text;
+    box.hidden = false;
+    box.style.animation = "none";
+    void box.offsetWidth; // So that the flash starts over.
+    box.style.animation = "";
+    box.scrollIntoView({ block: "nearest" });
   }
 
   const first = Math.min(...(painted.size ? painted : offered.size ? offered : [Date.now() / QUARTER_MS]));
-  const calendar = paintCalendar({ busy, offered, painted, editable: data.open, start: dayKey(first * QUARTER_MS), onChange: chosen,
+  const calendar = paintCalendar({ busy, offered, painted, editable: data.open, brush: Math.min(data.duration, 60) / 15, start: dayKey(first * QUARTER_MS), onChange: chosen,
     canPaint: q => data.open && free(q) && offered.has(q) === (kind() === "yes") });
   chosen();
 
@@ -49,6 +78,12 @@
     $("answer").onsubmit = event => {
       if (event.submitter?.value === "no") {
         if (!confirm("Decline this meeting?")) event.preventDefault();
+        return;
+      }
+      const length = Number($("length").value);
+      if (longest() < length) {
+        event.preventDefault();
+        complain(painted.size ? `Paint at least ${lengthName(length)} in one stretch, or choose a shorter meeting.` : "Paint the times that suit you on the calendar first.");
         return;
       }
       $("slots").value = JSON.stringify(slotsOf(painted));

@@ -119,7 +119,7 @@ browsing history and alerts you to these patterns:
   will meet and for how long. Replies go to your account's address. Emails give times in your time zone, and each
   person's page can show them in any. Each person gets an email with the calendar and a personal link (no account needed) to pick
   times, propose others, decline, or ask for no more emails. People are in confirmation groups: any one answers for the group,
-  and the person in charge alone gets reminders. The meeting is confirmed at the earliest time every group picked,
+  and the person in charge alone gets reminders. Whoever answers may choose another length. The meeting is confirmed at the earliest time every group picked, at the shortest length any chose,
   skipping times that any meeting on your calendar has since taken,
   and is then put on your Plan page (cancelling it on `/invite/` takes it off). Each sent invitation has a card showing who has opened their page,
   picked a time, proposed others or declined. Under it, "Share links" gives each person's own link, to copy alone or in a message to send them. Senders

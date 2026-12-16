@@ -2,6 +2,9 @@
 email showing them, and each answers on a page of their own, reached by a signed link that says
 who they are (no account needed).
 
+Whoever answers may choose another length than the one asked for. A meeting is booked at the
+shortest length any group chose.
+
 The people invited are in confirmation groups. Any one of a group answers for all of it, and the
 latest answer counts. When every group has picked proposed times, the meeting is at the earliest
 time, long enough, that all of them picked. A group may instead propose other times, which the
@@ -155,6 +158,11 @@ def group_answers(people):
         if person["answer"] and (not latest or person["answered_at"] > latest["answered_at"]):
             groups[person["grp"]] = person
     return groups
+
+
+def length_of(answer, meeting):
+    """The length of meeting a person answered with; the one asked for, if they gave none."""
+    return answer["duration"] or meeting["duration"]
 
 
 def opted_out(email, user_id):
@@ -353,8 +361,11 @@ def calendar_task(meeting, people, start):
             "details": {"description": meeting["message"]}, "places": [place]}
 
 
-def confirm(meeting, start):
-    """Fixes the time and tells everyone."""
+def confirm(meeting, start, length):
+    """Fixes the time and length, and tells everyone."""
+    asked = meeting["duration"]
+    meeting = {**meeting, "duration": length}
+    db().execute("UPDATE meetings SET duration = %s WHERE id = %s", (length, meeting["id"]))
     soon = start - now_minutes() < 24 * 60  # Too close for a reminder to add anything.
     db().execute("UPDATE meetings SET status = 'confirmed', start_at = %s, reminded = %s WHERE id = %s", (start, soon, meeting["id"]))
     at = f"{when(start, meeting['timezone'])} {zone_name(meeting['timezone'], start)}"
@@ -363,7 +374,9 @@ def confirm(meeting, start):
     change_tasks(meeting["user_id"], lambda tasks: [*(t for t in tasks if t.get("id") != task["id"]), task])
     for person in people:
         mail_person(meeting, person, f"Meeting confirmed: {at}", f"The meeting with {meeting['sender']} is confirmed for {at}.")
-    mail_sender(meeting, f"Meeting confirmed: {at}", "\n".join([f"Your meeting is confirmed for {at}, and is on your Plan page.", "", *details(meeting)]))
+    mail_sender(meeting, f"Meeting confirmed: {at}", "\n".join([f"Your meeting is confirmed for {at}, and is on your Plan page.",
+                                                             *([f"You asked for {lasting(asked)}; it is booked for {lasting(length)}."] if length != asked else []),
+                                                             "", *details(meeting)]))
 
 
 # ---- The sender's side ----
@@ -516,8 +529,8 @@ def expired(meeting, people):
     those proposed and any proposed instead."""
     if meeting["status"] != "open":
         return False
-    instead = [a["slots"] for a in group_answers(people).values() if a and a["answer"] == "counter"]
-    return all(first_start(future(slots), meeting["duration"]) is None for slots in [meeting["proposed"], *instead])
+    instead = [a for a in group_answers(people).values() if a and a["answer"] == "counter"]
+    return not future(meeting["proposed"]) and all(first_start(future(a["slots"]), length_of(a, meeting)) is None for a in instead)
 
 
 def finished(meeting, people):
@@ -536,6 +549,7 @@ def mine():
         people = invitees_of(m["id"])
         answers = group_answers(people)
         common = m["proposed"]
+        shortest = min((length_of(a, m) for a in answers.values() if a and a["answer"] == "yes"), default=m["duration"])
         for answer in answers.values():
             if answer and answer["answer"] == "yes":
                 common = intersect(common, answer["slots"])
@@ -545,13 +559,14 @@ def mine():
             "id": m["id"], "status": m["status"], "expired": expired(m, people), "finished": finished(m, people), "start": m["start_at"], "mode": m["mode"], "url": m["url"],
             "duration": m["duration"], "subject": m["subject"], "message": m["message"], "proposed": m["proposed"],
             "clash": m["status"] == "open" and all(a and a["answer"] == "yes" for a in answers.values())
-                     and first_start(common, m["duration"]) is None,
+                     and first_start(common, shortest) is None,
             "created": ms(m["created_at"]),
             "people": [{"email": p["email"], "group": p["grp"], "in_charge": p["in_charge"],
                         "stopped": opted_out(p["email"], user.id), "link": link(m, p), "viewed": ms(p["viewed_at"]),
                         "answer": p["answer"], "answered": ms(p["answered_at"]), "slots": p["slots"],
-                        "reminders": p["reminders"]} for p in people],
+                        "reminders": p["reminders"], "duration": length_of(p, m)} for p in people],
             "groups": [{"group": g, "by": a and a["email"], "answer": a and a["answer"], "slots": a["slots"] if a else [],
+                        "duration": length_of(a, m) if a else m["duration"],
                         "free": free(m, future(a["slots"])) if a and a["answer"] == "counter" and m["status"] == "open" else []}
                        for g, a in sorted(answers.items())],
         })
@@ -609,11 +624,12 @@ def accept(meeting_id):
         answer = next(iter(answers.values()))
         if meeting["status"] != "open" or len(answers) != 1 or not answer or answer["answer"] != "counter":
             abort(409)
-        if type(start) is not int or not any(a <= start and start + meeting["duration"] <= b for a, b in future(answer["slots"])):
+        length = length_of(answer, meeting)
+        if type(start) is not int or not any(a <= start and start + length <= b for a, b in future(answer["slots"])):
             abort(400)
-        if not any(a <= start and start + meeting["duration"] <= b for a, b in free(meeting, future(answer["slots"]))):
+        if not any(a <= start and start + length <= b for a, b in free(meeting, future(answer["slots"]))):
             return refuse("You have another meeting then.")
-        confirm(meeting, start)
+        confirm(meeting, start, length)
     return jsonify(ok=True)
 
 
@@ -638,10 +654,10 @@ def meet_page(token, problem="", saved=False, status=200):
     state = meeting["status"] if meeting["status"] != "open" or proposed else "over"
     taken = taken_by_meetings(meeting, [[now_minutes(), meeting["proposed"][-1][1] + 7 * 24 * 60]]) if state == "open" else []
     proposed = subtract(proposed, taken)
-    gone = state == "open" and first_start(proposed, meeting["duration"]) is None
+    gone = state == "open" and not proposed
     group = [p for p in people if p["grp"] == person["grp"]]
     data = {"zone": meeting["timezone"], "duration": meeting["duration"], "proposed": proposed, "busy": merge(meeting["busy"] + taken), "open": state == "open",
-            "answer": answer and {"answer": answer["answer"], "slots": answer["slots"]},
+            "answer": answer and {"answer": answer["answer"], "slots": answer["slots"], "duration": length_of(answer, meeting)},
             "pick": request.args.get("pick", type=int), "start": meeting["start_at"]}
     return render_template("meet.html", meeting=meeting, person=person, group=group, answer=answer, state=state, data=data,
                            mode=MODES[meeting["mode"]], length=lasting(meeting["duration"]), problem=problem, saved=saved, gone=gone,
@@ -677,7 +693,8 @@ def answer_invitation(token):
         slots = parse_slots(json.loads(request.form.get("slots") or "[]")) if action != "no" else []
     except ValueError:
         slots = None
-    if slots is None:
+    length = request.form.get("duration", type=int) if request.form.get("duration") else meeting["duration"]
+    if slots is None or length is None or not QUARTER <= length <= 480 or length % QUARTER:
         abort(400)
     with db().transaction():
         meeting = meeting_by(meeting["id"], lock=True)  # One answer at a time.
@@ -689,15 +706,15 @@ def answer_invitation(token):
         elif action == "counter":
             slots = subtract(subtract(future(slots), meeting["proposed"]), meeting["busy"])
         picked, slots = slots, free(meeting, slots)
-        if action != "no" and first_start(slots, meeting["duration"]) is None:
-            if first_start(picked, meeting["duration"]) is not None:
+        if action != "no" and first_start(slots, length) is None:
+            if first_start(picked, length) is not None:
                 return meet_page(token, "Those times have since been taken. Please choose others.", status=409)
-            return meet_page(token, f"Paint at least {lasting(meeting['duration'])} in one stretch.", status=400)
+            return meet_page(token, f"Paint at least {lasting(length)} in one stretch, or choose a shorter meeting.", status=400)
         before = group_answers(invitees_of(meeting["id"]))[person["grp"]]
-        db().execute("UPDATE meeting_invitees SET answer = %s, slots = %s, answered_at = now(), "
+        db().execute("UPDATE meeting_invitees SET answer = %s, slots = %s, duration = %s, answered_at = now(), "
                      "viewed_at = coalesce(viewed_at, now()) WHERE id = %s",
-                     (action, Jsonb(slots), person["id"]))
-        if before and before["answer"] == action and before["slots"] == slots:
+                     (action, Jsonb(slots), length, person["id"]))
+        if before and before["answer"] == action and before["slots"] == slots and length_of(before, meeting) == length:
             return meet_page(token, saved=True)  # Nothing new to tell anyone.
         answers = group_answers(invitees_of(meeting["id"]))
         start = None
@@ -706,15 +723,18 @@ def answer_invitation(token):
             for each in answers.values():
                 common = intersect(common, each["slots"])
             common = free(meeting, common)
-            start = first_start(common, meeting["duration"])
+            shortest = min(length_of(a, meeting) for a in answers.values())
+            start = first_start(common, shortest)
         if start is not None:
-            confirm(meeting, start)
+            confirm(meeting, start, shortest)
         else:
             said = {"yes": "picked times", "no": "declined", "counter": "proposed other times"}[action]
             clash = ("\n\nEvery group has picked times, but no time suits them all."
                      if all(a and a["answer"] == "yes" for a in answers.values()) else "")
             listed = "".join(f"\n  {span(s, meeting['timezone'])}" for s in slots)
-            mail_sender(meeting, f"{person['email']} {said}", f"{person['email']} {said}.{listed}{clash}", reply_to=person["email"])
+            mail_sender(meeting, f"{person['email']} {said}", f"{person['email']} {said}.{listed}"
+                        + (f"\nLength: {lasting(length)} (you asked for {lasting(meeting['duration'])})." if action != "no" and length != meeting["duration"] else "")
+                        + clash, reply_to=person["email"])
     return meet_page(token, saved=True)
 
 

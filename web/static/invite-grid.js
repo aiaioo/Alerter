@@ -44,13 +44,15 @@ function slotsOf(set) {
 const slotText = ([a, b]) => `${new Date(a * 60000).toLocaleDateString(undefined, { timeZone: shownZone, weekday: "short", day: "numeric", month: "short", year: "numeric" })}, ${clockOf(a / 15)} to ${clockOf(b / 15)}`;
 
 // options: busy and offered (sets of quarters), painted (a set, changed by painting), canPaint(q),
-// onChange(), start (a day to show first), and editable (false to show no painting tools).
+// onChange(), start (a day to show first), editable (false to show no painting tools), and brush (the quarters a
+// stroke of paint covers at least; the eraser always works a quarter at a time).
 function paintCalendar(options) {
   const $ = id => document.getElementById(id);
   let view = matchMedia("(max-width: 820px)").matches ? "day" : "week";
   let cursor = options.start || dayKey(Date.now());
   let erasing = false;
   const before = []; // The painted times as they were before each stroke, for Undo.
+  let shown = ""; // The days and time zone the hours were last scrolled for.
   const make = (tag, className, textContent = "") => Object.assign(document.createElement(tag), { className, textContent });
   const format = (key, o) => dateOf(key).toLocaleDateString(undefined, o);
 
@@ -121,7 +123,14 @@ function paintCalendar(options) {
     const grid = make("div", `timegrid paint-grid days-${keys.length}${erasing ? " erasing" : ""}`);
     grid.append(head, scroller);
     const old = $("grid").querySelector(".scroll");
-    const at = old ? old.scrollTop : 7 * HOUR_PX;
+    // On coming to other days, or another time zone, the hours scroll to the first time proposed
+    // or painted on them, with an hour to spare above; else they stay where they were.
+    let at = old ? old.scrollTop : 7 * HOUR_PX;
+    if (shown !== `${keys} ${shownZone}`) {
+      shown = `${keys} ${shownZone}`;
+      const firsts = keys.map(key => Array.from({ length: 96 }, (_, i) => quarterAt(key, i * 15)).findIndex(q => options.offered.has(q) || options.painted.has(q))).filter(i => i >= 0);
+      if (firsts.length) at = Math.max(0, Math.min(...firsts) / 4 - 1) * HOUR_PX;
+    }
     $("grid").replaceChildren(grid);
     scroller.scrollTop = at;
   }
@@ -142,10 +151,15 @@ function paintCalendar(options) {
     const from = under(event);
     if (!from) return;
     const was = new Set(options.painted);
+    // The brush paints downward from the quarter pressed, or starts earlier if that is what it
+    // takes to fit, as at the end of an open stretch.
+    const size = erasing ? 1 : options.brush || 1;
+    const fits = start => start >= 0 && start + size <= 96 && Array.from({ length: size }, (_, n) => options.canPaint(quarterAt(from.key, (start + n) * 15))).every(Boolean);
+    const start = Array.from({ length: size }, (_, n) => from.i - n).find(fits) ?? from.i;
     const stroke = e => {
       const to = under(e);
       if (!to) return;
-      const [first, last] = [from.key, to.key].sort(), [top, bottom] = [from.i, to.i].sort((a, b) => a - b);
+      const [first, last] = [from.key, to.key].sort(), top = Math.min(start, to.i), bottom = Math.min(95, Math.max(start + size - 1, to.i));
       // Worked out afresh from before the stroke, so that drawing back takes back.
       options.painted.clear();
       for (const q of was) options.painted.add(q);
