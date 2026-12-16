@@ -120,7 +120,8 @@ browsing history and alerts you to these patterns:
   times, propose others, decline, or ask for no more emails. People are in confirmation groups: any one answers for the group,
   and the person in charge alone gets reminders. The meeting is confirmed at the earliest time every group picked,
   skipping times that any meeting on your calendar has since taken,
-  and is then put on your Plan page (cancelling it on `/invite/` takes it off). Senders
+  and is then put on your Plan page (cancelling it on `/invite/` takes it off). Under each sent
+  invitation, "Share links" gives each person's own link, to copy alone or in a message to send them. Senders
   confirm their own address once, and can invite at most 200 people a day. Email clients run no scripts, so painting happens
   on the web page; the email's calendar is a table whose times are links. Server code is `web/invites.py`; reminders are sent by
   `flask --app app send-reminders`, which `deploy.py` runs hourly. Emails need `POSTMARK_TOKEN`; without it they are logged.

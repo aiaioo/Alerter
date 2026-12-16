@@ -152,6 +152,43 @@
     $("groups").scrollIntoView();
   }
 
+  // ---- Share links ----
+
+  const shown = new Set(); // Invitations whose links are unfolded, kept over redraws.
+
+  // A button that copies, and says so. Where copying is refused, the text is shown selected instead.
+  function copyButton(label, text, box) {
+    return button(label, async event => {
+      const pressed = event.currentTarget;
+      try {
+        await navigator.clipboard.writeText(text);
+        pressed.textContent = "Copied";
+        setTimeout(() => pressed.textContent = label, 2000);
+      } catch {
+        box.value = text;
+        box.select();
+      }
+    });
+  }
+
+  // Each person's own link, the same as in their email: whoever opens it answers as them.
+  function shareLinks(m) {
+    const how = { video: "video call", "in-person": "in person", phone: "phone call" }[m.mode];
+    const rows = m.people.map(p => {
+      const box = element("input", { type: "url", readOnly: true, value: p.link, ariaLabel: `Link for ${p.email}`, onfocus: e => e.target.select() });
+      const text = m.status === "confirmed"
+        ? `Our meeting (${how}) is confirmed for ${slotText([m.start, m.start + m.duration])}. Details: ${p.link}`
+        : `Are you free to meet (${how}, ${lengthName(m.duration)})? Pick a time here: ${p.link}`;
+      return element("li", { className: "share" }, element("strong", { textContent: `Link for ${p.email}` }), box,
+        element("div", { className: "actions" }, copyButton("Copy link", p.link, box), copyButton("Copy text to share", text, box)));
+    });
+    const details = element("details", { open: shown.has(m.id) }, element("summary", { textContent: "Share links" }),
+      element("p", { className: "muted", textContent: "Send each link only to its own person, in a private message: whoever opens it can answer as them." }),
+      element("ul", { className: "items" }, ...rows));
+    details.ontoggle = () => shown[details.open ? "add" : "delete"](m.id);
+    return details;
+  }
+
   async function list() {
     const response = await fetch("/api/invites").catch(() => null);
     if (!response?.ok) return;
@@ -175,7 +212,7 @@
         actions.append(button("Send these times to everyone", () => reuse(m, g.slots)));
         item.append(actions);
       }
-      if (m.status === "open" || m.status === "confirmed") item.append(button("Cancel meeting", async () => {
+      if (m.status === "open" || m.status === "confirmed") item.append(shareLinks(m), button("Cancel meeting", async () => {
         if (confirm("Cancel this meeting and email everyone invited?") && await post(`/api/invites/${m.id}/cancel`, {})) { list(); store.refresh(true); }
       }));
       return item;

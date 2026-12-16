@@ -831,5 +831,7 @@ button.add-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #f97316; }
 .meet-block.busy { background: repeating-linear-gradient(45deg, #9a9aa3 0 6px, #b4b4bc 6px 12px); color: #1d1d1f; }
 .meet-block.offered { background: color-mix(in srgb, #22a559 28%, transparent); border: 1px solid #22a559; }
 .meet-block.painted { background: var(--accent); color: var(--on-accent); font-weight: 600; z-index: 2; }
+.invite .share { display: grid; gap: 6px; margin: 12px 0; overflow-wrap: anywhere; }
+.invite summary { cursor: pointer; margin-bottom: 8px; }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 8px; }
 .legend i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 4px; }

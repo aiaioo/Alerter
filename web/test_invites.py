@@ -43,6 +43,8 @@ assert all(m["reply_to"] == "ann@host.example" for m in sent)
 assert "video call" in sent[0]["text"] and "<script>" not in sent[0]["html"] and "<table" in sent[0]["html"]
 links = {m["to"].split("@")[0]: re.search(r"/meet/[\w.=-]+", m["text"])[0] for m in sent}
 assert len(set(links.values())) == 3
+# The sender is given each person's own link to share, the one in their email.
+assert [p["link"] for p in ann.get("/api/invites").json["meetings"][0]["people"]] == [f"http://localhost{links[w]}" for w in ("bo", "cy", "di")]
 
 guest = app.test_client()
 page = guest.get(links["bo"])

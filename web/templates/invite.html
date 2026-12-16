@@ -18,6 +18,11 @@
     <div id="groups"></div>
     <button type="button" id="add-group">Add another group</button>
   </section>
+  <section class="card calendar">
+    <h2>Proposed times</h2>
+    <p class="muted">Your timed events are shown as taken, without their details. The people invited see those taken times too.</p>
+    {% include "_calendar.html" %}
+  </section>
   <section class="card">
     <h2>The meeting</h2>
     <label>Reply-to address <input type="email" id="reply-to" value="{{ email }}" maxlength="254"></label>
@@ -25,11 +30,6 @@
     <label>How you will meet <select id="mode"><option value="video">Video call</option><option value="in-person">In person</option><option value="phone">Phone call</option></select></label>
     <label id="url-line">Video meeting link <input type="url" id="url" placeholder="https://" maxlength="500"></label>
     <label>How long <select id="duration"></select></label>
-  </section>
-  <section class="card calendar">
-    <h2>Proposed times</h2>
-    <p class="muted">Your timed events are shown as taken, without their details. The people invited see those taken times too.</p>
-    {% include "_calendar.html" %}
   </section>
   <section class="card">
     <p id="problem" class="late" role="alert" hidden></p>

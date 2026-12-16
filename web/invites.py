@@ -502,7 +502,7 @@ def mine():
             "clash": m["status"] == "open" and all(a and a["answer"] == "yes" for a in answers.values())
                      and first_start(common, m["duration"]) is None,
             "people": [{"email": p["email"], "group": p["grp"], "in_charge": p["in_charge"],
-                        "stopped": opted_out(p["email"], user.id)} for p in people],
+                        "stopped": opted_out(p["email"], user.id), "link": link(m, p)} for p in people],
             "groups": [{"group": g, "by": a and a["email"], "answer": a and a["answer"], "slots": a["slots"] if a else [],
                         "free": free(m, future(a["slots"])) if a and a["answer"] == "counter" and m["status"] == "open" else []}
                        for g, a in sorted(answers.items())],
