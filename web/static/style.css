@@ -817,7 +817,7 @@ button.add-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #f97316; }
 .button-link:hover { background: var(--accent); color: var(--on-accent); }
 .invite label { display: grid; gap: 4px; margin-bottom: 12px; }
 .invite label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
-.invite input[type=email], .invite input[type=url] { width: 100%; max-width: 30rem; box-sizing: border-box; }
+.invite input[type=email], .invite input[type=url], .invite input[type=text] { width: 100%; max-width: 30rem; box-sizing: border-box; }
 .invite select { justify-self: start; }
 .invite .group { margin: 0 0 12px; }
 .invite .group li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 4px 0; }
@@ -833,5 +833,13 @@ button.add-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #f97316; }
 .meet-block.painted { background: var(--accent); color: var(--on-accent); font-weight: 600; z-index: 2; }
 .invite .share { display: grid; gap: 6px; margin: 12px 0; overflow-wrap: anywhere; }
 .invite summary { cursor: pointer; margin-bottom: 8px; }
+.status-group { margin: 12px 0; }
+.status-person { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.status-person strong { flex: 1 1 12rem; min-width: 0; }
+.status-person small { flex-basis: 100%; }
+.badge { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; font-weight: 600; }
+.badge.good { border-color: #22a559; background: color-mix(in srgb, #22a559 18%, transparent); }
+.badge.warn { border-color: #d98a00; background: var(--warn-bg); }
+.badge.bad { border-color: var(--danger); background: var(--danger-bg); }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 8px; }
 .legend i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 4px; }

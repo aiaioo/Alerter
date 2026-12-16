@@ -4,6 +4,8 @@
 {
   const $ = id => document.getElementById(id);
   const data = JSON.parse($("meet").textContent);
+  // Tells the sender the page has been opened.
+  fetch(`/api/meet/${location.pathname.split("/")[2]}/seen`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
   const offered = quartersOf(data.proposed), busy = quartersOf(data.busy), painted = new Set();
   const free = q => q * QUARTER_MS >= Date.now() && !busy.has(q);
   const kind = () => document.querySelector("input[name=kind]:checked")?.value;

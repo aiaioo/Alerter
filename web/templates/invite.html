@@ -26,7 +26,8 @@
   <section class="card">
     <h2>The meeting</h2>
     <label>Reply-to address <input type="email" id="reply-to" value="{{ email }}" maxlength="254"></label>
-    <label>Message <textarea id="message" rows="5" maxlength="5000" placeholder="What is the meeting about?"></textarea></label>
+    <label>Email title <input type="text" id="subject" maxlength="200" data-sender="{{ email }}" value="{{ email }}: are you free to meet? (video call)"></label>
+    <label>Message <textarea id="message" rows="5" maxlength="5000" placeholder="What is the meeting about?">Wanted to touch base on next steps.  Will any of these slots work for a quick catch up?</textarea></label>
     <label>How you will meet <select id="mode"><option value="video">Video call</option><option value="in-person">In person</option><option value="phone">Phone call</option></select></label>
     <label id="url-line">Video meeting link <input type="url" id="url" placeholder="https://" maxlength="500"></label>
     <label>How long <select id="duration"></select></label>
@@ -36,11 +37,9 @@
     <p id="replacing" class="muted" hidden>This will replace the earlier invitation.</p>
     <button type="button" class="primary" id="send"{% if not verified %} disabled{% endif %}>Send invitations</button>
   </section>
-  <section class="card">
-    <h2>Sent invitations</h2>
-    <ul class="items" id="sent"></ul>
-    <p class="muted" id="none" hidden>None yet.</p>
-  </section>
+  <h2>Sent invitations</h2>
+  <div id="sent"></div>
+  <p class="muted" id="none" hidden>None yet.</p>
 </div>
 {% endblock %}
 {% block scripts %}

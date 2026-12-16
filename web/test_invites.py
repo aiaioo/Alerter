@@ -40,6 +40,7 @@ made = ann.post("/api/invites", json=meeting)
 assert made.status_code == 200, made.json
 assert [m["to"] for m in sent] == ["bo@x.example", "cy@x.example", "di@y.example"]
 assert all(m["reply_to"] == "ann@host.example" for m in sent)
+assert sent[0]["subject"] == "ann@host.example: are you free to meet? (video call)"
 assert "video call" in sent[0]["text"] and "<script>" not in sent[0]["html"] and "<table" in sent[0]["html"]
 links = {m["to"].split("@")[0]: re.search(r"/meet/[\w.=-]+", m["text"])[0] for m in sent}
 assert len(set(links.values())) == 3
@@ -47,6 +48,14 @@ assert len(set(links.values())) == 3
 assert [p["link"] for p in ann.get("/api/invites").json["meetings"][0]["people"]] == [f"http://localhost{links[w]}" for w in ("bo", "cy", "di")]
 
 guest = app.test_client()
+# A view is noted by the page's script, not by fetching the link, nor when the sender looks.
+views = lambda: [bool(p["viewed"]) for p in ann.get("/api/invites").json["meetings"][0]["people"]]
+guest.get(links["bo"])
+assert ann.post(f"/api{links['cy']}/seen", json={}).status_code == 200
+assert views() == [False, False, False]
+assert guest.post(f"/api{links['bo']}/seen", json={}).status_code == 200
+assert guest.post("/api/meet/1.wrong/seen", json={}).status_code == 404
+assert views() == [True, False, False]
 page = guest.get(links["bo"])
 assert page.status_code == 200 and "bo@x.example" in page.get_data(as_text=True) and page.headers["Referrer-Policy"] == "no-referrer"
 assert guest.get(links["bo"][:-2] + "zz").status_code == 404
@@ -74,6 +83,7 @@ assert answer("bo", "yes", [[at(10), at(10, 30)]]).status_code == 400  # not lon
 assert answer("bo", "counter", [[at(9), at(12)]]).status_code == 400  # overlaps what was proposed
 assert answer("cy", "yes", [[at(9), at(12)]]).status_code == 200
 assert latest()["status"] == "open" and latest()["groups"][0]["by"] == "cy@x.example"
+assert [(p["answer"], bool(p["viewed"])) for p in latest()["people"]] == [(None, True), ("yes", True), (None, False)]
 assert answer("di", "yes", [[at(10, 30), at(11, 30)]]).status_code == 200
 done = latest()
 assert done["status"] == "confirmed" and done["start"] == at(10, 30), done
@@ -99,9 +109,11 @@ assert plan() == []
 # One group proposing other times, which the sender accepts.
 solo = {**meeting, "people": meeting["people"][:2], "mode": "phone"}
 sent.clear()
-assert ann.post("/api/invites", json=solo).status_code == 200
+assert ann.post("/api/invites", json={**solo, "subject": " Next\r\nsteps "}).status_code == 200
+assert sent[0]["subject"] == "Next steps"
 links["bo"] = re.search(r"/meet/[\w.=-]+", sent[0]["text"])[0]
 assert answer("bo", "counter", [[at(14), at(15)]]).status_code == 200
+assert "title under" in ann.post("/api/invites", json={**solo, "subject": "x" * 201}).json["error"]
 made = latest()
 assert made["url"] == "" and made["groups"][0]["slots"] == [[at(14), at(15)]]
 assert ann.post(f"/api/invites/{made['id']}/accept", json={"start": at(9)}).status_code == 400

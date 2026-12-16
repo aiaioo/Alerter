@@ -39,6 +39,7 @@ MAX_PEOPLE = 200  # In one meeting, and in all of one account's in a day, so the
 MAX_SLOTS = 500
 MAX_BUSY = 3000
 MAX_MESSAGE = 5000
+MAX_SUBJECT = 200
 HORIZON = 366 * 24 * 60
 EMAIL_WEEKS = 4  # Of the calendar drawn in an email; later times are only listed.
 REMIND_AFTER = timedelta(hours=24)
@@ -240,6 +241,11 @@ def mail_person(meeting, person, subject, opening, extra_text="", extra_html="",
     mailer.send_email(person["email"], subject, text, html=html, reply_to=meeting["reply_to"], wait=wait)
 
 
+def default_subject(sender, mode):
+    """As the invite page shows it (invite.js)."""
+    return f"{sender}: are you free to meet? ({MODES[mode]})"
+
+
 def send_invitation(meeting, person, people, subject_prefix="", wait=False):
     taken = taken_by_meetings(meeting, meeting["proposed"])
     meeting = {**meeting, "proposed": subtract(meeting["proposed"], taken), "busy": merge(meeting["busy"] + taken)}
@@ -251,7 +257,7 @@ def send_invitation(meeting, person, people, subject_prefix="", wait=False):
                  f"{charge} is in charge of arranging it.")
     listed = "\n".join(f"  {span(s, meeting['timezone'])}" for s in meeting["proposed"]) or "  All since taken: please propose others."
     decline = link(meeting, person) + "#decline"
-    mail_person(meeting, person, f"{subject_prefix}{meeting['sender']}: are you free to meet? ({MODES[meeting['mode']]})",
+    mail_person(meeting, person, subject_prefix + (meeting["subject"] or default_subject(meeting["sender"], meeting["mode"])),
                 f"{meeting['sender']} is checking whether you might be free to meet ({MODES[meeting['mode']]}).{group}",
                 extra_text=f"\nProposed times ({meeting['timezone']}):\n{listed}\n\nNone of these? Propose others, or decline, on your page.",
                 extra_html=calendar_html(meeting, person)
@@ -438,6 +444,7 @@ def create():
         return refuse(problem)
     mode, url, duration, zone = body.get("mode"), str(body.get("url") or "").strip(), body.get("duration"), body.get("timezone")
     message = str(body.get("message") or "")
+    subject = " ".join(str(body.get("subject") or "").split())  # One line.
     reply_to = auth.normalize_email(str(body.get("reply_to") or "")) or user.email
     proposed, busy = parse_slots(body.get("slots")), parse_slots(body.get("busy"), MAX_BUSY)
     try:
@@ -451,6 +458,8 @@ def create():
     url = url if mode == "video" else ""
     if url and (not url.startswith("https://") or len(url) > 500 or any(c.isspace() for c in url)):
         return refuse("A video link must start with https://.")
+    if len(subject) > MAX_SUBJECT:
+        return refuse(f"Keep the email title under {MAX_SUBJECT} characters.")
     if len(message) > MAX_MESSAGE:
         return refuse(f"Keep the message under {MAX_MESSAGE} characters.")
     proposed = free({"user_id": user.id, "timezone": zone}, subtract(future(proposed), busy))
@@ -466,9 +475,9 @@ def create():
                    "WHERE m.user_id = %s AND m.created_at > now() - interval '1 day'", user.id)[0]
         if sent + len(people) > MAX_PEOPLE:
             return refuse(f"At most {MAX_PEOPLE} people can be invited in a day. Try again tomorrow.")
-        meeting_id = one("INSERT INTO meetings (user_id, base_url, timezone, reply_to, message, mode, url, duration, proposed, busy) "
-                         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                         user.id, mailer.base_url(request.host), zone, reply_to, message, mode, url, duration,
+        meeting_id = one("INSERT INTO meetings (user_id, base_url, timezone, reply_to, subject, message, mode, url, duration, proposed, busy) "
+                         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                         user.id, mailer.base_url(request.host), zone, reply_to, subject, message, mode, url, duration,
                          Jsonb(proposed), Jsonb(busy))[0]
         for person in people:
             db().execute("INSERT INTO meeting_invitees (meeting_id, email, grp, in_charge) VALUES (%s, %s, %s, %s)",
@@ -480,6 +489,10 @@ def create():
     for person in everyone:
         send_invitation(meeting, person, everyone)
     return jsonify(id=meeting_id)
+
+
+def ms(moment):
+    return moment and int(moment.timestamp() * 1000)
 
 
 @bp.route("/api/invites")
@@ -498,11 +511,14 @@ def mine():
             common = free(m, future(common))
         out.append({
             "id": m["id"], "status": m["status"], "start": m["start_at"], "mode": m["mode"], "url": m["url"],
-            "duration": m["duration"], "message": m["message"], "reply_to": m["reply_to"], "proposed": m["proposed"],
+            "duration": m["duration"], "subject": m["subject"], "message": m["message"], "reply_to": m["reply_to"], "proposed": m["proposed"],
             "clash": m["status"] == "open" and all(a and a["answer"] == "yes" for a in answers.values())
                      and first_start(common, m["duration"]) is None,
+            "created": ms(m["created_at"]),
             "people": [{"email": p["email"], "group": p["grp"], "in_charge": p["in_charge"],
-                        "stopped": opted_out(p["email"], user.id), "link": link(m, p)} for p in people],
+                        "stopped": opted_out(p["email"], user.id), "link": link(m, p), "viewed": ms(p["viewed_at"]),
+                        "answer": p["answer"], "answered": ms(p["answered_at"]), "slots": p["slots"],
+                        "reminders": p["reminders"]} for p in people],
             "groups": [{"group": g, "by": a and a["email"], "answer": a and a["answer"], "slots": a["slots"] if a else [],
                         "free": free(m, future(a["slots"])) if a and a["answer"] == "counter" and m["status"] == "open" else []}
                        for g, a in sorted(answers.items())],
@@ -590,6 +606,18 @@ def meet(token):
     return meet_page(token, saved="saved" in request.args)
 
 
+@bp.route("/api/meet/<token>/seen", methods=["POST"])
+def seen(token):
+    """Sent by the page's script once it is open in a browser, since mail scanners fetch links
+    without running it. The sender looking through a share link doesn't count."""
+    meeting, person = invited(token)
+    json_body()
+    user = auth.current_user()
+    if not user or user.id != meeting["user_id"]:
+        db().execute("UPDATE meeting_invitees SET viewed_at = now() WHERE id = %s AND viewed_at IS NULL", (person["id"],))
+    return jsonify(ok=True)
+
+
 @bp.route("/meet/<token>", methods=["POST"])
 def answer_invitation(token):
     meeting, person = invited(token)
@@ -617,7 +645,8 @@ def answer_invitation(token):
                 return meet_page(token, "Those times have since been taken. Please choose others.", status=409)
             return meet_page(token, f"Paint at least {lasting(meeting['duration'])} in one stretch.", status=400)
         before = group_answers(invitees_of(meeting["id"]))[person["grp"]]
-        db().execute("UPDATE meeting_invitees SET answer = %s, slots = %s, answered_at = now() WHERE id = %s",
+        db().execute("UPDATE meeting_invitees SET answer = %s, slots = %s, answered_at = now(), "
+                     "viewed_at = coalesce(viewed_at, now()) WHERE id = %s",
                      (action, Jsonb(slots), person["id"]))
         if before and before["answer"] == action and before["slots"] == slots:
             return meet_page(token, saved=True)  # Nothing new to tell anyone.

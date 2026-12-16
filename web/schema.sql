@@ -163,3 +163,9 @@ CREATE TABLE IF NOT EXISTS mail_optouts (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS mail_optouts_idx ON mail_optouts (lower(email), coalesce(user_id, 0));
+
+-- When each person first opened their page, for the sender's status card.
+ALTER TABLE meeting_invitees ADD COLUMN IF NOT EXISTS viewed_at TIMESTAMPTZ;
+
+-- The invitation's subject line, if the sender changed it from the usual one.
+ALTER TABLE meetings ADD COLUMN IF NOT EXISTS subject TEXT NOT NULL DEFAULT '';

@@ -91,7 +91,16 @@
     $("duration").value = value;
   };
   setDuration(30);
-  $("mode").onchange = () => $("url-line").hidden = $("mode").value !== "video";
+  // The email's title follows how you will meet, until it is changed. As default_subject in invites.py.
+  let ownTitle = false;
+  const usualTitle = () => `${$("subject").dataset.sender}: are you free to meet? (${{ video: "video call", "in-person": "in person", phone: "phone call" }[$("mode").value]})`;
+  $("subject").oninput = () => ownTitle = $("subject").value.trim() !== "";
+  $("subject").onblur = () => { if (!ownTitle) $("subject").value = usualTitle(); };
+  $("mode").onchange = () => {
+    $("url-line").hidden = $("mode").value !== "video";
+    if (!ownTitle) $("subject").value = usualTitle();
+  };
+  $("mode").onchange(); // The browser may have kept an earlier choice.
 
   let replaces = null;
 
@@ -114,7 +123,7 @@
     problem("");
     $("send").disabled = true;
     const sent = await post("/api/invites", { people, replaces, slots: slotsOf(painted), busy: slotsOf(taken),
-      reply_to: $("reply-to").value, message: $("message").value, mode: $("mode").value, url: $("url").value,
+      reply_to: $("reply-to").value, message: $("message").value, subject: ownTitle ? $("subject").value : "", mode: $("mode").value, url: $("url").value,
       duration: Number($("duration").value), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     $("send").disabled = false;
     if (!sent) return;
@@ -122,7 +131,11 @@
     groups = [[]];
     replaces = null;
     $("replacing").hidden = true;
-    $("message").value = $("url").value = "";
+    $("url").value = "";
+    $("message").value = $("message").defaultValue;
+    ownTitle = false;
+    $("subject").value = usualTitle();
+    $("reply-to").value = $("reply-to").defaultValue; // Your own address again.
     drawGroups();
     calendar.render();
     await list();
@@ -141,6 +154,8 @@
     for (const key of ["message", "mode", "url"]) $(key).value = meeting[key];
     $("reply-to").value = meeting.reply_to;
     setDuration(meeting.duration);
+    ownTitle = Boolean(meeting.subject);
+    $("subject").value = meeting.subject;
     $("mode").onchange();
     painted.clear();
     for (const q of quartersOf(slots)) if (!taken.has(q)) painted.add(q);
@@ -189,35 +204,79 @@
     return details;
   }
 
+  // ---- Status cards ----
+
+  const dayTime = ms => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const times = slots => slots.map(slotText).join("; ");
+
+  // What one person has done, as [a short label, its colour, the rest of what is known].
+  function personStatus(p) {
+    const at = p.answered ? ` on ${dayTime(p.answered)}` : "";
+    const seen = p.viewed ? `Opened their page on ${dayTime(p.viewed)}.` : "";
+    if (p.answer === "yes") return ["Picked a time", "good", `Answered${at}: ${times(p.slots)}`];
+    if (p.answer === "no") return ["Declined", "bad", `Answered${at}.`];
+    if (p.answer === "counter") return ["Proposed other times", "warn", `Answered${at}: ${times(p.slots)}`];
+    return p.viewed ? ["Viewed, no answer", "warn", seen] : ["Not viewed", "", ""];
+  }
+
+  function tally(m) {
+    const count = test => m.people.filter(test).length;
+    return [`${m.people.length} invited`, `${count(p => p.viewed || p.answer)} viewed`, `${count(p => p.answer === "yes")} picked a time`,
+      `${count(p => p.answer === "counter")} proposed other times`, `${count(p => p.answer === "no")} declined`,
+      `${count(p => !p.answer)} not answered`].join(" · ");
+  }
+
+  function groupBlock(m, g) {
+    const people = m.people.filter(p => p.group === g.group);
+    const said = { yes: "has picked a time", no: "has declined", counter: "has proposed other times" }[g.answer];
+    const block = element("div", { className: "status-group" });
+    if (m.groups.length > 1 || people.length > 1) {
+      block.append(element("h3", { textContent: `${m.groups.length > 1 ? `Group ${g.group}` : "The group"} ${said ? `${said} (latest answer, from ${g.by})` : "has not answered"}` }));
+    }
+    block.append(element("ul", { className: "items" }, ...people.map(p => {
+      const [label, colour, more] = personStatus(p);
+      const notes = [p.in_charge && "In charge", p.stopped && "Unsubscribed", p.reminders && `Reminded ${p.reminders === 1 ? "once" : `${p.reminders} times`}`].filter(Boolean).join(" · ");
+      return element("li", { className: "status-person" }, element("strong", { textContent: p.email }),
+        element("span", { className: `badge ${colour}`, textContent: label }),
+        element("small", { className: "muted", textContent: [more, notes].filter(Boolean).join(" · ") }));
+    })));
+    if (g.answer !== "counter" || m.status !== "open") return block;
+    const actions = element("div", { className: "actions" });
+    const start = g.free.find(([a, b]) => b - a >= m.duration && a * 60000 > Date.now())?.[0];
+    if (m.groups.length === 1 && start) actions.append(button(`Accept ${slotText([start, start + m.duration])}`, async () => {
+      if (await post(`/api/invites/${m.id}/accept`, { start })) { list(); store.refresh(true); }
+    }, { className: "primary" }));
+    actions.append(button("Send these times to everyone", () => reuse(m, g.slots)));
+    block.append(actions);
+    return block;
+  }
+
+  function card(m) {
+    const how = { video: "Video call", "in-person": "In person", phone: "Phone call" }[m.mode];
+    const status = { open: m.clash ? "No time suits everyone" : "Waiting for answers", confirmed: m.start && `Confirmed: ${slotText([m.start, m.start + m.duration])}`,
+      cancelled: "Cancelled", replaced: "Replaced by a newer invitation" }[m.status];
+    const node = element("section", { className: "card status-card" }, element("h3", { textContent: status }),
+      element("p", { className: "muted", textContent: `${how}, ${lengthName(m.duration)}. Sent ${dayTime(m.created)}. First proposed: ${slotText(m.proposed[0])}.` }),
+      element("p", { textContent: tally(m) }), ...m.groups.map(g => groupBlock(m, g)));
+    if (m.status === "open" || m.status === "confirmed") node.append(shareLinks(m), button("Cancel meeting", async () => {
+      if (confirm("Cancel this meeting and email everyone invited?") && await post(`/api/invites/${m.id}/cancel`, {})) { list(); store.refresh(true); }
+    }));
+    return node;
+  }
+
+  // Redrawn only when something has changed, so as not to disturb what is being read or copied.
+  let drawn = "";
   async function list() {
     const response = await fetch("/api/invites").catch(() => null);
     if (!response?.ok) return;
-    const { meetings } = await response.json();
+    const body = await response.text();
+    if (body === drawn) return;
+    drawn = body;
+    const { meetings } = JSON.parse(body);
     $("none").hidden = meetings.length > 0;
-    $("sent").replaceChildren(...meetings.map(m => {
-      const item = element("li", { className: "item" });
-      const status = { open: m.clash ? "No time suits everyone" : "Waiting for answers", confirmed: m.start && `Confirmed: ${slotText([m.start, m.start + m.duration])}`,
-        cancelled: "Cancelled", replaced: "Replaced by a newer invitation" }[m.status];
-      item.append(element("strong", { textContent: status }), element("p", { className: "muted", textContent:
-        `To ${m.people.map(p => p.email + (p.stopped ? " (unsubscribed)" : "")).join(", ")}. First proposed: ${slotText(m.proposed[0])}.` }));
-      for (const g of m.groups) {
-        const said = { yes: "picked", no: "declined", counter: "proposed instead" }[g.answer];
-        item.append(element("p", { textContent: `${m.groups.length > 1 ? `Group ${g.group}: ` : ""}${said ? `${g.by} ${said}${g.slots.length ? `: ${g.slots.map(slotText).join("; ")}` : ""}` : "no answer yet"}` }));
-        if (g.answer !== "counter" || m.status !== "open") continue;
-        const actions = element("div", { className: "actions" });
-        const start = g.free.find(([a, b]) => b - a >= m.duration && a * 60000 > Date.now())?.[0];
-        if (m.groups.length === 1 && start) actions.append(button(`Accept ${slotText([start, start + m.duration])}`, async () => {
-          if (await post(`/api/invites/${m.id}/accept`, { start })) { list(); store.refresh(true); }
-        }, { className: "primary" }));
-        actions.append(button("Send these times to everyone", () => reuse(m, g.slots)));
-        item.append(actions);
-      }
-      if (m.status === "open" || m.status === "confirmed") item.append(shareLinks(m), button("Cancel meeting", async () => {
-        if (confirm("Cancel this meeting and email everyone invited?") && await post(`/api/invites/${m.id}/cancel`, {})) { list(); store.refresh(true); }
-      }));
-      return item;
-    }));
+    $("sent").replaceChildren(...meetings.map(card));
   }
   list();
   addEventListener("focus", list);
+  setInterval(() => { if (document.visibilityState === "visible") list(); }, 20000);
 }
