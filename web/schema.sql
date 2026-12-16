@@ -180,10 +180,9 @@ ALTER TABLE meetings ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT FA
 -- The length of meeting each person answered with, which may not be the one asked for.
 ALTER TABLE meeting_invitees ADD COLUMN IF NOT EXISTS duration INTEGER;
 
--- When reminders go out, as the minute of the day in the meeting's time zone; how many days
--- apart; and at most how many while the group hasn't answered.
+-- When reminders go out, as the minute of the day in the meeting's time zone, and how many a
+-- week while the group hasn't answered.
 ALTER TABLE meetings ADD COLUMN IF NOT EXISTS remind_at INTEGER NOT NULL DEFAULT 360;
-ALTER TABLE meetings ADD COLUMN IF NOT EXISTS remind_every INTEGER NOT NULL DEFAULT 3;
 ALTER TABLE meetings ADD COLUMN IF NOT EXISTS remind_most INTEGER NOT NULL DEFAULT 1;
 
 -- When each reminder went to the person, and when they last opened their page, so that the

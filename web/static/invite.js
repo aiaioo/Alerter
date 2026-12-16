@@ -182,7 +182,7 @@
     $("send").textContent = "Sending…";
     const sent = await post("/api/invites", { people, replaces, slots: slotsOf(painted), busy: slotsOf(taken),
       message: $("message").value, subject: ownTitle(), mode: $("mode").value, url: $("url").value,
-      duration: Number($("duration").value), remind_at: remindAt(), remind_every: Number($("remind-every").value), remind_most: Number($("remind-most").value), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+      duration: Number($("duration").value), remind_at: remindAt(), remind_most: Number($("remind-most").value), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     sending = false;
     $("send").textContent = "Send invitations";
     check();
@@ -193,7 +193,6 @@
     $("replacing").hidden = true;
     $("url").value = "";
     $("remind-at").value = "06:00";
-    $("remind-every").value = "3";
     $("remind-most").value = "1";
     $("message").value = $("message").defaultValue;
     $("subject").value = $("subject").defaultValue;
@@ -221,7 +220,6 @@
     for (const key of ["message", "mode", "url"]) $(key).value = meeting[key];
     setDuration(duration);
     $("remind-at").value = clock(meeting.remind_at);
-    $("remind-every").value = meeting.remind_every;
     $("remind-most").value = meeting.remind_most;
     $("subject").value = meeting.subject || $("subject").defaultValue;
     $("mode").onchange();
@@ -292,7 +290,7 @@
   // What came of the reminders to one person.
   function reminderResponse(m, p, g) {
     if (!p.reminded.length) return "";
-    const sent = `Reminded ${p.reminded.map(dayTime).join(" and ")}`;
+    const sent = `Reminded ${p.reminded.map(dayTime).join(", ")}`;
     const before = time => p.reminded.filter(r => r <= time).length;
     const which = n => p.reminded.length > 1 ? `reminder ${n}` : "the reminder";
     if (p.answered && before(p.answered)) return `${sent}: answered after ${which(before(p.answered))}`;
@@ -341,7 +339,7 @@
     const status = m.expired ? "Expired" : { open: m.clash ? "No time suits everyone" : "Waiting for answers", confirmed: m.start && `Confirmed: ${slotText([m.start, m.start + m.duration])}`,
       cancelled: "Cancelled", replaced: "Replaced by a newer invitation" }[m.status];
     const node = element("section", { className: "card status-card" }, element("h3", { textContent: status }),
-      element("p", { className: "muted", textContent: `${how}, ${lengthName(m.duration)}. Sent ${dayTime(m.created)}. First proposed: ${slotText(m.proposed[0])}. ${m.remind_most === 1 ? "One reminder" : "Up to two reminders"}, after ${m.remind_every} days, at ${clock(m.remind_at)}.` }),
+      element("p", { className: "muted", textContent: `${how}, ${lengthName(m.duration)}. Sent ${dayTime(m.created)}. First proposed: ${slotText(m.proposed[0])}. ${m.remind_most === 1 ? "One reminder" : "Two reminders"} a week, at ${clock(m.remind_at)}.` }),
       element("p", { textContent: tally(m) }), ...m.groups.map(g => groupBlock(m, g)));
     if (m.finished) node.append(button("Remove", async () => {
       if (confirm("Remove this card from your list? Nobody is emailed, and your Plan page is not changed.") && await post(`/api/invites/${m.id}/remove`, {})) list();

@@ -6,7 +6,7 @@ Whoever answers may choose another length than the one asked for. A meeting is b
 shortest length any group chose.
 
 Reminders go to the person in charge of a group, at a time of day the sender chooses (6:00 if
-none), at most once in 3 days and twice in a week for each meeting. Someone who stops a sender's emails can be asked, once, to allow
+none), once or twice a week for each meeting. Someone who stops a sender's emails can be asked, once, to allow
 them again.
 
 The people invited are in confirmation groups. Any one of a group answers for all of it, and the
@@ -50,11 +50,8 @@ MAX_SUBJECT = 200
 HORIZON = 366 * 24 * 60
 EMAIL_WEEKS = 4  # Of the calendar drawn in an email; later times are only listed.
 REMIND_AT = 6 * 60  # The time of day reminders go out, unless the sender chooses another.
-# About one meeting, nobody is reminded more than once in this many days, or this often in a week.
-REMIND_GAP = 3
-MOST_A_WEEK = 2
-REMIND_EVERY = (REMIND_GAP, 7)  # Days a sender may have pass before each reminder.
-REMIND_MOST = (1, 2)  # Reminders to answer, to one person about one meeting.
+# The sender chooses how many reminders a week to answer, and with that the days between them.
+REMIND_GAPS = {1: 7, 2: 3}
 STOP_WORDS = "I do not wish to receive any further emails from this person."
 VERIFY_LIFETIME = timedelta(hours=24)
 
@@ -528,8 +525,8 @@ def create():
     if len(message) > MAX_MESSAGE:
         return refuse(f"Keep the message under {MAX_MESSAGE} characters.")
     remind_at = body.get("remind_at", REMIND_AT)
-    remind_every, remind_most = body.get("remind_every", REMIND_GAP), body.get("remind_most", 1)  # The least intrusive.
-    if type(remind_at) is not int or not 0 <= remind_at < 24 * 60 or remind_every not in REMIND_EVERY or remind_most not in REMIND_MOST:
+    remind_most = body.get("remind_most", 1)  # A week; the least intrusive.
+    if type(remind_at) is not int or not 0 <= remind_at < 24 * 60 or type(remind_most) is not int or remind_most not in REMIND_GAPS:
         abort(400)
     proposed = free({"user_id": user.id, "timezone": zone}, subtract(future(proposed), busy))
     if first_start(proposed, duration) is None:
@@ -546,9 +543,9 @@ def create():
         if sent + len(people) > MAX_PEOPLE:
             return refuse(f"At most {MAX_PEOPLE} people can be invited in a day. Try again tomorrow.")
         meeting_id = one("INSERT INTO meetings (user_id, base_url, timezone, reply_to, subject, message, mode, url, duration, proposed, busy, "
-                         "remind_at, remind_every, remind_most) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                         "remind_at, remind_most) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                          user.id, mailer.base_url(request.host), zone, user.email, subject, message, mode, url, duration,
-                         Jsonb(proposed), Jsonb(busy), remind_at, remind_every, remind_most)[0]
+                         Jsonb(proposed), Jsonb(busy), remind_at, remind_most)[0]
         for person in people:
             db().execute("INSERT INTO meeting_invitees (meeting_id, email, grp, in_charge) VALUES (%s, %s, %s, %s)",
                          (meeting_id, person["email"], person["grp"], person["in_charge"]))
@@ -601,7 +598,7 @@ def mine():
             "duration": m["duration"], "subject": m["subject"], "message": m["message"], "proposed": m["proposed"],
             "clash": m["status"] == "open" and all(a and a["answer"] == "yes" for a in answers.values())
                      and first_start(common, shortest) is None,
-            "created": ms(m["created_at"]), "remind_at": m["remind_at"], "remind_every": m["remind_every"], "remind_most": m["remind_most"],
+            "created": ms(m["created_at"]), "remind_at": m["remind_at"], "remind_most": m["remind_most"],
             "people": [{"email": p["email"], "group": p["grp"], "in_charge": p["in_charge"],
                         "stopped": opted_out(p["email"], user.id), "ask": may_ask(p["email"], user.id), "link": link(m, p), "viewed": ms(p["viewed_at"]),
                         "answer": p["answer"], "answered": ms(p["answered_at"]), "slots": p["slots"],
@@ -844,10 +841,27 @@ def stop(token):
 
 # ---- Reminders ----
 
-def may_remind(person, local):
-    """Whether the limits allow this person another reminder about this meeting today."""
+def may_remind(meeting, person, local):
+    """Whether it is long enough since this person's last reminder about this meeting."""
     ages = [(local.date() - datetime.fromtimestamp(t / 1000, local.tzinfo).date()).days for t in person["reminder_times"]]
-    return all(age >= REMIND_GAP for age in ages) and sum(age < 7 for age in ages) < MOST_A_WEEK
+    return all(age >= REMIND_GAPS[meeting["remind_most"]] for age in ages)
+
+
+def reminder_due(meeting, person, local):
+    """Whether today is the day for a person's next reminder to answer. The first is a gap after
+    sending, but no later than the last chosen time of day before a quarter of the way through the
+    period the proposed times cover."""
+    today = local.replace(hour=meeting["remind_at"] // 60, minute=meeting["remind_at"] % 60, second=0, microsecond=0)
+    if today <= meeting["created_at"]:
+        return False  # That time of day had gone by when the invitation was sent.
+    since = (person["reminded_at"] or meeting["created_at"]).astimezone(local.tzinfo).date()
+    due = since + timedelta(days=REMIND_GAPS[meeting["remind_most"]])
+    if not person["reminder_times"]:
+        first, last = meeting["proposed"][0][0], meeting["proposed"][-1][1]
+        quarter = datetime.fromtimestamp((3 * first + last) * 15, local.tzinfo)
+        latest = quarter.replace(hour=today.hour, minute=today.minute, second=0, microsecond=0)
+        due = min(due, (latest if latest < quarter else latest - timedelta(days=1)).date())
+    return local.date() >= due and may_remind(meeting, person, local)
 
 
 def send_reminders(now=None):
@@ -867,16 +881,7 @@ def send_reminders(now=None):
                 answers = group_answers(people)
                 midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
                 for person in people:
-                    last = (person["reminded_at"] or meeting["created_at"]).astimezone(local.tzinfo).date()
-                    wait = meeting["remind_every"]
-                    # If every proposed time will be past by then, the first reminder comes the next day.
-                    then = datetime.combine(last + timedelta(days=wait), local.timetz()).replace(
-                        hour=meeting["remind_at"] // 60, minute=meeting["remind_at"] % 60)
-                    if meeting["proposed"][-1][1] * 60 <= then.timestamp():
-                        wait = 1
-                    if (person["in_charge"] and not answers[person["grp"]]
-                            and person["reminders"] < meeting["remind_most"] and may_remind(person, local)
-                            and (local.date() - last).days >= wait
+                    if (person["in_charge"] and not answers[person["grp"]] and reminder_due(meeting, person, local)
                             and not opted_out(person["email"], meeting["user_id"])
                             # Nor if another of this sender's meetings has reminded them today.
                             and not one("SELECT 1 FROM meeting_invitees i JOIN meetings m ON m.id = i.meeting_id "
@@ -890,7 +895,7 @@ def send_reminders(now=None):
                     and day_before(meeting, meeting["start_at"]) <= now < datetime.fromtimestamp(meeting["start_at"] * 60, timezone.utc)):
                 at = f"{when(meeting['start_at'], meeting['timezone'])} {zone_name(meeting['timezone'], meeting['start_at'])}"
                 for person in people:
-                    if person["in_charge"] and may_remind(person, local) and not opted_out(person["email"], meeting["user_id"]):
+                    if person["in_charge"] and may_remind(meeting, person, local) and not opted_out(person["email"], meeting["user_id"]):
                         db().execute("UPDATE meeting_invitees SET reminded_at = %s, reminder_times = reminder_times || %s WHERE id = %s",
                                      (now, Jsonb([ms(now)]), person["id"]))
                         mail_person(meeting, person, f"Reminder: meeting {at}", f"Your meeting with {meeting['sender']} is at {at}.", wait=True)

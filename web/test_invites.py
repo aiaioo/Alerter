@@ -95,21 +95,26 @@ with app.test_request_context():
     ends_in = lambda days: db().execute("UPDATE meetings SET proposed = %s", (json.dumps(
         [[(invites.now_minutes() // 15 + days * 96) * 15 - 60, (invites.now_minutes() // 15 + days * 96) * 15]]),))
     ends_in(30)
-    assert invites.send_reminders(day(2, 6)) == 0  # by default, three days are given
-    assert invites.send_reminders(day(3, 5, 45)) == 0  # and not before 6:00
-    assert invites.send_reminders(day(3, 6)) == 2 and [m["to"] for m in sent] == ["bo@x.example", "di@y.example"]
-    assert invites.send_reminders(day(12, 6)) == 0  # one, by default
-    # Two, at 17:00.
+    assert invites.send_reminders(day(6, 6)) == 0  # by default, one a week
+    assert invites.send_reminders(day(7, 5, 45)) == 0  # and not before 6:00
+    assert invites.send_reminders(day(7, 6)) == 2 and [m["to"] for m in sent] == ["bo@x.example", "di@y.example"]
+    assert invites.send_reminders(day(13, 6)) == 0
+    assert invites.send_reminders(day(14, 6)) == 2  # and again, while there is no answer
+    # Two a week, at 17:00: at least 3 days apart.
     db().execute("UPDATE meetings SET remind_most = 2, remind_at = 1020")
-    assert invites.send_reminders(day(5, 17)) == 0 and invites.send_reminders(day(6, 16)) == 0
-    assert invites.send_reminders(day(6, 17)) == 2
-    assert invites.send_reminders(day(20, 17)) == 0  # never a third
-    # Times that would be over first bring the first reminder forward, but not the second.
-    db().execute("UPDATE meeting_invitees SET reminders = 0, reminded_at = NULL, reminder_times = '[]'")
-    ends_in(2)
-    assert invites.send_reminders(day(1, 17)) == 2
-    assert invites.send_reminders(day(2, 17)) == 0 and invites.send_reminders(day(3, 17)) == 0
-    db().execute("UPDATE meetings SET proposed = %s, remind_most = 1, remind_every = 3, remind_at = 360", (json.dumps(proposed),))
+    assert invites.send_reminders(day(16, 17)) == 0 and invites.send_reminders(day(17, 16)) == 0
+    assert invites.send_reminders(day(17, 17)) == 2
+    # The first comes before a quarter of the way through the proposed period, however long the gap.
+    minute = lambda moment: int(moment.timestamp()) // 60
+    db().execute("UPDATE meetings SET remind_most = 1, remind_at = 360")
+    for slots, due in (([[minute(day(2, 0)), minute(day(2, 1))], [minute(day(9, 23)), minute(day(10, 0))]], 3),
+                       ([[minute(day(3, 9)), minute(day(3, 10))]], 3)):
+        db().execute("UPDATE meeting_invitees SET reminders = 0, reminded_at = NULL, reminder_times = '[]'")
+        db().execute("UPDATE meetings SET proposed = %s", (json.dumps(slots),))
+        assert invites.send_reminders(day(due - 1, 6)) == 0
+        assert invites.send_reminders(day(due, 6)) == 2
+        assert invites.send_reminders(day(due + 1, 6)) == 0
+    db().execute("UPDATE meetings SET proposed = %s, remind_most = 1, remind_at = 360", (json.dumps(proposed),))
 assert [len(p["reminded"]) for p in latest()["people"]] == [1, 0, 1]
 assert guest.post(f"/api{links['bo']}/seen", json={}).status_code == 200
 assert latest()["people"][0]["seen"] >= latest()["people"][0]["viewed"]
