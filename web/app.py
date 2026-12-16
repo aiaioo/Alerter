@@ -175,7 +175,7 @@ def invite():
     user = auth.current_user()
     if not user:
         return redirect(url_for("auth.signin", next=request.path))
-    return page("invite.html", email=user.email, verified=invites.verified(user.id))
+    return page("invite.html", email=user.email, called=invites.called(user.id), verified=invites.verified(user.id))
 
 
 @app.route("/metrics/")
@@ -215,7 +215,7 @@ def user_devices(user):
 
 
 def account_page(user, status=200, **context):
-    return render_template("account.html", user=user.id, devices=user_devices(user), docs=documents(user.id), email=user.email, is_admin=user.is_admin, terminals=terminal.connected(user.id), password_captcha=auth.new_captcha(),
+    return render_template("account.html", user=user.id, devices=user_devices(user), docs=documents(user.id), email=user.email, is_admin=user.is_admin, name=one("SELECT name FROM users WHERE id = %s", user.id)[0], terminals=terminal.connected(user.id), password_captcha=auth.new_captcha(),
                            delete_captcha=auth.new_captcha(), **context), status
 
 
@@ -236,7 +236,7 @@ def account():
     if not user:
         return redirect(url_for("auth.signin", next=request.path))
     if request.method == "GET":
-        return account_page(user, changed="changed" in request.args)
+        return account_page(user, changed="changed" in request.args, named="named" in request.args)
     error = check_account_form(user, "password")
     if not error and not request.form.get("sure"):
         error = "Please tick the box to confirm."
@@ -244,6 +244,16 @@ def account():
         return account_page(user, 400, delete_error=error)
     db().execute("DELETE FROM users WHERE id = %s", (user.id,))
     return auth.end_session(url_for("auth.signup"))
+
+
+@app.route("/account/name", methods=["POST"])
+def change_name():
+    user = auth.current_user()
+    if not user:
+        return redirect(url_for("auth.signin", next=url_for("account")))
+    name = " ".join(request.form.get("name", "").split())  # One line: it goes into email titles.
+    db().execute("UPDATE users SET name = %s WHERE id = %s", (name[:100], user.id))
+    return redirect(url_for("account", named=1))
 
 
 @app.route("/account/terminal", methods=["POST"])

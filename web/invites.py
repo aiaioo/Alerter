@@ -241,9 +241,14 @@ def mail_person(meeting, person, subject, opening, extra_text="", extra_html="",
     mailer.send_email(person["email"], subject, text, html=html, reply_to=meeting["reply_to"], wait=wait)
 
 
-def default_subject(sender, mode):
-    """As the invite page shows it (invite.js)."""
-    return f"{sender}: are you free to meet? ({MODES[mode]})"
+def called(user_id):
+    """What an invitation's title calls the sender: their first name, else their email address."""
+    name, email = one("SELECT name, email FROM users WHERE id = %s", user_id)
+    return name.split()[0] if name.split() else email
+
+
+def default_subject(user_id):
+    return f"{called(user_id)} checking about next steps"
 
 
 def send_invitation(meeting, person, people, subject_prefix="", wait=False):
@@ -257,7 +262,7 @@ def send_invitation(meeting, person, people, subject_prefix="", wait=False):
                  f"{charge} is in charge of arranging it.")
     listed = "\n".join(f"  {span(s, meeting['timezone'])}" for s in meeting["proposed"]) or "  All since taken: please propose others."
     decline = link(meeting, person) + "#decline"
-    mail_person(meeting, person, subject_prefix + (meeting["subject"] or default_subject(meeting["sender"], meeting["mode"])),
+    mail_person(meeting, person, subject_prefix + (meeting["subject"] or default_subject(meeting["user_id"])),
                 f"{meeting['sender']} is checking whether you might be free to meet ({MODES[meeting['mode']]}).{group}",
                 extra_text=f"\nProposed times ({meeting['timezone']}):\n{listed}\n\nNone of these? Propose others, or decline, on your page.",
                 extra_html=calendar_html(meeting, person)

@@ -5,6 +5,14 @@
 {% block content %}
 <div class="account-columns">
 <div>
+<form method="post" action="{{ url_for('change_name') }}" class="card account" id="your-name">
+  <h2>Your name</h2>
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label>Name <input type="text" name="name" value="{{ name }}" maxlength="100" autocomplete="name"></label>
+  <p class="muted">Your first name is used in the title of meeting invitations. Without one, your email address is.</p>
+  <button>Save</button>
+  {% if named %}<p role="status">Saved.</p>{% endif %}
+</form>
 {% if changed %}<p role="status">Your password has been changed. Other browsers have been signed out.</p>{% endif %}
 {% if is_admin %}
 <section class="card account">

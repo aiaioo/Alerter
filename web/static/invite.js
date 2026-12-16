@@ -91,15 +91,10 @@
     $("duration").value = value;
   };
   setDuration(30);
-  // The email's title follows how you will meet, until it is changed. As default_subject in invites.py.
-  let ownTitle = false;
-  const usualTitle = () => `${$("subject").dataset.sender}: are you free to meet? (${{ video: "video call", "in-person": "in person", phone: "phone call" }[$("mode").value]})`;
-  $("subject").oninput = () => ownTitle = $("subject").value.trim() !== "";
-  $("subject").onblur = () => { if (!ownTitle) $("subject").value = usualTitle(); };
-  $("mode").onchange = () => {
-    $("url-line").hidden = $("mode").value !== "video";
-    if (!ownTitle) $("subject").value = usualTitle();
-  };
+  // A title left as it comes, or empty, is sent as none, and the server writes the usual one.
+  const ownTitle = () => $("subject").value === $("subject").defaultValue ? "" : $("subject").value.trim();
+  $("subject").onblur = () => { if (!$("subject").value.trim()) $("subject").value = $("subject").defaultValue; };
+  $("mode").onchange = () => $("url-line").hidden = $("mode").value !== "video";
   $("mode").onchange(); // The browser may have kept an earlier choice.
 
   let replaces = null;
@@ -123,7 +118,7 @@
     problem("");
     $("send").disabled = true;
     const sent = await post("/api/invites", { people, replaces, slots: slotsOf(painted), busy: slotsOf(taken),
-      reply_to: $("reply-to").value, message: $("message").value, subject: ownTitle ? $("subject").value : "", mode: $("mode").value, url: $("url").value,
+      reply_to: $("reply-to").value, message: $("message").value, subject: ownTitle(), mode: $("mode").value, url: $("url").value,
       duration: Number($("duration").value), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     $("send").disabled = false;
     if (!sent) return;
@@ -133,8 +128,7 @@
     $("replacing").hidden = true;
     $("url").value = "";
     $("message").value = $("message").defaultValue;
-    ownTitle = false;
-    $("subject").value = usualTitle();
+    $("subject").value = $("subject").defaultValue;
     $("reply-to").value = $("reply-to").defaultValue; // Your own address again.
     drawGroups();
     calendar.render();
@@ -154,8 +148,7 @@
     for (const key of ["message", "mode", "url"]) $(key).value = meeting[key];
     $("reply-to").value = meeting.reply_to;
     setDuration(meeting.duration);
-    ownTitle = Boolean(meeting.subject);
-    $("subject").value = meeting.subject;
+    $("subject").value = meeting.subject || $("subject").defaultValue;
     $("mode").onchange();
     painted.clear();
     for (const q of quartersOf(slots)) if (!taken.has(q)) painted.add(q);

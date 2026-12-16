@@ -40,7 +40,7 @@ made = ann.post("/api/invites", json=meeting)
 assert made.status_code == 200, made.json
 assert [m["to"] for m in sent] == ["bo@x.example", "cy@x.example", "di@y.example"]
 assert all(m["reply_to"] == "ann@host.example" for m in sent)
-assert sent[0]["subject"] == "ann@host.example: are you free to meet? (video call)"
+assert sent[0]["subject"] == "ann@host.example checking about next steps"
 assert "video call" in sent[0]["text"] and "<script>" not in sent[0]["html"] and "<table" in sent[0]["html"]
 links = {m["to"].split("@")[0]: re.search(r"/meet/[\w.=-]+", m["text"])[0] for m in sent}
 assert len(set(links.values())) == 3
@@ -161,6 +161,14 @@ assert ann.put("/api/data/tasks", json={"value": [by_hand], "version": version})
 assert "since been taken" in guest.get(links["fy"]).get_data(as_text=True)
 assert answer("fy", "yes", [[at(13), at(14)]]).status_code == 409
 assert "stretch" in ann.post("/api/invites", json={**two, "slots": [[at(13), at(14)]]}).json["error"]
+
+# With a name on the account, its first word is in the title, and nothing can add a header line.
+assert ann.post("/account/name", data={"csrf": csrf(ann, "/account/"), "name": " Ann\r\nLee "}).status_code == 302
+assert 'value="Ann Lee"' in ann.get("/account/").get_data(as_text=True)
+assert 'value="Ann checking about next steps"' in ann.get("/invite/").get_data(as_text=True)
+sent.clear()
+assert ann.post("/api/invites", json={**two, "people": [{"email": "gu@x.example", "group": 1, "in_charge": True}], "slots": [[at(15), at(16)]]}).status_code == 200
+assert sent[0]["subject"] == "Ann checking about next steps"
 
 assert "at most" in ann.post("/api/invites", json={**meeting, "people": [
     {"email": f"p{i}@z.example", "group": 1, "in_charge": i == 0} for i in range(199)]}).json["error"].lower()

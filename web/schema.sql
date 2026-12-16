@@ -169,3 +169,6 @@ ALTER TABLE meeting_invitees ADD COLUMN IF NOT EXISTS viewed_at TIMESTAMPTZ;
 
 -- The invitation's subject line, if the sender changed it from the usual one.
 ALTER TABLE meetings ADD COLUMN IF NOT EXISTS subject TEXT NOT NULL DEFAULT '';
+
+-- What the user is called, as entered on the account page. Its first word names them in invitations.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT '';
