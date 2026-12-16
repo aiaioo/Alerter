@@ -108,6 +108,12 @@ def when(minute, zone):
     return f"{at:%a} {at.day} {at:%b %Y}, {at:%H:%M}"
 
 
+def zone_name(zone, minute):
+    """"Asia/Kolkata (UTC+05:30)", with the offset as it is at that time."""
+    offset = f"{datetime.fromtimestamp(minute * 60, ZoneInfo(zone)):%z}"
+    return f"{zone} (UTC{offset[:3]}:{offset[3:5]})"
+
+
 def span(slot, zone):
     end = datetime.fromtimestamp(slot[1] * 60, ZoneInfo(zone))
     return f"{when(slot[0], zone)} to {end:%H:%M}"
@@ -206,7 +212,7 @@ def calendar_html(meeting, person):
         tables.append(f'<table cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px;margin:0 0 16px;table-layout:fixed">'
                       f'<tr><th style="{cell}"></th>{head}</tr>{"".join(body)}</table>')
     more = "<p>Later times are listed below and shown on your page.</p>" if len(weeks) > EMAIL_WEEKS else ""
-    return (f'<p style="font-size:13px">Times are in {escape(meeting["timezone"])}. <b>Green:</b> proposed (press a time to pick it). '
+    return (f'<p style="font-size:13px"><b>Green:</b> proposed (press a time to pick it). '
             f'<b>Grey:</b> not available.</p>{"".join(tables)}{more}')
 
 
@@ -238,7 +244,7 @@ def mail_person(meeting, person, subject, opening, extra_text="", extra_html="",
             f'<p>{"<br>".join(escape(line) for line in details(meeting))}</p>'
             + (f'<p style="white-space:pre-wrap;border-left:4px solid #3f5bd9;padding-left:12px">{escape(message)}</p>' if message else "")
             + f'<p>{button_html(mine, "Open the calendar and answer")}</p>{extra_html}{foot_html}</div>')
-    mailer.send_email(person["email"], subject, text, html=html, reply_to=meeting["reply_to"], wait=wait)
+    mailer.send_email(person["email"], subject, text, html=html, reply_to=meeting["sender"], wait=wait)
 
 
 def called(user_id):
@@ -262,10 +268,12 @@ def send_invitation(meeting, person, people, subject_prefix="", wait=False):
                  f"{charge} is in charge of arranging it.")
     listed = "\n".join(f"  {span(s, meeting['timezone'])}" for s in meeting["proposed"]) or "  All since taken: please propose others."
     decline = link(meeting, person) + "#decline"
+    zone = zone_name(meeting["timezone"], meeting["proposed"][0][0] if meeting["proposed"] else now_minutes())
+    in_zone = f"Times are in {meeting['sender']}'s time zone, {zone}. Your page can show them in another."
     mail_person(meeting, person, subject_prefix + (meeting["subject"] or default_subject(meeting["user_id"])),
                 f"{meeting['sender']} is checking whether you might be free to meet ({MODES[meeting['mode']]}).{group}",
-                extra_text=f"\nProposed times ({meeting['timezone']}):\n{listed}\n\nNone of these? Propose others, or decline, on your page.",
-                extra_html=calendar_html(meeting, person)
+                extra_text=f"\n{in_zone}\n\nProposed times:\n{listed}\n\nNone of these? Propose others, or decline, on your page.",
+                extra_html=f'<p style="font-size:15px"><b>{escape(in_zone)}</b></p>' + calendar_html(meeting, person)
                 + f'<p><b>Proposed times</b><br>{"<br>".join(escape(span(s, meeting["timezone"])) for s in meeting["proposed"])}</p>'
                 + (f'<p style="white-space:pre-wrap">{escape(group.strip())}</p>' if group else "")
                 + f'<p>{button_html(link(meeting, person), "Propose other times")}{button_html(decline, "Decline", "#b3261e")}</p>',
@@ -349,7 +357,7 @@ def confirm(meeting, start):
     """Fixes the time and tells everyone."""
     soon = start - now_minutes() < 24 * 60  # Too close for a reminder to add anything.
     db().execute("UPDATE meetings SET status = 'confirmed', start_at = %s, reminded = %s WHERE id = %s", (start, soon, meeting["id"]))
-    at = f"{when(start, meeting['timezone'])} ({meeting['timezone']})"
+    at = f"{when(start, meeting['timezone'])} {zone_name(meeting['timezone'], start)}"
     people = invitees_of(meeting["id"])
     task = calendar_task(meeting, people, start)
     change_tasks(meeting["user_id"], lambda tasks: [*(t for t in tasks if t.get("id") != task["id"]), task])
@@ -450,7 +458,6 @@ def create():
     mode, url, duration, zone = body.get("mode"), str(body.get("url") or "").strip(), body.get("duration"), body.get("timezone")
     message = str(body.get("message") or "")
     subject = " ".join(str(body.get("subject") or "").split())  # One line.
-    reply_to = auth.normalize_email(str(body.get("reply_to") or "")) or user.email
     proposed, busy = parse_slots(body.get("slots")), parse_slots(body.get("busy"), MAX_BUSY)
     try:
         ZoneInfo(zone)
@@ -458,8 +465,6 @@ def create():
         abort(400)
     if mode not in MODES or type(duration) is not int or not QUARTER <= duration <= 480 or duration % QUARTER or proposed is None or busy is None:
         abort(400)
-    if not auth.EMAIL_RE.match(reply_to) or len(reply_to) > auth.EMAIL_MAX_CHARS or any(c in reply_to for c in ",;<>\""):
-        return refuse("The reply-to address is not an email address.")
     url = url if mode == "video" else ""
     if url and (not url.startswith("https://") or len(url) > 500 or any(c.isspace() for c in url)):
         return refuse("A video link must start with https://.")
@@ -482,7 +487,7 @@ def create():
             return refuse(f"At most {MAX_PEOPLE} people can be invited in a day. Try again tomorrow.")
         meeting_id = one("INSERT INTO meetings (user_id, base_url, timezone, reply_to, subject, message, mode, url, duration, proposed, busy) "
                          "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                         user.id, mailer.base_url(request.host), zone, reply_to, subject, message, mode, url, duration,
+                         user.id, mailer.base_url(request.host), zone, user.email, subject, message, mode, url, duration,
                          Jsonb(proposed), Jsonb(busy))[0]
         for person in people:
             db().execute("INSERT INTO meeting_invitees (meeting_id, email, grp, in_charge) VALUES (%s, %s, %s, %s)",
@@ -532,7 +537,7 @@ def mine():
             common = free(m, future(common))
         out.append({
             "id": m["id"], "status": m["status"], "expired": expired(m, people), "finished": finished(m, people), "start": m["start_at"], "mode": m["mode"], "url": m["url"],
-            "duration": m["duration"], "subject": m["subject"], "message": m["message"], "reply_to": m["reply_to"], "proposed": m["proposed"],
+            "duration": m["duration"], "subject": m["subject"], "message": m["message"], "proposed": m["proposed"],
             "clash": m["status"] == "open" and all(a and a["answer"] == "yes" for a in answers.values())
                      and first_start(common, m["duration"]) is None,
             "created": ms(m["created_at"]),
@@ -629,11 +634,12 @@ def meet_page(token, problem="", saved=False, status=200):
     proposed = subtract(proposed, taken)
     gone = state == "open" and first_start(proposed, meeting["duration"]) is None
     group = [p for p in people if p["grp"] == person["grp"]]
-    data = {"duration": meeting["duration"], "proposed": proposed, "busy": merge(meeting["busy"] + taken), "open": state == "open",
+    data = {"zone": meeting["timezone"], "duration": meeting["duration"], "proposed": proposed, "busy": merge(meeting["busy"] + taken), "open": state == "open",
             "answer": answer and {"answer": answer["answer"], "slots": answer["slots"]},
             "pick": request.args.get("pick", type=int), "start": meeting["start_at"]}
     return render_template("meet.html", meeting=meeting, person=person, group=group, answer=answer, state=state, data=data,
                            mode=MODES[meeting["mode"]], length=lasting(meeting["duration"]), problem=problem, saved=saved, gone=gone,
+                           sender_zone=zone_name(meeting["timezone"], meeting["start_at"] or meeting["proposed"][0][0]),
                            stop=url_for("invites.stop", token=token)), status
 
 
@@ -738,7 +744,7 @@ def send_reminders():
                         db().execute("UPDATE meeting_invitees SET reminders = reminders + 1, reminded_at = now() WHERE id = %s", (person["id"],))
                         sent += 1
             elif meeting["status"] == "confirmed" and not meeting["reminded"] and 0 < meeting["start_at"] - now_minutes() <= 24 * 60:
-                at = f"{when(meeting['start_at'], meeting['timezone'])} ({meeting['timezone']})"
+                at = f"{when(meeting['start_at'], meeting['timezone'])} {zone_name(meeting['timezone'], meeting['start_at'])}"
                 for person in people:
                     if person["in_charge"] and not opted_out(person["email"], meeting["user_id"]):
                         mail_person(meeting, person, f"Reminder: meeting {at}", f"Your meeting with {meeting['sender']} is at {at}.", wait=True)

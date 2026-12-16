@@ -25,8 +25,9 @@
       &nbsp; <label class="inline"><input type="radio" name="kind" value="counter"> None work: propose other times</label></p>
     <p class="muted">Paint every time that suits you. The meeting takes the earliest one that suits everyone.</p>
     {% endif %}
+    <p><label class="inline">Show times in <select id="zone"></select></label></p>
+    <p class="muted">{{ meeting.sender }} is in {{ sender_zone }}.</p>
     {% include "_calendar.html" %}
-    <p class="muted" id="zone"></p>
   </section>
   {% if state == "open" %}
   <section class="card">

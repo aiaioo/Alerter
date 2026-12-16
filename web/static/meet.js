@@ -9,8 +9,14 @@
   const offered = quartersOf(data.proposed), busy = quartersOf(data.busy), painted = new Set();
   const free = q => q * QUARTER_MS >= Date.now() && !busy.has(q);
   const kind = () => document.querySelector("input[name=kind]:checked")?.value;
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  $("zone").textContent = `Times are shown in your time zone, ${zone}.`;
+
+  // The time zone times are shown in: this browser's, or one chosen, which is remembered.
+  const own = shownZone;
+  const all = [...new Set([own, data.zone, "UTC", ...(Intl.supportedValuesOf?.("timeZone") ?? [])])].sort();
+  $("zone").replaceChildren(...all.map(z => new Option(`${z.replaceAll("_", " ")}${z === data.zone ? " (the sender’s)" : z === own ? " (yours)" : ""}`, z)));
+  const kept = localStorage.getItem("meet-zone");
+  if (all.includes(kept)) setZone(kept);
+  $("zone").value = shownZone;
 
   // What was answered before is painted again; else a time pressed in the email.
   if (data.start) for (const q of quartersOf([[data.start, data.start + data.duration]])) painted.add(q);
@@ -34,7 +40,7 @@
   }
 
   const first = Math.min(...(painted.size ? painted : offered.size ? offered : [Date.now() / QUARTER_MS]));
-  const calendar = paintCalendar({ busy, offered, painted, editable: data.open, start: keyOf(new Date(first * QUARTER_MS)), onChange: chosen,
+  const calendar = paintCalendar({ busy, offered, painted, editable: data.open, start: dayKey(first * QUARTER_MS), onChange: chosen,
     canPaint: q => data.open && free(q) && offered.has(q) === (kind() === "yes") });
   chosen();
 
@@ -51,6 +57,16 @@
     };
     if (location.hash === "#decline") $("decline").scrollIntoView();
   }
-  const confirmed = $("confirmed");
-  if (confirmed) confirmed.textContent = `The meeting is confirmed for ${slotText([data.start, data.start + data.duration])}.`;
+  function confirmed() {
+    if ($("confirmed")) $("confirmed").textContent = `The meeting is confirmed for ${slotText([data.start, data.start + data.duration])} (${shownZone}).`;
+  }
+  confirmed();
+  // The same moments stay painted; only the clock they are read on changes.
+  $("zone").onchange = () => {
+    setZone($("zone").value);
+    localStorage.setItem("meet-zone", shownZone);
+    calendar.show(dayKey(first * QUARTER_MS));
+    chosen();
+    confirmed();
+  };
 }

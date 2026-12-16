@@ -1,11 +1,35 @@
 // The calendar that meeting times are painted on, looking like the Plan page's. Times are
-// counted in quarter hours since 1970, and shown in this browser's own time zone.
+// counted in quarter hours since 1970, and shown in this browser's own time zone unless
+// setZone chooses another.
 // Uses the date functions of plan-core.js.
 
 const QUARTER_MS = 15 * 60000;
 const HOUR_PX = 64;
-const quarterAt = (key, minute) => { const d = dateOf(key); return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, minute).getTime() / QUARTER_MS); };
-const clockOf = q => { const d = new Date(q * QUARTER_MS); return timeOf(d.getHours() * 60 + d.getMinutes()); };
+let shownZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+let clock, known; // The zone's clock, and the quarters already worked out in it.
+function setZone(zone) {
+  clock = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  shownZone = zone;
+  known = new Map();
+}
+setZone(shownZone);
+// The day and time a moment is in the zone, as { year, month, day, hour, minute }.
+const partsOf = ms => Object.fromEntries(clock.formatToParts(ms).map(p => [p.type, Number(p.value)]));
+const dayKey = ms => { const p = partsOf(ms); return `${p.year}-${pad(p.month)}-${pad(p.day)}`; };
+// How far the zone's clock is ahead of UTC at a moment.
+const aheadAt = ms => { const p = partsOf(ms); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(ms / 60000) * 60000; };
+
+// The quarter at a day and minute of the zone's clock. The offset is looked up twice, since it
+// may differ between the first guess and the answer when the clocks change.
+function quarterAt(key, minute) {
+  const id = `${key} ${minute}`;
+  if (!known.has(id)) {
+    const [y, m, d] = key.split("-").map(Number), wall = Date.UTC(y, m - 1, d, 0, minute);
+    known.set(id, Math.floor((wall - aheadAt(wall - aheadAt(wall))) / QUARTER_MS));
+  }
+  return known.get(id);
+}
+const clockOf = q => { const p = partsOf(q * QUARTER_MS); return timeOf(p.hour * 60 + p.minute); };
 
 // [[start, end]] in minutes, to a set of quarters and back.
 const quartersOf = slots => new Set(slots.flatMap(([a, b]) => Array.from({ length: (b - a) / 15 }, (_, i) => a / 15 + i)));
@@ -17,14 +41,14 @@ function slotsOf(set) {
   }
   return out;
 }
-const slotText = ([a, b]) => `${new Date(a * 60000).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}, ${clockOf(a / 15)} to ${clockOf(b / 15)}`;
+const slotText = ([a, b]) => `${new Date(a * 60000).toLocaleDateString(undefined, { timeZone: shownZone, weekday: "short", day: "numeric", month: "short", year: "numeric" })}, ${clockOf(a / 15)} to ${clockOf(b / 15)}`;
 
 // options: busy and offered (sets of quarters), painted (a set, changed by painting), canPaint(q),
 // onChange(), start (a day to show first), and editable (false to show no painting tools).
 function paintCalendar(options) {
   const $ = id => document.getElementById(id);
   let view = matchMedia("(max-width: 820px)").matches ? "day" : "week";
-  let cursor = options.start || keyOf(new Date());
+  let cursor = options.start || dayKey(Date.now());
   let erasing = false;
   const before = []; // The painted times as they were before each stroke, for Undo.
   const make = (tag, className, textContent = "") => Object.assign(document.createElement(tag), { className, textContent });
@@ -80,7 +104,7 @@ function paintCalendar(options) {
     }
     body.append(hours);
     for (const key of keys) {
-      const today = key === keyOf(new Date()) ? " is-today" : "";
+      const today = key === dayKey(Date.now()) ? " is-today" : "";
       const title = make("button", `col${today}`, format(key, { weekday: "short", day: "numeric" }));
       title.type = "button";
       title.onclick = () => { cursor = key; view = "day"; render(); };
@@ -173,7 +197,7 @@ function paintCalendar(options) {
   const step = n => { cursor = addDays(cursor, n * (view === "week" ? 7 : 1)); render(); };
   $("prev").onclick = () => step(-1);
   $("next").onclick = () => step(1);
-  $("today").onclick = () => { cursor = keyOf(new Date()); render(); };
+  $("today").onclick = () => { cursor = dayKey(Date.now()); render(); };
   render();
   // forget() drops the steps to undo, when what is painted has been replaced.
   return { render, show: key => { cursor = key; render(); }, forget: () => { before.length = 0; erasing = false; render(); } };

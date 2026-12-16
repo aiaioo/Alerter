@@ -127,7 +127,7 @@ CREATE TABLE IF NOT EXISTS meetings (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   base_url TEXT NOT NULL,
   timezone TEXT NOT NULL,
-  reply_to TEXT NOT NULL,
+  reply_to TEXT NOT NULL, -- The sender's own address.
   message TEXT NOT NULL DEFAULT '',
   mode TEXT NOT NULL CHECK (mode IN ('in-person', 'video', 'phone')),
   url TEXT NOT NULL DEFAULT '',

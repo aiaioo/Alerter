@@ -118,7 +118,7 @@
     problem("");
     $("send").disabled = true;
     const sent = await post("/api/invites", { people, replaces, slots: slotsOf(painted), busy: slotsOf(taken),
-      reply_to: $("reply-to").value, message: $("message").value, subject: ownTitle(), mode: $("mode").value, url: $("url").value,
+      message: $("message").value, subject: ownTitle(), mode: $("mode").value, url: $("url").value,
       duration: Number($("duration").value), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     $("send").disabled = false;
     if (!sent) return;
@@ -129,7 +129,6 @@
     $("url").value = "";
     $("message").value = $("message").defaultValue;
     $("subject").value = $("subject").defaultValue;
-    $("reply-to").value = $("reply-to").defaultValue; // Your own address again.
     drawGroups();
     calendar.forget();
     await list();
@@ -146,7 +145,6 @@
   function reuse(meeting, slots) {
     groups = [...new Set(meeting.people.map(p => p.group))].map(g => meeting.people.filter(p => p.group === g).map(p => ({ email: p.email, inCharge: p.in_charge })));
     for (const key of ["message", "mode", "url"]) $(key).value = meeting[key];
-    $("reply-to").value = meeting.reply_to;
     setDuration(meeting.duration);
     $("subject").value = meeting.subject || $("subject").defaultValue;
     $("mode").onchange();
@@ -157,7 +155,7 @@
     $("replacing").hidden = false;
     drawGroups();
     const first = Math.min(...painted);
-    if (painted.size) calendar.show(keyOf(new Date(first * QUARTER_MS)));
+    if (painted.size) calendar.show(dayKey(first * QUARTER_MS));
     $("groups").scrollIntoView();
   }
 

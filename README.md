@@ -115,8 +115,9 @@ browsing history and alerts you to these patterns:
   activated. The Metrics page shows each goal's changes.
 
   *Coordinating a meeting.* "Coordinate meeting" on the Plan page opens `/invite/`: paint proposed times on a calendar
-  (your timed events show as taken, without details), and give the people to invite, a reply-to address, a message, how you
-  will meet and for how long. Each person gets an email with the calendar and a personal link (no account needed) to pick
+  (your timed events show as taken, without details), and give the people to invite, a message, how you
+  will meet and for how long. Replies go to your account's address. Emails give times in your time zone, and each
+  person's page can show them in any. Each person gets an email with the calendar and a personal link (no account needed) to pick
   times, propose others, decline, or ask for no more emails. People are in confirmation groups: any one answers for the group,
   and the person in charge alone gets reminders. The meeting is confirmed at the earliest time every group picked,
   skipping times that any meeting on your calendar has since taken,

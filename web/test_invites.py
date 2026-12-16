@@ -22,7 +22,7 @@ at = lambda hour, minutes=0: base + hour * 60 + minutes
 meeting = {"people": [{"email": "Bo@x.example", "group": 1, "in_charge": True}, {"email": "cy@x.example", "group": 1, "in_charge": False},
                       {"email": "di@y.example", "group": 2, "in_charge": True}],
            "slots": [[at(9), at(12)]], "busy": [[at(10), at(10, 30)]], "duration": 60, "mode": "video", "url": "https://meet.example/abc",
-           "message": "<script>alert(1)</script>", "timezone": "Asia/Kolkata", "reply_to": ""}
+           "message": "<script>alert(1)</script>", "timezone": "Asia/Kolkata", "reply_to": "someone.else@z.example"}
 assert app.test_client().post("/api/invites", json=meeting).status_code == 401
 assert "Confirm your email" in ann.post("/api/invites", json=meeting).json["error"]
 
@@ -41,6 +41,7 @@ assert made.status_code == 200, made.json
 assert [m["to"] for m in sent] == ["bo@x.example", "cy@x.example", "di@y.example"]
 assert all(m["reply_to"] == "ann@host.example" for m in sent)
 assert sent[0]["subject"] == "ann@host.example checking about next steps"
+assert all("Asia/Kolkata (UTC+05:30)" in m["text"] and "Asia/Kolkata (UTC+05:30)" in m["html"] for m in sent)
 assert "video call" in sent[0]["text"] and "<script>" not in sent[0]["html"] and "<table" in sent[0]["html"]
 links = {m["to"].split("@")[0]: re.search(r"/meet/[\w.=-]+", m["text"])[0] for m in sent}
 assert len(set(links.values())) == 3
