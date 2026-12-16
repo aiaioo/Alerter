@@ -33,6 +33,10 @@
     <label>How you will meet <select id="mode"><option value="video">Video call</option><option value="in-person">In person</option><option value="phone">Phone call</option></select></label>
     <label id="url-line">Video meeting link (optional) <input type="url" id="url" placeholder="https://" maxlength="500"></label>
     <label>How long <select id="duration"></select></label>
+    <p class="muted remind-note">Only the person in charge of a group is reminded, and only until the group answers. Reminders about a meeting are at least 3 days apart, and never more than 2 in a week.</p>
+    <label>Reminders <select id="remind-most"><option value="1">One (recommended: least intrusive)</option><option value="2">Two at most</option></select></label>
+    <label>Days to wait before each <select id="remind-every"><option value="3">3 days (recommended)</option><option value="7">1 week</option></select></label>
+    <label>Time of day, yours <input type="time" id="remind-at" value="06:00" step="900"></label>
   </section>
   <section class="card">
     <p id="problem" class="alert" role="alert" hidden></p>

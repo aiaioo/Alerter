@@ -4,7 +4,7 @@
 {% block tagline %}From {{ meeting.sender }}, for {{ person.email }}.{% endblock %}
 {% block content %}
 <div class="planner invite">
-  <section class="card">
+  <section class="card{% if flash %} sent-flash flash-{{ flash }}{% endif %}">
     {% if problem %}<p class="alert" role="alert">{{ problem }}</p>{% endif %}
     {% if state == "confirmed" %}<h2 id="confirmed" data-start="{{ meeting.start_at }}">The meeting is confirmed.</h2>
     {% elif state == "cancelled" %}<h2>This meeting has been cancelled.</h2>
@@ -43,7 +43,7 @@
   </section>
   {% endif %}
   <p class="muted">{{ meeting.sender }} can see when you have opened this page, and your answer.</p>
-  <p><a href="{{ stop }}">I do not wish to receive any further emails</a></p>
+  <p><a href="{{ stop }}">I do not wish to receive any further emails from this person.</a></p>
 </div>
 {% endblock %}
 {% block scripts %}

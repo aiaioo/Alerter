@@ -127,10 +127,10 @@ ExecStart=$APP_DIR/.venv/bin/flask --app app send-reminders
 UNIT
 cat > /etc/systemd/system/minclutter-reminders.timer <<'UNIT'
 [Unit]
-Description=Send Goal Shepherd meeting reminders every hour
+Description=Send Goal Shepherd meeting reminders every quarter hour
 
 [Timer]
-OnCalendar=hourly
+OnCalendar=*:0/15
 Persistent=true
 
 [Install]

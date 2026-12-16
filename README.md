@@ -119,14 +119,14 @@ browsing history and alerts you to these patterns:
   will meet and for how long. Replies go to your account's address. Emails give times in your time zone, and each
   person's page can show them in any. Each person gets an email with the calendar and a personal link (no account needed) to pick
   times, propose others, decline, or ask for no more emails. People are in confirmation groups: any one answers for the group,
-  and the person in charge alone gets reminders. Whoever answers may choose another length. The meeting is confirmed at the earliest time every group picked, at the shortest length any chose,
+  and the person in charge alone gets reminders, at a time of day the sender chooses (6:00 in the sender's time zone if none), one reminder after three days by default, never more than one in three days or two in a week for a meeting; the status card shows what each led to. Anyone can stop a sender's emails; the sender is told and may ask once to be allowed again. Whoever answers may choose another length. The meeting is confirmed at the earliest time every group picked, at the shortest length any chose,
   skipping times that any meeting on your calendar has since taken,
   and is then put on your Plan page (cancelling it on `/invite/` takes it off). Each sent invitation has a card showing who has opened their page,
   picked a time, proposed others or declined. Under it, "Share links" gives each person's own link, to copy alone or in a message to send them. Senders
   confirm their own address once, and can invite at most 200 people a day. Email clients run no scripts, so painting happens
   on the web page; the email's calendar is a table whose times are links. A card for a cancelled, replaced, past or expired invitation can be removed from the list. The email's title is "<first name> checking when you're free" unless changed, with the
   name from the Account page (else your email address). Server code is `web/invites.py`; reminders are sent by
-  `flask --app app send-reminders`, which `deploy.py` runs hourly. Emails need `POSTMARK_TOKEN`; without it they are logged.
+  `flask --app app send-reminders`, which `deploy.py` runs every quarter hour. Emails need `POSTMARK_TOKEN`; without it they are logged.
 
   *Actual weeks.* On the Plan page, "Paint to update goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the

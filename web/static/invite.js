@@ -104,12 +104,25 @@
 
   let replaces = null;
 
+  const remindAt = () => { const [h, m] = ($("remind-at").value || "06:00").split(":").map(Number); return h * 60 + m; };
+  const clock = minutes => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
   async function post(url, body) {
     const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     if (response?.ok) return response.json();
     const answer = await response?.json().catch(() => null);
     problem(answer?.error || "That didn't work. Check your connection, reload the page and try again.");
+    // People who stopped these emails may be asked, once, to allow them again.
+    $("problem").append(...(answer?.ask || []).map(askButton));
     return null;
+  }
+
+  function askButton(email) {
+    return button(`Send one last request to ${email}`, async event => {
+      const pressed = event.currentTarget;
+      if (!confirm(`Ask ${email} to allow your invitations again? This can be done only once.`)) return;
+      if (await post("/api/invites/ask", { email })) { pressed.replaceWith(` ✓ Request sent to ${email}.`); list(); }
+    });
   }
 
   // A green border that fades, to show that a click worked.
@@ -169,7 +182,7 @@
     $("send").textContent = "Sending…";
     const sent = await post("/api/invites", { people, replaces, slots: slotsOf(painted), busy: slotsOf(taken),
       message: $("message").value, subject: ownTitle(), mode: $("mode").value, url: $("url").value,
-      duration: Number($("duration").value), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+      duration: Number($("duration").value), remind_at: remindAt(), remind_every: Number($("remind-every").value), remind_most: Number($("remind-most").value), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     sending = false;
     $("send").textContent = "Send invitations";
     check();
@@ -179,6 +192,9 @@
     replaces = null;
     $("replacing").hidden = true;
     $("url").value = "";
+    $("remind-at").value = "06:00";
+    $("remind-every").value = "3";
+    $("remind-most").value = "1";
     $("message").value = $("message").defaultValue;
     $("subject").value = $("subject").defaultValue;
     drawGroups();
@@ -204,6 +220,9 @@
     groups = [...new Set(meeting.people.map(p => p.group))].map(g => meeting.people.filter(p => p.group === g).map(p => ({ email: p.email, inCharge: p.in_charge })));
     for (const key of ["message", "mode", "url"]) $(key).value = meeting[key];
     setDuration(duration);
+    $("remind-at").value = clock(meeting.remind_at);
+    $("remind-every").value = meeting.remind_every;
+    $("remind-most").value = meeting.remind_most;
     $("subject").value = meeting.subject || $("subject").defaultValue;
     $("mode").onchange();
     painted.clear();
@@ -239,7 +258,7 @@
   // Each person's own link, the same as in their email: whoever opens it answers as them.
   function shareLinks(m) {
     const how = { video: "video call", "in-person": "in person", phone: "phone call" }[m.mode];
-    const rows = m.people.map(p => {
+    const rows = m.people.filter(p => !p.stopped).map(p => {
       const box = element("input", { type: "url", readOnly: true, value: p.link, ariaLabel: `Link for ${p.email}`, onfocus: e => e.target.select() });
       const text = m.status === "confirmed"
         ? `Our meeting (${how}) is confirmed for ${slotText([m.start, m.start + m.duration])}. Details: ${p.link}`
@@ -270,11 +289,25 @@
     return p.viewed ? ["Viewed, no answer", "warn", seen] : ["Not viewed", "", ""];
   }
 
+  // What came of the reminders to one person.
+  function reminderResponse(m, p, g) {
+    if (!p.reminded.length) return "";
+    const sent = `Reminded ${p.reminded.map(dayTime).join(" and ")}`;
+    const before = time => p.reminded.filter(r => r <= time).length;
+    const which = n => p.reminded.length > 1 ? `reminder ${n}` : "the reminder";
+    if (p.answered && before(p.answered)) return `${sent}: answered after ${which(before(p.answered))}`;
+    const other = g.by && g.by !== p.email && m.people.find(o => o.email === g.by)?.answered;
+    if (other && before(other)) return `${sent}: ${g.by} answered for the group afterwards`;
+    if (p.seen > p.reminded.at(-1)) return `${sent}: opened their page since, no answer`;
+    return `${sent}: no response yet`;
+  }
+
   function tally(m) {
     const count = test => m.people.filter(test).length;
     return [`${m.people.length} invited`, `${count(p => p.viewed || p.answer)} viewed`, `${count(p => p.answer === "yes")} picked a time`,
       `${count(p => p.answer === "counter")} proposed other times`, `${count(p => p.answer === "no")} declined`,
-      `${count(p => !p.answer)} not answered`].join(" · ");
+      `${count(p => !p.answer)} not answered`,
+      ...(count(p => p.reminded.length) ? [`${count(p => p.reminded.length)} reminded, ${count(p => p.reminded.length && p.answered >= p.reminded[0])} of them answered`] : [])].join(" · ");
   }
 
   function groupBlock(m, g) {
@@ -286,10 +319,11 @@
     }
     block.append(element("ul", { className: "items" }, ...people.map(p => {
       const [label, colour, more] = personStatus(p);
-      const notes = [p.in_charge && "In charge", p.stopped && "Unsubscribed", p.reminders && `Reminded ${p.reminders === 1 ? "once" : `${p.reminders} times`}`].filter(Boolean).join(" · ");
+      const notes = [p.in_charge && "In charge", p.stopped && (p.ask === "asked" ? "Stopped your emails; asked to allow them" : "Stopped your emails"), reminderResponse(m, p, g)].filter(Boolean).join(" · ");
       return element("li", { className: "status-person" }, element("strong", { textContent: p.email }),
         element("span", { className: `badge ${colour}`, textContent: label }),
-        element("small", { className: "muted", textContent: [more, notes].filter(Boolean).join(" · ") }));
+        element("small", { className: "muted", textContent: [more, notes].filter(Boolean).join(" · ") }),
+        ...(p.ask === "can" ? [askButton(p.email)] : []));
     })));
     if (g.answer !== "counter" || m.status !== "open") return block;
     const actions = element("div", { className: "actions" });
@@ -307,7 +341,7 @@
     const status = m.expired ? "Expired" : { open: m.clash ? "No time suits everyone" : "Waiting for answers", confirmed: m.start && `Confirmed: ${slotText([m.start, m.start + m.duration])}`,
       cancelled: "Cancelled", replaced: "Replaced by a newer invitation" }[m.status];
     const node = element("section", { className: "card status-card" }, element("h3", { textContent: status }),
-      element("p", { className: "muted", textContent: `${how}, ${lengthName(m.duration)}. Sent ${dayTime(m.created)}. First proposed: ${slotText(m.proposed[0])}.` }),
+      element("p", { className: "muted", textContent: `${how}, ${lengthName(m.duration)}. Sent ${dayTime(m.created)}. First proposed: ${slotText(m.proposed[0])}. ${m.remind_most === 1 ? "One reminder" : "Up to two reminders"}, after ${m.remind_every} days, at ${clock(m.remind_at)}.` }),
       element("p", { textContent: tally(m) }), ...m.groups.map(g => groupBlock(m, g)));
     if (m.finished) node.append(button("Remove", async () => {
       if (confirm("Remove this card from your list? Nobody is emailed, and your Plan page is not changed.") && await post(`/api/invites/${m.id}/remove`, {})) list();

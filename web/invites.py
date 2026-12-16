@@ -5,6 +5,10 @@ who they are (no account needed).
 Whoever answers may choose another length than the one asked for. A meeting is booked at the
 shortest length any group chose.
 
+Reminders go to the person in charge of a group, at a time of day the sender chooses (6:00 if
+none), at most once in 3 days and twice in a week for each meeting. Someone who stops a sender's emails can be asked, once, to allow
+them again.
+
 The people invited are in confirmation groups. Any one of a group answers for all of it, and the
 latest answer counts. When every group has picked proposed times, the meeting is at the earliest
 time, long enough, that all of them picked. A group may instead propose other times, which the
@@ -45,8 +49,13 @@ MAX_MESSAGE = 5000
 MAX_SUBJECT = 200
 HORIZON = 366 * 24 * 60
 EMAIL_WEEKS = 4  # Of the calendar drawn in an email; later times are only listed.
-REMIND_AFTER = timedelta(hours=24)
-MOST_REMINDERS = 2
+REMIND_AT = 6 * 60  # The time of day reminders go out, unless the sender chooses another.
+# About one meeting, nobody is reminded more than once in this many days, or this often in a week.
+REMIND_GAP = 3
+MOST_A_WEEK = 2
+REMIND_EVERY = (REMIND_GAP, 7)  # Days a sender may have pass before each reminder.
+REMIND_MOST = (1, 2)  # Reminders to answer, to one person about one meeting.
+STOP_WORDS = "I do not wish to receive any further emails from this person."
 VERIFY_LIFETIME = timedelta(hours=24)
 
 
@@ -169,6 +178,24 @@ def opted_out(email, user_id):
     return bool(one("SELECT 1 FROM mail_optouts WHERE lower(email) = lower(%s) AND (user_id IS NULL OR user_id = %s)", email, user_id))
 
 
+def may_ask(email, user_id):
+    """For someone who stopped this sender's emails: "can" if the one request to be allowed again
+    is still to be used, "asked" if it has been. None if there is nothing to ask: they haven't
+    stopped, or have stopped everybody's invitations."""
+    if one("SELECT 1 FROM mail_optouts WHERE lower(email) = lower(%s) AND user_id IS NULL", email):
+        return None
+    row = one("SELECT requested_at FROM mail_optouts WHERE lower(email) = lower(%s) AND user_id = %s", email, user_id)
+    return ("asked" if row[0] else "can") if row else None
+
+
+def allow_token(user_id, email):
+    """For the link in a request to be allowed again. Unlike an invitation link, the sender is
+    never shown it."""
+    said = f"{user_id}:{email.lower()}"
+    digest = hmac.new(current_app.config["SECRET_KEY"].encode(), f"allow:{said}".encode(), hashlib.sha256).digest()
+    return f"{base64.urlsafe_b64encode(said.encode()).decode()}.{base64.urlsafe_b64encode(digest[:18]).decode()}"
+
+
 def link(meeting, person, endpoint="invites.meet", **query):
     return meeting["base_url"] + url_for(endpoint, token=token_for(person["id"]), **query)
 
@@ -226,9 +253,9 @@ def calendar_html(meeting, person):
 
 def footer(meeting, person):
     stop = link(meeting, person, "invites.stop")
-    return (f"\nDon't want these emails? {stop}\n",
+    return (f"\n{STOP_WORDS} {stop}\n",
             f'<p style="font-size:12px;color:#62626a">Sent by {mailer.SITE_NAME} for {escape(meeting["sender"])}. '
-            f'<a href="{escape(stop)}">I do not wish to receive any further emails</a></p>')
+            f'<a href="{escape(stop)}">{STOP_WORDS}</a></p>')
 
 
 def details(meeting):
@@ -361,12 +388,21 @@ def calendar_task(meeting, people, start):
             "details": {"description": meeting["message"]}, "places": [place]}
 
 
+def day_before(meeting, start):
+    """When a confirmed meeting's reminder is due: the last time the sender's chosen time of day
+    comes round before it, which is that morning unless the meeting is earlier still."""
+    begins = datetime.fromtimestamp(start * 60, ZoneInfo(meeting["timezone"]))
+    due = begins.replace(hour=meeting["remind_at"] // 60, minute=meeting["remind_at"] % 60)
+    return due if due < begins else due - timedelta(days=1)
+
+
 def confirm(meeting, start, length):
     """Fixes the time and length, and tells everyone."""
     asked = meeting["duration"]
     meeting = {**meeting, "duration": length}
     db().execute("UPDATE meetings SET duration = %s WHERE id = %s", (length, meeting["id"]))
-    soon = start - now_minutes() < 24 * 60  # Too close for a reminder to add anything.
+    # If the time for its reminder has passed already, this email serves as one.
+    soon = day_before(meeting, start) <= datetime.now(timezone.utc)
     db().execute("UPDATE meetings SET status = 'confirmed', start_at = %s, reminded = %s WHERE id = %s", (start, soon, meeting["id"]))
     at = f"{when(start, meeting['timezone'])} {zone_name(meeting['timezone'], start)}"
     people = invitees_of(meeting["id"])
@@ -491,12 +527,17 @@ def create():
         return refuse(f"Keep the email title under {MAX_SUBJECT} characters.")
     if len(message) > MAX_MESSAGE:
         return refuse(f"Keep the message under {MAX_MESSAGE} characters.")
+    remind_at = body.get("remind_at", REMIND_AT)
+    remind_every, remind_most = body.get("remind_every", REMIND_GAP), body.get("remind_most", 1)  # The least intrusive.
+    if type(remind_at) is not int or not 0 <= remind_at < 24 * 60 or remind_every not in REMIND_EVERY or remind_most not in REMIND_MOST:
+        abort(400)
     proposed = free({"user_id": user.id, "timezone": zone}, subtract(future(proposed), busy))
     if first_start(proposed, duration) is None:
         return refuse(f"Paint at least one free stretch of {lasting(duration)} in the future.")
     stopped = [p["email"] for p in people if opted_out(p["email"], user.id)]
     if stopped:
-        return refuse(f"These people have asked for no more invitations: {', '.join(stopped)}. Remove them to send.")
+        return jsonify(error=f"These people have asked for no more emails from you: {', '.join(stopped)}. Remove them to send.",
+                       ask=[email for email in stopped if may_ask(email, user.id) == "can"]), 400
     with db().transaction():
         # The account's row is locked, so that two sends at once can't both fit under the limit.
         one("SELECT id FROM users WHERE id = %s FOR NO KEY UPDATE", user.id)
@@ -504,10 +545,10 @@ def create():
                    "WHERE m.user_id = %s AND m.created_at > now() - interval '1 day'", user.id)[0]
         if sent + len(people) > MAX_PEOPLE:
             return refuse(f"At most {MAX_PEOPLE} people can be invited in a day. Try again tomorrow.")
-        meeting_id = one("INSERT INTO meetings (user_id, base_url, timezone, reply_to, subject, message, mode, url, duration, proposed, busy) "
-                         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        meeting_id = one("INSERT INTO meetings (user_id, base_url, timezone, reply_to, subject, message, mode, url, duration, proposed, busy, "
+                         "remind_at, remind_every, remind_most) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                          user.id, mailer.base_url(request.host), zone, user.email, subject, message, mode, url, duration,
-                         Jsonb(proposed), Jsonb(busy))[0]
+                         Jsonb(proposed), Jsonb(busy), remind_at, remind_every, remind_most)[0]
         for person in people:
             db().execute("INSERT INTO meeting_invitees (meeting_id, email, grp, in_charge) VALUES (%s, %s, %s, %s)",
                          (meeting_id, person["email"], person["grp"], person["in_charge"]))
@@ -560,11 +601,11 @@ def mine():
             "duration": m["duration"], "subject": m["subject"], "message": m["message"], "proposed": m["proposed"],
             "clash": m["status"] == "open" and all(a and a["answer"] == "yes" for a in answers.values())
                      and first_start(common, shortest) is None,
-            "created": ms(m["created_at"]),
+            "created": ms(m["created_at"]), "remind_at": m["remind_at"], "remind_every": m["remind_every"], "remind_most": m["remind_most"],
             "people": [{"email": p["email"], "group": p["grp"], "in_charge": p["in_charge"],
-                        "stopped": opted_out(p["email"], user.id), "link": link(m, p), "viewed": ms(p["viewed_at"]),
+                        "stopped": opted_out(p["email"], user.id), "ask": may_ask(p["email"], user.id), "link": link(m, p), "viewed": ms(p["viewed_at"]),
                         "answer": p["answer"], "answered": ms(p["answered_at"]), "slots": p["slots"],
-                        "reminders": p["reminders"], "duration": length_of(p, m)} for p in people],
+                        "reminded": p["reminder_times"], "seen": ms(p["seen_at"]), "duration": length_of(p, m)} for p in people],
             "groups": [{"group": g, "by": a and a["email"], "answer": a and a["answer"], "slots": a["slots"] if a else [],
                         "duration": length_of(a, m) if a else m["duration"],
                         "free": free(m, future(a["slots"])) if a and a["answer"] == "counter" and m["status"] == "open" else []}
@@ -633,6 +674,46 @@ def accept(meeting_id):
     return jsonify(ok=True)
 
 
+@bp.route("/api/invites/ask", methods=["POST"])
+def ask():
+    """The one request to someone who stopped this sender's emails to allow them again. Its words
+    are fixed, so that it can't carry anything else."""
+    user = api_user()
+    email = str(json_body().get("email") or "")
+    if may_ask(email, user.id) != "can" or not one(
+            "UPDATE mail_optouts SET requested_at = now() WHERE lower(email) = lower(%s) AND user_id = %s "
+            "AND requested_at IS NULL RETURNING email", email, user.id):
+        return refuse("No request can be sent to that address.")
+    allow = mailer.base_url(request.host) + url_for("invites.allow", token=allow_token(user.id, email))
+    mailer.send_email(email, f"{user.email} asks to send you meeting invitations again",
+                      f"You asked {mailer.SITE_NAME} for no more emails from {user.email}. They ask you to allow them to "
+                      f"write about meeting times again.\n\nTo allow it: {allow}\n\nTo keep it as it is, do nothing. "
+                      "This is the only time you will be asked.\n")
+    return jsonify(ok=True)
+
+
+@bp.route("/allow/<token>", methods=["GET", "POST"])
+def allow(token):
+    try:
+        user_id, email = base64.urlsafe_b64decode(token.split(".")[0]).decode().split(":", 1)
+        user_id = int(user_id)
+    except ValueError:
+        abort(404)
+    if not hmac.compare_digest(token.encode(), allow_token(user_id, email).encode()):
+        abort(404)
+    found = one("SELECT email FROM users WHERE id = %s", user_id)
+    if not found:
+        abort(404)
+    sender = found[0]
+    if request.method == "POST":
+        db().execute("DELETE FROM mail_optouts WHERE lower(email) = lower(%s) AND user_id = %s", (email, user_id))
+        mailer.send_email(sender, f"{email} allows your invitations again",
+                          f"{email} has allowed you to send them meeting invitations again.\n")
+        return render_template("meet_note.html", title="Done", text=f"{sender} can send invitations to {email} again.")
+    return render_template("meet_note.html", title="Allow invitations again",
+                           text=f"Press the button to let {sender} send meeting invitations to {email} again.", button="Allow")
+
+
 # ---- The invited person's side ----
 
 def invited(token):
@@ -662,7 +743,9 @@ def meet_page(token, problem="", saved=False, status=200):
     return render_template("meet.html", meeting=meeting, person=person, group=group, answer=answer, state=state, data=data,
                            mode=MODES[meeting["mode"]], length=lasting(meeting["duration"]), problem=problem, saved=saved, gone=gone,
                            sender_zone=zone_name(meeting["timezone"], meeting["start_at"] or meeting["proposed"][0][0]),
-                           stop=url_for("invites.stop", token=token)), status
+                           stop=url_for("invites.stop", token=token),
+                           # The colour the answer just given flashes in.
+                           flash={"yes": "yes", "no": "no", "counter": "counter"}.get(saved)), status
 
 
 @bp.route("/meet/<token>")
@@ -679,7 +762,8 @@ def seen(token):
     json_body()
     user = auth.current_user()
     if not user or user.id != meeting["user_id"]:
-        db().execute("UPDATE meeting_invitees SET viewed_at = now() WHERE id = %s AND viewed_at IS NULL", (person["id"],))
+        db().execute("UPDATE meeting_invitees SET viewed_at = coalesce(viewed_at, now()), seen_at = now() WHERE id = %s",
+                     (person["id"],))
     return jsonify(ok=True)
 
 
@@ -715,7 +799,7 @@ def answer_invitation(token):
                      "viewed_at = coalesce(viewed_at, now()) WHERE id = %s",
                      (action, Jsonb(slots), length, person["id"]))
         if before and before["answer"] == action and before["slots"] == slots and length_of(before, meeting) == length:
-            return meet_page(token, saved=True)  # Nothing new to tell anyone.
+            return meet_page(token, saved=action)  # Nothing new to tell anyone.
         answers = group_answers(invitees_of(meeting["id"]))
         start = None
         if all(a and a["answer"] == "yes" for a in answers.values()):
@@ -735,7 +819,7 @@ def answer_invitation(token):
             mail_sender(meeting, f"{person['email']} {said}", f"{person['email']} {said}.{listed}"
                         + (f"\nLength: {lasting(length)} (you asked for {lasting(meeting['duration'])})." if action != "no" and length != meeting["duration"] else "")
                         + clash, reply_to=person["email"])
-    return meet_page(token, saved=True)
+    return meet_page(token, saved=action)
 
 
 @bp.route("/meet/<token>/stop", methods=["GET", "POST"])
@@ -743,36 +827,72 @@ def stop(token):
     meeting, person = invited(token)
     if request.method == "POST":
         whom = None if request.form.get("choice") == "all" else meeting["user_id"]
-        db().execute("INSERT INTO mail_optouts (email, user_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (person["email"], whom))
+        new = db().execute("INSERT INTO mail_optouts (email, user_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (person["email"], whom)).rowcount
+        if new:
+            email = person["email"]
+            mail_sender(meeting, f"{email} has stopped your emails" if whom else f"{email} has stopped all invitations",
+                        f"{email} has asked for no more emails from you. You can't send them further scheduling messages, "
+                        "but you can send one last request to allow it, from the invitation's card:" if whom else
+                        f"{email} has asked for no more invitations from anyone. You can't send them further scheduling messages.")
         return render_template("meet_note.html", title="Done",
-                               text=f"No more invitations will be sent to {person['email']}" + ("." if whom is None else f" from {meeting['sender']}."))
+                               text=f"No more invitations will be sent to {person['email']}." if whom is None else
+                               f"No more emails will be sent to {person['email']} from {meeting['sender']}, who has been told "
+                               "and may ask you just once to allow them again.")
     return render_template("meet_note.html", title="Stop these emails", text=f"Which emails should {person['email']} stop getting?",
-                           choices=[("sender", f"Those from {meeting['sender']}"), ("all", f"All invitations sent through {mailer.SITE_NAME}")])
+                           choices=[("sender", f"Those from this person ({meeting['sender']})"), ("all", f"All invitations sent through {mailer.SITE_NAME}")])
 
 
 # ---- Reminders ----
 
-def send_reminders():
-    """Reminds only the person in charge of each group: to answer, a day after the invitation
-    and once more a day later; and of a confirmed meeting, within a day of it. Returns how many."""
-    sent, now = 0, datetime.now(timezone.utc)
+def may_remind(person, local):
+    """Whether the limits allow this person another reminder about this meeting today."""
+    ages = [(local.date() - datetime.fromtimestamp(t / 1000, local.tzinfo).date()).days for t in person["reminder_times"]]
+    return all(age >= REMIND_GAP for age in ages) and sum(age < 7 for age in ages) < MOST_A_WEEK
+
+
+def send_reminders(now=None):
+    """Reminds only the person in charge of each group, at the time of day the sender chose: to
+    answer, and on the day of a confirmed meeting. Nobody gets more than one a day from a sender,
+    or more about one meeting than may_remind allows.
+    Returns how many."""
+    sent, now = 0, now or datetime.now(timezone.utc)
     for row in db().execute("SELECT id FROM meetings WHERE status IN ('open', 'confirmed')").fetchall():
         with db().transaction():
             meeting = meeting_by(row[0], lock=True)
             people = invitees_of(meeting["id"])
+            local = now.astimezone(ZoneInfo(meeting["timezone"]))
             if meeting["status"] == "open" and future(meeting["proposed"]):
+                if local.hour * 60 + local.minute < meeting["remind_at"]:
+                    continue
                 answers = group_answers(people)
+                midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
                 for person in people:
-                    if (person["in_charge"] and not answers[person["grp"]] and person["reminders"] < MOST_REMINDERS
-                            and now - (person["reminded_at"] or meeting["created_at"]) >= REMIND_AFTER
-                            and not opted_out(person["email"], meeting["user_id"])):
+                    last = (person["reminded_at"] or meeting["created_at"]).astimezone(local.tzinfo).date()
+                    wait = meeting["remind_every"]
+                    # If every proposed time will be past by then, the first reminder comes the next day.
+                    then = datetime.combine(last + timedelta(days=wait), local.timetz()).replace(
+                        hour=meeting["remind_at"] // 60, minute=meeting["remind_at"] % 60)
+                    if meeting["proposed"][-1][1] * 60 <= then.timestamp():
+                        wait = 1
+                    if (person["in_charge"] and not answers[person["grp"]]
+                            and person["reminders"] < meeting["remind_most"] and may_remind(person, local)
+                            and (local.date() - last).days >= wait
+                            and not opted_out(person["email"], meeting["user_id"])
+                            # Nor if another of this sender's meetings has reminded them today.
+                            and not one("SELECT 1 FROM meeting_invitees i JOIN meetings m ON m.id = i.meeting_id "
+                                        "WHERE m.user_id = %s AND lower(i.email) = lower(%s) AND i.reminded_at >= %s",
+                                        meeting["user_id"], person["email"], midnight)):
                         send_invitation(meeting, person, people, subject_prefix="Reminder: ", wait=True)
-                        db().execute("UPDATE meeting_invitees SET reminders = reminders + 1, reminded_at = now() WHERE id = %s", (person["id"],))
+                        db().execute("UPDATE meeting_invitees SET reminders = reminders + 1, reminded_at = %s, "
+                                     "reminder_times = reminder_times || %s WHERE id = %s", (now, Jsonb([ms(now)]), person["id"]))
                         sent += 1
-            elif meeting["status"] == "confirmed" and not meeting["reminded"] and 0 < meeting["start_at"] - now_minutes() <= 24 * 60:
+            elif (meeting["status"] == "confirmed" and not meeting["reminded"]
+                    and day_before(meeting, meeting["start_at"]) <= now < datetime.fromtimestamp(meeting["start_at"] * 60, timezone.utc)):
                 at = f"{when(meeting['start_at'], meeting['timezone'])} {zone_name(meeting['timezone'], meeting['start_at'])}"
                 for person in people:
-                    if person["in_charge"] and not opted_out(person["email"], meeting["user_id"]):
+                    if person["in_charge"] and may_remind(person, local) and not opted_out(person["email"], meeting["user_id"]):
+                        db().execute("UPDATE meeting_invitees SET reminded_at = %s, reminder_times = reminder_times || %s WHERE id = %s",
+                                     (now, Jsonb([ms(now)]), person["id"]))
                         mail_person(meeting, person, f"Reminder: meeting {at}", f"Your meeting with {meeting['sender']} is at {at}.", wait=True)
                         sent += 1
                 db().execute("UPDATE meetings SET reminded = TRUE WHERE id = %s", (meeting["id"],))
@@ -781,6 +901,6 @@ def send_reminders():
 
 @bp.cli.command("send-reminders")
 def send_reminders_command():
-    """Sends the meeting reminders that are due (run hourly)."""
+    """Sends the meeting reminders that are due (run every quarter hour)."""
     with current_app.test_request_context():  # For url_for.
         click.echo(f"Sent {send_reminders()} reminders.")

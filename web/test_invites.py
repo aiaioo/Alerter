@@ -1,6 +1,8 @@
 """Run with a throwaway database: createdb minclutter_test && python3 test_invites.py"""
 
+import json
 import re
+from datetime import datetime, timedelta
 import time
 import zoneinfo
 
@@ -79,11 +81,38 @@ def latest():
 
 # The person in charge alone is reminded, a day later, and only while their group is silent.
 sent.clear()
+india = zoneinfo.ZoneInfo("Asia/Kolkata")
+
+
+def day(number, hour, minute=0):
+    """That time of day in India, so many days from today."""
+    return (datetime.now(india) + timedelta(days=number)).replace(hour=hour, minute=minute, second=0, microsecond=0)
+
+
 with app.test_request_context():
-    assert invites.send_reminders() == 0
-    db().execute("UPDATE meetings SET created_at = now() - interval '2 days'")
-    assert invites.send_reminders() == 2 and [m["to"] for m in sent] == ["bo@x.example", "di@y.example"]
-    assert invites.send_reminders() == 0
+    proposed = db().execute("SELECT proposed FROM meetings").fetchone()[0]
+    # The proposed times are put far off, or near, to suit what is being tried.
+    ends_in = lambda days: db().execute("UPDATE meetings SET proposed = %s", (json.dumps(
+        [[(invites.now_minutes() // 15 + days * 96) * 15 - 60, (invites.now_minutes() // 15 + days * 96) * 15]]),))
+    ends_in(30)
+    assert invites.send_reminders(day(2, 6)) == 0  # by default, three days are given
+    assert invites.send_reminders(day(3, 5, 45)) == 0  # and not before 6:00
+    assert invites.send_reminders(day(3, 6)) == 2 and [m["to"] for m in sent] == ["bo@x.example", "di@y.example"]
+    assert invites.send_reminders(day(12, 6)) == 0  # one, by default
+    # Two, at 17:00.
+    db().execute("UPDATE meetings SET remind_most = 2, remind_at = 1020")
+    assert invites.send_reminders(day(5, 17)) == 0 and invites.send_reminders(day(6, 16)) == 0
+    assert invites.send_reminders(day(6, 17)) == 2
+    assert invites.send_reminders(day(20, 17)) == 0  # never a third
+    # Times that would be over first bring the first reminder forward, but not the second.
+    db().execute("UPDATE meeting_invitees SET reminders = 0, reminded_at = NULL, reminder_times = '[]'")
+    ends_in(2)
+    assert invites.send_reminders(day(1, 17)) == 2
+    assert invites.send_reminders(day(2, 17)) == 0 and invites.send_reminders(day(3, 17)) == 0
+    db().execute("UPDATE meetings SET proposed = %s, remind_most = 1, remind_every = 3, remind_at = 360", (json.dumps(proposed),))
+assert [len(p["reminded"]) for p in latest()["people"]] == [1, 0, 1]
+assert guest.post(f"/api{links['bo']}/seen", json={}).status_code == 200
+assert latest()["people"][0]["seen"] >= latest()["people"][0]["viewed"]
 
 sent.clear()
 assert answer("bo", "yes", [[at(10), at(10, 30)]]).status_code == 400  # not long enough
@@ -108,8 +137,11 @@ assert (event["places"][0]["date"], event["places"][0]["time"], event["length"])
 assert [p["email"] for p in event["people"]] == ["bo@x.example", "cy@x.example", "di@y.example"]
 sent.clear()
 with app.test_request_context():
-    db().execute("UPDATE meetings SET start_at = %s, reminded = FALSE", (invites.now_minutes() + 60,))
-    assert invites.send_reminders() == 2 and invites.send_reminders() == 0
+    db().execute("UPDATE meetings SET reminded = FALSE")
+    db().execute("UPDATE meeting_invitees SET reminder_times = '[]'")
+    morning = datetime.fromtimestamp(at(10, 30) * 60, india).replace(hour=6, minute=0)
+    assert invites.send_reminders(morning - timedelta(minutes=15)) == 0
+    assert invites.send_reminders(morning) == 2 and invites.send_reminders(morning) == 0
 assert ann.post(f"/api/invites/{done['id']}/cancel", json={}).status_code == 200
 assert plan() == []
 
@@ -134,8 +166,24 @@ assert [(e["id"], e["how"]) for e in plan()] == [(f"meet-{made['id']}", "Phone")
 stop = links["bo"] + "/stop"
 token = csrf(guest, stop)
 assert latest()["people"][0]["stopped"] is False
+assert "from this person." in guest.get(links["bo"]).get_data(as_text=True)
+sent.clear()
 assert guest.post(stop, data={"csrf": token, "choice": "sender"}).status_code == 200
-assert "no more invitations" in ann.post("/api/invites", json=solo).json["error"]
+assert [m["to"] for m in sent] == ["ann@host.example"] and "bo@x.example has stopped" in sent[0]["subject"]
+refused = ann.post("/api/invites", json=solo).json
+assert "no more emails" in refused["error"] and refused["ask"] == ["bo@x.example"]
+# One request to be allowed again, with a link the sender never sees.
+sent.clear()
+assert bea.post("/api/invites/ask", json={"email": "bo@x.example"}).status_code == 400
+assert ann.post("/api/invites/ask", json={"email": "bo@x.example"}).status_code == 200
+assert ann.post("/api/invites/ask", json={"email": "bo@x.example"}).status_code == 400
+assert [m["to"] for m in sent] == ["bo@x.example"] and latest()["people"][0]["ask"] == "asked"
+allow = re.search(r"/allow/[\w.=-]+", sent[0]["text"])[0]
+assert guest.get(allow).status_code == 200 and latest()["people"][0]["stopped"] is True  # looking allows nothing
+assert guest.get(allow[:-2] + "zz").status_code == 404
+assert guest.post(allow, data={"csrf": csrf(guest, allow)}).status_code == 200
+assert latest()["people"][0]["stopped"] is False
+assert guest.post(stop, data={"csrf": csrf(guest, stop), "choice": "sender"}).status_code == 200
 sent.clear()
 assert ann.post(f"/api/invites/{latest()['id']}/cancel", json={}).status_code == 200
 assert [m["to"] for m in sent] == ["cy@x.example"]
@@ -230,6 +278,15 @@ assert answer("ka", "yes", [[at(21, 30), at(21, 45)]], 15).status_code == 200
 assert (latest()["status"], latest()["start"], latest()["duration"]) == ("confirmed", at(21, 30), 15)
 assert plan()[-1]["length"] == 15
 assert any("You asked for 1 hour; it is booked for 15 minutes." in m["text"] for m in sent)
+
+# The answer just given flashes: green for a time picked, red for no, amber for other times.
+flashed = {**two, "slots": [[at(25), at(27)]], "people": [{"email": "lu@x.example", "group": 1, "in_charge": True}]}
+for action, slots in (("counter", [[at(28), at(29)]]), ("no", None), ("yes", [[at(25), at(26)]])):
+    sent.clear()
+    assert ann.post("/api/invites", json=flashed).status_code == 200
+    links["lu"] = re.search(r"/meet/[\w.=-]+", sent[0]["text"])[0]
+    assert "sent-flash" not in guest.get(links["lu"]).get_data(as_text=True)
+    assert f"sent-flash flash-{action}" in answer("lu", action, slots).get_data(as_text=True)
 
 assert "at most" in ann.post("/api/invites", json={**meeting, "people": [
     {"email": f"p{i}@z.example", "group": 1, "in_charge": i == 0} for i in range(199)]}).json["error"].lower()

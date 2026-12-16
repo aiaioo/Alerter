@@ -849,9 +849,12 @@ button.add-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #f97316; }
 :root[data-theme="dark"] .sent-note { color: #5fd28a; }
 .sent-note:empty { margin: 0; }
 .sent-flash { animation: sent-flash 2.5s ease-out; }
-@keyframes sent-flash { 0%, 40% { border-color: #22a559; box-shadow: 0 0 0 4px #22a559; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.sent-flash.flash-no { --flash: var(--danger); }
+.sent-flash.flash-counter { --flash: #e8a317; }
+@keyframes sent-flash { 0%, 40% { border-color: var(--flash, #22a559); box-shadow: 0 0 0 4px var(--flash, #22a559); } 100% { box-shadow: 0 0 0 0 transparent; } }
 p.spaced { margin-bottom: 2.5em; }
 .invite .locked { opacity: .45; }
+.invite .remind-note { margin: 24px 0 14px; }
 .alert { margin: 14px 0 18px; padding: 10px 14px; border: 2px solid var(--danger); border-radius: 10px; background: var(--danger-bg); font-weight: 600; animation: alert-flash .7s ease-in-out 3; }
 @keyframes alert-flash { 50% { box-shadow: 0 0 0 5px var(--danger); } }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 8px; }
