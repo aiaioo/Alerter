@@ -172,3 +172,7 @@ ALTER TABLE meetings ADD COLUMN IF NOT EXISTS subject TEXT NOT NULL DEFAULT '';
 
 -- What the user is called, as entered on the account page. Its first word names them in invitations.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT '';
+
+-- A finished invitation the sender has removed from their list. It is kept, so that the day's
+-- limit still counts it and old links still say what became of it.
+ALTER TABLE meetings ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT FALSE;

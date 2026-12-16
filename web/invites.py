@@ -500,12 +500,28 @@ def ms(moment):
     return moment and int(moment.timestamp() * 1000)
 
 
+def expired(meeting, people):
+    """An invitation that can no longer be confirmed: still open, with every time passed, both
+    those proposed and any proposed instead."""
+    if meeting["status"] != "open":
+        return False
+    instead = [a["slots"] for a in group_answers(people).values() if a and a["answer"] == "counter"]
+    return all(first_start(future(slots), meeting["duration"]) is None for slots in [meeting["proposed"], *instead])
+
+
+def finished(meeting, people):
+    """Whether nothing more will come of it, so that it may be removed from the sender's list."""
+    if meeting["status"] == "confirmed":
+        return meeting["start_at"] + meeting["duration"] <= now_minutes()
+    return meeting["status"] in ("cancelled", "replaced") or expired(meeting, people)
+
+
 @bp.route("/api/invites")
 def mine():
     """The sender's latest invitations and how they stand."""
     user = api_user()
     out = []
-    for m in rows("SELECT * FROM meetings WHERE user_id = %s ORDER BY id DESC LIMIT 30", user.id):
+    for m in rows("SELECT * FROM meetings WHERE user_id = %s AND NOT hidden ORDER BY id DESC LIMIT 30", user.id):
         people = invitees_of(m["id"])
         answers = group_answers(people)
         common = m["proposed"]
@@ -515,7 +531,7 @@ def mine():
         if m["status"] == "open":
             common = free(m, future(common))
         out.append({
-            "id": m["id"], "status": m["status"], "start": m["start_at"], "mode": m["mode"], "url": m["url"],
+            "id": m["id"], "status": m["status"], "expired": expired(m, people), "finished": finished(m, people), "start": m["start_at"], "mode": m["mode"], "url": m["url"],
             "duration": m["duration"], "subject": m["subject"], "message": m["message"], "reply_to": m["reply_to"], "proposed": m["proposed"],
             "clash": m["status"] == "open" and all(a and a["answer"] == "yes" for a in answers.values())
                      and first_start(common, m["duration"]) is None,
@@ -551,6 +567,22 @@ def cancel(meeting_id):
     for person in invitees_of(meeting_id):
         mail_person(meeting, person, f"Cancelled: meeting with {meeting['sender']}",
                     f"{meeting['sender']} has cancelled the meeting.")
+    return jsonify(ok=True)
+
+
+@bp.route("/api/invites/<int:meeting_id>/remove", methods=["POST"])
+def remove(meeting_id):
+    """Takes a finished invitation off the sender's list. A live one must be cancelled first, so
+    that nobody is left expecting a meeting."""
+    user = api_user()
+    json_body()
+    with db().transaction():
+        meeting = meeting_by(meeting_id, lock=True)
+        if not meeting or meeting["user_id"] != user.id:
+            abort(404)
+        if not finished(meeting, invitees_of(meeting_id)):
+            abort(409)
+        db().execute("UPDATE meetings SET hidden = TRUE WHERE id = %s", (meeting_id,))
     return jsonify(ok=True)
 
 

@@ -170,6 +170,28 @@ sent.clear()
 assert ann.post("/api/invites", json={**two, "people": [{"email": "gu@x.example", "group": 1, "in_charge": True}], "slots": [[at(15), at(16)]]}).status_code == 200
 assert sent[0]["subject"] == "Ann checking about next steps"
 
+# Only a finished invitation can be removed, and only by its sender.
+def card(number):
+    return next((m for m in ann.get("/api/invites").json["meetings"] if m["id"] == number), None)
+
+
+remove = lambda who, number: who.post(f"/api/invites/{number}/remove", json={}).status_code
+live = latest()["id"]
+assert not card(live)["finished"] and not card(live)["expired"] and remove(ann, live) == 409
+with app.app_context():
+    db().execute("UPDATE meetings SET proposed = '[[15, 75]]' WHERE id = %s", (live,))
+assert card(live)["expired"] and card(live)["finished"]
+assert remove(bea, live) == 404 and remove(ann, live) == 200 and card(live) is None
+booked = latest()["id"]
+assert ann.post(f"/api/invites/{booked}/cancel", json={}).status_code == 200
+assert card(booked)["finished"] and not card(booked)["expired"] and remove(ann, booked) == 200
+past = next(m for m in ann.get("/api/invites").json["meetings"] if m["status"] == "confirmed")
+assert not past["finished"] and remove(ann, past["id"]) == 409
+with app.app_context():
+    db().execute("UPDATE meetings SET start_at = 15 WHERE id = %s", (past["id"],))
+before = plan()
+assert remove(ann, past["id"]) == 200 and card(past["id"]) is None and plan() == before
+
 assert "at most" in ann.post("/api/invites", json={**meeting, "people": [
     {"email": f"p{i}@z.example", "group": 1, "in_charge": i == 0} for i in range(199)]}).json["error"].lower()
 print("ok")

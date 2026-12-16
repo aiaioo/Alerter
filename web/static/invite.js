@@ -246,12 +246,15 @@
 
   function card(m) {
     const how = { video: "Video call", "in-person": "In person", phone: "Phone call" }[m.mode];
-    const status = { open: m.clash ? "No time suits everyone" : "Waiting for answers", confirmed: m.start && `Confirmed: ${slotText([m.start, m.start + m.duration])}`,
+    const status = m.expired ? "Expired" : { open: m.clash ? "No time suits everyone" : "Waiting for answers", confirmed: m.start && `Confirmed: ${slotText([m.start, m.start + m.duration])}`,
       cancelled: "Cancelled", replaced: "Replaced by a newer invitation" }[m.status];
     const node = element("section", { className: "card status-card" }, element("h3", { textContent: status }),
       element("p", { className: "muted", textContent: `${how}, ${lengthName(m.duration)}. Sent ${dayTime(m.created)}. First proposed: ${slotText(m.proposed[0])}.` }),
       element("p", { textContent: tally(m) }), ...m.groups.map(g => groupBlock(m, g)));
-    if (m.status === "open" || m.status === "confirmed") node.append(shareLinks(m), button("Cancel meeting", async () => {
+    if (m.finished) node.append(button("Remove", async () => {
+      if (confirm("Remove this card from your list? Nobody is emailed, and your Plan page is not changed.") && await post(`/api/invites/${m.id}/remove`, {})) list();
+    }));
+    else node.append(shareLinks(m), button("Cancel meeting", async () => {
       if (confirm("Cancel this meeting and email everyone invited?") && await post(`/api/invites/${m.id}/cancel`, {})) { list(); store.refresh(true); }
     }));
     return node;

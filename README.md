@@ -123,7 +123,7 @@ browsing history and alerts you to these patterns:
   and is then put on your Plan page (cancelling it on `/invite/` takes it off). Each sent invitation has a card showing who has opened their page,
   picked a time, proposed others or declined. Under it, "Share links" gives each person's own link, to copy alone or in a message to send them. Senders
   confirm their own address once, and can invite at most 200 people a day. Email clients run no scripts, so painting happens
-  on the web page; the email's calendar is a table whose times are links. The email's title is "<first name> checking about next steps" unless changed, with the
+  on the web page; the email's calendar is a table whose times are links. A card for a cancelled, replaced, past or expired invitation can be removed from the list. The email's title is "<first name> checking about next steps" unless changed, with the
   name from the Account page (else your email address). Server code is `web/invites.py`; reminders are sent by
   `flask --app app send-reminders`, which `deploy.py` runs hourly. Emails need `POSTMARK_TOKEN`; without it they are logged.
 
