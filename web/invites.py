@@ -262,7 +262,7 @@ def called(user_id):
 
 
 def default_subject(user_id):
-    return f"{called(user_id)} checking about next steps"
+    return f"{called(user_id)} checking when you're free"
 
 
 def send_invitation(meeting, person, people, subject_prefix="", wait=False):
@@ -279,7 +279,7 @@ def send_invitation(meeting, person, people, subject_prefix="", wait=False):
     zone = zone_name(meeting["timezone"], meeting["proposed"][0][0] if meeting["proposed"] else now_minutes())
     in_zone = f"Times are in {meeting['sender']}'s time zone, {zone}. Your page can show them in another."
     mail_person(meeting, person, subject_prefix + (meeting["subject"] or default_subject(meeting["user_id"])),
-                f"{meeting['sender']} is checking whether you might be free to meet ({MODES[meeting['mode']]}).{group}",
+                f"{meeting['sender']} is checking when you're free ({MODES[meeting['mode']]}).{group}",
                 extra_text=f"\n{in_zone}\n\nProposed times:\n{listed}\n\nNone of these? Propose others, or decline, on your page.",
                 extra_html=f'<p style="font-size:15px"><b>{escape(in_zone)}</b></p>' + calendar_html(meeting, person)
                 + f'<p><b>Proposed times</b><br>{"<br>".join(escape(span(s, meeting["timezone"])) for s in meeting["proposed"])}</p>'
@@ -709,7 +709,7 @@ def answer_invitation(token):
         if action != "no" and first_start(slots, length) is None:
             if first_start(picked, length) is not None:
                 return meet_page(token, "Those times have since been taken. Please choose others.", status=409)
-            return meet_page(token, f"Paint at least {lasting(length)} in one stretch, or choose a shorter meeting.", status=400)
+            return meet_page(token, f"Paint at least {lasting(length)} in one stretch.", status=400)
         before = group_answers(invitees_of(meeting["id"]))[person["grp"]]
         db().execute("UPDATE meeting_invitees SET answer = %s, slots = %s, duration = %s, answered_at = now(), "
                      "viewed_at = coalesce(viewed_at, now()) WHERE id = %s",

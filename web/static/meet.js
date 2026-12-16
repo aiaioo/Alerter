@@ -35,22 +35,19 @@
 
   // A stroke of paint covers the length asked for, up to an hour.
   const brush = Math.min(data.duration, 60);
-  // How long the meeting is: as asked, until one is chosen here. Erasing what was painted down
-  // to less than the brush shortens it to match.
+  // How long the meeting is comes from what is painted: as asked, or shorter if no stretch is
+  // that long. One stroke of a brush cut short at an hour doesn't count as asking for less.
   const lengthName = m => [m >= 60 && `${Math.floor(m / 60)} hour${m >= 120 ? "s" : ""}`, m % 60 && `${m % 60} minutes`].filter(Boolean).join(" ");
   const longest = () => Math.max(0, ...slotsOf(painted).map(([a, b]) => b - a));
-  let ownLength = data.answer?.duration ?? null;
-  if (data.open) {
-    const lengths = [...new Set([15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480, data.duration, ownLength ?? data.duration])].sort((a, b) => a - b);
-    $("length").replaceChildren(...lengths.map(m => new Option(lengthName(m), m)));
-    $("length").onchange = () => { ownLength = Number($("length").value); chosen(); };
-  }
+  const meetingLength = () => {
+    const most = longest();
+    return !most || most >= data.duration || (most === brush && data.duration > brush) ? data.duration : most;
+  };
 
   function chosen() {
     if (!data.open) return;
-    $("length").value = ownLength ?? (longest() && longest() < brush ? longest() : data.duration);
-    if (!$("length").value) $("length").value = data.duration; // A stretch with no option of its own, such as 75 minutes.
-    const length = Number($("length").value);
+    const length = meetingLength();
+    $("length").value = length;
     $("chosen").textContent = painted.size ? `Your times:\n${slotsOf(painted).map(slotText).join("\n")}` : "No times painted yet.";
     if (length !== data.duration) $("chosen").textContent += `\nMeeting length: ${lengthName(length)} (you were asked for ${lengthName(data.duration)}).`;
     $("confirm").textContent = `${kind() === "counter" ? "Propose these times" : "Confirm these times"} (${lengthName(length)})`;
@@ -80,10 +77,10 @@
         if (!confirm("Decline this meeting?")) event.preventDefault();
         return;
       }
-      const length = Number($("length").value);
+      const length = meetingLength();
       if (longest() < length) {
         event.preventDefault();
-        complain(painted.size ? `Paint at least ${lengthName(length)} in one stretch, or choose a shorter meeting.` : "Paint the times that suit you on the calendar first.");
+        complain(painted.size ? `Paint at least ${lengthName(length)} in one stretch.` : "Paint the times that suit you on the calendar first.");
         return;
       }
       $("slots").value = JSON.stringify(slotsOf(painted));

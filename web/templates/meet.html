@@ -36,7 +36,7 @@
     <form method="post" class="actions" id="answer">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <input type="hidden" name="slots" id="slots">
-      <label class="inline">How long <select name="duration" id="length"></select></label>
+      <input type="hidden" name="duration" id="length">
       <button class="primary" name="action" value="yes" id="confirm">Confirm these times</button>
       <button name="action" value="no" id="decline">Decline the meeting</button>
     </form>

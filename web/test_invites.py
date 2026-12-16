@@ -45,7 +45,7 @@ made = ann.post("/api/invites", json=meeting)
 assert made.status_code == 200, made.json
 assert [m["to"] for m in sent] == ["bo@x.example", "cy@x.example", "di@y.example"]
 assert all(m["reply_to"] == "ann@host.example" for m in sent)
-assert sent[0]["subject"] == "ann@host.example checking about next steps"
+assert sent[0]["subject"] == "ann@host.example checking when you're free"
 assert all("Asia/Kolkata (UTC+05:30)" in m["text"] and "Asia/Kolkata (UTC+05:30)" in m["html"] for m in sent)
 assert "video call" in sent[0]["text"] and "<script>" not in sent[0]["html"] and "<table" in sent[0]["html"]
 links = {m["to"].split("@")[0]: re.search(r"/meet/[\w.=-]+", m["text"])[0] for m in sent}
@@ -177,10 +177,10 @@ assert ann.post(f"/api/invites/{latest()['id']}/remove", json={}).status_code ==
 # With a name on the account, its first word is in the title, and nothing can add a header line.
 assert ann.post("/account/name", data={"csrf": csrf(ann, "/account/"), "name": " Ann\r\nLee "}).status_code == 302
 assert 'value="Ann Lee"' in ann.get("/account/").get_data(as_text=True)
-assert 'value="Ann checking about next steps"' in ann.get("/invite/").get_data(as_text=True)
+assert 'value="Ann checking when you&#39;re free"' in ann.get("/invite/").get_data(as_text=True)
 sent.clear()
 assert ann.post("/api/invites", json={**two, "people": [{"email": "gu@x.example", "group": 1, "in_charge": True}], "slots": [[at(15), at(16)]]}).status_code == 200
-assert sent[0]["subject"] == "Ann checking about next steps"
+assert sent[0]["subject"] == "Ann checking when you're free"
 
 # Only a finished invitation can be removed, and only by its sender.
 def card(number):
