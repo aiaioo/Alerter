@@ -265,6 +265,11 @@ const needsDetails = (e, today, now = Date.now()) => Boolean(e.eid) && !e.gone &
   !(!e.time && e.detailsAt) &&
   (e.detailsFor !== eventSignature(e) || e.detailsVer !== READER || (!e.details && now - e.detailsAt > 7 * 24 * 60 * 60 * 1000));
 
+// An event as noted when its page gave nothing: read now, so that it isn't opened again for a week.
+// What was read before stays, unless the event has changed since.
+const detailsUnread = (e, now = Date.now()) => ({ ...e, details: e.detailsFor === eventSignature(e) ? e.details ?? null : null,
+  detailsFor: eventSignature(e), detailsAt: now, detailsVer: READER, seen: now });
+
 // The calendar events without those from before yesterday, and no more than 400.
 function pruneGcal(events, now = Date.now()) {
   const oldest = new Date(now - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -726,4 +731,4 @@ function onTopic(title, topics) {
   return !phrases.length || phrases.some(p => haystack.includes(` ${p} `));
 }
 
-if (typeof module !== "undefined") module.exports = { BREAKS_PER_DAY, breakLimit, maxBreaks, dayIn, visibleDays, missingEvents, READER, guestsInText, unwrapLink, videoLinksIn, cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, channelsListed, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };
+if (typeof module !== "undefined") module.exports = { BREAKS_PER_DAY, breakLimit, maxBreaks, dayIn, visibleDays, missingEvents, READER, guestsInText, unwrapLink, videoLinksIn, cleanDetails, hasDetails, readDetails, eventSignature, needsDetails, detailsUnread, calendarWeekUrls, parseChip, pruneGcal, addSave, saveTime, videoKeys, channelsListed, excepted, breakUntil, startBreak, siteOf, goalWindows, allowed, pagePreview, addToQueue, hoursUntil, shelvesHidden, previewsOff, activeTopics, blockedPath, blockingRules, cleanDomain, topSites, blockedSites, autoplayOff, tally, longBlock, shortsBlock, isShort, videoBlocked, activeUntil, cleanSettings, onTopic, words };

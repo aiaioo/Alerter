@@ -165,8 +165,8 @@ async function lookAheadOnce() {
       // A page that gave nothing is noted, so that it isn't opened again at once.
       const { gcal: after } = await api.storage.local.get({ gcal: {} });
       const was = after[key];
-      if (was && was.detailsFor !== eventSignature(was)) {
-        await api.storage.local.set({ gcal: { ...after, [key]: { ...was, details: null, detailsFor: eventSignature(was), detailsAt: Date.now(), detailsVer: READER, seen: Date.now() } } });
+      if (was && needsDetails(was, today())) {
+        await api.storage.local.set({ gcal: { ...after, [key]: detailsUnread(was) } });
       }
     }
   }
