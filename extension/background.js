@@ -73,6 +73,7 @@ const NEAR = { days: 28, every: 2 * 60 * 60 * 1000 };
 const FAR = { days: 90, every: 7 * 24 * 60 * 60 * 1000 };
 const DETAILS_PER_LOOK = 25;
 const PAGE_TIMEOUT = 8000;
+const RETRY_UNREAD = 7 * 24 * 60 * 60 * 1000;
 let worker = null; // the ID of the one background tab
 let reading = null; // ends the wait for the page being read
 let lookingAhead = false;
@@ -148,7 +149,12 @@ async function lookAheadOnce() {
   // The far look includes the near one, so it counts as both.
   const far = now - gcalFar >= FAR.every;
   const due = far || now - gcalNear >= NEAR.every;
-  if (!due && !Object.values(gcal).some(e => needsDetails(e, today(), now))) return;
+  // Pages that gave nothing, by event ID, with when. Kept apart from the events, which a sync or a
+  // calendar page may write over, so that such a page is never opened again and again.
+  const { gcalUnread } = await api.storage.local.get({ gcalUnread: {} });
+  const unread = Object.fromEntries(Object.entries(gcalUnread).filter(([, at]) => now - at < RETRY_UNREAD));
+  const wanted = e => needsDetails(e, today(), Date.now()) && !(e.eid in unread);
+  if (!due && !Object.values(gcal).some(wanted)) return;
   {
     if (due) {
       await api.storage.local.set(far ? { gcalNear: now, gcalFar: now } : { gcalNear: now });
@@ -158,13 +164,22 @@ async function lookAheadOnce() {
     }
     // The weeks just read may have shown new events.
     const latest = (await api.storage.local.get({ gcal: {} })).gcal;
-    const pending = Object.entries(latest).filter(([, e]) => needsDetails(e, today(), Date.now()))
+    const pending = Object.entries(latest).filter(([, e]) => wanted(e))
       .sort(([, a], [, b]) => a.date.localeCompare(b.date)).slice(0, DETAILS_PER_LOOK);
     for (const [key, e] of pending) {
+      if (e.eid in unread) continue; // the same event under another day
+      // Written down before the page is opened, in case the extension is restarted while reading it.
+      unread[e.eid] = Date.now();
+      await api.storage.local.set({ gcalUnread: unread });
+      const started = unread[e.eid];
       await visit(`https://calendar.google.com${e.u || "/calendar"}/r/eventedit/${e.eid}`);
       // A page that gave nothing is noted, so that it isn't opened again at once.
       const { gcal: after } = await api.storage.local.get({ gcal: {} });
       const was = after[key];
+      if (was?.detailsAt >= started) {
+        delete unread[e.eid];
+        await api.storage.local.set({ gcalUnread: unread });
+      }
       if (was && needsDetails(was, today())) {
         await api.storage.local.set({ gcal: { ...after, [key]: detailsUnread(was) } });
       }
