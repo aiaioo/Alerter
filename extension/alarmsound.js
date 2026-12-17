@@ -93,17 +93,18 @@ async function ringAgain(api) {
 // { lines: [what the alarms said], at (ms) }. alarmpopup.js draws it on each web page;
 // on a page it can't reach (the new-tab page, browser pages), a small window of
 // alarm.html is opened instead. "I heard you" removes it, and the alarm stops.
-const POPUP_LINES = 5;
+// A new popup closes the one before: only the latest alarm is shown.
 
-// The popup after an alarm says something: its lines added, the latest last.
+// The popup after an alarm says something: that alarm's line, in place of the earlier ones.
+// What the earlier ones carried is kept, as they are still unanswered.
 // "ids" are the alarms' names, for telling the site they were heard.
 // "after" is what is said once it is heard.
 // "defer" is "wake" or "sleep" if the alarm can be put off 30 minutes; "delay" is "goal" if the next goal can be started 30 minutes later.
 function withLine(popup, text, now = Date.now(), id = null, after = null, defer = null, delay = null) {
   const fresh = popup && now - popup.at < REPEAT.cap * 1000;
-  const old = fresh ? popup : { lines: [], ids: [], after: [] };
+  const old = fresh ? popup : { ids: [], after: [] };
   const deferring = defer || old.defer, delaying = delay || old.delay;
-  return { lines: [...old.lines, text].slice(-POPUP_LINES), ids: [...(old.ids || []), ...(id ? [id] : [])],
+  return { lines: [text], ids: [...(old.ids || []), ...(id ? [id] : [])],
     after: [...(old.after || []), ...(after ? [after] : [])], ...(deferring ? { defer: deferring } : {}), ...(delaying ? { delay: delaying } : {}), at: now };
 }
 
@@ -111,6 +112,8 @@ async function showPopup(api, alarm) {
   const { alarmPopup = null } = await api.storage.local.get("alarmPopup");
   await api.storage.local.set({ alarmPopup: withLine(alarmPopup, alarm.text, Date.now(), alarm.hid, alarm.afterHeard, alarm.defer, alarm.delay) });
   const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true });
+  // Earlier popup windows close themselves (see alarm.js). With none open, no one answers.
+  await api.runtime?.sendMessage({ type: "close-alarm-windows" })?.catch(() => {});
   // Web pages show it themselves; anywhere else a window does.
   if (/^https?:/.test(tab?.url || "")) return;
   await api.windows.create({ url: api.runtime.getURL("alarm.html"), type: "popup", width: 440, height: 300, focused: true });

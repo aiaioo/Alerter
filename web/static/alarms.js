@@ -54,7 +54,8 @@
       stopMusic = playLullaby(audio, minutes || 15);
     } else if (sound === "voice" && window.speechSynthesis) {
       speechSynthesis.cancel();
-      const speech = new SpeechSynthesisUtterance(text);
+      // A voice reads "Adv." as "adv", so it is written out (as written_out in alarms.py).
+      const speech = new SpeechSynthesisUtterance(text.replace(/\bAdv\b\.?/gi, "Advocate"));
       const chosen = pickVoice(voices(), voiceName ?? routineOf(store.get("routine")).voice, navigator.language, style === "gentle");
       if (chosen) { speech.voice = chosen.voice; speech.lang = chosen.lang; }
       Object.assign(speech, SPEECH_STYLES[style] || {});
@@ -67,7 +68,8 @@
   };
 
   // A banner on the page that stays until it is dismissed, so that an alarm is seen
-  // even if the browser would not play its sound.
+  // even if the browser would not play its sound. A new one closes those before it:
+  // they are hidden, not removed, so that "I heard you" still answers them.
   // "hid" names the alarm, for telling the server it was heard.
   // "after" is what is said once it is heard.
   // "defer" says that waking up or going to bed can be put off ("wake" or "sleep").
@@ -78,6 +80,11 @@
       box = Object.assign(document.createElement("div"), { id: "alarm-banner", role: "alertdialog", ariaLabel: "Alarm" });
       document.body.append(box);
     }
+    const earlier = [...box.querySelectorAll("p")];
+    earlier.forEach(p => { p.hidden = true; });
+    // What could be deferred or delayed still can be.
+    defer ||= earlier.map(p => p.dataset.defer).find(Boolean);
+    delay ||= earlier.map(p => p.dataset.delay).find(Boolean);
     const line = Object.assign(document.createElement("p"), { textContent: text });
     if (hid) line.dataset.hid = hid;
     if (after) line.dataset.after = after;

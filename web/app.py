@@ -396,7 +396,7 @@ def alarms_for_extension():
     except (ValueError, AssertionError):
         abort(400)
     docs = documents(user)
-    return jsonify(instructions=alarms.instructions_for({k: (docs.get(k) or {}).get("value") for k in ("routine", "goals", "tasks", "shifts", "nextweek", "actuals")}, today))
+    return jsonify(instructions=alarms.written_out(alarms.instructions_for({k: (docs.get(k) or {}).get("value") for k in ("routine", "goals", "tasks", "shifts", "nextweek", "actuals")}, today)))
 
 
 # The device that sounds the alarms checks in every 15 minutes, the others every 30. A

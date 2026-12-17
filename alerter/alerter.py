@@ -995,7 +995,8 @@ def _speak_android(message: str):
         print(f"[termux-tts-speak unavailable] {message}")
     try:
         subprocess.run(
-            ["termux-notification", "--title", "Alerter", "--content", message],
+            # One id for all, so that a new notification replaces the one before.
+            ["termux-notification", "--id", "alerter", "--title", "Alerter", "--content", message],
             check=False,
         )
     except FileNotFoundError:
@@ -1022,6 +1023,8 @@ def _speak_windows(message: str):
 
 
 def speak(message: str):
+    # A voice reads "Adv." as "adv", so it is written out.
+    message = re.sub(r"\bAdv\b\.?", "Advocate", message, flags=re.IGNORECASE)
     if IS_ANDROID:
         _speak_android(message)
     elif IS_MAC:

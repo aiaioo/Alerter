@@ -448,6 +448,18 @@ def instructions_for(docs, today):
 # ---- End of the shared part ----
 
 
+# A voice reads "Adv." as "adv", so the word is written out. It is done here, to what the extension
+# is sent, so that the extension need not change; the website's page and alerter.py do it as they speak.
+ADVOCATE = re.compile(r"\bAdv\b\.?", re.IGNORECASE)
+
+
+def written_out(instructions):
+    """The instructions (instructions_for, may be None) with short forms in the alarms' texts written out."""
+    for alarm in (instructions or {}).get("alarms", []):
+        alarm["text"] = ADVOCATE.sub("Advocate", alarm["text"])
+    return instructions
+
+
 # ---- Delaying the next goal, which only the website needs ----
 # As delayNext, paintSlots and paintWeek in web/static/actual-core.js (test_alarms.py compares them), for
 # the popups of the extension, which can't paint the Plan page's hours themselves.

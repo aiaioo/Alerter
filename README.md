@@ -51,7 +51,8 @@ browsing history and alerts you to these patterns:
   switches pages. On a page the extension can't draw on (the new-tab page, the
   browser's own pages) a small window shows it instead. Without the extension,
   the website shows the same popup on its own pages. Alarms that sound together
-  share one popup. An unanswered popup goes after 10 minutes.
+  don't stack up: a new popup closes the one before, and "I heard you" on it
+  answers them all. An unanswered popup goes after 10 minutes.
 
   *The sleep routine* (the Sleep Shepherd). Three sections: getting ready for
   bed, timed back from your bed time (by default "put any devices that need

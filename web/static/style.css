@@ -547,6 +547,7 @@ footer { margin-top: 64px; text-align: center; }
 #alarm-banner p button { padding: 14px 34px; border: 4px solid #22c55e; border-radius: 999px; background: var(--card); color: var(--ink); font-size: 1.25rem; font-weight: 700; cursor: pointer; }
 #alarm-banner p button:not(.defer) { animation: alarm-glow 1.6s ease-in-out infinite; }
 @keyframes alarm-glow { 0%, 100% { box-shadow: 0 0 6px 1px rgba(34, 197, 94, .55); } 50% { box-shadow: 0 0 22px 7px rgba(34, 197, 94, .95); } }
+#alarm-banner p[hidden], #alarm-banner:not(:has(p:not([hidden]))) { display: none; }
 #alarm-banner iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
 .music-sample iframe { width: 100%; max-width: 20rem; aspect-ratio: 16 / 9; border: 0; }
 .routine-row input[type="url"] { flex: 1 1 14rem; min-width: 0; }

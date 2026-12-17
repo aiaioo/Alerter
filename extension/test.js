@@ -519,19 +519,17 @@ console.log("ring tests passed");
 console.log("lock tests passed");
 {
   const { withLine } = require("./alarmsound.js");
-  // Alarms that sound together share one popup; an old unanswered one starts afresh.
+  // A new alarm's popup takes the place of the earlier one; an old unanswered one starts afresh.
   let popup = withLine(null, "Wake up!", 1000);
   assert.deepStrictEqual(popup, { lines: ["Wake up!"], ids: [], after: [], at: 1000 });
   popup = withLine(popup, "Brush your teeth.", 2000, "2026-12-10 stage0");
-  assert.deepStrictEqual(popup.lines, ["Wake up!", "Brush your teeth."]);
+  assert.deepStrictEqual(popup.lines, ["Brush your teeth."]);
   assert.deepStrictEqual(popup.ids, ["2026-12-10 stage0"]); // for telling the site it was heard
   // What an alarm says once it is heard goes with it.
   const charging = withLine(popup, "Charge your devices.", 3000, "2026-12-10 sleepBefore0", "You don't have to respond to the rest.");
   assert.deepStrictEqual(charging.after, ["You don't have to respond to the rest."]);
   assert.deepStrictEqual(withLine(popup, "Later", 2000 + 600000).lines, ["Later"]);
-  let many = null;
-  for (let i = 0; i < 8; i++) many = withLine(many, String(i), 1000 + i);
-  assert.deepStrictEqual(many.lines, ["3", "4", "5", "6", "7"]); // the latest five
+  assert.deepStrictEqual(withLine(charging, "Bed.", 4000).ids, ["2026-12-10 stage0", "2026-12-10 sleepBefore0"]); // still answered
 }
 {
   const { shepherdTarget, wakingUp } = require("./alarmsound.js");
@@ -634,11 +632,11 @@ console.log("popup tests passed");
   setTimeout(() => (async () => {
     globalThis.request = async () => ({ ok: true, status: 200, json: async () => ({ ids: {} }) });
     await soundDueAlarms(api, new Date(2026, 11, 14, 5, 30));
-    assert.deepStrictEqual([spoken, sent], [[], [{ type: "play-prelude", url: "https://x.example/player?v=a" }]]);
+    assert.deepStrictEqual([spoken, sent], [[], [{ type: "close-alarm-windows" }, { type: "play-prelude", url: "https://x.example/player?v=a" }]]);
     assert.deepStrictEqual([store.alarmPopup.lines, store.prelude.alarms.map(a => a.id)], [["Wake."], ["wake", "stage0"]]);
     await preludeOver(api);
     assert.deepStrictEqual(spoken, ["Wake. Brush."]);
-    assert.deepStrictEqual([store.prelude, store.ringing.id, store.alarmPopup.lines], [undefined, "wake", ["Wake.", "Brush."]]);
+    assert.deepStrictEqual([store.prelude, store.ringing.id, store.alarmPopup.lines], [undefined, "wake", ["Brush."]]);
     await preludeOver(api); // said again (the browser alarm after the page): nothing more
     assert.strictEqual(spoken.length, 1);
     console.log("prelude tests passed");

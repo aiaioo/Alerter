@@ -260,4 +260,8 @@ console.log(JSON.stringify(cases.map(([actuals, key, clock, start = null]) => {
 flags = {a["id"].split(" ", 2)[2]: a.get("delay") for a in alarms.alarms_for("2026-12-14", {"enabled": True, "warnMinutes": 15, "warnAgain": 5},
                                                                           [goal_of("g", "G", [(1, 700, 760)])], []) if a["id"].startswith("g ")}
 assert flags == {"warn": "goal@700", "again": "goal@700", "start": "goal@700"}, flags
+# "Adv" and "Adv." are written out for the voice; words that only contain them are not.
+made = alarms.written_out({"alarms": [{"text": "Call Adv. Rao and adv Sen about Advait's advice"}]})
+assert made["alarms"][0]["text"] == "Call Advocate Rao and Advocate Sen about Advait's advice", made
+assert alarms.written_out(None) is None
 print("delay tests passed")

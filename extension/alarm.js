@@ -15,6 +15,8 @@ document.getElementById("defer").onclick = () => api.runtime.sendMessage({ type:
 document.getElementById("delay").onclick = () => api.runtime.sendMessage({ type: "delay-goal" });
 document.getElementById("heard").onclick = () => api.runtime.sendMessage({ type: "heard" });
 api.storage.onChanged.addListener(changes => { if (changes.alarmPopup) draw(); });
+// A newer popup is coming: this window makes way for it.
+api.runtime.onMessage.addListener(msg => { if (msg?.type === "close-alarm-windows") window.close(); });
 draw();
 // The window opens small; it is made at least 60% of the screen's width, and kept in the middle.
 const wide = Math.round(screen.availWidth * 0.6);
