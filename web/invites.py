@@ -525,7 +525,7 @@ def create():
     if len(message) > MAX_MESSAGE:
         return refuse(f"Keep the message under {MAX_MESSAGE} characters.")
     remind_at = body.get("remind_at", REMIND_AT)
-    remind_most = body.get("remind_most", 1)  # A week; the least intrusive.
+    remind_most = body.get("remind_most", 2)  # A week.
     if type(remind_at) is not int or not 0 <= remind_at < 24 * 60 or type(remind_most) is not int or remind_most not in REMIND_GAPS:
         abort(400)
     proposed = free({"user_id": user.id, "timezone": zone}, subtract(future(proposed), busy))

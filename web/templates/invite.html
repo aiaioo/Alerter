@@ -29,12 +29,12 @@
     <h2>The meeting</h2>
     <p>Replies go to <strong>{{ email }}</strong>, your account’s address.</p>
     <label>Email title <input type="text" id="subject" maxlength="200" value="{{ called }} checking when you&#39;re free"></label>
-    <label>Message <textarea id="message" rows="5" maxlength="5000" placeholder="What is the meeting about?">Wanted to touch base on next steps.  Will any of these slots work for a quick catch up?</textarea></label>
+    <label>Message <textarea id="message" rows="5" maxlength="5000" placeholder="What is the meeting about?">Will one of these slots work to talk about next steps?</textarea></label>
     <label>How you will meet <select id="mode"><option value="video">Video call</option><option value="in-person">In person</option><option value="phone">Phone call</option></select></label>
     <label id="url-line">Video meeting link (optional) <input type="url" id="url" placeholder="https://" maxlength="500"></label>
     <label>How long <select id="duration"></select></label>
     <p class="muted remind-note">Only the person in charge of a group is reminded, until the group answers or the proposed times pass. With one a week, the first reminder is a week after you send; with two, 3 days after. It comes sooner if needed to arrive before a quarter of the way through the period your proposed times cover.</p>
-    <label>Reminders per week <select id="remind-most"><option value="1">One (recommended: least intrusive)</option><option value="2">Two</option></select></label>
+    <label>Reminders per week <select id="remind-most"><option value="1">One (recommended: least intrusive)</option><option value="2" selected>Two</option></select></label>
     <label>Best time of day for the recipient to see a reminder (in your time zone) <input type="time" id="remind-at" value="06:00" step="900"></label>
   </section>
   <section class="card">

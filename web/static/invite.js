@@ -193,7 +193,7 @@
     $("replacing").hidden = true;
     $("url").value = "";
     $("remind-at").value = "06:00";
-    $("remind-most").value = "1";
+    $("remind-most").value = "2";
     $("message").value = $("message").defaultValue;
     $("subject").value = $("subject").defaultValue;
     drawGroups();

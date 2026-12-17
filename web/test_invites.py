@@ -25,7 +25,7 @@ at = lambda hour, minutes=0: base + hour * 60 + minutes
 meeting = {"people": [{"email": "Bo@x.example", "group": 1, "in_charge": True}, {"email": "cy@x.example", "group": 1, "in_charge": False},
                       {"email": "di@y.example", "group": 2, "in_charge": True}],
            "slots": [[at(9), at(12)]], "busy": [[at(10), at(10, 30)]], "duration": 60, "mode": "video", "url": "https://meet.example/abc",
-           "message": "<script>alert(1)</script>", "timezone": "Asia/Kolkata", "reply_to": "someone.else@z.example"}
+           "message": "<script>alert(1)</script>", "timezone": "Asia/Kolkata", "reply_to": "someone.else@z.example", "remind_most": 1}
 assert app.test_client().post("/api/invites", json=meeting).status_code == 401
 assert "Confirm your email" in ann.post("/api/invites", json=meeting).json["error"]
 assert ann.get("/api/verify-email").json == {"verified": False}
@@ -95,7 +95,7 @@ with app.test_request_context():
     ends_in = lambda days: db().execute("UPDATE meetings SET proposed = %s", (json.dumps(
         [[(invites.now_minutes() // 15 + days * 96) * 15 - 60, (invites.now_minutes() // 15 + days * 96) * 15]]),))
     ends_in(30)
-    assert invites.send_reminders(day(6, 6)) == 0  # by default, one a week
+    assert invites.send_reminders(day(6, 6)) == 0  # one a week, as chosen
     assert invites.send_reminders(day(7, 5, 45)) == 0  # and not before 6:00
     assert invites.send_reminders(day(7, 6)) == 2 and [m["to"] for m in sent] == ["bo@x.example", "di@y.example"]
     assert invites.send_reminders(day(13, 6)) == 0
