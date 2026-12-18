@@ -14,7 +14,13 @@
   {% endif %}
   {# inert: nothing inside can be typed in, clicked or painted on until the address is confirmed. #}
   <div class="planner{% if not verified %} locked{% endif %}" id="form"{% if not verified %} inert{% endif %}>
-  <section class="card">
+  <section class="card" id="editing" hidden>
+    <h2>Editing a sent invitation</h2>
+    <p id="editing-who"></p>
+    <p class="muted">Who is invited can't be changed. Nobody is emailed about your changes; their links show the invitation as you save it.</p>
+    <button type="button" id="stop-editing">Stop editing</button>
+  </section>
+  <section class="card" id="whom">
     <h2>Whom to invite</h2>
     <p class="muted">Any one person in a group can confirm the time for the whole group. Only the person in charge gets reminders. With several groups, the meeting is at a time that all of them pick.</p>
     <div id="groups"></div>

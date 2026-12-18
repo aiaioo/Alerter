@@ -79,6 +79,25 @@ def latest():
     return ann.get("/api/invites").json["meetings"][0]
 
 
+# Until someone answers, all but the people can be changed, and nobody is emailed about it.
+def change(who=None, **changes):
+    return (who or ann).post(f"/api/invites/{latest()['id']}/edit", json={**meeting, **changes})
+
+
+sent.clear()
+assert latest()["editable"]
+assert change(remind_at=600, remind_most=2).status_code == 200
+assert (latest()["remind_at"], latest()["remind_most"]) == (600, 2)
+assert 'name="revision" value="0"' in guest.get(links["bo"]).get_data(as_text=True)  # nothing they see changed
+assert change(message="Later?", slots=[[at(9), at(13)]], people=[]).status_code == 200 and not sent
+assert latest()["message"] == "Later?" and latest()["proposed"] == [[at(9), at(10)], [at(10, 30), at(13)]]
+assert len(latest()["people"]) == 3 and "Later?" in guest.get(links["bo"]).get_data(as_text=True)
+stale = guest.post(links["bo"], data={"csrf": csrf(guest, "/signin"), "action": "no", "revision": "0"})
+assert stale.status_code == 409 and latest()["editable"]
+signed = signed_up("eve@host.example")
+assert signed.post(f"/api/invites/{latest()['id']}/edit", json=meeting).status_code in (400, 404)
+assert change().status_code == 200 and not sent  # back as it was
+
 # The person in charge alone is reminded, a day later, and only while their group is silent.
 sent.clear()
 india = zoneinfo.ZoneInfo("Asia/Kolkata")
@@ -130,6 +149,7 @@ done = latest()
 assert done["status"] == "confirmed" and done["start"] == at(10, 30), done
 assert {m["to"] for m in sent if m["subject"].startswith("Meeting confirmed")} == {"ann@host.example", "bo@x.example", "cy@x.example", "di@y.example"}
 assert answer("bo", "no").status_code == 409
+assert not latest()["editable"] and "error" in ann.post(f"/api/invites/{done['id']}/edit", json=meeting).get_data(as_text=True)
 # The confirmed meeting is on the sender's calendar, in the sender's time zone (+05:30).
 def plan():
     return ann.get("/api/data/tasks").json["value"]

@@ -103,6 +103,7 @@
   $("mode").onchange(); // The browser may have kept an earlier choice.
 
   let replaces = null;
+  let editing = null; // The sent invitation being changed.
 
   const remindAt = () => { const [h, m] = ($("remind-at").value || "06:00").split(":").map(Number); return h * 60 + m; };
   const clock = minutes => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -144,8 +145,8 @@
     const url = $("url").value.trim();
     const missing = [
       $("send-verify") || $("verify") ? "confirm your email address (at the top of this page)" : "",
-      !typed.length && !groups.some(g => g.length) ? "add someone to invite" : "",
-      typed.some(e => !isEmail(e)) ? "finish or clear the email address being typed" : "",
+      !editing && !typed.length && !groups.some(g => g.length) ? "add someone to invite" : "",
+      !editing && typed.some(e => !isEmail(e)) ? "finish or clear the email address being typed" : "",
       !long ? `paint at least ${lengthName(duration)} in one stretch on the calendar` : "",
       $("mode").value === "video" && url && (!url.startsWith("https://") || /\s/.test(url)) ? "make the video link start with https://, or leave it empty" : "",
     ].filter(Boolean);
@@ -167,42 +168,69 @@
     }
   });
 
-  $("send").onclick = async () => {
-    // An address typed but not yet added counts too.
-    const boxes = [...$("groups").querySelectorAll(".add-person input")];
-    for (const [g, box] of boxes.entries()) if (box.value.trim() && !addPeople(g, box.value)) return;
-    drawGroups();
-    const people = groups.filter(g => g.length).flatMap((group, g) => group.map(p => ({ email: p.email, group: g + 1, in_charge: p.inCharge })));
-    if (!people.length) return problem("Add the email address of someone to invite.");
-    if (!painted.size) return problem("Paint the times you propose on the calendar.");
-    problem("");
-    sending = true;
-    check();
-    $("done").textContent = "";
-    $("send").textContent = "Sending…";
-    const sent = await post("/api/invites", { people, replaces, slots: slotsOf(painted), busy: slotsOf(taken),
-      message: $("message").value, subject: ownTitle(), mode: $("mode").value, url: $("url").value,
-      duration: Number($("duration").value), remind_at: remindAt(), remind_most: Number($("remind-most").value), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-    sending = false;
-    $("send").textContent = "Send invitations";
-    check();
-    if (!sent) return;
+  // What the form says about the meeting, apart from who is invited.
+  const details = () => ({ slots: slotsOf(painted), busy: slotsOf(taken), message: $("message").value, subject: ownTitle(), mode: $("mode").value,
+    url: $("url").value, duration: Number($("duration").value), remind_at: remindAt(), remind_most: Number($("remind-most").value),
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+
+  // The form as it comes, but for the people typed in.
+  function clearForm() {
     painted.clear();
-    groups = [[]];
-    replaces = null;
-    $("replacing").hidden = true;
+    replaces = editing = null;
+    showMode();
+    setDuration(30);
+    $("mode").selectedIndex = 0;
     $("url").value = "";
     $("remind-at").value = "06:00";
     $("remind-most").value = "2";
     $("message").value = $("message").defaultValue;
     $("subject").value = $("subject").defaultValue;
-    drawGroups();
+    $("mode").onchange();
     calendar.forget();
+  }
+
+  function showMode() {
+    $("editing").hidden = !editing;
+    $("whom").hidden = Boolean(editing);
+    $("replacing").hidden = !replaces;
+    $("send").textContent = editing ? "Save changes" : "Send invitations";
+    check();
+  }
+
+  $("stop-editing").onclick = () => { problem(""); clearForm(); };
+
+  $("send").onclick = async () => {
+    const edited = editing;
+    let people = [];
+    if (!edited) {
+      // An address typed but not yet added counts too.
+      const boxes = [...$("groups").querySelectorAll(".add-person input")];
+      for (const [g, box] of boxes.entries()) if (box.value.trim() && !addPeople(g, box.value)) return;
+      drawGroups();
+      people = groups.filter(g => g.length).flatMap((group, g) => group.map(p => ({ email: p.email, group: g + 1, in_charge: p.inCharge })));
+      if (!people.length) return problem("Add the email address of someone to invite.");
+    }
+    if (!painted.size) return problem("Paint the times you propose on the calendar.");
+    problem("");
+    sending = true;
+    check();
+    $("done").textContent = "";
+    $("send").textContent = edited ? "Saving…" : "Sending…";
+    const sent = await post(edited ? `/api/invites/${edited.id}/edit` : "/api/invites",
+      edited ? details() : { people, replaces, ...details() });
+    sending = false;
+    showMode();
+    if (!sent) return list();
+    if (!edited) groups = [[]];
+    clearForm();
+    drawGroups();
     await list();
-    // Says it worked, where the page is taken to: the new card, newest first.
-    $("done").textContent = `✓ Invitations sent to ${people.length === 1 ? "1 person" : `${people.length} people`}.`;
+    // Says it worked, where the page is taken to.
+    $("done").textContent = edited ? "✓ Changes saved. Nobody was emailed."
+      : `✓ Invitations sent to ${people.length === 1 ? "1 person" : `${people.length} people`}.`;
     $("done").scrollIntoView();
-    if ($("sent").firstElementChild) flash($("sent").firstElementChild);
+    const changed = edited ? $("sent").querySelector(`[data-id="${edited.id}"]`) : $("sent").firstElementChild; // Newest first.
+    if (changed) flash(changed);
   };
 
   if ($("send-verify")) $("send-verify").onclick = async () => {
@@ -214,9 +242,8 @@
 
   // ---- Sent invitations ----
 
-  // Fills the form with an earlier invitation and the times a group proposed instead.
-  function reuse(meeting, slots, duration) {
-    groups = [...new Set(meeting.people.map(p => p.group))].map(g => meeting.people.filter(p => p.group === g).map(p => ({ email: p.email, inCharge: p.in_charge })));
+  // Puts an invitation's details, and those times, in the form.
+  function fill(meeting, slots, duration) {
     for (const key of ["message", "mode", "url"]) $(key).value = meeting[key];
     setDuration(duration);
     $("remind-at").value = clock(meeting.remind_at);
@@ -224,14 +251,29 @@
     $("subject").value = meeting.subject || $("subject").defaultValue;
     $("mode").onchange();
     painted.clear();
-    for (const q of quartersOf(slots)) if (!taken.has(q)) painted.add(q);
+    for (const q of quartersOf(slots)) if (!taken.has(q) && q * QUARTER_MS >= Date.now()) painted.add(q);
     calendar.forget();
+    problem("");
+    showMode();
+    if (painted.size) calendar.show(dayKey(Math.min(...painted) * QUARTER_MS));
+  }
+
+  // Fills the form with an earlier invitation and the times a group proposed instead.
+  function reuse(meeting, slots, duration) {
+    groups = [...new Set(meeting.people.map(p => p.group))].map(g => meeting.people.filter(p => p.group === g).map(p => ({ email: p.email, inCharge: p.in_charge })));
     replaces = meeting.id;
-    $("replacing").hidden = false;
+    editing = null;
+    fill(meeting, slots, duration);
     drawGroups();
-    const first = Math.min(...painted);
-    if (painted.size) calendar.show(dayKey(first * QUARTER_MS));
-    $("groups").scrollIntoView();
+    $("whom").scrollIntoView();
+  }
+
+  function edit(meeting) {
+    editing = meeting;
+    replaces = null;
+    $("editing-who").textContent = `Invited: ${meeting.people.map(p => p.email).join(", ")}`;
+    fill(meeting, meeting.proposed, meeting.duration);
+    $("editing").scrollIntoView();
   }
 
   // ---- Share links ----
@@ -341,6 +383,8 @@
     const node = element("section", { className: "card status-card" }, element("h3", { textContent: status }),
       element("p", { className: "muted", textContent: `${how}, ${lengthName(m.duration)}. Sent ${dayTime(m.created)}. First proposed: ${slotText(m.proposed[0])}. ${m.remind_most === 1 ? "One reminder" : "Two reminders"} a week, at ${clock(m.remind_at)}.` }),
       element("p", { textContent: tally(m) }), ...m.groups.map(g => groupBlock(m, g)));
+    node.dataset.id = m.id;
+    if (m.editable) node.append(button("Edit proposal", () => edit(m)));
     if (m.finished) node.append(button("Remove", async () => {
       if (confirm("Remove this card from your list? Nobody is emailed, and your Plan page is not changed.") && await post(`/api/invites/${m.id}/remove`, {})) list();
     }));

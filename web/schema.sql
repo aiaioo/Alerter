@@ -192,3 +192,6 @@ ALTER TABLE meeting_invitees ADD COLUMN IF NOT EXISTS seen_at TIMESTAMPTZ;
 
 -- When the sender used their one request to be allowed to write again.
 ALTER TABLE mail_optouts ADD COLUMN IF NOT EXISTS requested_at TIMESTAMPTZ;
+
+-- Goes up when the sender changes what those invited see.
+ALTER TABLE meetings ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 0;

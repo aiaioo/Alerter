@@ -9,6 +9,9 @@ Reminders go to the person in charge of a group, at a time of day the sender cho
 none), once or twice a week for each meeting. Someone who stops a sender's emails can be asked, once, to allow
 them again.
 
+Until someone answers, the sender may change everything but who is invited. Nobody is emailed
+about a change: each person's page, and any later reminder, shows the invitation as it now is.
+
 The people invited are in confirmation groups. Any one of a group answers for all of it, and the
 latest answer counts. When every group has picked proposed times, the meeting is at the earliest
 time, long enough, that all of them picked. A group may instead propose other times, which the
@@ -498,6 +501,36 @@ def parse_people(raw):
     return people, ""
 
 
+def parse_meeting(body, user_id):
+    """(everything about a meeting but who is invited, "") or (None, what is wrong)."""
+    mode, url, duration, zone = body.get("mode"), str(body.get("url") or "").strip(), body.get("duration"), body.get("timezone")
+    message = str(body.get("message") or "")
+    subject = " ".join(str(body.get("subject") or "").split())  # One line.
+    proposed, busy = parse_slots(body.get("slots")), parse_slots(body.get("busy"), MAX_BUSY)
+    try:
+        ZoneInfo(zone)
+    except Exception:
+        return None, f"The site doesn't know your browser's time zone, {str(zone)[:60]}."
+    if mode not in MODES or type(duration) is not int or not QUARTER <= duration <= 480 or duration % QUARTER or proposed is None or busy is None:
+        abort(400)
+    url = url if mode == "video" else ""
+    if url and (not url.startswith("https://") or len(url) > 500 or any(c.isspace() for c in url)):
+        return None, "A video link must start with https://."
+    if len(subject) > MAX_SUBJECT:
+        return None, f"Keep the email title under {MAX_SUBJECT} characters."
+    if len(message) > MAX_MESSAGE:
+        return None, f"Keep the message under {MAX_MESSAGE} characters."
+    remind_at = body.get("remind_at", REMIND_AT)
+    remind_most = body.get("remind_most", 2)  # A week.
+    if type(remind_at) is not int or not 0 <= remind_at < 24 * 60 or type(remind_most) is not int or remind_most not in REMIND_GAPS:
+        abort(400)
+    proposed = free({"user_id": user_id, "timezone": zone}, subtract(future(proposed), busy))
+    if first_start(proposed, duration) is None:
+        return None, f"Paint at least one free stretch of {lasting(duration)} in the future."
+    return {"timezone": zone, "subject": subject, "message": message, "mode": mode, "url": url, "duration": duration,
+            "proposed": proposed, "busy": busy, "remind_at": remind_at, "remind_most": remind_most}, ""
+
+
 @bp.route("/api/invites", methods=["POST"])
 def create():
     user = api_user()
@@ -507,30 +540,9 @@ def create():
     people, problem = parse_people(body.get("people"))
     if problem:
         return refuse(problem)
-    mode, url, duration, zone = body.get("mode"), str(body.get("url") or "").strip(), body.get("duration"), body.get("timezone")
-    message = str(body.get("message") or "")
-    subject = " ".join(str(body.get("subject") or "").split())  # One line.
-    proposed, busy = parse_slots(body.get("slots")), parse_slots(body.get("busy"), MAX_BUSY)
-    try:
-        ZoneInfo(zone)
-    except Exception:
-        return refuse(f"The site doesn't know your browser's time zone, {str(zone)[:60]}.")
-    if mode not in MODES or type(duration) is not int or not QUARTER <= duration <= 480 or duration % QUARTER or proposed is None or busy is None:
-        abort(400)
-    url = url if mode == "video" else ""
-    if url and (not url.startswith("https://") or len(url) > 500 or any(c.isspace() for c in url)):
-        return refuse("A video link must start with https://.")
-    if len(subject) > MAX_SUBJECT:
-        return refuse(f"Keep the email title under {MAX_SUBJECT} characters.")
-    if len(message) > MAX_MESSAGE:
-        return refuse(f"Keep the message under {MAX_MESSAGE} characters.")
-    remind_at = body.get("remind_at", REMIND_AT)
-    remind_most = body.get("remind_most", 2)  # A week.
-    if type(remind_at) is not int or not 0 <= remind_at < 24 * 60 or type(remind_most) is not int or remind_most not in REMIND_GAPS:
-        abort(400)
-    proposed = free({"user_id": user.id, "timezone": zone}, subtract(future(proposed), busy))
-    if first_start(proposed, duration) is None:
-        return refuse(f"Paint at least one free stretch of {lasting(duration)} in the future.")
+    fields, problem = parse_meeting(body, user.id)
+    if problem:
+        return refuse(problem)
     stopped = [p["email"] for p in people if opted_out(p["email"], user.id)]
     if stopped:
         return jsonify(error=f"These people have asked for no more emails from you: {', '.join(stopped)}. Remove them to send.",
@@ -544,8 +556,9 @@ def create():
             return refuse(f"At most {MAX_PEOPLE} people can be invited in a day. Try again tomorrow.")
         meeting_id = one("INSERT INTO meetings (user_id, base_url, timezone, reply_to, subject, message, mode, url, duration, proposed, busy, "
                          "remind_at, remind_most) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                         user.id, mailer.base_url(request.host), zone, user.email, subject, message, mode, url, duration,
-                         Jsonb(proposed), Jsonb(busy), remind_at, remind_most)[0]
+                         user.id, mailer.base_url(request.host), fields["timezone"], user.email, fields["subject"],
+                         fields["message"], fields["mode"], fields["url"], fields["duration"], Jsonb(fields["proposed"]),
+                         Jsonb(fields["busy"]), fields["remind_at"], fields["remind_most"])[0]
         for person in people:
             db().execute("INSERT INTO meeting_invitees (meeting_id, email, grp, in_charge) VALUES (%s, %s, %s, %s)",
                          (meeting_id, person["email"], person["grp"], person["in_charge"]))
@@ -556,6 +569,35 @@ def create():
     for person in everyone:
         send_invitation(meeting, person, everyone)
     return jsonify(id=meeting_id)
+
+
+def editable(meeting, people):
+    """Whether the sender may still change it: nobody has answered."""
+    return meeting["status"] == "open" and not any(p["answer"] for p in people)
+
+
+@bp.route("/api/invites/<int:meeting_id>/edit", methods=["POST"])
+def edit(meeting_id):
+    """Changes an invitation nobody has answered. Who is invited stays as it was."""
+    user = api_user()
+    body = json_body()
+    fields, problem = parse_meeting(body, user.id)
+    if problem:
+        return refuse(problem)
+    with db().transaction():
+        meeting = own_open(meeting_id, user.id)  # Locked, so that no answer arrives meanwhile.
+        if not editable(meeting, invitees_of(meeting_id)):
+            return refuse("This invitation has been answered, so it can't be edited.")
+        # The revision goes up when what those invited see changes, so that an answer from a page
+        # opened before is not saved. Times that have passed or been taken don't count.
+        changed = (any(fields[k] != meeting[k] for k in ("timezone", "subject", "message", "mode", "url", "duration"))
+                   or fields["proposed"] != free(meeting, future(meeting["proposed"])))
+        db().execute("UPDATE meetings SET timezone = %s, subject = %s, message = %s, mode = %s, url = %s, duration = %s, "
+                     "proposed = %s, busy = %s, remind_at = %s, remind_most = %s, revision = revision + %s WHERE id = %s",
+                     (*(fields[k] for k in ("timezone", "subject", "message", "mode", "url", "duration")),
+                      Jsonb(fields["proposed"]), Jsonb(fields["busy"]), fields["remind_at"], fields["remind_most"],
+                      int(changed), meeting_id))
+    return jsonify(ok=True)
 
 
 def ms(moment):
@@ -594,7 +636,7 @@ def mine():
         if m["status"] == "open":
             common = free(m, future(common))
         out.append({
-            "id": m["id"], "status": m["status"], "expired": expired(m, people), "finished": finished(m, people), "start": m["start_at"], "mode": m["mode"], "url": m["url"],
+            "id": m["id"], "status": m["status"], "editable": editable(m, people), "expired": expired(m, people), "finished": finished(m, people), "start": m["start_at"], "mode": m["mode"], "url": m["url"],
             "duration": m["duration"], "subject": m["subject"], "message": m["message"], "proposed": m["proposed"],
             "clash": m["status"] == "open" and all(a and a["answer"] == "yes" for a in answers.values())
                      and first_start(common, shortest) is None,
@@ -781,6 +823,8 @@ def answer_invitation(token):
         meeting = meeting_by(meeting["id"], lock=True)  # One answer at a time.
         if meeting["status"] != "open" or not future(meeting["proposed"]):
             return meet_page(token, "This invitation is closed, so your answer wasn't saved.", status=409)
+        if request.form.get("revision", meeting["revision"], type=int) != meeting["revision"]:
+            return meet_page(token, "The invitation has just been changed, so your answer wasn't saved. Please look again.", status=409)
         lock_calendar(meeting["user_id"])
         if action == "yes":
             slots = intersect(future(slots), meeting["proposed"])
