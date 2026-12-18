@@ -4,7 +4,7 @@
 {% block tagline %}A schedule of tasks mapped onto a field of goals.{% endblock %}
 {% block content %}
 <div class="planner">
-  <h2 id="instruction">Overlay your goals with the todos and tasks needed to accomplish them. Paint over the goals if you have to. <span class="second-line">Each todo can be inserted multiple times into the calendar till the task has been completed.</span></h2>
+  {% if show_instruction %}<h2 id="instruction">Overlay your goals with the todos and tasks needed to accomplish them. Paint over the goals if you have to. <span class="second-line">Each todo can be inserted multiple times into the calendar till the task has been completed.</span></h2>{% endif %}
   <section class="card calendar">
     <div class="toolbar">
       <div class="menu" id="views" role="group" aria-label="Calendar view"></div>

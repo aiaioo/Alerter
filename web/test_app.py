@@ -356,3 +356,11 @@ assert run("init-db") == 0
 with app.app_context():
     assert [r[0] for r in db().execute("SELECT email FROM users WHERE is_admin")] == ["cohan.sujay@gmail.com"]
 print("ok")
+
+
+# The instruction at the top of Goals and Plan shows for the first 10 times each is opened.
+tip = signed_up("tip@example.com")
+for path in ("/goals/", "/plan/"):
+    for _ in range(10):
+        assert b'id="instruction"' in tip.get(path).data
+    assert b'id="instruction"' not in tip.get(path).data

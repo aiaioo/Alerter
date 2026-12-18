@@ -195,3 +195,7 @@ ALTER TABLE mail_optouts ADD COLUMN IF NOT EXISTS requested_at TIMESTAMPTZ;
 
 -- Goes up when the sender changes what those invited see.
 ALTER TABLE meetings ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 0;
+
+-- How many times the user has opened each page that carries a line of instruction ({"goals": 3,
+-- "plan": 1}), so that the line can go after the first few.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS instruction_views JSONB NOT NULL DEFAULT '{}';

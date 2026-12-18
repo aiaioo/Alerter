@@ -101,13 +101,21 @@ def no_store(response):
     return response
 
 
-def page(template, saves=None, **context):
+INSTRUCTION_VIEWS = 10
+
+
+def page(template, saves=None, instruction=None, **context):
     """A page for a signed-in user, carrying their data for store.js (saves as for documents)."""
     user = current_user_id()
     if not user:
         return redirect(url_for("auth.signin", next=request.path))
     docs = documents(user, saves)
-    return render_template(template, user=user, docs=docs, theme=docs.get("prefs", {}).get("value", {}).get("theme"), **context)
+    # A page's line of instruction is shown for the first few times it is opened, then goes.
+    show_instruction = bool(instruction) and one(
+        "UPDATE users SET instruction_views = instruction_views || jsonb_build_object(%s::text, "
+        "COALESCE((instruction_views->>%s)::int, 0) + 1) WHERE id = %s RETURNING (instruction_views->>%s)::int",
+        instruction, instruction, user, instruction)[0] <= INSTRUCTION_VIEWS
+    return render_template(template, user=user, docs=docs, show_instruction=show_instruction, theme=docs.get("prefs", {}).get("value", {}).get("theme"), **context)
 
 
 # Opening the app goes to the Goals page; Home has its own address.
@@ -123,7 +131,7 @@ def index():
 
 @app.route("/goals/")
 def goals():
-    return page("goals.html") if current_user_id() else render_template("index.html")
+    return page("goals.html", instruction="goals") if current_user_id() else render_template("index.html")
 
 
 @app.route("/shepherds/")
@@ -156,7 +164,7 @@ def queue():
 @app.route("/plan/")
 def plan():
     # Signed out, this is where visitors land, so it introduces the app.
-    return page("plan.html") if current_user_id() else render_template("index.html")
+    return page("plan.html", instruction="plan") if current_user_id() else render_template("index.html")
 
 
 @app.route("/invite/")
