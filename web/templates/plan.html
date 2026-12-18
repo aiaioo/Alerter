@@ -47,8 +47,9 @@
       <p class="muted" id="how">Pick a time on the calendar, then press <strong>Insert</strong>.<span class="wide-only"> Or drag an event onto the calendar.</span></p>
     </section>
   </aside>
-  <div id="birthdays-row"></div>
-  <section class="card" id="occasion-lists" hidden>
+  <section class="card" id="occasion-lists">
+    <details id="birthdays-details">
+    <summary><h2>Birthdays and anniversaries</h2></summary>
     <form id="add-occasion" class="account">
       <h3>Add a birthday, anniversary or festival</h3>
       <label>Kind <select id="o-kind"><option value="birthday">Birthday</option><option value="anniversary">Wedding anniversary</option><option value="death">Death anniversary</option><option value="festival">Festival</option></select></label>
@@ -59,9 +60,9 @@
       <p id="o-warning" class="warnings" role="alert" hidden></p>
       <button class="primary">Add</button>
     </form>
-    <h2>Birthdays and anniversaries</h2>
     <p class="muted">Kept for good, whatever happens to the events on your calendar. They come from Google Calendar, and you can add your own.</p>
     <div id="people-lists"></div>
+    </details>
   </section>
 </div>
 <dialog id="goal-dialog" data-goals="{{ url_for('goals') }}">

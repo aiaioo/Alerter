@@ -957,14 +957,6 @@ function renderPicked() {
 
 // The button that opens the lists of events: painting stops and the goals' palette folds away.
 // The lists of birthdays, anniversaries and festivals (occasions.js) are folded away until this is pressed.
-let showOccasions = false;
-function birthdaysButton() {
-  const b = button(showOccasions ? "Hide birthdays" : "Add birthdays", () => { showOccasions = !showOccasions; render(); if (showOccasions) $("occasion-lists").scrollIntoView({ behavior: "smooth", block: "start" }); },
-    { className: "birthday-glow" });
-  b.setAttribute("aria-pressed", showOccasions);
-  b.setAttribute("aria-controls", "occasion-lists");
-  return b;
-}
 function addTasksButton() {
   // A mode, like painting: choosing it opens the lists but does not scroll to them.
   const b = button("Add tasks", () => { adding = true; painting = false; $("todo-details").open = true; render(); }, { className: adding ? "primary" : "" });
@@ -976,9 +968,6 @@ function render() {
   // The month has no painting, so its lists are always open.
   const open = adding || view === "month";
   $("drawer").hidden = !open;
-  // The button for birthdays is below the events section, whether or not the list is open.
-  $("birthdays-row").replaceChildren(birthdaysButton());
-  $("occasion-lists").hidden = !showOccasions;
   renderLists();
   renderPicked();
   renderCalendar();

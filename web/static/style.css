@@ -931,11 +931,11 @@ progress { width: 100%; }
 /* The Plan page's New to-do and Progress sit side by side when there is room, and stack when there is not. */
 .create-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
 .create-panel > h2:first-child, .create-panel > h3:first-child { margin-top: 0; }
-#todo-details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
-#todo-details > summary::-webkit-details-marker { display: none; }
-#todo-details > summary::before { content: "▾"; color: var(--accent); }
-#todo-details:not([open]) > summary::before { content: "▸"; }
-#todo-details > summary h2 { margin: 0 0 8px; }
+#todo-details > summary, #birthdays-details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+#todo-details > summary::-webkit-details-marker, #birthdays-details > summary::-webkit-details-marker { display: none; }
+#todo-details > summary::before, #birthdays-details > summary::before { content: "▾"; color: var(--accent); }
+#todo-details:not([open]) > summary::before, #birthdays-details:not([open]) > summary::before { content: "▸"; }
+#todo-details > summary h2, #birthdays-details > summary h2 { margin: 0 0 8px; }
 .meeting-panel { margin: 16px 0 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; }
 .meeting-panel .button-link { display: inline-block; margin-right: 0; }
 /* Log time is as wide as its words, not the panel. */
@@ -966,6 +966,3 @@ button.goal-capsule:hover { background: var(--accent); color: var(--on-accent); 
 .mode-switch button:first-child { border-radius: 6px 0 0 6px; }
 .mode-switch button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
 
-button.birthday-glow { border: 3px solid #ec4899; font-weight: 700; animation: birthday-glow 2.4s ease-in-out infinite; }
-button.birthday-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #ec4899; animation: none; }
-@keyframes birthday-glow { 0%, 100% { box-shadow: 0 0 3px 0 rgba(236, 72, 153, .3); } 50% { box-shadow: 0 0 10px 2px rgba(236, 72, 153, .65); } }
