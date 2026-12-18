@@ -67,7 +67,7 @@ function roughTools() {
   // Those at risk come first, marked, since they are the ones that need hours on the calendar.
   const risks = goalRisks();
   const risky = g => risks.get(g.id)?.status === "risk";
-  const swatches = [...paintable.filter(risky), ...paintable.filter(g => !risky(g))].map(g => {
+  const swatches = riskFirst(paintable).map(g => {
     const b = button(risky(g) ? `⚠ ${g.name}` : g.name, () => { roughBrush = g.id; roughErasing = false; render(); },
       { className: `swatch round${g.inactive ? " inactive" : ""}${risky(g) ? " risky" : ""}`,
         title: g.inactive ? `Paint with ${g.name} (not active yet: painting makes it active)` : `Paint with ${g.name}` });

@@ -124,6 +124,13 @@ function place(date, time) {
   }
 }
 
+// Goals with those at risk of missing their deadline first, as the swatches of both painting modes list them.
+function riskFirst(goals) {
+  const risks = goalRisks();
+  const risky = g => risks.get(g.id)?.status === "risk";
+  return [...goals.filter(risky), ...goals.filter(g => !risky(g))];
+}
+
 // A move waiting to be confirmed: the card is shown where it would go, with the capsule on it, and goes back only if the move
 // is cancelled. { question, id, placeId, date (it would land on), task (as it would be), apply }.
 let pending = null;
@@ -609,9 +616,12 @@ function renderActualBar() {
     // Every goal not completed can be painted with; painting with an inactive one makes it active.
     const paintable = allGoals().filter(g => !g.met);
     if (!brush || !paintable.some(g => g.id === brush)) brush = (paintable.find(g => !g.inactive) ?? paintable[0])?.id ?? null;
-    const swatches = paintable.map(g => {
-      const b = button(g.name, () => { brush = g.id; tool = "goal"; render(); }, { className: `swatch${g.inactive ? " inactive" : ""}`,
+    const risks = goalRisks();
+    const swatches = riskFirst(paintable).map(g => {
+      const risky = risks.get(g.id)?.status === "risk";
+      const b = button(risky ? `⚠ ${g.name}` : g.name, () => { brush = g.id; tool = "goal"; render(); }, { className: `swatch${g.inactive ? " inactive" : ""}${risky ? " risky" : ""}`,
         title: g.inactive ? `Paint with ${g.name} (not active: painting makes it active)` : `Paint with ${g.name}` });
+      if (risky) b.title += `. At risk of missing its deadline: ${risks.get(g.id).reasons.join(" ")}`;
       b.style.setProperty("--c", g.colour);
       b.classList.toggle("viewable", viewableToday(g));
       if (viewableToday(g)) b.title += " (its content is viewable today)";
