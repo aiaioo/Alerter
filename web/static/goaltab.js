@@ -270,7 +270,8 @@
     roughBrush = goal.id;
     roughErasing = false;
     keep(before, [...before, goal]);
-    $g("goal-made").replaceChildren(`Made “${name}”. It is not active until it has hours. `, button("Brainstorm it", () => setMode("brainstorm")));
+    // While brainstorming, the goal is already the brush: no link is needed.
+    $g("goal-made").replaceChildren(`Made “${name}”. It is not active until it has hours. `, ...(brainstorming ? [] : [button("Brainstorm it", () => setMode("brainstorm"))]));
   };
 
   addEventListener("store", event => { if (event.detail === "content-time" || event.detail === "content-days") window.renderGoalTab(); });
