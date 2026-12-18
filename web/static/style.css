@@ -418,7 +418,9 @@ button.paint-glow { border: 3px solid #22c55e; font-weight: 700; animation: pain
 .goal summary { display: flex; align-items: center; gap: 10px; }
 .goal summary .muted { font-weight: 400; font-size: 0.8125rem; }
 .goal button.more { padding: 2px 12px; font-size: 0.8125rem; }
-#goal-page { display: grid; grid-template-columns: minmax(0, 40rem); gap: 16px; }
+/* The sections of a goal's page fill the width of a wide screen, in as many columns as fit, each at least this wide. */
+#goal-page { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 16px; align-items: start; }
+#goal-page > p:first-child { grid-column: 1 / -1; margin: 0; }
 #d-panels { display: contents; }
 #detail-form { margin: 12px 0 0; }
 #d-total { margin: 8px 0; }
