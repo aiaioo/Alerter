@@ -4,6 +4,7 @@
 {% block tagline %}Propose times, and let the others pick.{% endblock %}
 {% block content %}
 <div class="planner invite">
+  {% if request.args.get("embed") %}<style>header, footer, .planner.invite > p:first-child { display: none; }</style>{% endif %}
   <p><a href="{{ url_for('plan') }}">← Plan page</a></p>
   {% if not verified %}
   <section class="card" id="verify">

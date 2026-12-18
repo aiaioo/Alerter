@@ -978,8 +978,8 @@ button.goal-capsule:hover { background: var(--accent); color: var(--on-accent); 
 #tab-goals #done-list .name { text-decoration: line-through; }
 #tab-goals button.close { padding: 0 8px; border: 0; color: var(--muted); }
 #tab-progress .items > .goal { display: flex; flex-direction: column; gap: 4px; }
-#tab-create #new-goal, #tab-create #new-todo { max-width: none; }
-#tab-create .create-panel > form.account { margin-top: 0; }
+.new-panel #new-goal, .new-panel #new-todo { max-width: none; }
+.new-panel > form.account { margin-top: 0; }
 
 /* Brainstorm rough goals: this week and next week of the goals calendar, in cells of three hours. */
 .calendar.brainstorming .toolbar { display: none; }
@@ -993,3 +993,7 @@ button.goal-capsule:hover { background: var(--accent); color: var(--on-accent); 
   background: color-mix(in srgb, var(--c) 28%, var(--card)); font-size: 0.8125rem; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
 .actual-bar .swatch.round::before { clip-path: none; border-radius: 50%; }
 .actual-bar .swatch.risky { font-weight: 700; border: 2px solid var(--danger); box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 25%, transparent); }
+
+/* The Meetings tab holds the meeting page, which sizes the frame to itself. */
+#meeting-frame { display: block; width: 100%; min-height: 600px; border: 0; }
+.new-panel { margin-bottom: 24px; }

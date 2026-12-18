@@ -992,13 +992,15 @@ function render() {
 
 // ---- Tabs below the calendar ----
 
-const TABS = { goals: "Goals", events: "Events", commemorations: "Commemorations", content: "Content", progress: "Progress", create: "Create" };
+const TABS = { goals: "Goals", events: "Events", commemorations: "Commemorations", content: "Content", progress: "Progress", meetings: "Meetings" };
 let tab = "events";
 
 // Shows a tab. The tabs of the goals and their progress are drawn when they are shown.
 function showTab(id) {
   if (!TABS[id]) return;
   tab = id;
+  const frame = $("meeting-frame");
+  if (id === "meetings" && !frame.src) frame.src = frame.dataset.src;
   for (const node of $("tab-list").children) {
     const on = node.dataset.tab === tab;
     node.setAttribute("aria-selected", on);
@@ -1013,6 +1015,11 @@ $("tab-list").append(...Object.entries(TABS).map(([id, text]) => {
   node.setAttribute("aria-controls", `tab-${id}`);
   return node;
 }));
+// The meeting page in its frame is as tall as it is.
+$("meeting-frame").onload = () => {
+  const doc = $("meeting-frame").contentDocument;
+  if (doc) new ResizeObserver(() => { $("meeting-frame").style.height = `${doc.documentElement.scrollHeight}px`; }).observe(doc.body);
+};
 // The arrow keys move along the tabs.
 $("tab-list").onkeydown = event => {
   const ids = Object.keys(TABS), step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
@@ -1375,7 +1382,7 @@ function openHash() {
   if (location.hash !== "#create" && location.hash !== "#content") return;
   const create = location.hash === "#create";
   history.replaceState(null, "", location.pathname + location.search);
-  showTab(create ? "create" : "content");
+  showTab(create ? "goals" : "content");
   if (create) $("goal-name").focus();
 }
 openHash();
