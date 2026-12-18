@@ -538,9 +538,10 @@ function travelForm(goal) {
   });
   // On unless turned off: with several stretches in a day, travel is marked only to the first and from the last.
   const once = switchBox("Once a day", goal.travelOnce !== false, checked => change(goal.id, g => ({ ...g, travelOnce: checked })));
-  once.className += " travel-row";
+  // In a row of its own like the others, with the same space at its right, so that the three switches line up.
   return element("div", { className: "slot-form" },
-    element("p", { className: "muted", textContent: "If the goal's hours are somewhere you have to travel to, the alarm warns you earlier to leave in time." }), ...rows, once);
+    element("p", { className: "muted", textContent: "If the goal's hours are somewhere you have to travel to, the alarm warns you earlier to leave in time." }), ...rows,
+    element("div", { className: "travel-row" }, once, element("span", {})));
 }
 
 // The estimate and time to finish by, as a line for the card and details.
@@ -683,7 +684,7 @@ function tasksPanel(goal) {
   // One at a time: what is the next thing that would take it nearer to done?
   const title = element("input", { id: "t-new", type: "text", maxlength: 200, required: true, pattern: ".*\\S.*", placeholder: mine.length ? "The next task" : "The first task", ariaLabel: `A task for ${goal.name}` });
   const by = element("input", { type: "date", ariaLabel: "Finish by (optional)" });
-  const add = element("form", { className: "slot-form" }, element("label", {}, "A task that would take this goal nearer to done ", title),
+  const add = element("form", { className: "slot-form" }, element("label", { className: "stacked" }, "A task that would take this goal nearer to done ", title),
     element("label", {}, "Finish by (optional) ", by), element("button", { className: "primary", textContent: "Add task" }));
   add.onsubmit = event => {
     event.preventDefault();
@@ -696,7 +697,7 @@ function tasksPanel(goal) {
   // Something already on the list, to bring under this goal.
   const others = byProximity(allTasks().filter(t => !t.goal && !t.done && !t.kind), todayKey()).slice(0, 100);
   const pick = element("select", { ariaLabel: "A task or event to put under this goal" }, new Option("Choose one…", ""), ...others.map(t => new Option(t.title.split("\n")[0].slice(0, 80), t.id)));
-  const bring = element("form", { className: "slot-form" }, element("label", {}, "Or one that is already on your list ", pick), element("button", { textContent: "Put under this goal" }));
+  const bring = element("form", { className: "slot-form" }, element("label", { className: "stacked" }, "Or one that is already on your list ", pick), element("button", { textContent: "Put under this goal" }));
   bring.onsubmit = event => {
     event.preventDefault();
     if (!pick.value) return;
