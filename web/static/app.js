@@ -438,7 +438,7 @@ window.addEventListener("message", event => {
   }
   // An extension that hasn't been reloaded doesn't report this setting.
   if (typeof msg.allowAutoplay === "boolean") {
-    $("autoplay").checked = msg.allowAutoplay;
+    $("autoplay").checked = !msg.allowAutoplay;
     $("autoplay-card").hidden = false;
   }
   usage = msg.usage;
@@ -484,7 +484,7 @@ addEventListener("store", event => {
 });
 
 $("enabled").onchange = () => post({ type: "toggle", enabled: $("enabled").checked });
-$("autoplay").onchange = () => post({ type: "autoplay", allow: $("autoplay").checked });
+$("autoplay").onchange = () => post({ type: "autoplay", allow: !$("autoplay").checked });
 $("new-group").onsubmit = event => {
   event.preventDefault();
   addGroup({ name: $("group-name").value.trim(), windows: [], topics: [], sites: [] });
