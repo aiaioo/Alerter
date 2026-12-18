@@ -829,7 +829,7 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); tex
 #goal-search { display: block; width: 100%; max-width: 28rem; margin-bottom: 12px; }
 .events-link { margin-right: 8px; color: var(--accent); }
 .pitch-lead { display: block; margin-bottom: 12px; }
-.add-below[hidden], #drawer[hidden] { display: none; }
+.add-below[hidden] { display: none; }
 button.add-glow { border: 3px solid #f97316; font-weight: 700; animation: add-glow 2.4s ease-in-out infinite; }
 button.add-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #f97316; }
 @keyframes add-glow { 0%, 100% { box-shadow: 0 0 3px 0 rgba(249, 115, 22, .3); } 50% { box-shadow: 0 0 10px 2px rgba(249, 115, 22, .65); } }
@@ -932,11 +932,6 @@ progress { width: 100%; }
 /* The Plan page's New to-do and Progress sit side by side when there is room, and stack when there is not. */
 .create-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
 .create-panel > h2:first-child, .create-panel > h3:first-child { margin-top: 0; }
-#todo-details > summary, #birthdays-details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
-#todo-details > summary::-webkit-details-marker, #birthdays-details > summary::-webkit-details-marker { display: none; }
-#todo-details > summary::before, #birthdays-details > summary::before { content: "▾"; color: var(--accent); }
-#todo-details:not([open]) > summary::before, #birthdays-details:not([open]) > summary::before { content: "▸"; }
-#todo-details > summary h2, #birthdays-details > summary h2 { margin: 0 0 8px; }
 .meeting-panel { margin: 16px 0 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; }
 .meeting-panel .button-link { display: inline-block; margin-right: 0; }
 /* Log time is as wide as its words, not the panel. */
@@ -965,5 +960,40 @@ button.goal-capsule:hover { background: var(--accent); color: var(--on-accent); 
 .mode-switch { display: inline-flex; gap: 0; }
 .mode-switch button { border-radius: 0; }
 .mode-switch button:first-child { border-radius: 6px 0 0 6px; }
-.mode-switch button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+.mode-switch button:last-child { border-radius: 0 6px 6px 0; }
+.mode-switch button + button { margin-left: -1px; }
 
+
+/* The tabs below the calendar: Goals, Events, Commemorations, Progress and Create. */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.tabs button { padding: 8px 16px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--muted); font-weight: 600; margin-bottom: -1px; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+#tab-goals > input[type="search"] { width: 100%; max-width: 28rem; }
+#tab-goals h3 { margin: 24px 0 0; }
+#tab-goals .cards > .goal { cursor: default; user-select: auto; -webkit-user-select: auto; }
+#tab-goals .cards > .goal.pickable { cursor: pointer; }
+#tab-goals .cards > .goal .row { justify-content: space-between; flex-wrap: nowrap; }
+#tab-goals .cards > .goal .name { text-decoration: none; }
+#tab-goals #done-list .name { text-decoration: line-through; }
+#tab-goals button.close { padding: 0 8px; border: 0; color: var(--muted); }
+#tab-progress .items > .goal { display: flex; flex-direction: column; gap: 4px; }
+#tab-create #new-goal, #tab-create #new-todo { max-width: none; }
+#tab-create .create-panel > form.account { margin-top: 0; }
+
+/* Brainstorm rough goals: this week and next week of the goals calendar, in cells of three hours. */
+.calendar.brainstorming .toolbar { display: none; }
+.rough-week + .rough-week { margin-top: 20px; }
+.rough-week h3 { margin: 0 0 6px; }
+.rough-week h3 .muted { font-weight: 400; font-size: 0.875rem; }
+.rough .scroll { max-height: none; overflow-y: visible; }
+.rough .head span.col { padding: 6px; text-align: center; font-weight: 600; }
+.rough .col.times { touch-action: none; cursor: cell; user-select: none; -webkit-user-select: none; }
+.rough.erasing .col.times { cursor: not-allowed; }
+.rough .col.times > * { pointer-events: none; }
+.rough-cell { box-sizing: border-box; border-bottom: 1px solid var(--line); }
+.rough-cell:nth-child(even) { background: color-mix(in srgb, var(--muted) 6%, transparent); }
+.rough-block { position: absolute; left: 0; right: 0; overflow: hidden; padding: 0 5px; border: 1px solid var(--c); border-left-width: 4px; border-radius: 6px;
+  background: color-mix(in srgb, var(--c) 28%, var(--card)); font-size: 0.8125rem; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.actual-bar .swatch.round::before { clip-path: none; border-radius: 50%; }
+.actual-bar .swatch.risky { font-weight: 700; border: 2px solid var(--danger); box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 25%, transparent); }

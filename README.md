@@ -129,6 +129,11 @@ browsing history and alerts you to these patterns:
   name from the Account page (else your email address). Server code is `web/invites.py`; reminders are sent by
   `flask --app app send-reminders`, which `deploy.py` runs every quarter hour. Emails need `POSTMARK_TOKEN`; without it they are logged.
 
+  *Brainstorm rough goals.* On the Plan page, this mode (left of "Paint to update goals") shows this week and next week
+  of the goals calendar and paints a goal's hours roughly, three hours at a time (rules in `brainstorm-core.js`, tested by
+  `node test_brainstorm.js`). Below the calendar are tabs: Goals (cards, as on the Goals page, which keeps each goal's
+  details), Events, Commemorations, Progress and Create (goals, tasks and commemorations).
+
   *Actual weeks.* On the Plan page, "Paint to update goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
   eraser), with Undo for the last stroke. An inactive goal is listed too, and
@@ -653,7 +658,7 @@ The installer is `web/terminal/install.sh`; test it with `python3 test_terminal.
 
 To test:
 `createdb minclutter_test && python3 test_app.py`, then `node test_routine.js`,
-`node test_plan.js`, `node test_goals.js`, `node test_playback.js` and
+`node test_plan.js`, `node test_goals.js`, `node test_brainstorm.js`, `node test_playback.js` and
 `python3 test_alarms.py` (which checks that `alarms.py` makes the same alarms as
 `routine-core.js` and has the same shared part as `alerter/sitealarms.py`) in
 `web/`, `node test.js` in `extension/`, and `python3 test_sitealarms.py` in `alerter/`.

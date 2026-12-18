@@ -118,10 +118,10 @@ def page(template, saves=None, instruction=None, **context):
     return render_template(template, user=user, docs=docs, show_instruction=show_instruction, theme=docs.get("prefs", {}).get("value", {}).get("theme"), **context)
 
 
-# Opening the app goes to the Goals page; Home has its own address.
+# Opening the app goes to the Plan page; Home has its own address.
 @app.route("/")
 def start():
-    return redirect(url_for("goals"))
+    return redirect(url_for("plan"))
 
 
 @app.route("/home/")
@@ -129,9 +129,10 @@ def index():
     return page("index.html") if current_user_id() else render_template("index.html")
 
 
+# A goal's own page, at /goals/#<id>: the details of one goal. All the goals are on the Plan page.
 @app.route("/goals/")
 def goals():
-    return page("goals.html", instruction="goals") if current_user_id() else render_template("index.html")
+    return page("goals.html") if current_user_id() else render_template("index.html")
 
 
 @app.route("/shepherds/")

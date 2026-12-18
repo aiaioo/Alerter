@@ -9,13 +9,9 @@
 <div class="home">
 <div>
 {% if not user %}
-{% with mode="signin", signup=false, title="Sign in", next=url_for("plan" if request.endpoint == "plan" else "goals") %}{% include "_auth_form.html" %}{% endwith %}
+{% with mode="signin", signup=false, title="Sign in", next=url_for("plan") %}{% include "_auth_form.html" %}{% endwith %}
 {% endif %}
 <div class="areas">
-  <a class="card tile" draggable="false" href="{{ url_for('goals') }}">
-    <h2>Goals</h2>
-    <p class="muted">A calendar on which your goals can be painted each week.</p>
-  </a>
   <a class="card tile" draggable="false" href="{{ url_for('plan') }}">
     <h2>Plan</h2>
     <p class="muted">A schedule of tasks mapped onto a field of goals.</p>

@@ -990,6 +990,8 @@ function render() {
   if (!goalOf(current) || goalOf(current).met) current = goals.find(g => !g.met)?.id;
   if (!$("overview").hidden) weekTop = $("week").querySelector(".scroll")?.scrollTop ?? weekTop;
   const goal = shown();
+  // This page is for one goal's details; the goals together are on the Plan page.
+  if (!goal) { location.replace(planAddress()); return; }
   $("overview").hidden = !!goal;
   $("goal-page").hidden = !goal;
   if (goal) showGoal(goal);

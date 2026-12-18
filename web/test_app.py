@@ -45,7 +45,7 @@ def signed_up(email):
 
 
 anonymous = app.test_client()
-assert anonymous.get("/").location == "/goals/"
+assert anonymous.get("/").location == "/plan/"
 assert anonymous.get("/shepherd/").location == "/shepherds/"
 assert anonymous.get("/limits/").location == "/shields/"
 for path in ("/home/", "/plan/", "/goals/"):
@@ -257,7 +257,7 @@ assert eve.post("/signout", data={"csrf": csrf(eve, "/account/")}).status_code =
 eve.set_cookie("mc_session", cookie)
 assert eve.get("/api/data").status_code == 401
 form = {"email": "EVE@example.com", "password": "long enough", "csrf": csrf(eve, "/signin?next=//evil.example")}
-assert eve.post("/signin?next=//evil.example", data=form).location == "/goals/"
+assert eve.post("/signin?next=//evil.example", data=form).location == "/plan/"
 # Forgotten password: a link by email that works once.
 import mailer
 
@@ -358,9 +358,9 @@ with app.app_context():
 print("ok")
 
 
-# The instruction at the top of Goals and Plan shows for the first 10 times each is opened.
+# The instruction at the top of Plan shows for the first 10 times it is opened.
 tip = signed_up("tip@example.com")
-for path in ("/goals/", "/plan/"):
+for path in ("/plan/",):
     for _ in range(10):
         assert b'id="instruction"' in tip.get(path).data
     assert b'id="instruction"' not in tip.get(path).data

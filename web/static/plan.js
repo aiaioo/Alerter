@@ -431,7 +431,8 @@ const activeGoals = (key = todayKey()) => goalsOn(key).filter(g => !g.met && !g.
 // Painting what was done, over the hours the Goals page intended, in half hours. It is kept for
 // each week in the "actuals" document (actual-core.js), with the week's wake and bed times.
 let painting = false; // Whether the pointer paints actual hours.
-let adding = true; // Whether the lists of events are open, to add tasks to the calendar. The usual mode; painting and adding take turns.
+let adding = true; // Whether tasks are being added to the calendar. The usual mode; adding, painting and brainstorming take turns, and one is always on.
+let brainstorming = false; // Whether the calendar shows this week and next week of the goals calendar, to paint roughly (brainstorm.js).
 let brush = null; // The goal painted with.
 let tool = "goal"; // "goal" paints the brush, "restore" is the eraser (back to what was intended), "nothing" marks time as not spent on a goal.
 let draftActuals = null; // The actuals as a stroke of paint leaves them, before it is saved.
@@ -507,10 +508,10 @@ function painted(base, changes) {
 }
 
 // An inactive goal that is given time becomes active, as it does when painted on the Goals page: it
-// gets back those of its hours that no other goal has since taken.
+// gets back those of its hours that no other goal has since taken. So does a completed goal that is made active again.
 function activate(ids) {
   const before = allGoals(), today = todayKey();
-  const woken = before.filter(g => g.inactive && !g.met && ids.includes(g.id)).map(g => g.id);
+  const woken = before.filter(g => (g.inactive || g.met) && ids.includes(g.id)).map(g => g.id);
   if (!woken.length) return;
   let goals = before;
   for (const id of woken) goals = goals.map(g => g.id === id ? track(reopened(goals, g), today) : g);
@@ -590,15 +591,20 @@ let flashed = null;
 // The bar above the calendar: turning painting on, beside it the eraser, Empty space and Undo, and below them the goals to paint with.
 function renderActualBar() {
   const bar = $("actual-bar");
-  // The month has no hours to paint: the bar is gone, and painting is off when it is left.
-  bar.hidden = view === "month";
-  if (bar.hidden) { painting = false; return; }
-  // Two modes, one always selected: painting actual hours, or adding tasks to the calendar.
-  const paint = button("Paint to update goals", () => { painting = true; adding = false; render(); }, { className: painting ? "primary" : "" });
+  // The month has no hours to paint, so painting is off there, and adding tasks is on in its place.
+  if (view === "month" && painting) { painting = false; adding = true; }
+  bar.hidden = false;
+  // Three modes, one always selected: roughly painting the goals calendar, painting actual hours, or adding tasks to the calendar.
+  const rough = button("Brainstorm rough goals", () => setMode("brainstorm"), { className: brainstorming ? "primary" : "",
+    title: "Roughly paint this week and next week of your goals calendar" });
+  rough.setAttribute("aria-pressed", brainstorming);
+  const paint = button("Paint to update goals", () => setMode("paint"), { className: painting ? "primary" : "", disabled: view === "month",
+    title: view === "month" ? "Painting what you did needs the Day or Week view" : "" });
   paint.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
-  const parts = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Mode" }, paint, add)];
-  if (painting) {
+  const parts = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Mode" }, rough, paint, add)];
+  if (brainstorming) parts.push(...roughTools());
+  else if (painting) {
     // Every goal not completed can be painted with; painting with an inactive one makes it active.
     const paintable = allGoals().filter(g => !g.met);
     if (!brush || !paintable.some(g => g.id === brush)) brush = (paintable.find(g => !g.inactive) ?? paintable[0])?.id ?? null;
@@ -907,6 +913,8 @@ function step(direction) {
 
 function renderCalendar() {
   renderActualBar();
+  document.querySelector(".calendar").classList.toggle("brainstorming", brainstorming);
+  if (brainstorming) return renderBrainstorm();
   for (const node of $("views").children) node.toggleAttribute("aria-current", node.value === view);
   const full = { weekday: "long", day: "numeric", month: "long" };
   const size = SPANS[view];
@@ -949,28 +957,75 @@ function renderPicked() {
     const when = `${format(date, { weekday: "short", day: "numeric", month: "short" })}${time ? ` at ${time}` : ""}`;
     $("picked").replaceChildren(element("span", { textContent: `${when} selected. Choose an event.` }),
       element("span", { className: "actions" },
-        button("Choose", () => { adding = true; painting = false; render(); $("todos").scrollIntoView(); }, { className: "narrow-only primary" }),
+        button("Choose", () => { adding = true; painting = brainstorming = false; showTab("events"); $("tabs-card").scrollIntoView(); }, { className: "narrow-only primary" }),
         button("New", () => openNew(date, time ?? null)),
         button("Cancel", () => { selected = null; render(); })));
   }
 }
 
-// The button that opens the lists of events: painting stops and the goals' palette folds away.
-// The lists of birthdays, anniversaries and festivals (occasions.js) are folded away until this is pressed.
+// The button for the mode of adding tasks to the calendar: painting stops and the goals' palette folds away.
 function addTasksButton() {
-  // A mode, like painting: choosing it opens the lists but does not scroll to them.
-  const b = button("Add tasks", () => { adding = true; painting = false; $("todo-details").open = true; render(); }, { className: adding ? "primary" : "" });
+  // A mode, like painting: choosing it shows the Events tab but does not scroll to it.
+  const b = button("Add tasks", () => setMode("add"), { className: adding ? "primary" : "" });
   b.setAttribute("aria-pressed", adding);
   return b;
 }
 
+// Turns to a mode ("brainstorm", "paint" or "add"), and to the tab with what it works on: the goals to paint with, or the events to add.
+function setMode(mode) {
+  brainstorming = mode === "brainstorm";
+  painting = mode === "paint";
+  adding = mode === "add";
+  // An event waiting for a place, or a place waiting for an event, is for the calendar of hours, not the rough one.
+  if (brainstorming) picked = selected = null;
+  if (brainstorming) showTab("goals");
+  else if (adding) showTab("events");
+  else render();
+}
+
 function render() {
-  // The month has no painting, so its lists are always open.
-  const open = adding || view === "month";
-  $("drawer").hidden = !open;
   renderLists();
   renderPicked();
   renderCalendar();
+  if (typeof renderGoalTab === "function") renderGoalTab();
+}
+
+// ---- Tabs below the calendar ----
+
+const TABS = { goals: "Goals", events: "Events", commemorations: "Commemorations", progress: "Progress", create: "Create" };
+let tab = "events";
+
+// Shows a tab. The tabs of the goals and their progress are drawn when they are shown.
+function showTab(id) {
+  if (!TABS[id]) return;
+  tab = id;
+  for (const node of $("tab-list").children) {
+    const on = node.dataset.tab === tab;
+    node.setAttribute("aria-selected", on);
+    node.tabIndex = on ? 0 : -1;
+    $(`tab-${node.dataset.tab}`).hidden = !on;
+  }
+  render();
+}
+$("tab-list").append(...Object.entries(TABS).map(([id, text]) => {
+  const node = button(text, () => showTab(id), { id: `tab-button-${id}`, role: "tab" });
+  node.dataset.tab = id;
+  node.setAttribute("aria-controls", `tab-${id}`);
+  return node;
+}));
+// The arrow keys move along the tabs.
+$("tab-list").onkeydown = event => {
+  const ids = Object.keys(TABS), step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+  if (!step && event.key !== "Home" && event.key !== "End") return;
+  event.preventDefault();
+  const next = event.key === "Home" ? 0 : event.key === "End" ? ids.length - 1 : (ids.indexOf(tab) + step + ids.length) % ids.length;
+  showTab(ids[next]);
+  $(`tab-button-${ids[next]}`).focus();
+};
+for (const node of $("tab-list").children) {
+  const on = node.dataset.tab === tab;
+  node.setAttribute("aria-selected", on);
+  node.tabIndex = on ? 0 : -1;
 }
 
 // ---- Editor ----
@@ -1314,6 +1369,12 @@ if (location.hash.startsWith("#show=")) {
   history.replaceState(null, "", location.pathname);
   const o = task && showAfter(task, todayKey(), undefined);
   if (o) { lastShown.set(task.id, o); reveal(o); }
+}
+// A link to "#create" (from the Content page, say) lands on the form for a new goal.
+if (location.hash === "#create") {
+  history.replaceState(null, "", location.pathname);
+  showTab("create");
+  $("goal-name").focus();
 }
 // A card on the Events page links here to open that event's details.
 if (location.hash.startsWith("#todo=")) {

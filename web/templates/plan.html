@@ -23,46 +23,85 @@
     <div id="picked" class="picked" role="status" hidden></div>
     <div id="grid"></div>
   </section>
-  <section class="card" id="create">
-    <details id="todo-details" open>
-    <summary><h2>New to-do</h2></summary>
-    <div class="create-grid">
-      <div class="create-panel">
-        <form id="new-todo" class="actions">
-          <textarea id="todo-title" aria-label="New to-do" placeholder="What do you need to do? You can write several lines." maxlength="500" rows="3" required></textarea>
-          <button class="primary">Create</button>
-        </form>
-        <p class="muted">It waits on your list until you put it on the calendar above.</p>
-        <div class="meeting-panel"><a class="button-link" href="{{ url_for('invite') }}">Coordinate meeting</a></div>
-      </div>
-      <div class="create-panel shepherd-progress" id="plan-progress"></div>
+  <section class="card" id="tabs-card">
+    <div class="tabs" id="tab-list" role="tablist" aria-label="Goals, events, commemorations, progress and creating"></div>
+    <div id="tab-goals" role="tabpanel" aria-labelledby="tab-button-goals" hidden>
+      <input type="search" id="goal-search" placeholder="Search by name, type or state" aria-label="Search goals by name, type or state" autocomplete="off">
+      <p class="muted" id="no-goals" hidden>No goals yet. Make your first one under Create.</p>
+      <p class="muted" id="no-match" role="status" hidden>No goals match your search.</p>
+      <section id="at-risk" hidden>
+        <h3>At risk</h3>
+        <p class="muted">These may not be done by their finish-by day, with two days to spare. Open one to see why.</p>
+        <ul class="items cards" id="risk-list"></ul>
+      </section>
+      <section id="worked" hidden>
+        <h3>Working on</h3>
+        <ul class="items cards" id="goal-list"></ul>
+      </section>
+      <section id="not-started" hidden>
+        <h3>Not yet worked on</h3>
+        <ul class="items cards" id="idle-list"></ul>
+      </section>
+      <section id="finished" hidden>
+        <h3>Completed</h3>
+        <ul class="items cards" id="done-list"></ul>
+      </section>
     </div>
-    </details>
-  </section>
-  <aside class="card" id="drawer" aria-label="Event list">
-    <section id="todos">
-      <div id="lists"></div>
-      <p class="muted" id="no-todos" hidden>No events yet. Create your first one.</p>
-      <p class="muted" id="occasions" hidden><span id="occasions-count"></span>.</p>
-      <p class="muted" id="how">Pick a time on the calendar, then press <strong>Insert</strong>.<span class="wide-only"> Or drag an event onto the calendar.</span></p>
-    </section>
-  </aside>
-  <section class="card" id="occasion-lists">
-    <details id="birthdays-details">
-    <summary><h2>Birthdays and anniversaries</h2></summary>
-    <form id="add-occasion" class="account">
-      <h3>Add a birthday, anniversary or festival</h3>
-      <label>Kind <select id="o-kind"><option value="birthday">Birthday</option><option value="anniversary">Wedding anniversary</option><option value="death">Death anniversary</option><option value="festival">Festival</option></select></label>
-      <label>Name <input id="o-name" type="text" maxlength="100" required placeholder="Who, or who and who, or the festival"></label>
-      <label>Month <select id="o-month"></select></label>
-      <label>Day <input id="o-day" type="number" min="1" max="31" required></label>
-      <label>Year (optional) <input id="o-year" type="number" min="1900" max="2100" placeholder="Birth or wedding year, or the festival's year"></label>
-      <p id="o-warning" class="warnings" role="alert" hidden></p>
-      <button class="primary">Add</button>
-    </form>
-    <p class="muted">Kept for good, whatever happens to the events on your calendar. They come from Google Calendar, and you can add your own.</p>
-    <div id="people-lists"></div>
-    </details>
+    <div id="tab-events" role="tabpanel" aria-labelledby="tab-button-events">
+      <section id="todos">
+        <div id="lists"></div>
+        <p class="muted" id="no-todos" hidden>No events yet. Make your first one under Create.</p>
+        <p class="muted" id="occasions" hidden><span id="occasions-count"></span>.</p>
+        <p class="muted" id="how">Pick a time on the calendar, then press <strong>Insert</strong>.<span class="wide-only"> Or drag an event onto the calendar.</span></p>
+      </section>
+    </div>
+    <div id="tab-commemorations" role="tabpanel" aria-labelledby="tab-button-commemorations" hidden>
+      <p class="muted">Birthdays, anniversaries and festivals. Kept for good, whatever happens to the events on your calendar. They come from Google Calendar, and you can add your own under Create.</p>
+      <div id="people-lists"></div>
+    </div>
+    <div id="tab-progress" role="tabpanel" aria-labelledby="tab-button-progress" hidden>
+      <div class="create-grid">
+        <div class="create-panel shepherd-progress" id="plan-progress"></div>
+        <div class="create-panel">
+          <h3 class="today-title">How far each goal has got</h3>
+          <p class="muted" id="no-progress" hidden>No goals yet.</p>
+          <ul class="items" id="progress-list"></ul>
+        </div>
+      </div>
+    </div>
+    <div id="tab-create" role="tabpanel" aria-labelledby="tab-button-create" hidden>
+      <div class="create-grid">
+        <div class="create-panel">
+          <h3>New goal</h3>
+          <form id="new-goal" class="actions">
+            <input id="goal-name" aria-label="New goal" placeholder="Your goal" maxlength="100" required pattern=".*\S.*">
+            <button class="primary">Create</button>
+          </form>
+          <p class="muted" id="goal-made" role="status">A new goal is not active until it has hours. Paint some with Brainstorm rough goals.</p>
+        </div>
+        <div class="create-panel">
+          <h3>New task</h3>
+          <form id="new-todo" class="actions">
+            <textarea id="todo-title" aria-label="New to-do" placeholder="What do you need to do? You can write several lines." maxlength="500" rows="3" required></textarea>
+            <button class="primary">Create</button>
+          </form>
+          <p class="muted">It waits on your list until you put it on the calendar above.</p>
+          <div class="meeting-panel"><a class="button-link" href="{{ url_for('invite') }}">Coordinate meeting</a></div>
+        </div>
+        <div class="create-panel">
+          <form id="add-occasion" class="account">
+            <h3>New commemoration</h3>
+            <label>Kind <select id="o-kind"><option value="birthday">Birthday</option><option value="anniversary">Wedding anniversary</option><option value="death">Death anniversary</option><option value="festival">Festival</option></select></label>
+            <label>Name <input id="o-name" type="text" maxlength="100" required placeholder="Who, or who and who, or the festival"></label>
+            <label>Month <select id="o-month"></select></label>
+            <label>Day <input id="o-day" type="number" min="1" max="31" required></label>
+            <label>Year (optional) <input id="o-year" type="number" min="1900" max="2100" placeholder="Birth or wedding year, or the festival's year"></label>
+            <p id="o-warning" class="warnings" role="alert" hidden></p>
+            <button class="primary">Add</button>
+          </form>
+        </div>
+      </div>
+    </div>
   </section>
 </div>
 <dialog id="goal-dialog" data-goals="{{ url_for('goals') }}">
@@ -146,6 +185,9 @@
 <script src="{{ url_for('static', filename='progresslog.js') }}"></script>
 <script>mountProgress($("plan-progress"));</script>
 <script src="{{ url_for('static', filename='occasions.js') }}"></script>
+<script src="{{ url_for('static', filename='brainstorm-core.js') }}"></script>
+<script src="{{ url_for('static', filename='goaltab.js') }}"></script>
+<script src="{{ url_for('static', filename='brainstorm.js') }}"></script>
 <script src="{{ url_for('static', filename='goalnudge.js') }}"></script>
 <script src="{{ url_for('static', filename='endofday.js') }}"></script>
 {% endblock %}
