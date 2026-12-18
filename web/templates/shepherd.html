@@ -21,21 +21,13 @@
   <ul class="steps today" id="s-today"></ul>
   <p class="night-note" id="s-night" role="status" hidden></p>
   <p class="muted" id="s-next"></p>
+  <div class="shepherd-progress" id="s-progress"></div>
   <p class="muted" id="s-lock" hidden></p>
   <div class="actions"><button type="button" id="s-heard" class="heard" hidden>I heard you</button>
     <button type="button" id="s-defer" class="defer" hidden></button></div>
   <div class="actions"><button type="button" id="s-delay-goal" hidden></button></div>
   <p class="muted" id="s-delay-note" hidden></p>
 </section>
-<h2 class="agent-name">Waker Shepherd</h2>
-<p class="muted">Wakes you up and walks you through getting ready.</p>
-<section class="card" id="routine"></section>
-</div>
-
-<div class="agent" id="sleep-shepherd">
-<h2 class="agent-name">Sleep Shepherd</h2>
-<p class="muted">Reminds you to go to bed, so that you get your sleep.</p>
-<section class="card" id="sleep"></section>
 </div>
 
 <div class="agent" id="goal-shepherd">
@@ -45,9 +37,20 @@
 </div>
 
 <div class="agent" id="event-shepherd">
-<h2 class="agent-name">Event Shepherd</h2>
+<h2 class="agent-name">Task Shepherd</h2>
 <p class="muted">Warns you before the events on your calendar: earlier too when you are free before one, and at 1 pm about those from 5 pm. It shows events at the top of this page 7, 4 and 2 days ahead. Meetings between 9 am and 6 pm on working days get neither these nor the warnings 4 hours or more ahead.</p>
 <section class="card" id="eventcard"></section>
+</div>
+<div class="agent" id="waker-settings">
+<h2 class="agent-name">Waker Shepherd</h2>
+<p class="muted">Wakes you up and walks you through getting ready.</p>
+<section class="card" id="routine"></section>
+</div>
+
+<div class="agent" id="sleep-shepherd">
+<h2 class="agent-name">Sleep Shepherd</h2>
+<p class="muted">Reminds you to go to bed, so that you get your sleep.</p>
+<section class="card" id="sleep"></section>
 </div>
 {% endblock %}
 {% block scripts %}
@@ -59,4 +62,6 @@
 <script src="{{ url_for('static', filename='eventshepherd.js') }}"></script>
 <script src="{{ url_for('static', filename='actual-core.js') }}"></script>
 <script src="{{ url_for('static', filename='shepherd.js') }}"></script>
+<script src="{{ url_for('static', filename='progresslog.js') }}"></script>
+<script>mountProgress($("s-progress"), goalsToday);</script>
 {% endblock %}

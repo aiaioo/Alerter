@@ -1,4 +1,4 @@
-// The Event Shepherd's card: how long before a calendar event to warn, and how. Events
+// The Task Shepherd's card: how long before a calendar event to warn, and how. Events
 // are the timed items on the Plan page; each one that is not done gets the warnings: one
 // further out, and then a closer one. Uses agentCard (agentcard.js) and routine.js.
 

@@ -1220,6 +1220,14 @@ $("add").onsubmit = event => {
   const when = `${shortDay(date)}${time ? ` at ${time}` : ""}`;
   commit([...tasks, addPlace(task, date, time ?? null, newId)], `${shortName(task)}: ${when}`);
 };
+// A to-do is an event with no place on the calendar yet.
+$("new-todo").onsubmit = event => {
+  event.preventDefault();
+  const title = $("todo-title").value.trim();
+  if (!title) return;
+  $("todo-title").value = "";
+  commit([...tasks, { id: newId(), title, repeat: "once", length: NEW_LENGTH, due: null, dueTime: null, done: false, places: [] }], `${shortName({ title })}: added to your list`);
+};
 $("quick-cancel").onclick = () => $("quick").close();
 $("quick").onclose = () => { slot = null; $("add").reset(); };
 // Enter saves; Shift+Enter starts a new line.

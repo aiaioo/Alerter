@@ -46,10 +46,8 @@ def signed_up(email):
 
 anonymous = app.test_client()
 assert anonymous.get("/").location == "/goals/"
-assert anonymous.get("/todos/").location == "/events/"
 assert anonymous.get("/shepherd/").location == "/shepherds/"
 assert anonymous.get("/limits/").location == "/shields/"
-assert anonymous.get("/events/").location.startswith("/signin")
 for path in ("/home/", "/plan/", "/goals/"):
     welcome = anonymous.get(path).get_data(as_text=True)
     assert 'action="/signin"' in welcome and "A distraction shield" in welcome and 'class="areas"' in welcome
@@ -228,7 +226,7 @@ assert month("2026-12", [], 0).json == {"value": [{"time": 1}], "version": 1}
 assert b"saves-2026-12" not in ann.get("/plan/").data and b"saves-2026-12" in ann.get("/metrics/").data
 
 assert 'action="/signin"' not in ann.get("/home/").get_data(as_text=True)
-for path in ("/home/", "/plan/", "/goals/", "/events/", "/shields/", "/queue/", "/metrics/", "/account/"):
+for path in ("/home/", "/plan/", "/goals/", "/shields/", "/queue/", "/metrics/", "/account/"):
     assert ann.get(path).status_code == 200, path
 
 result = app.test_cli_runner().invoke(args=["set-password", "ann@example.com"], input="another one\nanother one\n")

@@ -10,7 +10,6 @@
       <div class="menu" id="views" role="group" aria-label="Calendar view"></div>
       <div class="actions">
         <a class="button-link" href="{{ url_for('invite') }}">Coordinate meeting</a>
-        <a class="events-link" href="{{ url_for('todos') }}">Events page →</a>
         <button type="button" id="prev" aria-label="Earlier">‹</button>
         <button type="button" id="today">Today</button>
         <button type="button" id="next" aria-label="Later">›</button>
@@ -21,15 +20,40 @@
     <div id="picked" class="picked" role="status" hidden></div>
     <div id="grid"></div>
   </section>
+  <section class="card" id="create">
+    <h2>New to-do</h2>
+    <form id="new-todo" class="actions">
+      <textarea id="todo-title" aria-label="New to-do" placeholder="What do you need to do? You can write several lines." maxlength="500" rows="3" required></textarea>
+      <button class="primary">Create</button>
+    </form>
+    <p class="muted">It waits on your list until you put it on the calendar above.</p>
+    <div class="actions"><a class="button-link" href="{{ url_for('invite') }}">Coordinate meeting</a></div>
+    <div class="shepherd-progress" id="plan-progress"></div>
+  </section>
   <div id="add-below" class="add-below" hidden></div>
   <aside class="card" id="drawer" aria-label="Event list">
     <section id="todos">
       <div id="lists"></div>
       <p class="muted" id="no-todos" hidden>No events yet. Create your first one.</p>
-      <p class="muted" id="occasions" hidden><span id="occasions-count"></span> on the <a href="{{ url_for('todos') }}">Events page</a>.</p>
+      <p class="muted" id="occasions" hidden><span id="occasions-count"></span>.</p>
       <p class="muted" id="how">Pick a time on the calendar, then press <strong>Insert</strong>.<span class="wide-only"> Or drag an event onto the calendar.</span></p>
     </section>
   </aside>
+  <section class="card" id="occasion-lists">
+    <form id="add-occasion" class="account">
+      <h3>Add a birthday, anniversary or festival</h3>
+      <label>Kind <select id="o-kind"><option value="birthday">Birthday</option><option value="anniversary">Wedding anniversary</option><option value="death">Death anniversary</option><option value="festival">Festival</option></select></label>
+      <label>Name <input id="o-name" type="text" maxlength="100" required placeholder="Who, or who and who, or the festival"></label>
+      <label>Month <select id="o-month"></select></label>
+      <label>Day <input id="o-day" type="number" min="1" max="31" required></label>
+      <label>Year (optional) <input id="o-year" type="number" min="1900" max="2100" placeholder="Birth or wedding year, or the festival's year"></label>
+      <p id="o-warning" class="warnings" role="alert" hidden></p>
+      <button class="primary">Add</button>
+    </form>
+    <h2>Birthdays and anniversaries</h2>
+    <p class="muted">Kept for good, whatever happens to the events on your calendar. They come from Google Calendar, and you can add your own.</p>
+    <div id="people-lists"></div>
+  </section>
 </div>
 <dialog id="quick">
   <form id="add">
@@ -105,5 +129,8 @@
 <script src="{{ url_for('static', filename='timeline-core.js') }}"></script>
 <script src="{{ url_for('static', filename='timeline.js') }}"></script>
 <script src="{{ url_for('static', filename='plan.js') }}"></script>
+<script src="{{ url_for('static', filename='progresslog.js') }}"></script>
+<script>mountProgress($("plan-progress"));</script>
+<script src="{{ url_for('static', filename='occasions.js') }}"></script>
 <script src="{{ url_for('static', filename='endofday.js') }}"></script>
 {% endblock %}

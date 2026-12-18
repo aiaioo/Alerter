@@ -34,7 +34,7 @@ browsing history and alerts you to these patterns:
 - **Website alarms** — the alarms set on the website's Shepherds page (the Waker
   Shepherd's wake time, getting-ready stages, and travel before goal hours, the
   Sleep Shepherd's bed time, the Goal Shepherd's warnings before goals, and the
-  Event Shepherd's warnings before calendar events; none during a meeting) are
+  Task Shepherd's warnings before calendar events; none during a meeting) are
   worked out by the website (`GET /api/alarms`, in `web/alarms.py`), which gives
   the browser extension the next two days' alarms to play. The extension knows
   nothing of the routine, the goals or any Shepherd, so a new Shepherd's alarms

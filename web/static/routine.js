@@ -189,7 +189,7 @@ function drawRoutine() {
     })));
   $("routine").replaceChildren(
     element("h2", { textContent: "Wake routine" }),
-    element("p", { className: "muted", textContent: "Each change is saved as you make it, and the field flashes green. Wake and bed times are drawn as lines on the calendars (bed time is set under the Sleep Shepherd, warnings before goals under the Goal Shepherd, and before events under the Event Shepherd). Alarms never sound during a meeting." }),
+    element("p", { className: "muted", textContent: "Each change is saved as you make it, and the field flashes green. Wake and bed times are drawn as lines on the calendars (bed time is set under the Sleep Shepherd, warnings before goals under the Goal Shepherd, and before events under the Task Shepherd). Alarms never sound during a meeting." }),
     switchBox("Sound alarms", routine.enabled, v => { routine.enabled = v; saveRoutine(); }, { small: false }),
     switchBox("Allow only this site until I am ready for work", routine.lockUntilReady,
       v => { routine.lockUntilReady = v; saveRoutine(); }, { small: false }),
