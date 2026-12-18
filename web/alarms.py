@@ -142,6 +142,7 @@ def meeting_times(tasks, key):
 # hours begin, it asks whether the user has started, if the goal's work is followed and nothing has been done for it that day. What is done for a goal
 # is seen in the tasks and events put under it (their "goal" is the goal's id; a one-time one done shows on the day
 # in its "doneOn", a repeating one on the days of its ticks) and in the goal's "worked" log: [{ day, minutes }].
+# A goal that may slip the day to finish by is said to be at risk (goal_risk, which explains how it is worked out).
 # A goal's "target" is what the user wants of it ("three times a week", "three hours a day"); the check-in asks for what the
 # calendar lacks of it to be put there ("plan"). A goal put off is one the user has let slip: "slips" is [{ on, due, dueTime, was, wasTime }] (the new and old day to finish
 # by), the check-ins mention how often, and the time to say nothing ("pausedUntil", a day) lets it rest; a put-off counts as
@@ -252,6 +253,74 @@ def goal_gap(goal):
     return f"{name}: you want {wanted}, but only {good} of 7 days have that on your calendar. Please fill in the other days."
 
 
+RISK_BUFFER_DAYS = 2   # the work should be done this many days before the day to finish by
+RISK_MAX_DAYS = 366    # a day to finish by further off than this is not looked at
+
+
+def _waking_minutes(routine, weekday):
+    """The minutes of a weekday between being ready (after waking and the getting-ready steps) and bed time."""
+    morning = {**DEFAULT_OFF, **(routine.get("off") or {})} if weekday in routine["offDays"] else routine
+    stages = morning["stages"] if morning.get("stages") is not None else DEFAULT_STAGES
+    ready = _minutes(morning["wake"]) + sum(int(s.get("minutes") or 0) for s in stages)
+    return max(0, _minutes(routine["bed"]) - ready)
+
+
+def goal_risk(goal, goals, tasks, key, routine, progress=None, cache=None):
+    """Whether a goal with a day to finish by and an estimate may slip it, worked out so that it can be explained. The work is to be done
+    RISK_BUFFER_DAYS days before the day to finish by ("finish"), so the days that count are today to then ("days"). What is still to do
+    ("todo") is the estimate less the time logged for the goal. The goal is at risk if any of three things falls short of that:
+      1. the hours it has on the calendar in those days (its weekly hours, each week) ("planned");
+      2. the hours it would get at the pace it has had so far (the time logged over the days it has been active, if three or more) ("pace");
+      3. the free waking time in those days, which is waking time (from being ready to bed time) less the hours of the other goals and the
+         timed events ("free").
+    Gives { status: "risk" | "ok" | "unknown", finish, todo, days, planned, pace, free, reasons } (the numbers in minutes), or None with no day
+    to finish by, or one too far off, or the goal met or inactive. "unknown" is for a goal with no estimate."""
+    due = goal.get("due")
+    if goal.get("met") or goal.get("inactive") or not _is_day(due):
+        return None
+    estimate = goal.get("estimate")
+    if isinstance(estimate, bool) or not isinstance(estimate, (int, float)) or not estimate > 0:
+        return {"status": "unknown", "reasons": []}
+    p = progress or goal_progress(goal, tasks, key)
+    todo = max(0, math.floor(estimate * 60 + 0.5) - p["minutes"])
+    finish = _add_days(due, -RISK_BUFFER_DAYS)
+    n = _days_between(key, finish) + 1
+    result = {"status": "ok", "finish": finish, "todo": todo, "days": max(0, n), "planned": None, "pace": None, "free": None, "reasons": []}
+    if n > RISK_MAX_DAYS:
+        return None
+    hours = lambda m: _hours_said(_number_text(m))
+    if todo == 0:
+        return result
+    if n <= 0:
+        return {**result, "status": "risk", "reasons": [f"The day to finish it by, with {RISK_BUFFER_DAYS} days to spare, has come, and {hours(todo)} are still to do."]}
+    days = [_add_days(key, i) for i in range(n)]
+    slots = [s for s in goal.get("slots") or [] if isinstance(s, dict) and s.get("end", 0) > s.get("start", 0)]
+    planned = sum(s["end"] - s["start"] for d in days for s in slots if s.get("day") == _js_weekday(d))
+    reasons = []
+    if planned < todo:
+        reasons.append(f"Only {hours(planned)} are on your calendar before then, and {hours(todo)} are still to do.")
+    pace = None
+    if p["age"] is not None and p["age"] >= 3:
+        pace = p["minutes"] * n // p["age"]
+        if pace < todo:
+            reasons.append(f"At the pace you have worked so far ({hours(p['minutes'] // p['age'])} a day), you would do {hours(pace)} by then, and {hours(todo)} are still to do.")
+    mine = goal.get("id")
+    others = [g for g in goals or [] if g.get("id") != mine and not g.get("met") and not g.get("inactive")]
+    own = any(t.get("goal") == mine for t in tasks or [])
+    cache = cache if cache is not None else {}
+    free = 0
+    for d in days:
+        if (own and mine, d) not in cache:
+            cache[(own and mine, d)] = sum((o["length"] or 60) for t in tasks or [] if not own or t.get("goal") != mine
+                                           for o in _occurrences(t, d) if o["time"] and not o["done"])
+        weekday = _js_weekday(d)
+        busy = sum(s["end"] - s["start"] for g in others for s in g.get("slots") or [] if isinstance(s, dict) and s.get("day") == weekday and s.get("end", 0) > s.get("start", 0))
+        free += max(0, _waking_minutes(routine, weekday) - busy - cache[(own and mine, d)])
+    if free < todo:
+        reasons.append(f"You have about {hours(free)} of free waking time before then, and {hours(todo)} are still to do.")
+    return {**result, "status": "risk" if reasons else "ok", "planned": planned, "pace": pace, "free": free, "reasons": reasons}
+
+
 def goal_progress(goal, tasks, key):
     """What can be seen of the work for a goal by day "key": its one-time tasks and events (total, done), the
     minutes logged, the days something was done (days), the last of them, the days since then, or since the goal
@@ -290,9 +359,9 @@ def _progress_text(p, goal):
     return "No progress is recorded yet."
 
 
-def goal_checkin(goal, tasks, key, routine, progress=None):
+def goal_checkin(goal, tasks, key, routine, progress=None, goals=None, cache=None):
     """What the Goal Shepherd says of a goal on day "key": (kind, days left, text), or None. The kinds, most
-    pressing first: "due", "plan" (less on the calendar than its target), "empty" (nothing seen that would meet it), "notime" (no hours given to it) and "stalled"."""
+    pressing first: "due", "risk" (may slip its day to finish by: goal_risk), "plan" (less on the calendar than its target), "empty" (nothing seen that would meet it), "notime" (no hours given to it) and "stalled"."""
     p = progress or goal_progress(goal, tasks, key)
     if p["paused"]:
         return None
@@ -301,11 +370,15 @@ def goal_checkin(goal, tasks, key, routine, progress=None):
     empty = p["age"] is not None and p["age"] >= GOAL_EMPTY_DAYS and p["linked"] == 0 and not p["days"]
     near = _whole(routine.get("goalDueDays"))
     left = _days_between(key, goal["due"]) if near and _is_day(goal.get("due")) else None
+    risk = goal_risk(goal, goals if goals is not None else [goal], tasks, key, routine, p, cache)
+    risky = bool(risk) and risk["status"] == "risk"
     if left is not None and -GOAL_LATE_DAYS <= left <= near:
         when = ("was due yesterday" if left == -1 else f"was due {-left} days ago") if left < 0 else "is due " + ("today" if left == 0 else "tomorrow" if left == 1 else f"in {left} days")
         text = f"{name} {when}. {_progress_text(p, goal)}"
         if p["slips"]:
             text += " It has been put off once." if p["slips"] == 1 else f" It has been put off {p['slips']} times."
+        if risky:
+            text += " It is at risk of missing its deadline."
         if p["total"] and p["done"] == p["total"]:
             text += " Everything listed is done. Mark the goal as met if it is finished."
         elif notime:
@@ -313,6 +386,8 @@ def goal_checkin(goal, tasks, key, routine, progress=None):
         elif empty:
             text += " List the tasks still to do, one at a time."
         return ("due", left, text)
+    if risky:
+        return ("risk", 0, f"{name} is at risk of missing its deadline. " + " ".join(risk["reasons"]) + " Please put more time on the calendar, or move the deadline.")
     gap = goal_gap(goal)
     if gap and p["age"] is not None and p["age"] >= 1:
         return ("plan", 0, gap)
@@ -333,13 +408,14 @@ def goal_checkins(goals, tasks, key, routine):
     """The goals to speak of on day "key", at most GOAL_NUDGE_MAX, as (goal, kind, text): those due soonest, then those
     with less on the calendar than they should have, with nothing listed, with no hours, and with no progress. Of the last three, which of them come first turns with the
     day, so that every goal has its turn."""
-    found = [(g, c) for g in goals or [] if not g.get("met") and not g.get("inactive") for c in [goal_checkin(g, tasks, key, routine)] if c]
+    cache = {}
+    found = [(g, c) for g in goals or [] if not g.get("met") and not g.get("inactive") for c in [goal_checkin(g, tasks, key, routine, None, goals, cache)] if c]
     due = sorted((f for f in found if f[1][0] == "due"), key=lambda f: f[1][1])
     rest = [f for f in found if f[1][0] != "due"]
     if rest:
         turn = (_day(key) - date(1970, 1, 1)).days % len(rest)
         rest = rest[turn:] + rest[:turn]
-    rank = {"plan": 0, "empty": 1, "notime": 2, "stalled": 3}
+    rank = {"risk": 0, "plan": 1, "empty": 2, "notime": 3, "stalled": 4}
     rest.sort(key=lambda f: rank[f[1][0]])
     return [(g, c[0], c[2]) for g, c in (due + rest)[:GOAL_NUDGE_MAX]]
 
@@ -362,6 +438,7 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
     if not routine["enabled"]:
         return []
     day = _js_weekday(key)
+    base_routine = routine  # without a day's moved or deferred times: what the waking hours are worked out from
     routine = _with_moved(routine, day, (shift or {}).get("moved"))
     # A holiday has its own wake time and steps; a working day uses the routine's own.
     morning = {**DEFAULT_OFF, **(routine.get("off") or {})} if day in routine["offDays"] else routine
@@ -524,7 +601,7 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
         for s, e in sorted(busy):
             if s <= notice < e:
                 notice = e
-        for i, (goal, kind, text) in enumerate(goal_checkins(goals, tasks, key, routine)):
+        for i, (goal, kind, text) in enumerate(goal_checkins(goals, tasks, key, base_routine)):
             add(f"goal {goal.get('id')} {kind}", notice + GOAL_NUDGE_GAP * i, text, routine["goalCheckSound"], False)
     return sorted((a for a in alarms if not any(s <= a["at"] < e for s, e in busy)), key=lambda a: a["at"])
 

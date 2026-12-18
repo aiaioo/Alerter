@@ -223,6 +223,7 @@ const canDefer = (routine, kind, shift) => kind === "wake" || timeMinutes(shift?
 // hours begin, it asks whether the user has started, if the goal's work is followed and nothing has been done for it that day.
 // What is done for a goal is seen in the tasks and events put under it (their "goal" is the goal's id; a one-time one done
 // shows on the day in its "doneOn", a repeating one on the days of its ticks) and in the goal's "worked" log: [{ day, minutes }].
+// A goal that may slip the day to finish by is said to be at risk (goalRisk, which explains how it is worked out).
 // A goal's "target" is what the user wants of it ("three times a week", "three hours a day"); the check-in asks for what the
 // calendar lacks of it to be put there ("plan"). A goal put off is one the user has let slip: "slips" is [{ on, due, dueTime, was, wasTime }] (the new and old day to finish
 // by), the check-ins mention how often, and the time to say nothing ("pausedUntil", a day) lets it rest; a put-off counts as
@@ -313,6 +314,60 @@ function targetProgress(goal) {
   return { value: good, max: 7, text: `Target ${wanted}: ${good} of 7 days on the calendar` };
 }
 
+const RISK_BUFFER_DAYS = 2;  // the work should be done this many days before the day to finish by
+const RISK_MAX_DAYS = 366;   // a day to finish by further off than this is not looked at
+
+// The minutes of a weekday between being ready (after waking and the getting-ready steps) and bed time.
+const wakingMinutes = (routine, weekday) => Math.max(0, timeMinutes(routine.bed) - stageTimes(routine, weekday).ready);
+
+// Whether a goal with a day to finish by and an estimate may slip it, worked out so that it can be explained. The work is to be done
+// RISK_BUFFER_DAYS days before the day to finish by (finish), so the days that count are today to then (days). What is still to do (todo)
+// is the estimate less the time logged for the goal. The goal is at risk if any of three things falls short of that:
+//   1. the hours it has on the calendar in those days (its weekly hours, each week) (planned);
+//   2. the hours it would get at the pace it has had so far (the time logged over the days it has been active, if three or more) (pace);
+//   3. the free waking time in those days, which is waking time (from being ready to bed time) less the hours of the other goals and the
+//      timed events (free).
+// Gives { status: "risk" | "ok" | "unknown", finish, todo, days, planned, pace, free, reasons } (the numbers in minutes), or null with no day
+// to finish by, or one too far off, or the goal met or inactive. "unknown" is for a goal with no estimate. As goal_risk in web/alarms.py.
+function goalRisk(goal, goals, tasks, key, routine, progress, cache = {}) {
+  const due = goal.due;
+  if (goal.met || goal.inactive || !isDayText(due)) return null;
+  const estimate = goal.estimate;
+  if (typeof estimate !== "number" || !(estimate > 0)) return { status: "unknown", reasons: [] };
+  const p = progress || goalProgress(goal, tasks, key);
+  const todo = Math.max(0, Math.floor(estimate * 60 + 0.5) - p.minutes);
+  const finish = addDays(due, -RISK_BUFFER_DAYS);
+  const n = dayGap(key, finish) + 1;
+  const result = { status: "ok", finish, todo, days: Math.max(0, n), planned: null, pace: null, free: null, reasons: [] };
+  if (n > RISK_MAX_DAYS) return null;
+  const hours = m => hoursSaid(hoursText1(m));
+  if (todo === 0) return result;
+  if (n <= 0) return { ...result, status: "risk", reasons: [`The day to finish it by, with ${RISK_BUFFER_DAYS} days to spare, has come, and ${hours(todo)} are still to do.`] };
+  const days = Array.from({ length: n }, (_, i) => addDays(key, i));
+  const slots = (Array.isArray(goal.slots) ? goal.slots : []).filter(s => s && typeof s === "object" && (s.end || 0) > (s.start || 0));
+  const planned = days.reduce((sum, d) => sum + slots.filter(s => s.day === weekdayOf(d)).reduce((t, s) => t + s.end - s.start, 0), 0);
+  const reasons = [];
+  if (planned < todo) reasons.push(`Only ${hours(planned)} are on your calendar before then, and ${hours(todo)} are still to do.`);
+  let pace = null;
+  if (p.age !== null && p.age >= 3) {
+    pace = Math.floor(p.minutes * n / p.age);
+    if (pace < todo) reasons.push(`At the pace you have worked so far (${hours(Math.floor(p.minutes / p.age))} a day), you would do ${hours(pace)} by then, and ${hours(todo)} are still to do.`);
+  }
+  const mine = goal.id;
+  const others = (goals || []).filter(g => g.id !== mine && !g.met && !g.inactive);
+  const own = (tasks || []).some(t => t.goal === mine);
+  let free = 0;
+  for (const d of days) {
+    const slot = `${own ? mine : ""} ${d}`;
+    if (!(slot in cache)) cache[slot] = dayPlan((tasks || []).filter(t => !own || t.goal !== mine), d).filter(o => o.time && !o.done).reduce((sum, o) => sum + (o.length || 60), 0);
+    const weekday = weekdayOf(d);
+    const busy = others.reduce((sum, g) => sum + (Array.isArray(g.slots) ? g.slots : []).filter(s => s && s.day === weekday && (s.end || 0) > (s.start || 0)).reduce((t, s) => t + s.end - s.start, 0), 0);
+    free += Math.max(0, wakingMinutes(routine, weekday) - busy - cache[slot]);
+  }
+  if (free < todo) reasons.push(`You have about ${hours(free)} of free waking time before then, and ${hours(todo)} are still to do.`);
+  return { ...result, status: reasons.length ? "risk" : "ok", planned, pace, free, reasons };
+}
+
 // What can be seen of the work for a goal by day "key": its one-time tasks and events (total, done), the minutes logged, the
 // days something was done (days), the last of them, the days since then, or since the goal became active if there is none
 // (idle), the goal's age in days (null if not known), and the tasks still to do, soonest first (pending).
@@ -352,7 +407,7 @@ function progressText(p, goal) {
 
 // What the Goal Shepherd says of a goal on day "key": { kind, left, text }, or null. The kinds, most pressing first:
 // "due", "plan" (less on the calendar than its target), "empty" (nothing seen that would meet it), "notime" (no hours given to it) and "stalled".
-function goalCheckin(goal, tasks, key, routine, progress) {
+function goalCheckin(goal, tasks, key, routine, progress, goals, cache) {
   const p = progress || goalProgress(goal, tasks, key);
   if (p.paused) return null;
   const name = goal.name || "A goal";
@@ -360,15 +415,19 @@ function goalCheckin(goal, tasks, key, routine, progress) {
   const empty = p.age !== null && p.age >= GOAL_EMPTY_DAYS && p.linked === 0 && p.days.size === 0;
   const near = wholeOf(routine.goalDueDays);
   const left = near && isDayText(goal.due) ? dayGap(key, goal.due) : null;
+  const risk = goalRisk(goal, goals || [goal], tasks, key, routine, p, cache);
+  const risky = !!risk && risk.status === "risk";
   if (left !== null && left >= -GOAL_LATE_DAYS && left <= near) {
     const when = left < 0 ? (left === -1 ? "was due yesterday" : `was due ${-left} days ago`) : `is due ${left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`}`;
     let text = `${name} ${when}. ${progressText(p, goal)}`;
     if (p.slips) text += p.slips === 1 ? " It has been put off once." : ` It has been put off ${p.slips} times.`;
+    if (risky) text += " It is at risk of missing its deadline.";
     if (p.total && p.done === p.total) text += " Everything listed is done. Mark the goal as met if it is finished.";
     else if (notime) text += " Set aside time for it now.";
     else if (empty) text += " List the tasks still to do, one at a time.";
     return { kind: "due", left, text };
   }
+  if (risky) return { kind: "risk", left: 0, text: `${name} is at risk of missing its deadline. ${risk.reasons.join(" ")} Please put more time on the calendar, or move the deadline.` };
   const gap = goalGap(goal);
   if (gap && p.age !== null && p.age >= 1) return { kind: "plan", left: 0, text: gap };
   if (empty) return { kind: "empty", left: 0, text: `I can't see anything you're doing to meet ${name}. List the tasks that would meet it, one at a time. What is the first one?${notime ? " Then give it some hours." : ""}` };
@@ -385,11 +444,12 @@ function goalCheckin(goal, tasks, key, routine, progress) {
 // The goals to speak of on day "key", at most GOAL_NUDGE_MAX, as { goal, kind, text }: those due soonest, then those with nothing
 // listed, with no hours, and with no progress. Of the last three, which of them come first turns with the day, so that every goal has its turn.
 function goalCheckins(goals, tasks, key, routine) {
-  const found = (goals || []).filter(g => !g.met && !g.inactive).map(goal => ({ goal, ...goalCheckin(goal, tasks, key, routine) })).filter(f => f.kind);
+  const cache = {};
+  const found = (goals || []).filter(g => !g.met && !g.inactive).map(goal => ({ goal, ...goalCheckin(goal, tasks, key, routine, undefined, goals, cache) })).filter(f => f.kind);
   const due = found.filter(f => f.kind === "due").sort((a, b) => a.left - b.left);
   let rest = found.filter(f => f.kind !== "due");
   if (rest.length) { const turn = dayNumber(key) % rest.length; rest = [...rest.slice(turn), ...rest.slice(0, turn)]; }
-  const rank = { plan: 0, empty: 1, notime: 2, stalled: 3 };
+  const rank = { risk: 0, plan: 1, empty: 2, notime: 3, stalled: 4 };
   rest.sort((a, b) => rank[a.kind] - rank[b.kind]);
   return [...due, ...rest].slice(0, GOAL_NUDGE_MAX).map(({ goal, kind, text }) => ({ goal, kind, text }));
 }
@@ -518,7 +578,7 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
   if (isTimeText(routine.goalCheckAt)) {
     let notice = timeMinutes(routine.goalCheckAt);
     for (const m of [...busy].sort((a, b) => a.start - b.start || a.end - b.end)) if (m.start <= notice && notice < m.end) notice = m.end;
-    goalCheckins(goals, tasks, key, routine).forEach(({ goal, kind, text }, i) => add(`goal ${goal.id} ${kind}`, notice + GOAL_NUDGE_GAP * i, text, routine.goalCheckSound, false));
+    goalCheckins(goals, tasks, key, saved).forEach(({ goal, kind, text }, i) => add(`goal ${goal.id} ${kind}`, notice + GOAL_NUDGE_GAP * i, text, routine.goalCheckSound, false));
   }
   return list.filter(a => !busy.some(m => a.at >= m.start && a.at < m.end)).sort((a, b) => a.at - b.at);
 }
@@ -587,4 +647,4 @@ function routineLines(saved, weekday, record) {
   return lines;
 }
 
-if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, withContentTime, goalTarget, goalGap, targetProgress, goalProgress, goalCheckin, goalCheckins };
+if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, withContentTime, goalTarget, goalGap, targetProgress, goalRisk, goalProgress, goalCheckin, goalCheckins };

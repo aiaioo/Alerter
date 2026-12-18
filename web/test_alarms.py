@@ -134,7 +134,14 @@ tgt = lambda id, amount, unit, per, *slots: {"id": id, "name": id.upper(), "slot
 g_targets = [tgt("tw", 3, "times", "week", (2, 0, 60)), tgt("hw", 2.5, "hours", "week", (1, 0, 60)), tgt("hd", 3, "hours", "day", (1, 0, 180), (2, 0, 120)),
              tgt("td", 2, "times", "day", (1, 0, 60), (1, 100, 160)), tgt("full", 1, "times", "week", (3, 0, 60)), tgt("odd", 1.5, "times", "week"),
              {**tgt("none", 1, "times", "week"), "activity": active("2026-12-14")}]
-watched_x = watched + [g_slip, g_rest] + g_targets
+# Risk of slipping a day to finish by: estimate 10 hours, 5 done; due on the 30th, so the work counts through the 28th (15 days from the 14th).
+def risky(id, slots, worked, **more):
+    return {"id": id, "name": id.upper(), "slots": [{"day": d, "start": a, "end": b} for d, a, b in slots], "activity": active("2026-12-01"), "due": "2026-12-30", "estimate": 10,
+            "worked": [{"day": "2026-12-05", "minutes": worked}] if worked else [], **more}
+g_risks = [risky("okay", [(1, 0, 180), (3, 0, 180)], 300), risky("few", [(1, 0, 60)], 300), risky("slow", [(1, 0, 180), (3, 0, 180)], 30),
+           risky("late", [(1, 0, 180)], 0, due="2026-12-15"), risky("noest", [(1, 0, 60)], 0, estimate=None), risky("far", [(1, 0, 60)], 0, due="2028-01-01"),
+           risky("jam", [(1, 0, 180), (3, 0, 180)], 300), {"id": "hog", "name": "HOG", "slots": [{"day": d, "start": 400, "end": 1380} for d in range(7)], "activity": active("2026-12-01"), "worked": [{"day": "2026-12-13", "minutes": 20}]}]
+watched_x = watched + [g_slip, g_rest] + g_targets + g_risks
 nudge_routines = [{"enabled": True}, {"enabled": True, "goalCheckAt": "12:30", "goalCheckSound": "chime", "goalDueDays": 2, "goalStallDays": 3, "goalStartMinutes": 20},
                   {"enabled": True, "goalCheckAt": ""}, {"enabled": True, "goalStartMinutes": 0, "goalDueDays": 0, "goalStallDays": 0},
                   {"enabled": True, "goalCheckSound": "none"}, {"enabled": True, "goalCheckAt": "09:30", "goalStartMinutes": 70}]
@@ -165,13 +172,13 @@ def check(day, routine=None, goals=watched, with_tasks=nudge_tasks):
 monday = check("2026-12-14")
 assert [i for i, _, _ in monday] == ["goal t due", "goal d due", "goal e empty"], monday
 assert monday[0][1:] == (600, "Thesis is due today. 1 of 3 tasks done."), monday[0]
-assert monday[1][1:] == (603, "Report is due in 3 days. 2.5 of 10 hours logged."), monday[1]
+assert monday[1][1:] == (603, "Report is due in 3 days. 2.5 of 10 hours logged. It is at risk of missing its deadline."), monday[1]
 assert monday[2][1:] == (606, "I can't see anything you're doing to meet Garden. List the tasks that would meet it, one at a time. What is the first one?"), monday[2]
 # Not past three a day; the rest wait their turn, and the turn moves on each day.
 assert len(monday) == 3
 later = check("2026-12-15")
 assert [i for i, _, _ in later] == ["goal t due", "goal d due", "goal e empty"]
-assert later[0][2].startswith("Thesis was due yesterday.") and later[1][2] == "Report is due in 2 days. 2.5 of 10 hours logged."
+assert later[0][2].startswith("Thesis was due yesterday.") and later[1][2] == "Report is due in 2 days. 2.5 of 10 hours logged. It is at risk of missing its deadline."
 assert dict((i, t) for i, _, t in check("2026-12-18"))["goal d due"].startswith("Report was due yesterday.")
 assert dict((i, t) for i, _, t in check("2026-12-20"))["goal d due"].startswith("Report was due 3 days ago.")
 assert not any(i.endswith(" due") for i, _, _ in check("2027-01-05"))  # long past: left alone
@@ -194,14 +201,14 @@ assert check("2026-12-14", goals=[g_new, g_off, {**g_empty, "met": True}], with_
 assert check("2026-12-14", goals=[{**g_empty, "due": "2026-12-30"}], with_tasks=[])[0][0] == "goal e empty"
 # All the tasks done says so; nothing done says so, and asks for hours where there are none.
 done_all = [task("a", "A", "once", goal="d", done=True), task("b", "B", "once", goal="d", done=True)]
-assert check("2026-12-14", goals=[g_due], with_tasks=done_all)[0][2] == "Report is due in 3 days. 2 of 2 tasks done. Everything listed is done. Mark the goal as met if it is finished."
+assert check("2026-12-14", goals=[g_due], with_tasks=done_all)[0][2] == "Report is due in 3 days. 2 of 2 tasks done. It is at risk of missing its deadline. Everything listed is done. Mark the goal as met if it is finished."
 nothing = {"id": "q", "name": "Q", "slots": [], "due": "2026-12-15", "activity": active("2026-12-13")}
 assert check("2026-12-14", goals=[nothing], with_tasks=[])[0][2] == "Q is due tomorrow. No progress is recorded yet. Set aside time for it now."
 assert check("2026-12-14", goals=[{**nothing, "slots": [{"day": 1, "start": 0, "end": 60}], "activity": active("2026-12-01")}], with_tasks=[])[0][2] == \
     "Q is due tomorrow. No progress is recorded yet. List the tasks still to do, one at a time."
 # The settings: the time (empty: none), how near, and the sound.
 assert [a for a in check("2026-12-14", {"goalCheckAt": ""})] == [] and check("2026-12-14", {"goalCheckSound": "none"}) == []
-assert check("2026-12-14", {"goalCheckAt": "12:30", "goalDueDays": 2})[0][1] == 750 and [i for i, _, _ in check("2026-12-14", {"goalDueDays": 2})] == ["goal t due", "goal e empty", "goal z notime"]
+assert check("2026-12-14", {"goalCheckAt": "12:30", "goalDueDays": 2})[0][1] == 750 and [i for i, _, _ in check("2026-12-14", {"goalDueDays": 2})] == ["goal t due", "goal d risk", "goal e empty"]
 assert check("2026-12-14", {"goalCheckAt": "garbage"}) == []
 # A meeting at the time puts the check-in off until it is over (10:00 to 11:00).
 assert check("2026-12-14", {"goalCheckAt": "10:30"}, with_tasks=nudge_tasks + [meeting])[0][1] == 660 and check("2026-12-14", {"goalCheckAt": "10:30"}, with_tasks=nudge_tasks)[0][1] == 630
@@ -218,10 +225,10 @@ assert [a for a in python_alarms({"enabled": True}, logged, [], "2026-12-14") if
 assert [a["text"] for a in python_alarms({"enabled": True}, [{**g_work, "worked": [{"day": "2026-12-13", "minutes": 25}]}], [], "2026-12-14") if a["id"].endswith("begin")][0] \
     == "Have you started Thesis? Begin with the first small step."
 # A goal that has been put off says so, and the days without progress count from the day it was put off. One resting says nothing until its day.
-assert check("2026-12-14", goals=[g_slip], with_tasks=[])[0][2] == "Tax is due in 3 days. 2.5 of 10 hours logged. It has been put off 2 times."
-assert check("2026-12-14", goals=[{**g_slip, "slips": g_slip["slips"][:1]}], with_tasks=[])[0][2].endswith("It has been put off once.")
+assert check("2026-12-14", goals=[g_slip], with_tasks=[])[0][2] == "Tax is due in 3 days. 2.5 of 10 hours logged. It has been put off 2 times. It is at risk of missing its deadline."
+assert check("2026-12-14", goals=[{**g_slip, "slips": g_slip["slips"][:1]}], with_tasks=[])[0][2].endswith("It has been put off once. It is at risk of missing its deadline.")
 assert check("2026-12-14", goals=[g_rest], with_tasks=[]) == [] and check("2026-12-15", goals=[g_rest], with_tasks=[]) == []
-assert check("2026-12-16", goals=[g_rest], with_tasks=[])[0][2].endswith("It has been put off once.")
+assert check("2026-12-16", goals=[g_rest], with_tasks=[])[0][2].endswith("It has been put off once. It is at risk of missing its deadline.")
 assert [a for a in python_alarms({"enabled": True}, [{**g_work, "pausedUntil": "2026-12-20"}], [task("x", "T", "once", goal="t")], "2026-12-14") if a["id"].endswith("begin")] == []
 stuck_slip = {**g_stuck, "slips": [{"on": "2026-12-12", "due": "2026-12-30"}]}
 assert dict((i, t) for i, _, t in check("2026-12-14", goals=[stuck_slip], with_tasks=[])) == {}  # put off two days ago: not 9 days without progress
@@ -243,6 +250,41 @@ assert check("2026-12-12", goals=[slow], with_tasks=[]) == [] and check("2026-12
 timed_goal = {**slow, "due": "2027-03-01"}
 assert check("2026-12-11", goals=[timed_goal], with_tasks=[]) == [] and "for 2 days" in check("2026-12-12", goals=[timed_goal], with_tasks=[])[0][2]
 assert check("2026-12-14", {"goalStallDaysTimed": 0}, goals=[timed_goal], with_tasks=[]) == [] and check("2026-12-14", {"goalStallDays": 0}, goals=[timed_goal], with_tasks=[])[0][0] == "goal w stalled"
+# The risk of a goal slipping its day to finish by (goal_risk): worked out in three ways, always with two days to spare.
+routine_now = {**alarms.DEFAULTS}
+risk = lambda g, others=(), with_tasks=(), day="2026-12-14": alarms.goal_risk(g, [g, *others], [alarms.upgrade(t) for t in with_tasks], day, routine_now)
+ok = risk(risky("a", [(1, 0, 180), (3, 0, 180)], 300))
+assert (ok["status"], ok["finish"], ok["todo"], ok["days"], ok["planned"], ok["pace"], ok["reasons"]) == ("ok", "2026-12-28", 300, 15, 900, 346, [])
+assert ok["free"] > ok["todo"]
+few = risk(risky("few", [(1, 0, 60)], 300))  # three Mondays of an hour is not enough for five hours
+assert few["status"] == "risk" and few["planned"] == 180 and few["reasons"] == ["Only 3 hours are on your calendar before then, and 5 hours are still to do."]
+slow = risk(risky("slow", [(1, 0, 180), (3, 0, 180)], 30))  # the calendar is enough, the pace so far is not: 30 minutes in 13 days
+assert slow["status"] == "risk" and slow["planned"] == 900 and slow["pace"] == 34 and slow["reasons"] == [
+    "At the pace you have worked so far (0 hours a day), you would do 0.6 hours by then, and 9.5 hours are still to do."]
+# Hours of the other goals and timed events use up the waking time, so that there may not be the time (free) however it is planned.
+hog = {"id": "hog", "slots": [{"day": d, "start": 400, "end": 1380} for d in range(7)]}
+jam = risk(risky("jam", [(1, 0, 180), (3, 0, 180)], 300), [hog])
+assert jam["status"] == "risk" and jam["planned"] == 900 and jam["free"] < 300 and jam["reasons"][0].startswith("You have about")
+assert risk(risky("jam", [(1, 0, 180)], 300, due="2026-12-17"), [hog])["status"] == "risk"
+meetings = [timed("big", "08:00", 600)]  # a ten hour event every day from the 1st
+assert risk(risky("a", [(1, 0, 180), (3, 0, 180)], 300), with_tasks=meetings)["free"] < ok["free"]
+own = [{**timed("mine", "08:00", 600), "goal": "a"}]  # its own timed tasks are its work, not time taken from it
+assert risk(risky("a", [(1, 0, 180), (3, 0, 180)], 300), with_tasks=own)["free"] == ok["free"]
+# Always two days to spare: the work must be done by the 28th for the 30th, and it is late once that day has come.
+assert risk(risky("a", [(1, 0, 180)], 300, due="2026-12-16"))["finish"] == "2026-12-14" and risk(risky("a", [(1, 0, 180)], 300, due="2026-12-16"))["days"] == 1
+late = risk(risky("late", [(1, 0, 180)], 0, due="2026-12-15"))
+assert late["status"] == "risk" and late["reasons"] == ["The day to finish it by, with 2 days to spare, has come, and 10 hours are still to do."]
+assert risk(risky("late", [(1, 0, 180)], 0, due="2026-12-15", buffer=0))["status"] == "risk"  # the goal's own buffer is not used: always two days
+# Nothing to do once the hours estimated are logged; no estimate, or no day, or a day too far off, or a goal not active: nothing to say.
+assert risk(risky("done", [], 600))["status"] == "ok" and risk(risky("done", [], 700))["todo"] == 0
+assert risk(risky("noest", [], 0, estimate=None)) == {"status": "unknown", "reasons": []} and risk(risky("noest", [], 0, estimate=0))["status"] == "unknown"
+assert risk(risky("far", [], 0, due="2028-01-01")) is None and risk(risky("x", [], 0, due=None)) is None and risk(risky("x", [], 0, met=True)) is None and risk(risky("x", [], 0, inactive=True)) is None
+# A goal at risk is spoken of by the check-in: with its day near it is said with that; otherwise on its own. It comes before the others.
+text = dict((i, t) for i, _, t in check("2026-12-14", goals=[risky("few", [(1, 0, 60)], 300)], with_tasks=[]))
+assert text == {"goal few risk": "FEW is at risk of missing its deadline. Only 3 hours are on your calendar before then, and 5 hours are still to do. Please put more time on the calendar, or move the deadline."}, text
+assert dict((i, t) for i, _, t in check("2026-12-14", goals=[risky("few", [(1, 0, 60)], 300, due="2026-12-17")], with_tasks=[]))["goal few due"].endswith("It is at risk of missing its deadline.")
+assert check("2026-12-14", {"goalStallDays": 0, "goalStallDaysTimed": 0}, goals=[risky("okay", [(1, 0, 180), (3, 0, 180)], 300)], with_tasks=[]) == []  # on track: nothing about risk
+assert check("2026-12-14", {"goalCheckAt": ""}, goals=[risky("few", [(1, 0, 60)], 300)], with_tasks=[]) == []
 # A goal's target (three times a week, three hours a day): the check-in asks for what the calendar lacks to be put there.
 said = lambda g, day="2026-12-14": dict((i, t) for i, _, t in check(day, goals=[g], with_tasks=[]))
 assert said(tgt("Study", 3, "times", "week", (2, 0, 60))) == {"goal Study plan": "STUDY: you want 3 times a week, but your calendar has 1 time this week. Please put the rest on the calendar."}

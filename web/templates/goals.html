@@ -24,6 +24,11 @@
   <aside class="card" aria-label="Goals">
     <input type="search" id="goal-search" placeholder="Search by name, type or state" aria-label="Search goals by name, type or state" autocomplete="off">
     <p class="muted" id="no-match" role="status" hidden>No goals match your search.</p>
+    <section id="at-risk" hidden>
+      <h2>At risk</h2>
+      <p class="muted">These may not be done by their finish-by day, with two days to spare. Open one to see why.</p>
+      <ul class="items cards" id="risk-list"></ul>
+    </section>
     <section id="worked" hidden>
       <h2>Worked on</h2>
       <ul class="items cards" id="goal-list"></ul>

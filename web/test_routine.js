@@ -324,3 +324,23 @@ console.log("goal check-in tests passed");
   assert.equal(goals[0].worked.length, 1); // the saved goal is not changed
 }
 console.log("content time tests passed");
+
+// ---- The risk of a goal slipping its day to finish by (goalRisk) ----
+{
+  const routine = r.routineOf({});
+  const goal = (slots, worked, more = {}) => ({ id: "a", name: "A", slots: slots.map(([day, start, end]) => ({ day, start, end })), activity: [{ from: "2026-12-01" }], due: "2026-12-30", estimate: 10,
+    worked: worked ? [{ day: "2026-12-05", minutes: worked }] : [], ...more });
+  const risk = (g, others = []) => r.goalRisk(g, [g, ...others], [], "2026-12-14", routine);
+  const ok = risk(goal([[1, 0, 180], [3, 0, 180]], 300));
+  assert.deepEqual([ok.status, ok.finish, ok.todo, ok.days, ok.planned, ok.pace, ok.reasons], ["ok", "2026-12-28", 300, 15, 900, 346, []]); // two days to spare
+  assert.deepEqual(risk(goal([[1, 0, 60]], 300)).reasons, ["Only 3 hours are on your calendar before then, and 5 hours are still to do."]);
+  assert.deepEqual(risk(goal([[1, 0, 180], [3, 0, 180]], 30)).reasons, ["At the pace you have worked so far (0 hours a day), you would do 0.6 hours by then, and 9.5 hours are still to do."]);
+  const hog = { id: "hog", slots: [0, 1, 2, 3, 4, 5, 6].map(day => ({ day, start: 400, end: 1380 })) };
+  assert(risk(goal([[1, 0, 180], [3, 0, 180]], 300), [hog]).reasons[0].startsWith("You have about"));
+  assert.equal(risk(goal([[1, 0, 180]], 0, { due: "2026-12-15" })).reasons[0], "The day to finish it by, with 2 days to spare, has come, and 10 hours are still to do.");
+  assert.deepEqual(risk(goal([], 0, { estimate: null })), { status: "unknown", reasons: [] });
+  assert.equal(risk(goal([], 0, { due: "2028-01-01" })), null);
+  assert.equal(risk(goal([], 0, { met: true })), null);
+  assert.equal(risk(goal([], 700)).todo, 0);
+}
+console.log("risk tests passed");

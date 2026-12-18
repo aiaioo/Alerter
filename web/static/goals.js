@@ -219,9 +219,12 @@ function modeBar() {
   $("modes").replaceChildren(...modes, eraser);
   // Every goal not completed can be painted with, so that a new one is here at once; painting
   // with one that is not active makes it active.
-  const swatches = goals.filter(g => !g.met).map(g => {
-    const b = button(g.name, () => pick(g.id), { className: `swatch${g.inactive ? " inactive" : ""}`,
+  // Those at risk come first, marked, since they are the ones that need hours on the calendar.
+  const paintable = goals.filter(g => !g.met);
+  const swatches = [...paintable.filter(isRisky), ...paintable.filter(g => !isRisky(g))].map(g => {
+    const b = button(isRisky(g) ? `⚠ ${g.name}` : g.name, () => pick(g.id), { className: `swatch${g.inactive ? " inactive" : ""}${isRisky(g) ? " risky" : ""}`,
       title: g.inactive ? `Paint with ${g.name} (not active yet: painting makes it active)` : `Paint with ${g.name}` });
+    if (isRisky(g)) b.title += `. At risk of missing its deadline: ${risks.get(g.id).reasons.join(" ")}`;
     b.style.setProperty("--c", g.colour);
     b.classList.toggle("viewable", viewableToday(g));
     if (viewableToday(g)) b.title += " (its content is viewable today)";
@@ -595,10 +598,10 @@ const routineNow = () => routineOf(store.get("routine"));
 // The goal with the time on its web resources counted among the time worked.
 const withContent = goal => withContentTime([goal], store.get("content-days"))[0];
 const progressOf = goal => goalProgress(withContent(goal), allTasks(), todayKey());
-const adviceFor = goal => goal.met || goal.inactive ? null : goalCheckin(withContent(goal), allTasks(), todayKey(), routineNow());
+const adviceFor = goal => goal.met || goal.inactive ? null : goalCheckin(withContent(goal), allTasks(), todayKey(), routineNow(), undefined, goals.filter(g => !g.met).map(withContent));
 
 // What a goal needs, in short, for its card: none if it is doing well.
-const NEEDS = { due: "Due soon", plan: "Not on calendar", empty: "Nothing listed", notime: "No hours", stalled: "No progress" };
+const NEEDS = { due: "Due soon", risk: "At risk", plan: "Not on calendar", empty: "Nothing listed", notime: "No hours", stalled: "No progress" };
 
 // "3 days ago", "yesterday", "today".
 const agoText = days => days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
@@ -749,6 +752,38 @@ function targetPanel(goal) {
   return [status, form, ...(t ? [button("Clear target", () => change(goal.id, g => ({ ...g, target: undefined })))] : [])];
 }
 
+// The risk of a goal slipping its day to finish by, and how it was worked out (goalRisk in routine-core.js), so that it can be checked.
+const risks = new Map();
+const isRisky = goal => risks.get(goal.id)?.status === "risk";
+const riskHours = minutes => hoursSaid(hoursText1(minutes));
+function riskPanel(goal) {
+  const r = risks.get(goal.id);
+  if (!goal.due) return [element("p", { className: "muted", textContent: "Give the goal a day to finish by (under Finish by) to see whether it may slip." })];
+  if (!r) return [element("p", { className: "muted", textContent: "The day to finish by is more than a year off, or the goal is not active, so its risk is not worked out." })];
+  if (r.status === "unknown") return [element("p", { className: "muted", textContent: "Give the goal an estimate in hours (under Finish by) to see whether it may slip." })];
+  const line = (ok, text) => element("li", { textContent: `${ok ? "✓" : "⚠"} ${text}` });
+  const long = [];
+  if (r.todo === 0) long.push(element("li", { textContent: "✓ The hours estimated are all logged." }));
+  else if (r.days === 0) long.push(line(false, r.reasons[0]));
+  else {
+    long.push(line(r.planned >= r.todo, `On your calendar: ${riskHours(r.planned)} between now and then (the goal's weekly hours, each week). ${r.planned >= r.todo ? "Enough." : "Not enough."}`));
+    long.push(line(r.pace === null || r.pace >= r.todo, r.pace === null ? "At your pace so far: not worked out until the goal has been active for three days."
+      : `At your pace so far: ${riskHours(r.pace)} would be done by then. ${r.pace >= r.todo ? "Enough." : "Not enough."}`));
+    long.push(line(r.free >= r.todo, `Free waking time: ${riskHours(r.free)} between now and then, after the other goals' hours and timed events. ${r.free >= r.todo ? "Enough." : "Not enough."}`));
+  }
+  const how = element("details", {}, element("summary", { textContent: "How this is worked out" }),
+    ...["The work should be finished two days before the day to finish by, always, so that there is room for fixing and checking.",
+      `What is still to do is the estimate less the time you have logged, or spent on the goal's web resources and in terminals: ${riskHours(r.todo)}.`,
+      "Then the goal is at risk if any one of three things falls short of that, counting from today:",
+      "1. the hours the goal has on the calendar (its weekly hours, each week);",
+      "2. the hours it would get at the pace of the days it has been active so far (needs three days);",
+      "3. the free waking time: from when you are ready in the morning to bed time, less the other goals' hours and the timed events.",
+      "A goal that is not at risk has enough on all three."].map(text => element("p", { className: "muted", textContent: text })));
+  return [element("p", { className: r.status === "risk" ? "late" : "muted", textContent: r.status === "risk"
+      ? `At risk of missing ${dayText(goal.due)}. ${riskHours(r.todo)} to do by ${r.days ? dayText(r.finish) : "now"}.` : `On track for ${dayText(goal.due)}. ${riskHours(r.todo)} to do by ${dayText(r.finish)}.` }),
+    element("ul", { className: "risk-lines" }, ...long), how];
+}
+
 // What the Goal Shepherd would say of the goal now, with a way to act on it.
 function adviceBanner(goal) {
   const advice = adviceFor(goal);
@@ -758,7 +793,8 @@ function adviceBanner(goal) {
   const noHours = !goal.slots.some(s => s.end > s.start);
   return [element("div", { className: "advice", role: "status" }, element("p", { textContent: advice.text }),
     element("div", { className: "actions" },
-      ...(noHours || advice.kind === "stalled" || advice.kind === "notime" || advice.kind === "plan" ? [go(advice.kind === "plan" ? "Put it on the calendar" : "Give it hours", "p-hours")] : []),
+      ...(noHours || isRisky(goal) || ["stalled", "notime", "plan"].includes(advice.kind) ? [go(isRisky(goal) || advice.kind === "plan" ? "Put it on the calendar" : "Give it hours", "p-hours")] : []),
+      ...(isRisky(goal) ? [go("Put it off", "p-putoff")] : []),
       ...(advice.kind === "empty" || (advice.kind === "due" && p.pending.length === 0) ? [go("List its tasks", "t-new")] : []),
       ...(advice.kind !== "empty" ? [go("Log time", "p-log")] : [])))];
 }
@@ -784,7 +820,7 @@ const confirmDelete = goal => element("span", { className: "confirm", role: "ale
   button("Cancel", () => { doomed = null; render(); }));
 
 function card(goal) {
-  const item = element("li", { className: `item goal${goal.id === current ? " current" : ""}` });
+  const item = element("li", { className: `item goal${goal.id === current ? " current" : ""}${isRisky(goal) ? " at-risk" : ""}` });
   item.dataset.id = goal.id;
   item.style.setProperty("--c", goal.colour);
   const grip = gripFor(item, goal.name, keepOrder);
@@ -792,6 +828,7 @@ function card(goal) {
   item.onclick = event => { if (!goal.met && !event.target.closest("button, details, select, .confirm")) pick(goal.id); };
   const picture = pictureOf(goal);
   const advice = adviceFor(goal);
+  const risky = isRisky(goal);
   const resting = !goal.met && goal.pausedUntil > todayKey();
   // The title opens the goal's own page; a click elsewhere on the card picks the goal.
   const name = button(goal.name, () => { if (!goal.met) current = goal.id; location.hash = goal.id; }, { className: "name", title: `Details of ${goal.name}` });
@@ -801,7 +838,8 @@ function card(goal) {
   item.append(picture, name, ...(goal.met ? [element("div", { className: "row" }, meta, detailsButton(goal))] : []), type,
     ...(finishText(goal, new Date()) ? [finishLine(goal)] : []),
     progressLine(goal),
-    ...(advice ? [element("span", { className: "late needs", textContent: NEEDS[advice.kind], title: advice.text })] : []),
+    ...(risky ? [element("span", { className: "risk-badge", textContent: "⚠ At risk", title: risks.get(goal.id).reasons.join(" ") })] : []),
+    ...(advice && advice.kind !== "risk" ? [element("span", { className: "late needs", textContent: NEEDS[advice.kind], title: advice.text })] : []),
     ...(resting ? [element("span", { className: "muted needs", textContent: `Resting until ${dayText(goal.pausedUntil)}` })] : []),
     element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove),
     stateBand(goal));
@@ -841,14 +879,15 @@ function showGoal(goal) {
   const panel = (title, ...children) => element("section", { className: "card" }, element("h2", { textContent: title }), ...children);
   $("d-panels").replaceChildren(panel("Type", typeSelect(goal)),
     ...(goal.met ? [] : LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))),
-    panel("Finish by", finishForm(goal)), ...(goal.met ? [] : [panel("Target", ...targetPanel(goal))]), panel("Put off", ...putOffPanel(goal)), panel("Progress", ...progressPanel(goal)), panel("Tasks and events", ...tasksPanel(goal)),
+    panel("Finish by", finishForm(goal)), ...(goal.met ? [] : [panel("Target", ...targetPanel(goal))]), panel("Put off", ...putOffPanel(goal)), panel("Risk of slipping the deadline", ...riskPanel(goal)), panel("Progress", ...progressPanel(goal)), panel("Tasks and events", ...tasksPanel(goal)),
     panel("Travel", travelForm(goal)), panel("Hours each week", ...hoursPanel(goal)),
     ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal))]),
     panel("Days active", ...activityPanel(goal)));
   // Where the banner's buttons lead.
   const find = title => [...$("d-panels").children].find(n => n.querySelector("h2")?.textContent === title);
-  const hours = find("Hours each week"), progress = find("Progress");
+  const hours = find("Hours each week"), progress = find("Progress"), putOff = find("Put off");
   if (hours) { hours.id = "p-hours"; hours.tabIndex = -1; }
+  if (putOff) { putOff.id = "p-putoff"; putOff.tabIndex = -1; }
   if (progress) progress.querySelector("input[type=number]")?.setAttribute("id", "p-log");
 }
 
@@ -880,6 +919,10 @@ function weekBar() {
 }
 
 function render() {
+  // The risk of each goal slipping its day to finish by, from the goals as they stand and the calendar's tasks.
+  const tasksNow = allTasks(), openGoals = goals.filter(g => !g.met).map(withContent);
+  risks.clear();
+  for (const g of openGoals) risks.set(g.id, goalRisk(g, openGoals, tasksNow, todayKey(), routineNow()));
   weekBar();
   if (!goalOf(current) || goalOf(current).met) current = goals.find(g => !g.met)?.id;
   if (!$("overview").hidden) weekTop = $("week").querySelector(".scroll")?.scrollTop ?? weekTop;
@@ -892,9 +935,11 @@ function render() {
   $("week").querySelector(".scroll").scrollTop = weekTop;
   modeBar();
   // Goals that have been worked on come first, then those not yet worked on.
-  const open = goals.filter(g => !g.met), worked = open.filter(workedOn);
+  const open = goals.filter(g => !g.met), atRisk = open.filter(isRisky), rest = open.filter(g => !isRisky(g));
+  const worked = rest.filter(workedOn);
+  $("risk-list").replaceChildren(...atRisk.map(card));
   $("goal-list").replaceChildren(...worked.map(card));
-  $("idle-list").replaceChildren(...open.filter(g => !worked.includes(g)).map(card));
+  $("idle-list").replaceChildren(...rest.filter(g => !worked.includes(g)).map(card));
   $("done-list").replaceChildren(...goals.filter(g => g.met).map(card));
   searchGoals();
   $("how").textContent = painting
@@ -911,12 +956,13 @@ function render() {
 function searchGoals() {
   const wanted = $("goal-search").value.trim().toLowerCase();
   let found = 0, met = 0;
-  let shown = { "goal-list": 0, "idle-list": 0 };
-  for (const item of document.querySelectorAll("#goal-list > li, #idle-list > li, #done-list > li")) {
+  let shown = { "risk-list": 0, "goal-list": 0, "idle-list": 0 };
+  for (const item of document.querySelectorAll("#risk-list > li, #goal-list > li, #idle-list > li, #done-list > li")) {
     const goal = goalOf(item.dataset.id);
     item.hidden = !(stateOf(goal).startsWith(wanted) || [goal.name, typeOf(goal)].some(text => text.toLowerCase().includes(wanted)));
     if (!item.hidden) { found++; if (goal.met) met++; else shown[item.parentElement.id]++; }
   }
+  $("at-risk").hidden = !shown["risk-list"];
   $("worked").hidden = !shown["goal-list"];
   $("not-started").hidden = !shown["idle-list"];
   $("finished").hidden = !met;
