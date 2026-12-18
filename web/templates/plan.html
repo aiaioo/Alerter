@@ -24,9 +24,10 @@
     <div id="grid"></div>
   </section>
   <section class="card" id="create">
+    <details id="todo-details" open>
+    <summary><h2>New to-do</h2></summary>
     <div class="create-grid">
       <div class="create-panel">
-        <h2>New to-do</h2>
         <form id="new-todo" class="actions">
           <textarea id="todo-title" aria-label="New to-do" placeholder="What do you need to do? You can write several lines." maxlength="500" rows="3" required></textarea>
           <button class="primary">Create</button>
@@ -36,6 +37,7 @@
       </div>
       <div class="create-panel shepherd-progress" id="plan-progress"></div>
     </div>
+    </details>
   </section>
   <aside class="card" id="drawer" aria-label="Event list">
     <section id="todos">

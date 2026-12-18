@@ -956,7 +956,7 @@ function birthdaysButton() {
 }
 function addTasksButton() {
   // The New to-do section, with the events list below it, may be out of sight: it is scrolled to.
-  const b = button("Add tasks", () => { adding = true; painting = false; render(); $("create").scrollIntoView({ behavior: "smooth", block: "start" }); }, { className: "add-glow" });
+  const b = button("Add tasks", () => { adding = true; painting = false; $("todo-details").open = true; render(); $("create").scrollIntoView({ behavior: "smooth", block: "start" }); }, { className: "add-glow" });
   b.setAttribute("aria-pressed", adding);
   return b;
 }
