@@ -56,7 +56,7 @@
       draw();
       body.querySelector("input[type=text]")?.focus(); // ready for the next one
     };
-    const progress = $g("goal-progress");
+    const progress = progressBox;
     body.replaceChildren(
       element("h2", { textContent: goal.name }),
       element("ul", { className: "nudges" }, ...nudges(goal).map(text => element("li", { textContent: text }))),
@@ -67,7 +67,7 @@
   }
 
   const progressBox = element("div", { id: "goal-progress", className: "shepherd-progress" });
-  document.body.append(progressBox); // kept apart, and placed in the popup each time it is drawn
+  // Kept off the page until the popup is drawn, which places it there.
   const drawProgress = mountProgress(progressBox, undefined, () => shownId);
 
   function showCapsule() {

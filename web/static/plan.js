@@ -587,7 +587,7 @@ function renderActualBar() {
     { className: painting ? "primary" : "paint-glow" });
   toggle.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
-  const parts = [toggle, add];
+  const parts = [toggle, add, birthdaysButton()];
   if (painting) {
     // Every goal not completed can be painted with; painting with an inactive one makes it active.
     const paintable = allGoals().filter(g => !g.met);
@@ -949,13 +949,14 @@ function renderPicked() {
 // The lists of birthdays, anniversaries and festivals (occasions.js) are folded away until this is pressed.
 let showOccasions = false;
 function birthdaysButton() {
-  const b = button(showOccasions ? "Hide birthdays" : "Add birthdays", () => { showOccasions = !showOccasions; render(); });
+  const b = button(showOccasions ? "Hide birthdays" : "Add birthdays", () => { showOccasions = !showOccasions; render(); if (showOccasions) $("occasion-lists").scrollIntoView({ behavior: "smooth", block: "start" }); });
   b.setAttribute("aria-pressed", showOccasions);
   b.setAttribute("aria-controls", "occasion-lists");
   return b;
 }
 function addTasksButton() {
-  const b = button("Add tasks", () => { adding = true; painting = false; render(); }, { className: "add-glow" });
+  // The events list opens below the calendar, which may be out of sight: it is scrolled to.
+  const b = button("Add tasks", () => { adding = true; painting = false; render(); $("drawer").scrollIntoView({ behavior: "smooth", block: "start" }); }, { className: "add-glow" });
   b.setAttribute("aria-pressed", adding);
   return b;
 }
@@ -966,9 +967,9 @@ function render() {
   $("drawer").hidden = !open;
   const below = $("add-below");
   below.hidden = open;
-  if (!open) below.replaceChildren(addTasksButton(), birthdaysButton());
-  // With the events list shown, the button is under it.
-  $("birthdays-in-list").replaceChildren(...(open ? [birthdaysButton()] : []));
+  if (!open) below.replaceChildren(addTasksButton());
+  // The bar above the calendar has the button for birthdays; the month has no bar, so there it is under the list.
+  $("birthdays-in-list").replaceChildren(...(view === "month" ? [birthdaysButton()] : []));
   $("occasion-lists").hidden = !showOccasions;
   renderLists();
   renderPicked();
