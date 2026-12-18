@@ -965,9 +965,6 @@ function render() {
   // The month has no painting, so its lists are always open.
   const open = adding || view === "month";
   $("drawer").hidden = !open;
-  const below = $("add-below");
-  below.hidden = open;
-  if (!open) below.replaceChildren(addTasksButton());
   // The button for birthdays is below the events section, whether or not the list is open.
   $("birthdays-row").replaceChildren(birthdaysButton());
   $("occasion-lists").hidden = !showOccasions;

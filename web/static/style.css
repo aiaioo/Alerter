@@ -506,7 +506,7 @@ footer { margin-top: 64px; text-align: center; }
 /* The festivals and the birthdays and anniversaries fold away under their headings. */
 #festivals > summary, #people-dates > summary { cursor: pointer; list-style-position: outside; }
 #festivals > summary h2, #people-dates > summary h2 { display: inline; }
-#add-occasion { margin: 32px 0 16px; padding: 20px; }
+#add-occasion { margin: 0 0 16px; padding: 0; }
 #add-occasion h3 { margin-top: 0; }
 
 /* Goal types, travel and the daily routine. */
@@ -918,7 +918,7 @@ progress { width: 100%; }
 .shepherd-progress .slot-form > button { justify-self: start; }
 /* The Plan page's cards are spaced by the grid's gap; their own bottom margin would double it. */
 .planner > .card, .planner > aside.card { margin-bottom: 0; }
-#add-occasion { margin-bottom: 8px; }
+
 #birthdays-in-list:empty { display: none; }
 
 /* The goal capsule, under the calendar's toolbar on the right. */
