@@ -368,6 +368,9 @@ assert.strictEqual(parseChip("11 – 1pm, Lunch, December 9", "2026").time, "11:
 assert.deepStrictEqual(parseChip("2:30pmTechnical Phone Interview - Senior Staff AI Scientist – Business Intelligence - Cohan Sujay Carlos2:30pm to 3:45pm, December 11, 2026", "2026"),
   { title: "Technical Phone Interview - Senior Staff AI Scientist – Business Intelligence - Cohan Sujay Carlos", date: "2026-12-11", time: "14:30", length: 75 }); // joined with nothing between
 assert.deepStrictEqual(parseChip("12pmSomik Raha's Birthday12pm, December 12, 2026", "2026"), { title: "Somik Raha's Birthday", date: "2026-12-12", time: "12:00", length: 60 });
+assert.deepStrictEqual(parseChip("22 December 2026 at 11pm to 23 December 2026 at 12am, Interview with Pat Example https://www.linkedin.com/in/pat-example/, Sam Organiser, Location: Zoom URL: https://example.zoom.us/j/1234567890, Interview with Pat Example11pm, Zoom URL", "2026"),
+  { title: "Interview with Pat Example https://www.linkedin.com/in/pat-example/", date: "2026-12-22", time: "23:00", length: 60 });
+assert.strictEqual(parseChip("22 December 2026 at 11pm to 23 December 2026 at 12am, (No title), Cohan", "2026"), null);
 assert.strictEqual(parseChip("(No title), All day, December 10, 2026", "2026"), null);
 assert.strictEqual(parseChip("No title, 1pm to 1:30pm, July 17, 2027", "2027"), null); // without the brackets
 assert.deepStrictEqual(parseChip("11:30pmPat Example27 December 2026 at 11:30pm to 28 December 2026 at 12:30am", "2026"), { title: "Pat Example", date: "2026-12-27", time: "23:30", length: 60 });

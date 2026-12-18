@@ -102,6 +102,17 @@ function parseChip(text, year) {
     const minutes = (Date.parse(`${iso(d2, mo2, y2 || y1)}T00:00:00Z`) - Date.parse(`${iso(d1, mo1, y1)}T00:00:00Z`)) / 60000 + clockMinutes(h3, m3, mer3) - start;
     return title && minutes > 0 ? { title: title.trim(), date: iso(d1, mo1, y1), time: `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`, length: minutes } : null;
   }
+  // The same kind of event with the range first and the name after it:
+  // "22 December 2026 at 11pm to 23 December 2026 at 12am, Name, Organiser, ...".
+  const first = clean.match(new RegExp(`^${D}\\s+at\\s+${CLOCK}\\s+to\\s+${D}\\s+at\\s+${CLOCK},\\s*(.+)$`, "i"));
+  if (first) {
+    const [, d1, mo1, y1, h1, m1, mer1, d2, mo2, y2, h2, m2, mer2, rest] = first;
+    const iso = (d, mo, y) => `${y || year}-${String(MONTHS.indexOf(mo.toLowerCase()) + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const start = clockMinutes(h1, m1, mer1);
+    const minutes = (Date.parse(`${iso(d2, mo2, y2 || y1)}T00:00:00Z`) - Date.parse(`${iso(d1, mo1, y1)}T00:00:00Z`)) / 60000 + clockMinutes(h2, m2, mer2) - start;
+    const title = rest.split(", ")[0].trim();
+    return title && !/^\(?no title\)?$/i.test(title) && minutes > 0 ? { title, date: iso(d1, mo1, y1), time: `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`, length: minutes } : null;
+  }
   const day = clean.match(new RegExp(`(?:\\b(\\d{1,2})\\s+(${MONTHS.join("|")})|\\b(${MONTHS.join("|")})\\s+(\\d{1,2}))(?:,?\\s+(\\d{4}))?`, "i"));
   if (!day) return null;
   const month = MONTHS.indexOf((day[2] || day[3]).toLowerCase()) + 1;
