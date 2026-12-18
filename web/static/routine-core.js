@@ -25,8 +25,8 @@ const DEFAULT_ROUTINE = {
   // Events: warnings well ahead of one with free time before it, and the early afternoon's word of the evening's.
   eventEarlyMinutes: [480, 240, 120, 60], eveningFrom: "17:00", eveningNoticeAt: "13:00",
   // Goals: the Goal Shepherd's daily check-in (empty: none), its sound, how near a day to finish by is spoken of, how many days
-  // without progress are spoken of (0: never), and how long into a goal's hours it asks whether the user has started (0: never).
-  goalCheckAt: "10:00", goalCheckSound: "voice", goalDueDays: 7, goalStallDays: 5, goalStartMinutes: 10,
+  // without progress are spoken of (0: never; for a goal with a day to finish by, goalStallDaysTimed), and how long into a goal's hours it asks whether the user has started (0: never).
+  goalCheckAt: "10:00", goalCheckSound: "voice", goalDueDays: 7, goalStallDays: 5, goalStallDaysTimed: 2, goalStartMinutes: 10,
   off: {
     wake: "07:00", wakeSound: "voice", wakeRepeat: true,
     stages: [
@@ -317,7 +317,8 @@ function goalCheckin(goal, tasks, key, routine, progress) {
   }
   if (empty) return { kind: "empty", left: 0, text: `I can't see anything you're doing to meet ${name}. List the tasks that would meet it, one at a time. What is the first one?${notime ? " Then give it some hours." : ""}` };
   if (notime && p.age !== null && p.age >= 1) return { kind: "notime", left: 0, text: `You haven't set aside any time for ${name}. Please allocate time for it.` };
-  const stall = wholeOf(routine.goalStallDays);
+  // A goal with a day to finish by is asked after sooner (goalStallDaysTimed).
+  const stall = wholeOf(routine[isDayText(goal.due) ? "goalStallDaysTimed" : "goalStallDays"]);
   if (stall && !notime && p.idle !== null && p.idle >= stall) {
     return { kind: "stalled", left: 0, text: p.last ? `You haven't made progress on ${name} for ${p.idle} days. Please allocate time for it today.`
       : `You haven't made any progress on ${name} yet. Please allocate time for it today.` };

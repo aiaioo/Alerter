@@ -232,6 +232,12 @@ assert sorted((w["day"], w["minutes"]) for w in both[0]["worked"]) == [("2026-12
 seen = alarms.instructions_for({"routine": {"enabled": True}, "goals": [{**g_empty, "id": "f"}], "content-days": content}, "2026-12-14")
 assert not any(a["id"].startswith("goal f empty") for a in seen["alarms"])  # something is being done for it
 assert any(a["id"].startswith("goal f empty") for a in alarms.instructions_for({"routine": {"enabled": True}, "goals": [{**g_empty, "id": "f"}]}, "2026-12-14")["alarms"])
+# A goal with a day to finish by (not yet near) is asked after in 2 days of no progress, one without in 5.
+slow = {"id": "w", "name": "Slow", "slots": [{"day": 1, "start": 0, "end": 60}], "activity": active("2026-11-01"), "worked": [{"day": "2026-12-10", "minutes": 30}]}
+assert check("2026-12-12", goals=[slow], with_tasks=[]) == [] and check("2026-12-15", goals=[slow], with_tasks=[])[0][0] == "goal w stalled"
+timed_goal = {**slow, "due": "2027-03-01"}
+assert check("2026-12-11", goals=[timed_goal], with_tasks=[]) == [] and "for 2 days" in check("2026-12-12", goals=[timed_goal], with_tasks=[])[0][2]
+assert check("2026-12-14", {"goalStallDaysTimed": 0}, goals=[timed_goal], with_tasks=[]) == [] and check("2026-12-14", {"goalStallDays": 0}, goals=[timed_goal], with_tasks=[])[0][0] == "goal w stalled"
 # Goals nobody follows get no such nudge; and bad data is skipped, not fatal.
 assert [a for a in python_alarms({"enabled": True}, [g_empty], [], "2026-12-15") if a["id"].endswith("begin")] == []
 junk = {"id": "j", "name": "Junk", "slots": [], "worked": ["x", {"day": 5}, {"day": "2026-13-45", "minutes": 4}, {"day": "2026-12-13", "minutes": "many"}], "activity": ["x"], "due": "soon", "estimate": "lots"}

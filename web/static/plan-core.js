@@ -171,6 +171,14 @@ function upgrade(task, newId) {
   return next;
 }
 
+// The goals a task or event can be put under, as [{ value, label }], the first being "no goal": the active ones, and the one it is
+// already under even if that goal is met, paused or gone.
+function goalChoices(goals, task) {
+  const list = (goals || []).filter(g => (!g.met && !g.inactive) || g.id === task.goal).map(g => ({ value: g.id, label: g.name }));
+  const gone = task.goal && !list.some(o => o.value === task.goal) ? [{ value: task.goal, label: "A goal that is gone" }] : [];
+  return [{ value: "", label: "No goal" }, ...list, ...gone];
+}
+
 // Whether an event copied from Google is still at the day and time Google gave it. One that
 // has been moved here stops following Google's day and time, and is not deleted with it.
 function inSync(task) {
@@ -610,6 +618,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { upcomingWarnings, keyOf, weekdayOf, minutesOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, eventTypeOf, EVENT_TYPES, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
+  module.exports = { upcomingWarnings, keyOf, weekdayOf, minutesOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, goalChoices, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, eventTypeOf, EVENT_TYPES, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }

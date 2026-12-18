@@ -247,6 +247,13 @@ function row(task) {
           render();
         }, { className: "done-button", ariaPressed: String(marked), ariaLabel: `${marked ? "Mark not done" : "Mark done"}: ${shortName(task)}` }));
   }
+  // The goal it is for, which the Goal Shepherd counts it towards.
+  if (!kindOf(task)) {
+    const goal = element("select", { className: "goal-pick", ariaLabel: `Goal for ${shortName(task)}`, title: "The goal this is for" },
+      ...goalChoices(store.get("goals"), task).map(o => new Option(o.value ? o.label : "No goal", o.value, false, o.value === (task.goal || ""))));
+    goal.onchange = () => replace({ ...task, goal: goal.value || undefined }, `${shortName(task)}: ${goal.value ? `for ${goal.selectedOptions[0].text}` : "no goal"}`);
+    actions.append(goal);
+  }
   actions.append(button("Details", () => openEditor(task.id), { className: "details-button", ariaLabel: `Details of ${shortName(task)}` }));
   const item = element("li", { className: done ? "done" : "" }, name, actions);
   return done || narrow.matches ? item : draggable(item, task.id, null);
@@ -1073,10 +1080,7 @@ function openEditor(id, occurrence = null, at = null) {
     ...Object.entries(OCCASIONS).map(([value, name]) => element("option", { value, textContent: name.replace(/ies$/, "y").replace(/s$/, "") })));
   $("e-kind").value = kindOf(task) || eventTypeOf(task);
   // The goal it is for, if any: the Goal Shepherd counts it towards that goal. A goal since met or deleted is still shown if it was chosen.
-  const goalList = (store.get("goals") || []).filter(g => !g.met && !g.inactive || g.id === task.goal);
-  $("e-goal").replaceChildren(element("option", { value: "", textContent: "None" }),
-    ...goalList.map(g => element("option", { value: g.id, textContent: g.name })),
-    ...(task.goal && !goalList.some(g => g.id === task.goal) ? [element("option", { value: task.goal, textContent: "A goal that is gone" })] : []));
+  $("e-goal").replaceChildren(...goalChoices(store.get("goals"), task).map(o => element("option", { value: o.value, textContent: o.value ? o.label : "None" })));
   $("e-goal").value = task.goal || "";
   $("e-travel-h").value = task.travel >= 60 ? Math.floor(task.travel / 60) : "";
   $("e-travel-m").value = task.travel % 60 || "";

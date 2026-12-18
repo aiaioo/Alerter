@@ -289,6 +289,12 @@ console.log("routine tests passed");
   assert.equal(r.goalCheckin({ ...goal, due: "2026-12-16" }, tasks, key, r.routineOf({ goalDueDays: 0 }))?.kind, "notime");
   assert.equal(r.goalCheckin({ ...goal, due: "2026-12-16" }, tasks, key, r.routineOf({}))?.text, "Thesis is due in 2 days. 1 of 4 tasks done. Set aside time for it now.");
   assert.equal(r.routineOf({}).goalCheckAt, "10:00");
+  // A goal with a day to finish by is asked after in 2 days, one without in 5.
+  const slow = { id: "w", name: "Slow", slots: [{ day: 1, start: 0, end: 60 }], activity: [{ from: "2026-11-01" }], worked: [{ day: "2026-12-10", minutes: 30 }] };
+  assert.equal(r.goalCheckin(slow, [], "2026-12-12", r.routineOf({})), null);
+  assert.equal(r.goalCheckin({ ...slow, due: "2027-03-01" }, [], "2026-12-12", r.routineOf({}))?.kind, "stalled");
+  assert.equal(r.goalCheckin({ ...slow, due: "2027-03-01" }, [], "2026-12-12", r.routineOf({ goalStallDaysTimed: 0 })), null);
+  assert.equal(r.routineOf({}).goalStallDaysTimed, 2);
 }
 console.log("goal check-in tests passed");
 

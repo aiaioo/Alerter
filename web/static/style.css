@@ -871,3 +871,6 @@ p.spaced { margin-bottom: 2.5em; }
 .goal-tasks a.task { flex: 1; display: flex; flex-direction: column; padding: 2px 4px; }
 .goal-tasks a.task small { color: var(--muted); }
 progress { width: 100%; }
+.goal-pick { max-width: 11rem; }
+
+.check-ins { margin-top: 2rem; }

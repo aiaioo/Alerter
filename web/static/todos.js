@@ -58,6 +58,13 @@ function card(task) {
         : element("button", { type: "button", textContent: marked ? "✓ Done" : "Done", ariaPressed: String(marked),
             ariaLabel: `${marked ? "Mark not done" : "Mark done"}: ${task.title}`, onclick: () => { if (marked) return mark(false); confirmingDone = task.id; render(); } }));
     }
+    // The goal it is for, which the Goal Shepherd counts it towards.
+    if (!kindOf(task)) {
+      const goal = element("select", { className: "goal-pick", ariaLabel: `Goal for ${task.title}`, title: "The goal this is for" },
+        ...goalChoices(store.get("goals"), task).map(o => new Option(o.label, o.value, false, o.value === (task.goal || ""))));
+      goal.onchange = () => { store.set("tasks", load().map(t => t.id === task.id ? { ...t, goal: goal.value || undefined } : t)); render(); };
+      actions.append(goal);
+    }
     actions.append(element("a", { href, textContent: "Details", ariaLabel: `Details of ${task.title}`, draggable: false }));
     // A small ✕ in the corner deletes the event, after asking.
     const remove = element("button", { type: "button", className: "remove", textContent: "✕", ariaLabel: `Delete ${task.title}`, title: "Delete", onclick: () => {

@@ -50,7 +50,7 @@ WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush
 DEFAULTS = {"enabled": True, "lockUntilReady": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
             "warnSound": "voice", "warnMinutes": 30, "warnAgain": 5, "nightWarnMinutes": 60, "eventWarnSound": "voice", "eventWarnMinutes": 30, "eventWarnAgain": 5, "bedName": "Get into bed",
             "eventEarlyMinutes": [480, 240, 120, 60], "eveningFrom": "17:00", "eveningNoticeAt": "13:00",
-            "goalCheckAt": "10:00", "goalCheckSound": "voice", "goalDueDays": 7, "goalStallDays": 5, "goalStartMinutes": 10}
+            "goalCheckAt": "10:00", "goalCheckSound": "voice", "goalDueDays": 7, "goalStallDays": 5, "goalStallDaysTimed": 2, "goalStartMinutes": 10}
 
 
 
@@ -268,7 +268,8 @@ def goal_checkin(goal, tasks, key, routine, progress=None):
                 + (" Then give it some hours." if notime else ""))
     if notime and p["age"] is not None and p["age"] >= 1:
         return ("notime", 0, f"You haven't set aside any time for {name}. Please allocate time for it.")
-    stall = _whole(routine.get("goalStallDays"))
+    # A goal with a day to finish by is asked after sooner ("goalStallDaysTimed").
+    stall = _whole(routine.get("goalStallDaysTimed" if _is_day(goal.get("due")) else "goalStallDays"))
     if stall and not notime and p["idle"] is not None and p["idle"] >= stall:
         return ("stalled", 0, f"You haven't made progress on {name} for {p['idle']} days. Please allocate time for it today." if p["last"]
                 else f"You haven't made any progress on {name} yet. Please allocate time for it today.")

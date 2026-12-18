@@ -32,6 +32,12 @@ assert.equal(p.withDone({ ...ticked, doneOn: "2026-12-01" }, null, null, true).d
 const unticked = p.withDone(ticked, null, null, false);
 assert.deepEqual([unticked.done, "doneOn" in unticked], [false, false]);
 
+// The goals an event can go under: the active ones, and the one it is under now, whatever its state.
+const gs = [{ id: "a", name: "A" }, { id: "b", name: "B", met: true }, { id: "c", name: "C", inactive: true }];
+assert.deepEqual(p.goalChoices(gs, {}).map(o => o.value), ["", "a"]);
+assert.deepEqual(p.goalChoices(gs, { goal: "b" }).map(o => o.value), ["", "a", "b"]);
+assert.deepEqual(p.goalChoices(gs, { goal: "zz" }).map(o => [o.value, o.label]).pop(), ["zz", "A goal that is gone"]);
+
 const gym = task("twice", "2026-12-07");
 assert.equal(gym.places.length, 2);
 assert.deepEqual(["07", "08", "10", "14"].map(d => on(gym, `2026-12-${d}`)), [1, 0, 1, 1]);
