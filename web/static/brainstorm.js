@@ -8,6 +8,8 @@ const ROUGH_DAYS = [1, 2, 3, 4, 5, 6, 0];
 let roughBrush = null; // The goal painted with.
 let roughErasing = false; // Whether the pointer erases instead.
 let roughWeekShown = 0; // The week on show: 0 is this week, 1 is next week.
+let roughDay = Math.max(0, ROUGH_DAYS.indexOf(new Date().getDay())); // The day on show in the Day and Half day views, as a place in ROUGH_DAYS.
+let roughHalf = minutesNow() < 720 ? 0 : 720; // Where the Half day view starts: midnight or noon.
 let roughDraft = null; // { goals, next } as a stroke of paint leaves them, before they are saved.
 
 // The goals and the next-week calendar as saved, or as a stroke of paint leaves them.
@@ -25,6 +27,36 @@ function weekSwitch() {
     return b;
   });
   return element("div", { className: "mode-switch", role: "group", ariaLabel: "Which week's calendar" }, ...buttons);
+}
+
+// What the view shows: the days (places in ROUGH_DAYS) and the minutes of the day. The Week view is every day, all day; the Day view
+// is one day; the Half day view is half of one day.
+function roughSpan() {
+  if (view === "day") return { days: [roughDay], from: 0, to: 1440 };
+  if (view === "half") return { days: [roughDay], from: roughHalf, to: roughHalf + 720 };
+  return { days: ROUGH_DAYS.map((_, i) => i), from: 0, to: 1440 };
+}
+
+// Which day (and in the Half day view, which half of it) is on show, as the Plan calendar's arrows would choose.
+function daySwitch() {
+  const start = addDays(mondayOf(todayKey()), roughWeekShown * 7);
+  const days = ROUGH_DAYS.map((day, i) => {
+    const b = button(format(addDays(start, i), { weekday: "short", day: "numeric" }), () => { roughDay = i; render(); });
+    b.setAttribute("aria-pressed", roughDay === i);
+    if (roughDay === i) b.className = "primary";
+    return b;
+  });
+  const groups = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Which day" }, ...days)];
+  if (view === "half") {
+    const halves = [["Midnight to noon", 0], ["Noon to midnight", 720]].map(([name, at]) => {
+      const b = button(name, () => { roughHalf = at; render(); });
+      b.setAttribute("aria-pressed", roughHalf === at);
+      if (roughHalf === at) b.className = "primary";
+      return b;
+    });
+    groups.push(element("div", { className: "mode-switch", role: "group", ariaLabel: "Which half of the day" }, ...halves));
+  }
+  return groups;
 }
 
 // The tools in the bar above the calendar: the eraser, then a swatch for each goal that can be painted with.
@@ -52,50 +84,58 @@ function roughTools() {
     ? element("p", { className: "muted", textContent: roughErasing ? "Sweep over the calendar to erase hours, three hours at a time."
       : `Sweep over the calendar to paint “${paintable.find(g => g.id === roughBrush).name}”, three hours at a time, on the week shown. Choose another goal here or on its card. Next week is a copy of this week until you first paint it; after that it is a calendar of its own, which becomes this week's when the week begins. These are the hours you intend: Paint to update goals is for what you did.` })
     : element("p", { className: "muted" }, "You have no goals yet to paint. ", button("Create a goal", () => $("goal-name").focus()));
-  return [weekSwitch(), eraser, element("div", { className: "break" }), ...swatches, help];
+  return [weekSwitch(), ...(view === "week" ? [] : daySwitch()), eraser, element("div", { className: "break" }), ...swatches, help];
 }
 
 // A goal's hours on a day, as a block over the cells. Hours that overlap (a goal and its sub-goal) sit side by side.
-function roughBlock({ item: { goal, slot }, lane, of }) {
+function roughBlock({ item: { goal, slot }, lane, of }, from, to) {
+  const top = Math.max(slot.start, from), bottom = Math.min(slot.end, to);
+  if (bottom <= top) return null;
   const times = `${timeOf(slot.start)} to ${timeOf(slot.end)}`;
   const node = element("div", { className: "rough-block", title: `${goal.name}, ${times}` }, element("span", { textContent: goal.name }));
   node.style.setProperty("--c", goal.colour);
-  node.style.top = `${slot.start / 60 * ROUGH_HOUR}px`;
-  node.style.height = `${(slot.end - slot.start) / 60 * ROUGH_HOUR - 1}px`;
+  node.style.top = `${(top - from) / 60 * ROUGH_HOUR}px`;
+  node.style.height = `${(bottom - top) / 60 * ROUGH_HOUR - 1}px`;
   if (of > 1) Object.assign(node.style, { left: `calc(${lane / of * 100}% + 1px)`, right: "auto", width: `calc(${100 / of}% - 4px)` });
   return node;
 }
 
 // A week of the goals calendar: its days side by side, the hours down them, in cells of three hours to paint.
-function roughWeek(week, start, list) {
+function roughWeek(week, start, list, { days, from, to }) {
   const today = todayKey(), used = taken(list), cell = CELL / 60 * ROUGH_HOUR;
   const head = element("div", { className: "line head" }, element("span", { className: "hours" }));
-  const hours = element("div", { className: "hours" }, ...Array.from({ length: 24 }, (_, h) => element("span", { textContent: timeOf(h * 60), style: `height:${ROUGH_HOUR}px` })));
+  const hours = element("div", { className: "hours" }, ...Array.from({ length: (to - from) / 60 }, (_, h) => element("span", { textContent: timeOf(from + h * 60), style: `height:${ROUGH_HOUR}px` })));
   const body = element("div", { className: "line" }, hours);
-  ROUGH_DAYS.forEach((day, i) => {
+  days.forEach(i => {
+    const day = ROUGH_DAYS[i];
     const key = addDays(start, i);
     head.append(element("span", { className: `col${key === today ? " is-today" : ""}`, textContent: format(key, { weekday: "short", day: "numeric" }), title: format(key, { dateStyle: "full" }) }));
     const column = element("div", { className: `col times${key === today ? " is-today" : ""}` },
-      ...Array.from({ length: 1440 / CELL }, () => element("div", { className: "rough-cell", style: `height:${cell}px` })));
+      ...Array.from({ length: (to - from) / CELL }, () => element("div", { className: "rough-cell", style: `height:${cell}px` })));
     column.dataset.week = week;
     column.dataset.day = day;
-    column.append(...beside(used.filter(s => s.day === day)).map(roughBlock));
+    column.dataset.from = from;
+    column.append(...beside(used.filter(s => s.day === day)).map(item => roughBlock(item, from, to)).filter(Boolean));
     column.onpointerdown = startRough;
     body.append(column);
   });
-  return element("div", { className: "timegrid days-7" }, head, element("div", { className: "scroll" }, body));
+  return element("div", { className: `timegrid days-${days.length}` }, head, element("div", { className: "scroll" }, body));
 }
 
 function roughGrid() {
   const { goals, next } = roughState(), today = todayKey(), start = addDays(mondayOf(today), roughWeekShown * 7);
-  return element("div", { className: `rough${roughErasing ? " erasing" : ""}` }, roughWeek(roughWeekShown, start, goalsFor(goals, next, start, today)));
+  return element("div", { className: `rough${roughErasing ? " erasing" : ""}` }, roughWeek(roughWeekShown, start, goalsFor(goals, next, start, today), roughSpan()));
 }
+
+let roughScrolled = null; // The view whose hours are drawn.
 
 // Draws the week, keeping how far down the hours are scrolled (they start at seven in the morning).
 function drawRough() {
-  const top = $("grid").querySelector(".scroll")?.scrollTop ?? 7 * ROUGH_HOUR;
+  // A view just opened starts at seven in the morning, or at the top of half a day; after that the hours stay where they were scrolled.
+  const top = roughScrolled === view ? $("grid").querySelector(".scroll")?.scrollTop : (view === "half" ? 0 : 7 * ROUGH_HOUR);
+  roughScrolled = view;
   $("grid").replaceChildren(roughGrid());
-  $("grid").querySelector(".scroll").scrollTop = top;
+  $("grid").querySelector(".scroll").scrollTop = top ?? 0;
 }
 
 // Draws the week in place of the calendar (renderCalendar in plan.js calls this in the mode).
@@ -103,7 +143,9 @@ function renderBrainstorm() {
   scrollKey = "";
   const start = addDays(mondayOf(todayKey()), roughWeekShown * 7);
   const note = roughWeekShown ? (roughNextDoc(roughState().next, todayKey()) ? "a calendar of its own" : "a copy of this week until you paint it") : "the weekly template";
-  $("range").textContent = `${roughWeekShown ? "Next week" : "This week"}: ${format(start, { day: "numeric", month: "short" })} to ${format(addDays(start, 6), { day: "numeric", month: "short", year: "numeric" })}, ${note}`;
+  const shown = view === "week" ? `${format(start, { day: "numeric", month: "short" })} to ${format(addDays(start, 6), { day: "numeric", month: "short", year: "numeric" })}`
+    : format(addDays(start, roughDay), { weekday: "long", day: "numeric", month: "long" }) + (view === "half" ? (roughHalf ? ", noon to midnight" : ", midnight to noon") : "");
+  $("range").textContent = `${roughWeekShown ? "Next week" : "This week"}: ${shown}, ${note}`;
   drawRough();
 }
 
@@ -120,7 +162,7 @@ function startRough(event) {
     const column = document.elementFromPoint(e.clientX, e.clientY)?.closest(".rough .col.times");
     if (!column?.dataset.day) return;
     const week = Number(column.dataset.week), day = Number(column.dataset.day);
-    const cell = cellOf((e.clientY - column.getBoundingClientRect().top) / ROUGH_HOUR * 60);
+    const cell = cellOf(Number(column.dataset.from) + (e.clientY - column.getBoundingClientRect().top) / ROUGH_HOUR * 60);
     if (`${week} ${day} ${cell}` === last) return;
     last = `${week} ${day} ${cell}`;
     state = paintRough(state.goals, state.next, todayKey(), week, brush, day, cell);

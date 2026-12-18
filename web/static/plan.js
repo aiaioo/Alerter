@@ -915,10 +915,10 @@ function step(direction) {
 function renderCalendar() {
   renderActualBar();
   document.querySelector(".calendar").classList.toggle("brainstorming", brainstorming);
-  // Brainstorming keeps only the longer views, which leave it for the calendar of hours.
+  // Brainstorming has the longer views only, and so does painting what was done, which has no month.
   for (const node of $("views").children) {
-    node.hidden = brainstorming && !["half", "day", "week"].includes(node.value);
-    node.toggleAttribute("aria-current", !brainstorming && node.value === view);
+    node.hidden = (brainstorming && !["half", "day", "week"].includes(node.value)) || (painting && node.value === "month");
+    node.toggleAttribute("aria-current", node.value === view);
   }
   if (brainstorming) return renderBrainstorm();
   const full = { weekday: "long", day: "numeric", month: "long" };
@@ -981,6 +981,8 @@ function setMode(mode) {
   brainstorming = mode === "brainstorm";
   painting = mode === "paint";
   adding = mode === "add";
+  // Brainstorming has the Half day, Day and Week views; one of them is the view when it starts.
+  if (brainstorming && !["half", "day", "week"].includes(view)) show("week");
   // An event waiting for a place, or a place waiting for an event, is for the calendar of hours, not the rough one.
   if (brainstorming) picked = selected = null;
   if (brainstorming) showTab("goals");
@@ -1280,7 +1282,7 @@ for (const box of [$("e-p-name"), $("e-p-email")]) box.onkeydown = event => { if
 for (const select of [$("e-repeat")]) {
   select.append(...Object.entries(REPEATS).map(([value, textContent]) => element("option", { value, textContent })));
 }
-$("views").append(...Object.entries(VIEWS).map(([value, textContent]) => button(textContent, () => { if (brainstorming) setMode("add"); openView(value); }, { value })));
+$("views").append(...Object.entries(VIEWS).map(([value, textContent]) => button(textContent, () => openView(value), { value })));
 
 // A click on an empty part of the calendar asks only what the event is; it is put there once, for half an hour.
 let slot = null;
