@@ -227,6 +227,7 @@
 
   // Draws the tab that is showing, if it is one of these. Not while a box in it has the keyboard, unless the change was made there.
   window.renderGoalTab = () => {
+    window.placeGoalPanel?.();
     const now = forced;
     forced = false;
     if (tab !== "goals" && tab !== "progress") return;
@@ -244,6 +245,17 @@
     $g("done-list").replaceChildren(...goals.filter(g => g.met).map(card));
     search();
   };
+
+  // While brainstorming, the panel for a new goal sits at the top of the Goals tab, where the goals to paint with are;
+  // otherwise it is on the Create tab, in its place before the panel it was ahead of.
+  const panel = $g("goal-panel");
+  const home = panel.nextElementSibling;
+  const placePanel = () => {
+    const top = typeof brainstorming !== "undefined" && brainstorming;
+    if (top && panel.parentNode.id !== "tab-goals") $g("tab-goals").prepend(panel);
+    else if (!top && panel.parentNode.id === "tab-goals") home.before(panel);
+  };
+  window.placeGoalPanel = placePanel;
 
   // A new goal is inactive until it is given hours (painting it, or the Goals page, makes it active).
   $g("new-goal").onsubmit = event => {

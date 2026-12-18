@@ -51,7 +51,7 @@ function roughTools() {
   const help = paintable.length
     ? element("p", { className: "muted", textContent: roughErasing ? "Sweep over the calendar to erase hours, three hours at a time."
       : `Sweep over the calendar to paint “${paintable.find(g => g.id === roughBrush).name}”, three hours at a time, on the week shown. Choose another goal here or on its card. Next week is a copy of this week until you first paint it; after that it is a calendar of its own, which becomes this week's when the week begins. These are the hours you intend: Paint to update goals is for what you did.` })
-    : element("p", { className: "muted" }, "You have no goals yet to paint. ", button("Create a goal", () => { showTab("create"); $("goal-name").focus(); }));
+    : element("p", { className: "muted" }, "You have no goals yet to paint. ", button("Create a goal", () => $("goal-name").focus()));
   return [weekSwitch(), eraser, element("div", { className: "break" }), ...swatches, help];
 }
 

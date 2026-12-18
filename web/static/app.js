@@ -499,7 +499,14 @@ $("budget").onsubmit = event => {
   save();
 };
 
+// The extension's content script may attach after this page's script runs, so
+// the first request can go unheard: ask again until it answers.
 post({ type: "get" });
+const asking = setInterval(() => {
+  if (loaded) return clearInterval(asking);
+  post({ type: "get" });
+}, 500);
 setTimeout(() => {
-  if (!loaded) $("status").textContent = "Extension not found. Install it, then reload this page.";
-}, 1500);
+  clearInterval(asking);
+  if (!loaded) $("status").textContent = "Still can't reach the extension. If it is installed, reload this page; otherwise install it first.";
+}, 10000);
