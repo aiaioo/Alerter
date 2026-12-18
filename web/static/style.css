@@ -905,3 +905,6 @@ progress { width: 100%; }
 #d-panels .card h3 { margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 1.0625rem; }
 
 #d-panels .card h4 { margin: 12px 0 2px; font-size: 0.9375rem; }
+
+.day-log { display: block; }
+.day-log > ul { margin: 2px 0 6px 12px; }

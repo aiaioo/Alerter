@@ -639,27 +639,33 @@ function progressPanel(goal) {
   if (content > 0) parts.push(element("p", { className: "muted", textContent: `Includes time on its web resources, on ${content} day${content === 1 ? "" : "s"}.` }));
   if (bar) parts.push(element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` }));
   if (goal.met) return parts;
-  const minutes = element("input", { type: "number", min: 5, max: 1440, step: 5, value: 30, required: true, ariaLabel: "Minutes worked today" });
+  const minutes = element("input", { type: "number", min: 5, max: 1440, step: 5, value: 30, required: true, ariaLabel: "Add minutes worked today" });
   // Time is logged under today's date.
-  const form = element("form", { className: "slot-form" }, element("label", {}, "Minutes worked today ", minutes),
+  const form = element("form", { className: "slot-form" }, element("label", {}, "Add minutes worked today ", minutes),
     element("button", { className: "primary", textContent: "Log time" }));
   form.onsubmit = event => {
     event.preventDefault();
-    const entry = { day: todayKey(), minutes: Math.round(Number(minutes.value)) };
+    const now = new Date();
+    // With the time it was logged, as the end of the work, to show when in the day it was done.
+    const entry = { day: todayKey(), minutes: Math.round(Number(minutes.value)), at: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` };
     if (!(entry.minutes > 0)) return;
     change(goal.id, g => ({ ...g, worked: [...(g.worked || []), entry].sort((a, b) => a.day.localeCompare(b.day)).slice(-500) }));
   };
-  // The time logged so far, a line for each day: what was logged by hand, with time on web resources and in terminals.
+  // The time logged so far, a line for each day with what was done at which time: the minutes logged by hand (with the time they were
+  // logged, as the end of the work) and the time on web resources and in terminals, which the app measures.
   const sum = list => { const by = new Map(); for (const w of list || []) by.set(w.day, (by.get(w.day) || 0) + w.minutes); return by; };
   const logged = sum(goal.worked), all = sum(withContent(goal).worked);
   const days = [...all.keys()].sort().reverse().slice(0, 14).map(d => {
-    const by = logged.get(d) || 0, total = all.get(d), rest = total - by;
+    const by = logged.get(d) || 0, rest = all.get(d) - by;
     const when = new Date(`${d}T12:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    return element("li", {}, element("span", { textContent: `${when}: ${total} min${rest > 0 && by > 0 ? ` (${by} logged, ${rest} on web resources and terminals)` : rest > 0 ? " (on web resources and terminals)" : ""}` }),
-      ...(by > 0 ? [button("✕", () => change(goal.id, g => ({ ...g, worked: (g.worked || []).filter(x => x.day !== d) })),
-        { title: `Remove the ${by} minutes logged on this day`, ariaLabel: `Remove the ${by} minutes logged on ${d}` })] : []));
+    const entries = (goal.worked || []).filter(w => w.day === d).map(w => element("li", {},
+      element("span", { textContent: `${w.at ? `${w.at}: ` : ""}${w.minutes} min` }),
+      button("✕", () => change(goal.id, g => { const list = g.worked || []; const at = list.indexOf(list.find(x => x.day === w.day && x.minutes === w.minutes && x.at === w.at)); return { ...g, worked: list.filter((_, i) => i !== at) }; }),
+        { title: "Remove", ariaLabel: `Remove ${w.minutes} minutes${w.at ? ` at ${w.at}` : ""} on ${d}` })));
+    if (rest > 0) entries.push(element("li", {}, element("span", { className: "muted", textContent: `${rest} min on web resources and in terminals` })));
+    return element("li", { className: "day-log" }, element("strong", { textContent: `${when}: ${all.get(d)} min` }), element("ul", { className: "items hour-list" }, ...entries));
   });
-  return [...parts, form, ...(days.length ? [element("p", { className: "muted", textContent: "Time so far, by day" }), element("ul", { className: "items hour-list" }, ...days)] : [])];
+  return [...parts, form, ...(days.length ? [element("p", { className: "muted", textContent: "Time so far, by day" }), element("ul", { className: "items day-logs" }, ...days)] : [])];
 }
 
 // When a task or event is, in words.
