@@ -587,7 +587,7 @@ function renderActualBar() {
     { className: painting ? "primary" : "paint-glow" });
   toggle.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
-  const parts = [toggle, add, birthdaysButton()];
+  const parts = [toggle, add];
   if (painting) {
     // Every goal not completed can be painted with; painting with an inactive one makes it active.
     const paintable = allGoals().filter(g => !g.met);
@@ -968,8 +968,8 @@ function render() {
   const below = $("add-below");
   below.hidden = open;
   if (!open) below.replaceChildren(addTasksButton());
-  // The bar above the calendar has the button for birthdays; the month has no bar, so there it is under the list.
-  $("birthdays-in-list").replaceChildren(...(view === "month" ? [birthdaysButton()] : []));
+  // The button for birthdays is below the events section, whether or not the list is open.
+  $("birthdays-row").replaceChildren(birthdaysButton());
   $("occasion-lists").hidden = !showOccasions;
   renderLists();
   renderPicked();
