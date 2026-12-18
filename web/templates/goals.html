@@ -24,7 +24,14 @@
   <aside class="card" aria-label="Goals">
     <input type="search" id="goal-search" placeholder="Search by name, type or state" aria-label="Search goals by name, type or state" autocomplete="off">
     <p class="muted" id="no-match" role="status" hidden>No goals match your search.</p>
-    <ul class="items cards" id="goal-list"></ul>
+    <section id="worked" hidden>
+      <h2>Worked on</h2>
+      <ul class="items cards" id="goal-list"></ul>
+    </section>
+    <section id="not-started" hidden>
+      <h2>Not yet worked on</h2>
+      <ul class="items cards" id="idle-list"></ul>
+    </section>
     <section id="finished" hidden>
       <h2>Completed</h2>
       <ul class="items cards" id="done-list"></ul>

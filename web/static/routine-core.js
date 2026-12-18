@@ -295,6 +295,24 @@ function goalGap(goal) {
   return `${name}: you want ${wanted}, but only ${good} of 7 days have that on your calendar. Please fill in the other days.`;
 }
 
+// How far the calendar is towards the goal's target: { value, max, text }, such as 1 of 3 times, 1.5 of 2.5 hours, or 4 of 7 days; null if
+// there is no target.
+function targetProgress(goal) {
+  const t = goalTarget(goal);
+  if (!t) return null;
+  const slots = (Array.isArray(goal.slots) ? goal.slots : []).filter(s => s && typeof s === "object" && (s.end || 0) > (s.start || 0));
+  const times = t.unit === "times";
+  const need = times ? t.amount : Math.floor(t.amount * 60 + 0.5);
+  const haveOf = ss => times ? ss.length : ss.reduce((sum, s) => sum + s.end - s.start, 0);
+  const wanted = `${times ? (t.amount === 1 ? "once" : `${t.amount} times`) : hoursSaid(`${t.amount}`)} a ${t.per}`;
+  if (t.per === "week") {
+    const have = haveOf(slots);
+    return { value: Math.min(have, need), max: need, text: `Target ${wanted}: ${times ? `${have} of ${t.amount}` : `${hoursText1(have)} of ${t.amount} h`} on the calendar` };
+  }
+  const good = [0, 1, 2, 3, 4, 5, 6].filter(d => haveOf(slots.filter(s => s.day === d)) >= need).length;
+  return { value: good, max: 7, text: `Target ${wanted}: ${good} of 7 days on the calendar` };
+}
+
 // What can be seen of the work for a goal by day "key": its one-time tasks and events (total, done), the minutes logged, the
 // days something was done (days), the last of them, the days since then, or since the goal became active if there is none
 // (idle), the goal's age in days (null if not known), and the tasks still to do, soonest first (pending).
@@ -569,4 +587,4 @@ function routineLines(saved, weekday, record) {
   return lines;
 }
 
-if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, withContentTime, goalTarget, goalGap, goalProgress, goalCheckin, goalCheckins };
+if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, withContentTime, goalTarget, goalGap, targetProgress, goalProgress, goalCheckin, goalCheckins };

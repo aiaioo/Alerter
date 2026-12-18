@@ -613,12 +613,18 @@ function progressSummary(goal) {
   return { p, bar, text: `${progressText(p, goal)} ${p.total && p.minutes ? `${hoursText1(p.minutes)} h logged. ` : ""}${last}`.trim() };
 }
 
-// A goal's progress on its card: a line, and a bar.
+// A goal's progress on its card: a line, and a bar; and how far the calendar is towards its target, if it has one.
 function progressLine(goal) {
   const { bar, text } = progressSummary(goal);
+  const target = targetProgress(goal);
   return element("div", { className: "card-progress" }, element("span", { className: "muted", textContent: text }),
-    ...(bar ? [element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` })] : []));
+    ...(bar ? [element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` })] : []),
+    ...(target ? [element("span", { className: "muted", textContent: target.text }),
+      element("progress", { className: "target-bar", value: target.value, max: target.max, ariaLabel: `Calendar towards the target for ${goal.name}` })] : []));
 }
+
+// Whether anything has been done for a goal: a task done, time logged, or time on its content.
+const workedOn = goal => { const p = progressOf(goal); return p.days.size > 0 || p.done > 0; };
 
 // How far along a goal is, a bar and in words, and a way to log time spent on it.
 function progressPanel(goal) {
@@ -885,7 +891,10 @@ function render() {
   $("week").replaceChildren(weekGrid());
   $("week").querySelector(".scroll").scrollTop = weekTop;
   modeBar();
-  $("goal-list").replaceChildren(...goals.filter(g => !g.met).map(card));
+  // Goals that have been worked on come first, then those not yet worked on.
+  const open = goals.filter(g => !g.met), worked = open.filter(workedOn);
+  $("goal-list").replaceChildren(...worked.map(card));
+  $("idle-list").replaceChildren(...open.filter(g => !worked.includes(g)).map(card));
   $("done-list").replaceChildren(...goals.filter(g => g.met).map(card));
   searchGoals();
   $("how").textContent = painting
@@ -902,11 +911,14 @@ function render() {
 function searchGoals() {
   const wanted = $("goal-search").value.trim().toLowerCase();
   let found = 0, met = 0;
-  for (const item of document.querySelectorAll("#goal-list > li, #done-list > li")) {
+  let shown = { "goal-list": 0, "idle-list": 0 };
+  for (const item of document.querySelectorAll("#goal-list > li, #idle-list > li, #done-list > li")) {
     const goal = goalOf(item.dataset.id);
     item.hidden = !(stateOf(goal).startsWith(wanted) || [goal.name, typeOf(goal)].some(text => text.toLowerCase().includes(wanted)));
-    if (!item.hidden) { found++; if (goal.met) met++; }
+    if (!item.hidden) { found++; if (goal.met) met++; else shown[item.parentElement.id]++; }
   }
+  $("worked").hidden = !shown["goal-list"];
+  $("not-started").hidden = !shown["idle-list"];
   $("finished").hidden = !met;
   $("no-match").hidden = !wanted || found > 0;
 }

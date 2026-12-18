@@ -405,7 +405,8 @@ button.paint-glow { border: 3px solid #22c55e; font-weight: 700; animation: pain
 .block button { position: absolute; top: 0; right: 0; padding: 0 4px; border: 0; line-height: 15px; }
 .block .handle::after { border-color: var(--c); }
 /* Goal cards, like the to-do cards, but with a shorter picture in the goal's colour. */
-#goal-list, #done-list { margin-top: 16px; }
+#goal-list, #idle-list, #done-list { margin-top: 16px; }
+#worked h2, #not-started h2 { margin-top: 24px; }
 #finished { margin-top: 16px; }
 .cards > .goal { position: relative; gap: 8px; cursor: grab; user-select: none; -webkit-user-select: none; }
 .cards > .goal.current { border-color: var(--c); box-shadow: 0 0 0 2px var(--c); }
@@ -880,6 +881,7 @@ p.spaced { margin-bottom: 2.5em; }
 .goal-tasks a.task small { color: var(--muted); }
 progress { width: 100%; }
 .goal-pick { max-width: 11rem; }
+.target-bar { accent-color: #22a559; }
 .card-progress { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; font-size: 0.85rem; }
 
 .check-ins { margin-top: 2rem; }
