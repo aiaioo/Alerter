@@ -218,6 +218,8 @@ function draw() {
   }
 
   // Each step, with its times; the one under way is marked, those over are ticked.
+  // The list stays through the steps; once they are all done, it goes.
+  $("s-steps").hidden = state.phase === "after";
   $("s-steps").replaceChildren(...times.steps.map((step, i) => {
     const mark = state.phase === "after" || (state.phase === "step" && i < state.index) ? "done"
       : state.phase === "step" && i === state.index ? "current" : "later";
