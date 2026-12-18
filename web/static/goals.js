@@ -639,23 +639,27 @@ function progressPanel(goal) {
   if (content > 0) parts.push(element("p", { className: "muted", textContent: `Includes time on its web resources, on ${content} day${content === 1 ? "" : "s"}.` }));
   if (bar) parts.push(element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` }));
   if (goal.met) return parts;
-  const minutes = element("input", { type: "number", min: 5, max: 1440, step: 5, value: 30, required: true, ariaLabel: "Minutes worked" });
-  const day = element("input", { type: "date", value: todayKey(), max: todayKey(), required: true, ariaLabel: "Day worked" });
-  const form = element("form", { className: "slot-form" }, element("label", {}, "Minutes worked ", minutes), element("label", {}, "Day ", day),
+  const minutes = element("input", { type: "number", min: 5, max: 1440, step: 5, value: 30, required: true, ariaLabel: "Minutes worked today" });
+  // Time is logged under today's date.
+  const form = element("form", { className: "slot-form" }, element("label", {}, "Minutes worked today ", minutes),
     element("button", { className: "primary", textContent: "Log time" }));
   form.onsubmit = event => {
     event.preventDefault();
-    const entry = { day: day.value, minutes: Math.round(Number(minutes.value)) };
-    if (!(entry.minutes > 0) || !day.value) return;
+    const entry = { day: todayKey(), minutes: Math.round(Number(minutes.value)) };
+    if (!(entry.minutes > 0)) return;
     change(goal.id, g => ({ ...g, worked: [...(g.worked || []), entry].sort((a, b) => a.day.localeCompare(b.day)).slice(-500) }));
   };
-  const entries = [...(goal.worked || [])].reverse().slice(0, 8).map(w => {
-    const row = element("li", {}, element("span", { textContent: `${new Date(`${w.day}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}: ${w.minutes} min` }),
-      button("✕", () => change(goal.id, g => { const at = (g.worked || []).indexOf((g.worked || []).find(x => x.day === w.day && x.minutes === w.minutes)); return { ...g, worked: (g.worked || []).filter((_, i) => i !== at) }; }),
-        { title: "Remove", ariaLabel: `Remove ${w.minutes} minutes on ${w.day}` }));
-    return row;
+  // The time logged so far, a line for each day: what was logged by hand, with time on web resources and in terminals.
+  const sum = list => { const by = new Map(); for (const w of list || []) by.set(w.day, (by.get(w.day) || 0) + w.minutes); return by; };
+  const logged = sum(goal.worked), all = sum(withContent(goal).worked);
+  const days = [...all.keys()].sort().reverse().slice(0, 14).map(d => {
+    const by = logged.get(d) || 0, total = all.get(d), rest = total - by;
+    const when = new Date(`${d}T12:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    return element("li", {}, element("span", { textContent: `${when}: ${total} min${rest > 0 && by > 0 ? ` (${by} logged, ${rest} on web resources and terminals)` : rest > 0 ? " (on web resources and terminals)" : ""}` }),
+      ...(by > 0 ? [button("✕", () => change(goal.id, g => ({ ...g, worked: (g.worked || []).filter(x => x.day !== d) })),
+        { title: `Remove the ${by} minutes logged on this day`, ariaLabel: `Remove the ${by} minutes logged on ${d}` })] : []));
   });
-  return [...parts, form, ...(entries.length ? [element("ul", { className: "items hour-list" }, ...entries)] : [])];
+  return [...parts, form, ...(days.length ? [element("p", { className: "muted", textContent: "Time so far, by day" }), element("ul", { className: "items hour-list" }, ...days)] : [])];
 }
 
 // When a task or event is, in words.
@@ -879,15 +883,19 @@ function showGoal(goal) {
   $("d-delete").replaceChildren(doomed === goal.id ? confirmDelete(goal)
     : button("Delete goal", () => { doomed = goal.id; render(); }));
   const panel = (title, ...children) => element("section", { className: "card" }, element("h2", { textContent: title }), ...children);
-  $("d-panels").replaceChildren(panel("Type", typeSelect(goal)),
+  // A part of a panel with a heading of its own, for what belongs with the panel's subject.
+  const sub = (title, ...children) => [element("h3", { textContent: title }), ...children];
+  $("d-type").replaceChildren(typeSelect(goal));
+  $("d-panels").replaceChildren(
     ...(goal.met ? [] : LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))),
-    panel("Finish by", finishForm(goal)), ...(goal.met ? [] : [panel("Target", ...targetPanel(goal))]), panel("Put off", ...putOffPanel(goal)), panel("Risk of slipping the deadline", ...riskPanel(goal)), panel("Progress", ...progressPanel(goal)), panel("Tasks and events", ...tasksPanel(goal)),
+    panel("Finish by", finishForm(goal), ...(goal.met ? [] : sub("Target", ...targetPanel(goal)))),
+    panel("Risk of slipping the deadline", ...riskPanel(goal), ...sub("Put off", ...putOffPanel(goal))), panel("Progress", ...progressPanel(goal)), panel("Tasks and events", ...tasksPanel(goal)),
     panel("Travel", travelForm(goal)), panel("Hours each week", element("p", { className: "muted", textContent: "These are the hours on your goals calendar, the weekly template you paint on the Goals page. Hours changed only on the Plan page's calendar are not listed here." }), ...hoursPanel(goal)),
     ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal))]),
     panel("Days active", ...activityPanel(goal)));
   // Where the banner's buttons lead.
   const find = title => [...$("d-panels").children].find(n => n.querySelector("h2")?.textContent === title);
-  const hours = find("Hours each week"), progress = find("Progress"), putOff = find("Put off");
+  const hours = find("Hours each week"), progress = find("Progress"), putOff = [...$("d-panels").querySelectorAll("h3")].find(n => n.textContent === "Put off");
   if (hours) { hours.id = "p-hours"; hours.tabIndex = -1; }
   if (putOff) { putOff.id = "p-putoff"; putOff.tabIndex = -1; }
   if (progress) progress.querySelector("input[type=number]")?.setAttribute("id", "p-log");

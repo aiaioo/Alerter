@@ -898,3 +898,8 @@ progress { width: 100%; }
 
 /* A label whose box is long (a task, a choice of one) has its text on a line of its own above it. */
 .slot-form label.stacked { flex-direction: column; align-items: stretch; gap: 4px; }
+.slot-form label.stacked { min-width: 0; }
+.slot-form label.stacked > select, .slot-form label.stacked > input { width: 100%; min-width: 0; max-width: 100%; text-overflow: ellipsis; } /* a long task name is cut short, not wider than the panel */
+
+/* A part of a panel with its own heading (the target under Finish by, putting off under the risk). */
+#d-panels .card h3 { margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 1.0625rem; }
