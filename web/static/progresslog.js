@@ -2,7 +2,8 @@
 // page (goals.js, progressPanel). The goal shown is the one whose hours are on now (or the next to start today),
 // and another can be chosen. The time is kept in the goal's `worked` list, with the day and the time it was logged.
 // mountProgress(root, goalsToday) fills the element; goalsToday(now) gives the goals with today's hours (default: as saved).
-function mountProgress(root, goalsToday = () => store.get("goals") || []) {
+// With `fixed` (a function giving a goal's id) that goal is the one shown, without a choice. Gives back a function to redraw.
+function mountProgress(root, goalsToday = () => store.get("goals") || [], fixed = null) {
   const hhmm = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   let chosen = ""; // a goal picked by hand; kept until it is no longer there
   let minutes = 30;
@@ -24,13 +25,13 @@ function mountProgress(root, goalsToday = () => store.get("goals") || []) {
     const open = (store.get("goals") || []).filter(g => !g.met && !g.inactive);
     if (!open.length) { root.replaceChildren(); return; }
     if (!open.some(g => g.id === chosen)) chosen = "";
-    const id = chosen || suggested(now, open);
+    const id = (fixed && fixed()) || chosen || suggested(now, open);
     const goal = open.find(g => g.id === id) || open[0];
     const select = make("select", { ariaLabel: "Goal to log time for" }, ...open.map(g => make("option", { value: g.id, textContent: g.name, selected: g.id === goal.id })));
     const input = make("input", { type: "number", min: 5, max: 1440, step: 5, value: minutes, required: true, ariaLabel: "Add minutes worked now" });
     input.oninput = () => { minutes = input.value; };
     const form = make("form", { className: "slot-form" },
-      make("label", {}, "Goal ", select), make("label", {}, "Add minutes worked now ", input), make("button", { className: "primary", textContent: "Log time" }));
+      ...(fixed ? [] : [make("label", {}, "Goal ", select)]), make("label", {}, "Add minutes worked now ", input), make("button", { className: "primary", textContent: "Log time" }));
     select.onchange = () => { chosen = select.value; select.blur(); draw(); };
     form.onsubmit = async event => {
       event.preventDefault();
@@ -53,4 +54,5 @@ function mountProgress(root, goalsToday = () => store.get("goals") || []) {
   addEventListener("store", event => { if (event.detail === "goals") draw(); });
   setInterval(draw, 5000);
   draw();
+  return draw;
 }

@@ -15,6 +15,7 @@
         <button type="button" id="next" aria-label="Later">›</button>
       </div>
     </div>
+    <div id="goal-capsule" class="goal-capsule-row" hidden></div>
     <div id="actual-bar" class="actual-bar" hidden></div>
     <h2 id="range"></h2>
     <div id="picked" class="picked" role="status" hidden></div>
@@ -42,8 +43,9 @@
       <p class="muted" id="occasions" hidden><span id="occasions-count"></span>.</p>
       <p class="muted" id="how">Pick a time on the calendar, then press <strong>Insert</strong>.<span class="wide-only"> Or drag an event onto the calendar.</span></p>
     </section>
+    <div id="birthdays-in-list" class="add-below"></div>
   </aside>
-  <section class="card" id="occasion-lists">
+  <section class="card" id="occasion-lists" hidden>
     <form id="add-occasion" class="account">
       <h3>Add a birthday, anniversary or festival</h3>
       <label>Kind <select id="o-kind"><option value="birthday">Birthday</option><option value="anniversary">Wedding anniversary</option><option value="death">Death anniversary</option><option value="festival">Festival</option></select></label>
@@ -59,6 +61,10 @@
     <div id="people-lists"></div>
   </section>
 </div>
+<dialog id="goal-dialog" data-goals="{{ url_for('goals') }}">
+  <button type="button" id="goal-close" aria-label="Close">✕</button>
+  <div id="goal-body"></div>
+</dialog>
 <dialog id="quick">
   <form id="add">
     <h2 id="quick-when">New event</h2>
@@ -136,5 +142,6 @@
 <script src="{{ url_for('static', filename='progresslog.js') }}"></script>
 <script>mountProgress($("plan-progress"));</script>
 <script src="{{ url_for('static', filename='occasions.js') }}"></script>
+<script src="{{ url_for('static', filename='goalnudge.js') }}"></script>
 <script src="{{ url_for('static', filename='endofday.js') }}"></script>
 {% endblock %}
