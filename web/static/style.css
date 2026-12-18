@@ -922,7 +922,10 @@ progress { width: 100%; }
 #birthdays-in-list:empty { display: none; }
 
 /* The goal capsule, under the calendar's toolbar on the right. */
-.goal-capsule-row { display: flex; justify-content: flex-end; margin: -4px 0 12px; }
+/* On the same line as the paint and add-tasks buttons when there is room. */
+.bar-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.bar-row > .actual-bar { flex: 1 1 auto; }
+.goal-capsule-row { display: flex; justify-content: flex-end; margin: 8px 0; margin-left: auto; max-width: 100%; }
 .goal-capsule-row[hidden] { display: none; }
 button.goal-capsule { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 16px; border: 1px solid var(--accent); border-radius: 999px; background: transparent; color: var(--accent); font-weight: 600; }
 button.goal-capsule span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

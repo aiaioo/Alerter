@@ -15,12 +15,24 @@
         <button type="button" id="next" aria-label="Later">›</button>
       </div>
     </div>
-    <div id="goal-capsule" class="goal-capsule-row" hidden></div>
-    <div id="actual-bar" class="actual-bar" hidden></div>
+    <div class="bar-row">
+      <div id="actual-bar" class="actual-bar" hidden></div>
+      <div id="goal-capsule" class="goal-capsule-row" hidden></div>
+    </div>
     <h2 id="range"></h2>
     <div id="picked" class="picked" role="status" hidden></div>
     <div id="grid"></div>
   </section>
+  <div id="add-below" class="add-below" hidden></div>
+  <aside class="card" id="drawer" aria-label="Event list">
+    <section id="todos">
+      <div id="lists"></div>
+      <p class="muted" id="no-todos" hidden>No events yet. Create your first one.</p>
+      <p class="muted" id="occasions" hidden><span id="occasions-count"></span>.</p>
+      <p class="muted" id="how">Pick a time on the calendar, then press <strong>Insert</strong>.<span class="wide-only"> Or drag an event onto the calendar.</span></p>
+    </section>
+    <div id="birthdays-in-list" class="add-below"></div>
+  </aside>
   <section class="card" id="create">
     <div class="create-grid">
       <div class="create-panel">
@@ -35,16 +47,6 @@
       <div class="create-panel shepherd-progress" id="plan-progress"></div>
     </div>
   </section>
-  <div id="add-below" class="add-below" hidden></div>
-  <aside class="card" id="drawer" aria-label="Event list">
-    <section id="todos">
-      <div id="lists"></div>
-      <p class="muted" id="no-todos" hidden>No events yet. Create your first one.</p>
-      <p class="muted" id="occasions" hidden><span id="occasions-count"></span>.</p>
-      <p class="muted" id="how">Pick a time on the calendar, then press <strong>Insert</strong>.<span class="wide-only"> Or drag an event onto the calendar.</span></p>
-    </section>
-    <div id="birthdays-in-list" class="add-below"></div>
-  </aside>
   <section class="card" id="occasion-lists" hidden>
     <form id="add-occasion" class="account">
       <h3>Add a birthday, anniversary or festival</h3>
