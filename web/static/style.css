@@ -574,7 +574,8 @@ footer { margin-top: 64px; text-align: center; }
 .shepherd .big-count { margin: 0 0 16px; font-size: clamp(1.75rem, 7vw, 3rem); font-variant-numeric: tabular-nums; color: var(--accent); }
 .shepherd .steps { display: grid; gap: 8px; max-width: 32rem; margin: 16px auto; padding: 0; list-style: none; text-align: left; }
 /* The Progress section is no wider than the Goals today list above it. */
-.shepherd #s-progress { max-width: 32rem; margin-left: auto; margin-right: auto; text-align: left; }
+.shepherd #s-progress { max-width: 32rem; margin-left: auto; margin-right: auto; text-align: left; margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; }
+.shepherd #s-progress:empty { display: none; }
 .shepherd .step { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; }
 .shepherd .step.later { color: var(--muted); }
 .shepherd .step.done { color: var(--muted); text-decoration: line-through; }
