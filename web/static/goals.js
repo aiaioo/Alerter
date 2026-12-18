@@ -603,13 +603,27 @@ const NEEDS = { due: "Due soon", empty: "Nothing listed", notime: "No hours", st
 // "3 days ago", "yesterday", "today".
 const agoText = days => days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 
-// How far along a goal is, a bar and in words, and a way to log time spent on it.
-function progressPanel(goal) {
+// How far along a goal is: in words, the last day something was done, and a bar if it has tasks or an estimate to measure by.
+function progressSummary(goal) {
   const p = progressOf(goal);
   const estimateMinutes = Number(goal.estimate) > 0 ? goal.estimate * 60 : 0;
   const bar = p.total ? { value: p.done, max: p.total } : estimateMinutes && p.minutes ? { value: Math.min(p.minutes, estimateMinutes), max: estimateMinutes } : null;
-  const last = p.last ? `Last progress ${agoText(dayGap(p.last, todayKey()))}.` : "Nothing done for it yet.";
-  const parts = [element("p", { className: "muted", textContent: `${progressText(p, goal)} ${p.total && p.minutes ? `${hoursText1(p.minutes)} h logged. ` : ""}${last}` })];
+  // With no tasks and no time logged, the line already says that nothing is recorded.
+  const last = p.last ? `Last progress ${agoText(dayGap(p.last, todayKey()))}.` : p.total || p.minutes ? "Nothing done for it yet." : "";
+  return { p, bar, text: `${progressText(p, goal)} ${p.total && p.minutes ? `${hoursText1(p.minutes)} h logged. ` : ""}${last}`.trim() };
+}
+
+// A goal's progress on its card: a line, and a bar.
+function progressLine(goal) {
+  const { bar, text } = progressSummary(goal);
+  return element("div", { className: "card-progress" }, element("span", { className: "muted", textContent: text }),
+    ...(bar ? [element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` })] : []));
+}
+
+// How far along a goal is, a bar and in words, and a way to log time spent on it.
+function progressPanel(goal) {
+  const { bar, text } = progressSummary(goal);
+  const parts = [element("p", { className: "muted", textContent: text })];
   const content = withContent(goal).worked?.length - (goal.worked?.length || 0);
   if (content > 0) parts.push(element("p", { className: "muted", textContent: `Includes time on its web resources, on ${content} day${content === 1 ? "" : "s"}.` }));
   if (bar) parts.push(element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` }));
@@ -759,6 +773,7 @@ function card(goal) {
   const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
   item.append(picture, name, ...(goal.met ? [element("div", { className: "row" }, meta, detailsButton(goal))] : []), type,
     ...(finishText(goal, new Date()) ? [finishLine(goal)] : []),
+    progressLine(goal),
     ...(advice ? [element("span", { className: "late needs", textContent: NEEDS[advice.kind], title: advice.text })] : []),
     ...(resting ? [element("span", { className: "muted needs", textContent: `Resting until ${dayText(goal.pausedUntil)}` })] : []),
     element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove),
