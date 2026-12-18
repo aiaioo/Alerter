@@ -960,3 +960,12 @@ button.goal-capsule:hover { background: var(--accent); color: var(--on-accent); 
 #goal-dialog h3 { margin: 16px 0 6px; }
 #goal-close { position: absolute; top: 12px; right: 12px; }
 #goal-dialog .nudges { margin: 8px 0; padding-left: 20px; }
+
+.mode-switch { display: inline-flex; gap: 0; }
+.mode-switch button { border-radius: 0; }
+.mode-switch button:first-child { border-radius: 6px 0 0 6px; }
+.mode-switch button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+
+button.birthday-glow { border: 3px solid #ec4899; font-weight: 700; animation: birthday-glow 2.4s ease-in-out infinite; }
+button.birthday-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #ec4899; animation: none; }
+@keyframes birthday-glow { 0%, 100% { box-shadow: 0 0 3px 0 rgba(236, 72, 153, .3); } 50% { box-shadow: 0 0 10px 2px rgba(236, 72, 153, .65); } }

@@ -593,11 +593,11 @@ function renderActualBar() {
   // The month has no hours to paint: the bar is gone, and painting is off when it is left.
   bar.hidden = view === "month";
   if (bar.hidden) { painting = false; return; }
-  const toggle = button(painting ? "Done painting" : "Paint to update goals", () => { painting = !painting; adding = !painting; render(); },
-    { className: painting ? "primary" : "paint-glow" });
-  toggle.setAttribute("aria-pressed", painting);
+  // Two modes, one always selected: painting actual hours, or adding tasks to the calendar.
+  const paint = button("Paint to update goals", () => { painting = true; adding = false; render(); }, { className: painting ? "primary" : "" });
+  paint.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
-  const parts = [toggle, add];
+  const parts = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Mode" }, paint, add)];
   if (painting) {
     // Every goal not completed can be painted with; painting with an inactive one makes it active.
     const paintable = allGoals().filter(g => !g.met);
@@ -959,14 +959,15 @@ function renderPicked() {
 // The lists of birthdays, anniversaries and festivals (occasions.js) are folded away until this is pressed.
 let showOccasions = false;
 function birthdaysButton() {
-  const b = button(showOccasions ? "Hide birthdays" : "Add birthdays", () => { showOccasions = !showOccasions; render(); if (showOccasions) $("occasion-lists").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  const b = button(showOccasions ? "Hide birthdays" : "Add birthdays", () => { showOccasions = !showOccasions; render(); if (showOccasions) $("occasion-lists").scrollIntoView({ behavior: "smooth", block: "start" }); },
+    { className: "birthday-glow" });
   b.setAttribute("aria-pressed", showOccasions);
   b.setAttribute("aria-controls", "occasion-lists");
   return b;
 }
 function addTasksButton() {
-  // The New to-do section, with the events list below it, may be out of sight: it is scrolled to.
-  const b = button("Add tasks", () => { adding = true; painting = false; $("todo-details").open = true; render(); $("create").scrollIntoView({ behavior: "smooth", block: "start" }); }, { className: "add-glow" });
+  // A mode, like painting: choosing it opens the lists but does not scroll to them.
+  const b = button("Add tasks", () => { adding = true; painting = false; $("todo-details").open = true; render(); }, { className: adding ? "primary" : "" });
   b.setAttribute("aria-pressed", adding);
   return b;
 }
