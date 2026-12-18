@@ -21,14 +21,18 @@
     <div id="grid"></div>
   </section>
   <section class="card" id="create">
-    <h2>New to-do</h2>
-    <form id="new-todo" class="actions">
-      <textarea id="todo-title" aria-label="New to-do" placeholder="What do you need to do? You can write several lines." maxlength="500" rows="3" required></textarea>
-      <button class="primary">Create</button>
-    </form>
-    <p class="muted">It waits on your list until you put it on the calendar above.</p>
-    <div class="actions"><a class="button-link" href="{{ url_for('invite') }}">Coordinate meeting</a></div>
-    <div class="shepherd-progress" id="plan-progress"></div>
+    <div class="create-grid">
+      <div class="create-panel">
+        <h2>New to-do</h2>
+        <form id="new-todo" class="actions">
+          <textarea id="todo-title" aria-label="New to-do" placeholder="What do you need to do? You can write several lines." maxlength="500" rows="3" required></textarea>
+          <button class="primary">Create</button>
+        </form>
+        <p class="muted">It waits on your list until you put it on the calendar above.</p>
+        <div class="meeting-panel"><a class="button-link" href="{{ url_for('invite') }}">Coordinate meeting</a></div>
+      </div>
+      <div class="create-panel shepherd-progress" id="plan-progress"></div>
+    </div>
   </section>
   <div id="add-below" class="add-below" hidden></div>
   <aside class="card" id="drawer" aria-label="Event list">
