@@ -955,8 +955,8 @@ function birthdaysButton() {
   return b;
 }
 function addTasksButton() {
-  // The events list opens below the calendar, which may be out of sight: it is scrolled to.
-  const b = button("Add tasks", () => { adding = true; painting = false; render(); $("drawer").scrollIntoView({ behavior: "smooth", block: "start" }); }, { className: "add-glow" });
+  // The New to-do section, with the events list below it, may be out of sight: it is scrolled to.
+  const b = button("Add tasks", () => { adding = true; painting = false; render(); $("create").scrollIntoView({ behavior: "smooth", block: "start" }); }, { className: "add-glow" });
   b.setAttribute("aria-pressed", adding);
   return b;
 }
