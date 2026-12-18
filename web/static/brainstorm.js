@@ -3,14 +3,29 @@
 // week being a copy of this one until it is painted over, are in brainstorm-core.js and weeks-core.js. Runs after plan.js, whose
 // `store`, `element`, `button`, `render`, `follow` and the rest it uses, and after goaltab.js, which tells which goals are at risk.
 
-const ROUGH_HOUR = 14; // Height in pixels of an hour of the rough calendar: a cell of three hours is 42.
+const ROUGH_HOUR = 64; // Height in pixels of an hour, as in the Plan calendar's day and week views.
 const ROUGH_DAYS = [1, 2, 3, 4, 5, 6, 0];
 let roughBrush = null; // The goal painted with.
 let roughErasing = false; // Whether the pointer erases instead.
+let roughWeekShown = 0; // The week on show: 0 is this week, 1 is next week.
 let roughDraft = null; // { goals, next } as a stroke of paint leaves them, before they are saved.
 
 // The goals and the next-week calendar as saved, or as a stroke of paint leaves them.
 const roughState = () => roughDraft || { goals: allGoals(), next: store.get(NEXT_KEY) };
+
+// The two weeks of the goals calendar, to switch between: this week's, or next week's (the Goals page once had the same two buttons).
+function weekSwitch() {
+  const monday = mondayOf(todayKey());
+  const say = key => format(key, { day: "numeric", month: "short" });
+  const buttons = [["This week", 0], ["Next week", 1]].map(([name, week]) => {
+    const start = addDays(monday, week * 7);
+    const b = button(`${name} (${say(start)} to ${say(addDays(start, 6))})`, () => { roughWeekShown = week; render(); });
+    b.setAttribute("aria-pressed", roughWeekShown === week);
+    if (roughWeekShown === week) b.className = "primary";
+    return b;
+  });
+  return element("div", { className: "mode-switch", role: "group", ariaLabel: "Which week's calendar" }, ...buttons);
+}
 
 // The tools in the bar above the calendar: the eraser, then a swatch for each goal that can be painted with.
 function roughTools() {
@@ -35,9 +50,9 @@ function roughTools() {
   eraser.setAttribute("aria-pressed", roughErasing);
   const help = paintable.length
     ? element("p", { className: "muted", textContent: roughErasing ? "Sweep over the calendar to erase hours, three hours at a time."
-      : `Sweep over the calendar to paint “${paintable.find(g => g.id === roughBrush).name}”, three hours at a time, on this week and next. Choose another goal here or on its card. Next week is a copy of this week until you first paint it; after that it is a calendar of its own, which becomes this week's when the week begins. These are the hours you intend: Paint to update goals is for what you did.` })
+      : `Sweep over the calendar to paint “${paintable.find(g => g.id === roughBrush).name}”, three hours at a time, on the week shown. Choose another goal here or on its card. Next week is a copy of this week until you first paint it; after that it is a calendar of its own, which becomes this week's when the week begins. These are the hours you intend: Paint to update goals is for what you did.` })
     : element("p", { className: "muted" }, "You have no goals yet to paint. ", button("Create a goal", () => { showTab("create"); $("goal-name").focus(); }));
-  return [eraser, element("div", { className: "break" }), ...swatches, help];
+  return [weekSwitch(), eraser, element("div", { className: "break" }), ...swatches, help];
 }
 
 // A goal's hours on a day, as a block over the cells. Hours that overlap (a goal and its sub-goal) sit side by side.
@@ -51,11 +66,11 @@ function roughBlock({ item: { goal, slot }, lane, of }) {
   return node;
 }
 
-// A week of the goals calendar: its days side by side, a row of cells for each three hours.
+// A week of the goals calendar: its days side by side, the hours down them, in cells of three hours to paint.
 function roughWeek(week, start, list) {
   const today = todayKey(), used = taken(list), cell = CELL / 60 * ROUGH_HOUR;
   const head = element("div", { className: "line head" }, element("span", { className: "hours" }));
-  const hours = element("div", { className: "hours" }, ...Array.from({ length: 1440 / CELL }, (_, c) => element("span", { textContent: timeOf(c * CELL), style: `height:${cell}px` })));
+  const hours = element("div", { className: "hours" }, ...Array.from({ length: 24 }, (_, h) => element("span", { textContent: timeOf(h * 60), style: `height:${ROUGH_HOUR}px` })));
   const body = element("div", { className: "line" }, hours);
   ROUGH_DAYS.forEach((day, i) => {
     const key = addDays(start, i);
@@ -68,26 +83,28 @@ function roughWeek(week, start, list) {
     column.onpointerdown = startRough;
     body.append(column);
   });
-  const own = week && roughNextDoc(roughState().next, today);
-  const note = week ? (own ? "A calendar of its own." : "A copy of this week until you paint it.") : "";
-  const range = `${format(start, { day: "numeric", month: "short" })} to ${format(addDays(start, 6), { day: "numeric", month: "short" })}`;
-  return element("section", { className: "rough-week" },
-    element("h3", {}, week ? "Next week" : "This week", element("span", { className: "muted", textContent: ` ${range}${note ? `. ${note}` : ""}` })),
-    element("div", { className: "timegrid days-7" }, head, element("div", { className: "scroll" }, body)));
+  return element("div", { className: "timegrid days-7" }, head, element("div", { className: "scroll" }, body));
 }
 
 function roughGrid() {
-  const { goals, next } = roughState(), today = todayKey(), monday = mondayOf(today);
-  return element("div", { className: `rough${roughErasing ? " erasing" : ""}` },
-    ...[0, 1].map(week => roughWeek(week, addDays(monday, week * 7), goalsFor(goals, next, addDays(monday, week * 7), today))));
+  const { goals, next } = roughState(), today = todayKey(), start = addDays(mondayOf(today), roughWeekShown * 7);
+  return element("div", { className: `rough${roughErasing ? " erasing" : ""}` }, roughWeek(roughWeekShown, start, goalsFor(goals, next, start, today)));
 }
 
-// Draws the two weeks in place of the calendar (renderCalendar in plan.js calls this in the mode).
+// Draws the week, keeping how far down the hours are scrolled (they start at seven in the morning).
+function drawRough() {
+  const top = $("grid").querySelector(".scroll")?.scrollTop ?? 7 * ROUGH_HOUR;
+  $("grid").replaceChildren(roughGrid());
+  $("grid").querySelector(".scroll").scrollTop = top;
+}
+
+// Draws the week in place of the calendar (renderCalendar in plan.js calls this in the mode).
 function renderBrainstorm() {
   scrollKey = "";
-  const monday = mondayOf(todayKey());
-  $("range").textContent = `This week and next week: ${format(monday, { day: "numeric", month: "short" })} to ${format(addDays(monday, 13), { day: "numeric", month: "short", year: "numeric" })}`;
-  $("grid").replaceChildren(roughGrid());
+  const start = addDays(mondayOf(todayKey()), roughWeekShown * 7);
+  const note = roughWeekShown ? (roughNextDoc(roughState().next, todayKey()) ? "a calendar of its own" : "a copy of this week until you paint it") : "the weekly template";
+  $("range").textContent = `${roughWeekShown ? "Next week" : "This week"}: ${format(start, { day: "numeric", month: "short" })} to ${format(addDays(start, 6), { day: "numeric", month: "short", year: "numeric" })}, ${note}`;
+  drawRough();
 }
 
 // A stroke of paint: sweeping over the columns paints cells of three hours with the brush, or erases them; shown as it goes, and
@@ -108,7 +125,7 @@ function startRough(event) {
     last = `${week} ${day} ${cell}`;
     state = paintRough(state.goals, state.next, todayKey(), week, brush, day, cell);
     roughDraft = state;
-    $("grid").replaceChildren(roughGrid());
+    drawRough();
   };
   stroke(event);
   follow(stroke, ok => {

@@ -983,10 +983,6 @@ button.goal-capsule:hover { background: var(--accent); color: var(--on-accent); 
 
 /* Brainstorm rough goals: this week and next week of the goals calendar, in cells of three hours. */
 .calendar.brainstorming .toolbar { display: none; }
-.rough-week + .rough-week { margin-top: 20px; }
-.rough-week h3 { margin: 0 0 6px; }
-.rough-week h3 .muted { font-weight: 400; font-size: 0.875rem; }
-.rough .scroll { max-height: none; overflow-y: visible; }
 .rough .head span.col { padding: 6px; text-align: center; font-weight: 600; }
 .rough .col.times { touch-action: none; cursor: cell; user-select: none; -webkit-user-select: none; }
 .rough.erasing .col.times { cursor: not-allowed; }

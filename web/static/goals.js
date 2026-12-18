@@ -1,11 +1,11 @@
-// The Goals page: each goal's hours on a week that repeats until the goal is met.
+// A goal's own page (at /goals/#<id>): its hours by the clock, web resources, sub-goals, travel, target, putting it off, progress,
+// tasks and the reasons it is at risk. All the goals together, and their calendar, are on the Plan page.
 // Kept in the user's account (store.js). The slot rules are in goals-core.js.
 
 const $ = id => document.getElementById(id);
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
-const HOUR = 56;
-const COLOURS = ["#3f5bd9", "#0f8a6a", "#c2571a", "#9b3fc4", "#c4314b", "#7a7a10", "#0b7fa8"];
+
 
 function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -23,24 +23,9 @@ function askBeforeRemoving(row, question, remove) {
   cancel.focus();
 }
 
-// Whether the calendar shown is next week's rather than this week's. Next week is a copy of this
-// week's until it is first changed, and then a calendar of its own (weeks-core.js). The goals
-// themselves (names, links, state) are the same for both; only their hours differ.
-let viewNext = false;
-const nextWeekDoc = () => { const n = store.get(NEXT_KEY); return hasNextWeek(n) && n.week === nextMondayOf(keyOf(new Date())) ? n : null; };
-
-function load() {
-  const saved = store.get("goals") || [];
-  const next = viewNext ? nextWeekDoc() : null;
-  return next ? withNextWeek(saved, next) : saved;
-}
-let goals = load();
-let current = goals.find(g => !g.met)?.id;
+let goals = store.get("goals") || [];
 // The goal whose deletion is being confirmed.
 let doomed;
-// Paint mode: the pointer is a brush with the current goal's paint, or an eraser.
-let painting = false; // it starts in Adjust mode, with the palette of goals folded away until "Paint goals roughly" is clicked
-let erasing = false;
 
 const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const goalOf = id => goals.find(g => g.id === id);
@@ -62,20 +47,13 @@ function keep() {
   // When a goal is made, activated, completed, made inactive or deleted, the time is kept.
   sendEvents(stateChanges(known, goals));
   known = snapshot(goals);
-  // Next week's hours are kept apart: this week's goals keep this week's hours.
-  const saved = store.get("goals") || [];
-  const mine = viewNext ? goals.map(g => ({ ...g, slots: saved.find(s => s.id === g.id)?.slots ?? [] })) : goals;
-  keepHistory(today, mine);
+  keepHistory(today);
   // A change to a day's hours is logged, so that changes made on the day itself can be told.
-  const week = viewNext ? nextMondayOf(today) : mondayOf(today);
-  const was = Object.fromEntries(goals.map(g => [g.id, viewNext ? nextWeekDoc()?.slots?.[g.id] ?? saved.find(s => s.id === g.id)?.slots : saved.find(s => s.id === g.id)?.slots]));
-  const edit = goalEdit(was, Object.fromEntries(goals.map(g => [g.id, g.slots])), week);
+  const saved = store.get("goals") || [];
+  const was = Object.fromEntries(goals.map(g => [g.id, saved.find(s => s.id === g.id)?.slots]));
+  const edit = goalEdit(was, Object.fromEntries(goals.map(g => [g.id, g.slots])), mondayOf(today));
   if (edit) store.set("goal-edits", { edits: [...(store.get("goal-edits")?.edits || []), edit].slice(-EDIT_LOG) });
-  // Next week has a calendar of its own from the first time its hours are changed.
-  if (viewNext && (nextWeekDoc() || goals.some((g, i) => JSON.stringify(g.slots) !== JSON.stringify(mine[i].slots)))) {
-    store.set(NEXT_KEY, nextWeekOf(goals, keyOf(new Date())));
-  }
-  const sent = store.set("goals", mine);
+  const sent = store.set("goals", goals);
   sent.then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
   return sent;
 }
@@ -97,249 +75,16 @@ function change(id, edit) {
   goals = goals.map(g => g.id === id ? edit(g) : g);
   return save();
 }
-
-function pick(id) {
-  current = id;
-  erasing = false;
-  render();
-}
-
-// Follows the pointer until it is let go. A cancelled touch changes nothing.
-function follow(move, done) {
-  const end = event => {
-    removeEventListener("pointermove", move);
-    removeEventListener("pointerup", end);
-    removeEventListener("pointercancel", end);
-    done(event.type === "pointerup");
-  };
-  addEventListener("pointermove", move);
-  addEventListener("pointerup", end);
-  addEventListener("pointercancel", end);
-}
-
-const minutesAt = (column, y) => (y - column.getBoundingClientRect().top) / HOUR * 60;
-
-function place(node, slot) {
-  node.style.top = `${slot.start / 60 * HOUR}px`;
-  node.style.height = `${(slot.end - slot.start) / 60 * HOUR - 1}px`;
-  // Half an hour or less has room for one line only.
-  node.classList.toggle("short", slot.end - slot.start <= 30);
-}
-
 // Giving a goal hours puts it to use, so it becomes active.
 const addHours = (id, slot) => change(id, g => {
   const goal = reopened(goals, g);
   return { ...goal, slots: join(goal.slots, slot) };
 });
 
-// A mouse drags out a new slot; a tap makes an hour, so that swiping still scrolls.
-function startDrawing(event, column, day) {
-  const goal = goalOf(current);
-  // A drag may begin on the block of a goal above or below this one, as their
-  // hours may overlap; without a drag, that press picks the block's goal instead.
-  const over = event.target.closest(".block");
-  if (event.button !== 0 || !goal || goal.met || (over && !over.classList.contains("other"))) return;
-  const used = blocking(goals, goal.id);
-  const anchor = minutesAt(column, event.clientY);
-  if (event.pointerType !== "mouse") {
-    if (over) return;
-    follow(() => {}, ok => {
-      const from = Math.floor(anchor / 60) * 60;
-      const slot = ok && drawn(used, day, anchor, from + 60);
-      if (slot) addHours(goal.id, slot);
-    });
-    return;
-  }
-  let slot = drawn(used, day, anchor, anchor);
-  if (!slot) return;
-  const ghost = element("div", { className: "block" });
-  ghost.style.setProperty("--c", goal.colour);
-  const show = () => {
-    place(ghost, slot);
-    ghost.textContent = `${clock(slot.start)} to ${clock(slot.end)}`;
-  };
-  show();
-  if (!over) column.append(ghost);
-  follow(e => {
-    if (over && !ghost.isConnected) {
-      if (Math.abs(e.clientY - event.clientY) < 6) return;
-      column.append(ghost);
-    }
-    slot = drawn(used, day, anchor, minutesAt(column, e.clientY));
-    show();
-  }, ok => {
-    if (over && !ghost.isConnected) return;
-    if (ok) addHours(goal.id, slot);
-    else render();
-  });
-}
-
-// Paint mode: sweeping over the calendar paints or erases whole cells of three
-// hours. It is shown as it goes and saved when the pointer is let go.
-function startPainting(event) {
-  const goal = goalOf(current);
-  if (event.button !== 0 || (!erasing && (!goal || goal.met))) return;
-  event.preventDefault();
-  const before = goals;
-  let last = "";
-  const stroke = e => {
-    const column = document.elementFromPoint(e.clientX, e.clientY)?.closest("#week .times");
-    if (!column) return;
-    const day = Number(column.dataset.day);
-    const cell = cellOf(minutesAt(column, e.clientY));
-    if (`${day} ${cell}` === last) return;
-    last = `${day} ${cell}`;
-    goals = erasing ? erase(goals, day, cell) : paint(goals, goal.id, day, cell);
-    redrawWeek();
-  };
-  stroke(event);
-  follow(stroke, ok => {
-    if (ok) save();
-    else { goals = before; render(); }
-  });
-}
-
-// Redraws the week alone, keeping how far it is scrolled.
-function redrawWeek() {
-  const top = $("week").querySelector(".scroll")?.scrollTop ?? weekTop;
-  $("week").replaceChildren(weekGrid());
-  $("week").querySelector(".scroll").scrollTop = top;
-}
-
-// Calendar mode or paint mode, the eraser, and in paint mode the brush's goals.
-function modeBar() {
-  const modes = [[true, "Paint goals roughly"], [false, "Adjust"]].map(([on, label]) => {
-    const b = button(label, () => { painting = on; render(); }, on ? { className: "paint-glow" } : {});
-    b.setAttribute("aria-pressed", painting === on);
-    return b;
-  });
-  // The eraser is a tool, not a goal, so it sits beside the modes; choosing it turns painting on.
-  const eraser = button("Eraser", () => { painting = erasing = true; render(); }, { className: "tool", title: "Clear painted time" });
-  eraser.setAttribute("aria-pressed", painting && erasing);
-  $("modes").replaceChildren(...modes, eraser);
-  // Every goal not completed can be painted with, so that a new one is here at once; painting
-  // with one that is not active makes it active.
-  // Those at risk come first, marked, since they are the ones that need hours on the calendar.
-  const paintable = goals.filter(g => !g.met);
-  const swatches = [...paintable.filter(isRisky), ...paintable.filter(g => !isRisky(g))].map(g => {
-    const b = button(isRisky(g) ? `⚠ ${g.name}` : g.name, () => pick(g.id), { className: `swatch${g.inactive ? " inactive" : ""}${isRisky(g) ? " risky" : ""}`,
-      title: g.inactive ? `Paint with ${g.name} (not active yet: painting makes it active)` : `Paint with ${g.name}` });
-    if (isRisky(g)) b.title += `. At risk of missing its deadline: ${risks.get(g.id).reasons.join(" ")}`;
-    b.style.setProperty("--c", g.colour);
-    b.classList.toggle("viewable", viewableToday(g));
-    if (viewableToday(g)) b.title += " (its content is viewable today)";
-    b.setAttribute("aria-pressed", !erasing && g.id === current);
-    return b;
-  });
-  $("palette").hidden = !painting;
-  $("palette").replaceChildren(...swatches);
-}
-
-// Moves a slot, even to another day, or drags one of its edges. It never goes
-// where another slot is: it stays at the last place that was free.
-function startMoving(event, node, goal, old, edge) {
-  event.preventDefault();
-  event.stopPropagation();
-  const used = blocking(goals, goal.id).filter(s => s.slot !== old);
-  const grabbed = minutesAt(node.parentElement, event.clientY) - old.start;
-  let slot = old;
-  follow(e => {
-    let column = node.parentElement;
-    let next;
-    if (edge) {
-      const at = snap(minutesAt(column, e.clientY));
-      next = edge === "top" ? { ...slot, start: Math.min(at, old.end - STEP) } : { ...slot, end: Math.max(at, old.start + STEP) };
-    } else {
-      column = document.elementFromPoint(e.clientX, e.clientY)?.closest("#week .times") ?? column;
-      const length = old.end - old.start;
-      const start = Math.min(snap(minutesAt(column, e.clientY) - grabbed), 1440 - length);
-      next = { day: Number(column.dataset.day), start, end: start + length };
-    }
-    if (used.some(other => clashes(next, other))) return;
-    slot = next;
-    column.append(node);
-    place(node, slot);
-    node.querySelector("small").textContent = `${clock(slot.start)} to ${clock(slot.end)}`;
-  }, ok => {
-    if (ok && slot !== old) change(goal.id, g => ({ ...g, slots: join(g.slots.filter(s => s !== old), slot) }));
-    else render();
-  });
-}
-
-function block({ item: { goal, slot }, lane, of }) {
-  const mine = goal.id === current;
-  const times = `${clock(slot.start)} to ${clock(slot.end)}`;
-  const node = element("div", { className: mine ? "block" : "block other", title: `${goal.name}, ${times}` },
-    element("span", { textContent: goal.name }), element("small", { textContent: times }));
-  node.style.setProperty("--c", goal.colour);
-  place(node, slot);
-  if (of > 1) Object.assign(node.style, { left: `calc(${lane / of * 100}% + 1px)`, right: "auto", width: `calc(${100 / of}% - 4px)` });
-  if (!mine) {
-    node.onclick = () => pick(goal.id);
-    return node;
-  }
-  node.onpointerdown = event => { if (!event.target.closest("button")) startMoving(event, node, goal, slot); };
-  for (const edge of ["top", "bottom"]) {
-    const handle = element("div", { className: `handle ${edge}` });
-    handle.onpointerdown = event => startMoving(event, node, goal, slot, edge);
-    node.append(handle);
-  }
-  // A block is too small to ask in, so the browser's own question is used.
-  node.append(button("✕", () => { if (confirm(`Remove ${DAYS[slot.day]} ${times} from ${goal.name}?`)) change(goal.id, g => ({ ...g, slots: g.slots.filter(s => s !== slot) })); },
-    { ariaLabel: `Remove ${DAYS[slot.day]} ${times} from ${goal.name}` }));
-  return node;
-}
-
-// A line across a day at the wake-up or bed time, which clicks pass through.
-function lineNode(line, hour) {
-  const node = element("div", { className: `life-line ${line.kind}`, title: line.label }, element("span", { textContent: line.label }));
-  node.style.top = `${line.at / 60 * hour * HOUR}px`;
-  return node;
-}
-
-// A shaded stretch of a day for travel or getting ready, which clicks pass through.
-function bandNode(band, className) {
-  const node = element("div", { className, title: band.label }, element("span", { textContent: band.label }));
-  node.style.top = `${band.start / 60 * HOUR}px`;
-  node.style.height = `${(band.end - band.start) / 60 * HOUR - 1}px`;
-  if (band.goal) node.style.setProperty("--c", band.goal.colour);
-  return node;
-}
-
-function weekGrid() {
-  const head = element("div", { className: "line head" }, element("span", { className: "hours" }));
-  const hours = element("div", { className: "hours" });
-  for (let h = 0; h < 24; h++) hours.append(element("span", { textContent: clock(h * 60), style: `height:${HOUR}px` }));
-  const body = element("div", { className: "line" }, hours);
-  const used = taken(goals);
-  for (const day of WEEK) {
-    // The day and its date, as on the Plan page, in the week shown: this week's, or next week's.
-    const key = addDays(addDays(mondayOf(keyOf(new Date())), viewNext ? 7 : 0), WEEK.indexOf(day));
-    head.append(element("span", { className: `col${key === keyOf(new Date()) ? " is-today" : ""}`,
-      textContent: dateOf(key).toLocaleDateString(undefined, { weekday: "short", day: "numeric" }),
-      title: dateOf(key).toLocaleDateString(undefined, { dateStyle: "full" }) }));
-    const column = element("div", { className: "col times" });
-    column.dataset.day = day;
-    for (let h = 0; h < 24; h++) column.append(element("div", { className: "slot", style: `height:${HOUR}px` }));
-    const band = routineBand(store.get("routine"), day);
-    // Under the blocks, so that hours can still be drawn and moved over them.
-    if (band) column.append(bandNode(band, "routine-hours"));
-    column.append(...travelBands(goals.filter(isActive), day).map(b => bandNode(b, "travel-hours")));
-    column.append(...routineLines(store.get("routine"), day).map(line => lineNode(line, 1)));
-    column.append(...beside(used.filter(s => s.day === day)).map(block));
-    column.onpointerdown = event => painting ? startPainting(event) : startDrawing(event, column, day);
-    body.append(column);
-  }
-  return element("div", { className: "timegrid days-7" }, head, element("div", { className: "scroll" }, body));
-}
-
 function total(goal) {
   const minutes = goal.slots.reduce((sum, s) => sum + s.end - s.start, 0);
   return minutes ? `${+(minutes / 60).toFixed(2)} h a week` : "No hours yet";
 }
-
-// The goals whose hours are expanded, so that redrawing keeps it so.
-const expanded = new Set();
 
 // A goal's hours, each removable, then a form that adds more by typing them, for
 // exact times or without a mouse. Used on the card and in the details.
@@ -372,16 +117,9 @@ function addForm(goal) {
     end.setCustomValidity(slot.end <= slot.start ? "End after the start."
       : clash ? `These hours overlap “${clash.goal.name}”.` : "");
     if (!end.reportValidity()) return;
-    current = goal.id;
     addHours(goal.id, slot);
   };
   return form;
-}
-
-function hoursSection(goal) {
-  const section = element("details", { open: expanded.has(goal.id) }, element("summary", {}, "Hours", element("span", { className: "muted", textContent: total(goal) })), ...hoursPanel(goal));
-  section.ontoggle = () => expanded[section.open ? "add" : "delete"](goal.id);
-  return section;
 }
 
 // The links a goal lets past every limit: the web resources it needs, which can be videos, channels,
@@ -433,22 +171,6 @@ function linksPanel(goal, { key, noun, type, placeholder }) {
     element("ul", { className: "items hour-list" }, ...rows), pick, form];
 }
 
-// A goal's web resources are its content: a link to the Content page with this goal selected.
-// (They are added and removed on the goal's own page.)
-const contentLink = goal => element("a", { className: "content-link", href: `/plan/?goal=${encodeURIComponent(goal.id)}#content`,
-  textContent: `Web resources (${(goal.videos || []).length}) →`, title: `Show the content of ${goal.name}` });
-
-// The link and sub-goal sections that are expanded.
-const showingSections = new Set();
-
-function linksSection(goal, kind) {
-  const id = `${goal.id} ${kind.key}`;
-  const section = element("details", { open: showingSections.has(id) },
-    element("summary", { textContent: kind.title }), ...linksPanel(goal, kind));
-  section.ontoggle = () => showingSections[section.open ? "add" : "delete"](id);
-  return section;
-}
-
 // Ticks mark which other goals are this one's sub-goals.
 function subgoalsPanel(goal) {
   const rows = subgoalChoices(goals, goal).map(other => {
@@ -469,26 +191,11 @@ function subgoalsPanel(goal) {
     ...(rows.length ? rows : [element("li", { className: "muted", textContent: "No other goals to add" })]));
 }
 
-// Sits in the Sub-goals header, so pressing it must not fold the section.
-function detailsButton(goal) {
-  const more = button("Details", () => { location.hash = goal.id; }, { className: "more" });
-  more.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); });
-  return more;
-}
-
-function subgoalsSection(goal) {
-  const id = `${goal.id} subgoals`;
-  const section = element("details", { open: showingSections.has(id) }, element("summary", {}, "Sub-goals", detailsButton(goal)), subgoalsPanel(goal));
-  section.ontoggle = () => showingSections[section.open ? "add" : "delete"](id);
-  return section;
-}
-
 const STATES = [["inactive", "Inactive"], ["active", "Active"], ["completed", "Completed"]];
 const stateOf = goal => goal.met ? "completed" : goal.inactive ? "inactive" : "active";
 
 // An inactive or completed goal gives its hours back.
 function setState(id, state) {
-  if (state !== "completed") current = id;
   change(id, g => state === "active" ? reopened(goals, g)
     : { ...g, met: state === "completed", inactive: state === "inactive", metOn: state === "completed" ? dayKey(new Date()) : null });
 }
@@ -601,9 +308,6 @@ const withContent = goal => withContentTime([goal], store.get("content-days"))[0
 const progressOf = goal => goalProgress(withContent(goal), allTasks(), todayKey());
 const adviceFor = goal => goal.met || goal.inactive ? null : goalCheckin(withContent(goal), allTasks(), todayKey(), routineNow(), undefined, goals.filter(g => !g.met).map(withContent));
 
-// What a goal needs, in short, for its card: none if it is doing well.
-const NEEDS = { due: "Due soon", risk: "At risk", plan: "Not on calendar", empty: "Nothing listed", notime: "No hours", stalled: "No progress" };
-
 // "3 days ago", "yesterday", "today".
 const agoText = days => days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 
@@ -616,20 +320,6 @@ function progressSummary(goal) {
   const last = p.last ? `Last progress ${agoText(dayGap(p.last, todayKey()))}.` : p.total || p.minutes ? "Nothing done for it yet." : "";
   return { p, bar, text: `${progressText(p, goal)} ${p.total && p.minutes ? `${hoursText1(p.minutes)} h logged. ` : ""}${last}`.trim() };
 }
-
-// A goal's progress on its card: a line, and a bar; and how far the calendar is towards its target, if it has one.
-function progressLine(goal) {
-  const { bar, text } = progressSummary(goal);
-  const target = targetProgress(goal);
-  return element("div", { className: "card-progress" }, element("span", { className: "muted", textContent: text }),
-    ...(bar ? [element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` })] : []),
-    ...(target ? [element("span", { className: "muted", textContent: target.text }),
-      element("progress", { className: "target-bar", value: target.value, max: target.max, ariaLabel: `Calendar towards the target for ${goal.name}` })] : []));
-}
-
-// Whether a goal is being worked on: it is active and has hours on the calendar, or anything has been done for it (a task
-// done, time logged, or time on its content).
-const workedOn = goal => { const p = progressOf(goal); return p.days.size > 0 || p.done > 0 || (!goal.inactive && goal.slots.some(s => s.end > s.start)); };
 
 // How far along a goal is, a bar and in words, and a way to log time spent on it.
 function progressPanel(goal) {
@@ -844,78 +534,6 @@ const confirmDelete = goal => element("span", { className: "confirm", role: "ale
   button("Delete", () => { deleteGoal(goal); save(); }, { className: "danger" }),
   button("Cancel", () => { doomed = null; render(); }));
 
-// The goal's target, set on its card: saved as soon as a part is changed (an empty amount takes it away). The part changed has its
-// border flash green once the server has it, red if it couldn't be saved.
-function targetRow(goal) {
-  const t = goalTarget(goal);
-  const amount = element("input", { type: "number", min: 0.25, max: 744, step: 0.25, value: t?.amount ?? "", placeholder: "none", ariaLabel: `Target for ${goal.name}: how much` });
-  const unit = element("select", { ariaLabel: `Target for ${goal.name}: times or hours` }, new Option("times", "times", false, (t?.unit ?? "times") === "times"), new Option("hours", "hours", false, t?.unit === "hours"));
-  const per = element("select", { ariaLabel: `Target for ${goal.name}: a day, a week or a month` },
-    ...[["week", "a week"], ["day", "a day"], ["month", "a month"]].map(([v, text]) => new Option(text, v, false, (t?.per ?? "week") === v)));
-  const fields = { amount, unit, per };
-  for (const [name, node] of Object.entries(fields)) {
-    node.dataset.target = name;
-    node.onchange = () => {
-      const next = { amount: Number(amount.value), unit: unit.value, per: per.value };
-      const clearing = amount.value.trim() === "";
-      if (clearing && !t) return;
-      amount.setCustomValidity(clearing || goalTarget({ target: next }) ? "" : targetProblem(next.unit));
-      if (!amount.reportValidity()) return;
-      change(goal.id, g => ({ ...g, target: clearing ? undefined : next })).then(() => {
-        // The card was drawn afresh, so the part is found again.
-        const again = [...document.querySelectorAll("li.goal")].find(n => n.dataset.id === goal.id)?.querySelector(`[data-target="${name}"]`);
-        if (!again) return;
-        again.classList.remove("flash-saved", "flash-failed");
-        void again.offsetWidth; // so that the flash starts over
-        again.classList.add($("store-warning") ? "flash-failed" : "flash-saved");
-      });
-    };
-  }
-  // Using it must not pick or drag the card.
-  const row = element("div", { className: "card-target" }, element("span", { className: "muted", textContent: "Target" }), amount, unit, per);
-  row.onpointerdown = event => event.stopPropagation();
-  return row;
-}
-
-function card(goal) {
-  const item = element("li", { className: `item goal${goal.id === current ? " current" : ""}${isRisky(goal) ? " at-risk" : ""}` });
-  item.dataset.id = goal.id;
-  item.style.setProperty("--c", goal.colour);
-  const grip = gripFor(item, goal.name, keepOrder);
-  item.onpointerdown = event => startDrag(item, event, keepOrder);
-  item.onclick = event => { if (!goal.met && !event.target.closest("button, details, select, input, .confirm")) pick(goal.id); };
-  const picture = pictureOf(goal);
-  const advice = adviceFor(goal);
-  const risky = isRisky(goal);
-  const resting = !goal.met && goal.pausedUntil > todayKey();
-  // The title opens the goal's own page; a click elsewhere on the card picks the goal.
-  const name = button(goal.name, () => { if (!goal.met) current = goal.id; location.hash = goal.id; }, { className: "name", title: `Details of ${goal.name}` });
-  const meta = element("span", { className: "muted", textContent: total(goal) });
-  const type = goal.met ? element("span", { className: "muted", textContent: typeOf(goal) }) : typeSelect(goal);
-  const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
-  item.append(picture, name, ...(goal.met ? [element("div", { className: "row" }, meta, detailsButton(goal))] : []), type,
-    ...(finishText(goal, new Date()) ? [finishLine(goal)] : []),
-    ...(goal.met ? [] : [targetRow(goal)]),
-    progressLine(goal),
-    ...(risky ? [element("span", { className: "risk-badge", textContent: "⚠ At risk", title: risks.get(goal.id).reasons.join(" ") })] : []),
-    ...(advice && advice.kind !== "risk" ? [element("span", { className: "late needs", textContent: NEEDS[advice.kind], title: advice.text })] : []),
-    ...(resting ? [element("span", { className: "muted needs", textContent: `Resting until ${dayText(goal.pausedUntil)}` })] : []),
-    element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove),
-    stateBand(goal));
-  if (!goal.met) item.append(hoursSection(goal), contentLink(goal), subgoalsSection(goal));
-  // On a goal's own page, it asks there.
-  if (doomed === goal.id && !shown()) item.append(confirmDelete(goal));
-  return item;
-}
-
-// Saves the order the cards of one list are now in; the others stay put.
-function keepOrder(list) {
-  const ids = [...list.children].map(node => node.dataset.id);
-  const moved = ids.map(goalOf);
-  goals = goals.map(g => ids.includes(g.id) ? moved.shift() : g);
-  keep();
-}
-
 // The goal whose page is open is named after the "#" in the address, so that the
 // browser's Back button returns to all the goals.
 const shown = () => goalOf(location.hash.slice(1));
@@ -958,105 +576,28 @@ $("detail-form").onsubmit = event => {
   event.preventDefault();
   change(shown().id, g => ({ ...g, name: $("d-name").value.trim() }));
 };
-// A link to "#create" (from the Content page, say) lands on the form for a new goal.
-const toCreate = () => { if (location.hash === "#create") { $("create").scrollIntoView(); $("goal-name").focus(); } };
-addEventListener("hashchange", () => { render(); if (location.hash === "#create") toCreate(); else scrollTo(0, 0); });
 
-// How far down the week is scrolled, kept while a goal's page hides it.
-let weekTop = 8 * HOUR;
+addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
 
-// Which week's calendar is shown: this week's, or next week's.
-function weekBar() {
-  const mon = mondayOf(keyOf(new Date()));
-  const say = key => dateOf(key).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-  const choice = (name, start, next) => {
-    const b = button(`${name} (${say(start)} to ${say(addDays(start, 6))})`, () => { viewNext = next; goals = load(); render(); });
-    b.setAttribute("aria-pressed", viewNext === next);
-    return b;
-  };
-  $("which-week").replaceChildren(choice("This week", mon, false), choice("Next week", addDays(mon, 7), true));
-  $("week-note").textContent = viewNext
-    ? (nextWeekDoc() ? "Next week has a calendar of its own. When the week begins it becomes this week's."
-      : "Next week is a copy of this week's calendar until you change it here, and then it is a calendar of its own.")
-    : "The week runs Monday to Sunday. Each week's calendar is saved for good when the week ends.";
-}
-
+// The goal's page: the risk of each goal slipping its day to finish by is worked out from the goals as they stand and the tasks.
 function render() {
-  // The risk of each goal slipping its day to finish by, from the goals as they stand and the calendar's tasks.
+  const goal = shown();
+  // Only a goal has a page here; the goals together are on the Plan page.
+  if (!goal) { location.replace(planAddress()); return; }
   const tasksNow = allTasks(), openGoals = goals.filter(g => !g.met).map(withContent);
   risks.clear();
   for (const g of openGoals) risks.set(g.id, goalRisk(g, openGoals, tasksNow, todayKey(), routineNow()));
-  weekBar();
-  if (!goalOf(current) || goalOf(current).met) current = goals.find(g => !g.met)?.id;
-  if (!$("overview").hidden) weekTop = $("week").querySelector(".scroll")?.scrollTop ?? weekTop;
-  const goal = shown();
-  // This page is for one goal's details; the goals together are on the Plan page.
-  if (!goal) { location.replace(planAddress()); return; }
-  $("overview").hidden = !!goal;
-  $("goal-page").hidden = !goal;
-  if (goal) showGoal(goal);
-  $("week").classList.toggle("painting", painting);
-  $("week").replaceChildren(weekGrid());
-  $("week").querySelector(".scroll").scrollTop = weekTop;
-  modeBar();
-  // Goals that have been worked on come first, then those not yet worked on.
-  const open = goals.filter(g => !g.met), atRisk = open.filter(isRisky), rest = open.filter(g => !isRisky(g));
-  const worked = rest.filter(workedOn);
-  $("risk-list").replaceChildren(...atRisk.map(card));
-  $("goal-list").replaceChildren(...worked.map(card));
-  $("idle-list").replaceChildren(...rest.filter(g => !worked.includes(g)).map(card));
-  $("done-list").replaceChildren(...goals.filter(g => g.met).map(card));
-  searchGoals();
-  $("how").textContent = painting
-    ? (erasing ? "Sweep over the calendar to erase hours, three hours at a time."
-      : current ? `Sweep over the calendar to paint “${goalOf(current).name}”, three hours at a time. Choose another goal in the palette or on its card.`
-      : "Create a goal, then paint its hours on the calendar.")
-    : current
-    ? `Drag on the calendar to give hours to “${goalOf(current).name}” (on a touchscreen, tap). Drag a block to move it, or its edge to resize it.`
-    : "Create a goal, then give it hours on the calendar.";
+  showGoal(goal);
 }
-
-// Shows only the cards whose goal's name or type (Work, Study...) has what is typed in the search box, or whose
-// state (active, inactive, completed) begins with it, in any letter case. ("active" must not find the inactive.)
-function searchGoals() {
-  const wanted = $("goal-search").value.trim().toLowerCase();
-  let found = 0, met = 0;
-  let shown = { "risk-list": 0, "goal-list": 0, "idle-list": 0 };
-  for (const item of document.querySelectorAll("#risk-list > li, #goal-list > li, #idle-list > li, #done-list > li")) {
-    const goal = goalOf(item.dataset.id);
-    item.hidden = !(stateOf(goal).startsWith(wanted) || [goal.name, typeOf(goal)].some(text => text.toLowerCase().includes(wanted)));
-    if (!item.hidden) { found++; if (goal.met) met++; else shown[item.parentElement.id]++; }
-  }
-  $("at-risk").hidden = !shown["risk-list"];
-  $("worked").hidden = !shown["goal-list"];
-  $("not-started").hidden = !shown["idle-list"];
-  $("finished").hidden = !met;
-  $("no-match").hidden = !wanted || found > 0;
-}
-$("goal-search").oninput = searchGoals;
-
-$("new-goal").onsubmit = event => {
-  event.preventDefault();
-  $("goal-search").value = ""; // so that the new goal's card is seen
-  const colour = COLOURS.find(c => !goals.some(g => !g.met && g.colour === c)) ?? COLOURS[goals.length % COLOURS.length];
-  const goal = { id: crypto.randomUUID(), name: $("goal-name").value.trim(), colour, type: "Work", met: false, inactive: true, slots: [] };
-  goals.push(goal);
-  current = goal.id;
-  $("goal-name").value = "";
-  save();
-};
 
 addEventListener("store", event => {
   if (event.detail === "content-time" || event.detail === "content-days" || event.detail === "tasks" || event.detail === "routine") render();
-  if (event.detail === "goals" || event.detail === NEXT_KEY) { goals = load(); known = snapshot(goals); render(); }
-  // The wake and bed lines come from the routine, which is edited on the Shepherd page.
-  if (event.detail === "routine") $("week").replaceChildren(weekGrid());
+  if (event.detail === "goals") { goals = store.get("goals") || []; known = snapshot(goals); render(); }
 });
 sendEvents(); // any that could not be sent before
 // Websites needed for work are web resources needed now.
 if (goals.some(g => mergeWork(g) !== g)) goals = goals.map(mergeWork);
 render();
 keepHistory(dayKey(new Date()));
-toCreate();
 // Goals already active when tracking began are counted from the first visit.
 if (goals.some(g => track(g, dayKey(new Date())) !== g || "work" in g)) save();

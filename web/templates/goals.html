@@ -1,49 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Goals{% endblock %}
 {% block heading %}Goals{% endblock %}
-{% block tagline %}Give each goal some hours each week, until it is met.{% endblock %}
+{% block tagline %}One goal: its hours, resources, sub-goals and progress.{% endblock %}
 {% block content %}
-<div class="week" id="overview">
-  <section class="card" id="create">
-    <h2>New goal</h2>
-    <form id="new-goal" class="actions">
-      <input id="goal-name" aria-label="New goal" placeholder="Your goal" required pattern=".*\S.*">
-      <button class="primary">Create</button>
-    </form>
-  </section>
-  <section class="card">
-    <h2>Template for weekly goals</h2>
-    <div class="actions" id="which-week" role="group" aria-label="Which week's calendar"></div>
-    <p class="muted" id="week-note" aria-live="polite"></p>
-    <div class="actions" id="modes" role="group" aria-label="How to fill the calendar"></div>
-    <div class="actions" id="palette" role="group" aria-label="Paint palette" hidden></div>
-    <p class="muted" id="how" aria-live="polite"></p>
-    <div id="week"></div>
-  </section>
-  <aside class="card" aria-label="Goals">
-    <input type="search" id="goal-search" placeholder="Search by name, type or state" aria-label="Search goals by name, type or state" autocomplete="off">
-    <p class="muted" id="no-match" role="status" hidden>No goals match your search.</p>
-    <section id="at-risk" hidden>
-      <h2>At risk</h2>
-      <p class="muted">These may not be done by their finish-by day, with two days to spare. Open one to see why.</p>
-      <ul class="items cards" id="risk-list"></ul>
-    </section>
-    <section id="worked" hidden>
-      <h2>Working on</h2>
-      <ul class="items cards" id="goal-list"></ul>
-    </section>
-    <section id="not-started" hidden>
-      <h2>Not yet worked on</h2>
-      <ul class="items cards" id="idle-list"></ul>
-    </section>
-    <section id="finished" hidden>
-      <h2>Completed</h2>
-      <ul class="items cards" id="done-list"></ul>
-    </section>
-  </aside>
-</div>
 <div id="plan-link" data-plan="{{ url_for('plan') }}" hidden></div>
-<div id="goal-page" hidden>
+<div id="goal-page">
   <p><a href="{{ url_for('plan') }}">← Plan</a></p>
   <section class="card goal">
     <div id="d-picture"></div>
@@ -66,7 +27,6 @@
 <script src="{{ url_for('static', filename='history-core.js') }}"></script>
 <script src="{{ url_for('static', filename='actual-core.js') }}"></script>
 <script src="{{ url_for('static', filename='switch.js') }}"></script>
-<script src="{{ url_for('static', filename='cards.js') }}"></script>
 <script src="{{ url_for('static', filename='resourcecard.js') }}"></script>
 <script src="{{ url_for('static', filename='usage-core.js') }}"></script>
 <script src="{{ url_for('static', filename='usage.js') }}"></script>
