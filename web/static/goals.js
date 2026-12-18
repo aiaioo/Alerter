@@ -626,8 +626,9 @@ function progressLine(goal) {
       element("progress", { className: "target-bar", value: target.value, max: target.max, ariaLabel: `Calendar towards the target for ${goal.name}` })] : []));
 }
 
-// Whether anything has been done for a goal: a task done, time logged, or time on its content.
-const workedOn = goal => { const p = progressOf(goal); return p.days.size > 0 || p.done > 0; };
+// Whether a goal is being worked on: it is active and has hours on the calendar, or anything has been done for it (a task
+// done, time logged, or time on its content).
+const workedOn = goal => { const p = progressOf(goal); return p.days.size > 0 || p.done > 0 || (!goal.inactive && goal.slots.some(s => s.end > s.start)); };
 
 // How far along a goal is, a bar and in words, and a way to log time spent on it.
 function progressPanel(goal) {
