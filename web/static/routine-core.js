@@ -223,7 +223,8 @@ const canDefer = (routine, kind, shift) => kind === "wake" || timeMinutes(shift?
 // hours begin, it asks whether the user has started, if the goal's work is followed and nothing has been done for it that day.
 // What is done for a goal is seen in the tasks and events put under it (their "goal" is the goal's id; a one-time one done
 // shows on the day in its "doneOn", a repeating one on the days of its ticks) and in the goal's "worked" log: [{ day, minutes }].
-// A goal put off is one the user has let slip: "slips" is [{ on, due, dueTime, was, wasTime }] (the new and old day to finish
+// A goal's "target" is what the user wants of it ("three times a week", "three hours a day"); the check-in asks for what the
+// calendar lacks of it to be put there ("plan"). A goal put off is one the user has let slip: "slips" is [{ on, due, dueTime, was, wasTime }] (the new and old day to finish
 // by), the check-ins mention how often, and the time to say nothing ("pausedUntil", a day) lets it rest; a put-off counts as
 // the goal being looked at, so the days without progress count from it.
 const GOAL_NUDGE_MAX = 3;   // the most goals spoken of in a day
@@ -257,6 +258,41 @@ function withContentTime(goals, content) {
     const extra = Object.entries(ms).filter(([, n]) => Math.floor(n / 60000) >= CONTENT_MIN).map(([day, n]) => ({ day, minutes: Math.floor(n / 60000) }));
     return extra.length ? { ...goal, worked: [...(Array.isArray(goal.worked) ? goal.worked : []), ...extra] } : goal;
   });
+}
+
+// What the user wants of a goal, from its "target": { amount, unit: "times" | "hours", per: "day" | "week" }, such as three times
+// a week or three hours a day; or null.
+function goalTarget(goal) {
+  const t = goal.target;
+  if (!t || typeof t !== "object" || !["times", "hours"].includes(t.unit) || !["day", "week"].includes(t.per)) return null;
+  if (typeof t.amount !== "number" || !(t.amount > 0 && t.amount <= (t.per === "day" ? 24 : 168))) return null;
+  if (t.unit === "times" && !Number.isInteger(t.amount)) return null;
+  return { amount: t.amount, unit: t.unit, per: t.per };
+}
+const hoursSaid = text => `${text} ${text === "1" ? "hour" : "hours"}`;
+
+// What the goal's hours on the calendar of the week (its slots) lack of its target, said as a sentence that asks for the rest to be
+// put there; null if the calendar has what the user wants, or there is no target.
+function goalGap(goal) {
+  const t = goalTarget(goal);
+  if (!t) return null;
+  const slots = (Array.isArray(goal.slots) ? goal.slots : []).filter(s => s && typeof s === "object" && (s.end || 0) > (s.start || 0));
+  const times = t.unit === "times";
+  const need = times ? t.amount : Math.floor(t.amount * 60 + 0.5);
+  const haveOf = ss => times ? ss.length : ss.reduce((sum, s) => sum + s.end - s.start, 0);
+  const amount = `${t.amount}`;
+  const wanted = `${times ? (t.amount === 1 ? "once" : `${amount} times`) : hoursSaid(amount)} a ${t.per}`;
+  const name = goal.name || "A goal";
+  if (t.per === "week") {
+    const have = haveOf(slots);
+    if (have >= need) return null;
+    const said = have === 0 ? "nothing" : times ? `${have} time${have === 1 ? "" : "s"}` : hoursSaid(hoursText1(have));
+    return `${name}: you want ${wanted}, but your calendar has ${said} this week. ${have === 0 ? "Please put it on the calendar." : "Please put the rest on the calendar."}`;
+  }
+  const good = [0, 1, 2, 3, 4, 5, 6].filter(d => haveOf(slots.filter(s => s.day === d)) >= need).length;
+  if (good === 7) return null;
+  if (good === 0) return `${name}: you want ${wanted}, but none of the 7 days have that on your calendar. Please put it on the calendar every day.`;
+  return `${name}: you want ${wanted}, but only ${good} of 7 days have that on your calendar. Please fill in the other days.`;
 }
 
 // What can be seen of the work for a goal by day "key": its one-time tasks and events (total, done), the minutes logged, the
@@ -297,7 +333,7 @@ function progressText(p, goal) {
 }
 
 // What the Goal Shepherd says of a goal on day "key": { kind, left, text }, or null. The kinds, most pressing first:
-// "due", "empty" (nothing seen that would meet it), "notime" (no hours given to it) and "stalled".
+// "due", "plan" (less on the calendar than its target), "empty" (nothing seen that would meet it), "notime" (no hours given to it) and "stalled".
 function goalCheckin(goal, tasks, key, routine, progress) {
   const p = progress || goalProgress(goal, tasks, key);
   if (p.paused) return null;
@@ -315,6 +351,8 @@ function goalCheckin(goal, tasks, key, routine, progress) {
     else if (empty) text += " List the tasks still to do, one at a time.";
     return { kind: "due", left, text };
   }
+  const gap = goalGap(goal);
+  if (gap && p.age !== null && p.age >= 1) return { kind: "plan", left: 0, text: gap };
   if (empty) return { kind: "empty", left: 0, text: `I can't see anything you're doing to meet ${name}. List the tasks that would meet it, one at a time. What is the first one?${notime ? " Then give it some hours." : ""}` };
   if (notime && p.age !== null && p.age >= 1) return { kind: "notime", left: 0, text: `You haven't set aside any time for ${name}. Please allocate time for it.` };
   // A goal with a day to finish by is asked after sooner (goalStallDaysTimed).
@@ -333,7 +371,7 @@ function goalCheckins(goals, tasks, key, routine) {
   const due = found.filter(f => f.kind === "due").sort((a, b) => a.left - b.left);
   let rest = found.filter(f => f.kind !== "due");
   if (rest.length) { const turn = dayNumber(key) % rest.length; rest = [...rest.slice(turn), ...rest.slice(0, turn)]; }
-  const rank = { empty: 0, notime: 1, stalled: 2 };
+  const rank = { plan: 0, empty: 1, notime: 2, stalled: 3 };
   rest.sort((a, b) => rank[a.kind] - rank[b.kind]);
   return [...due, ...rest].slice(0, GOAL_NUDGE_MAX).map(({ goal, kind, text }) => ({ goal, kind, text }));
 }
@@ -531,4 +569,4 @@ function routineLines(saved, weekday, record) {
   return lines;
 }
 
-if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, withContentTime, goalProgress, goalCheckin, goalCheckins };
+if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, withContentTime, goalTarget, goalGap, goalProgress, goalCheckin, goalCheckins };

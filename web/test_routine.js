@@ -289,6 +289,12 @@ console.log("routine tests passed");
   assert.equal(r.goalCheckin({ ...goal, due: "2026-12-16" }, tasks, key, r.routineOf({ goalDueDays: 0 }))?.kind, "notime");
   assert.equal(r.goalCheckin({ ...goal, due: "2026-12-16" }, tasks, key, r.routineOf({}))?.text, "Thesis is due in 2 days. 1 of 4 tasks done. Set aside time for it now.");
   assert.equal(r.routineOf({}).goalCheckAt, "10:00");
+  // A target: three times a week.
+  const target = { id: "s", name: "Study", slots: [{ day: 2, start: 0, end: 60 }], activity: [{ from: "2026-12-01" }], target: { amount: 3, unit: "times", per: "week" } };
+  assert.deepEqual([r.goalCheckin(target, [], key, r.routineOf({})).kind, r.goalGap(target)], ["plan", "Study: you want 3 times a week, but your calendar has 1 time this week. Please put the rest on the calendar."]);
+  assert.equal(r.goalGap({ ...target, slots: [1, 2, 3].map(day => ({ day, start: 0, end: 60 })) }), null);
+  assert.equal(r.goalTarget({ target: { amount: 1.5, unit: "times", per: "week" } }), null);
+  assert.equal(r.goalGap({ ...target, target: { amount: 3, unit: "hours", per: "day" } }), "Study: you want 3 hours a day, but none of the 7 days have that on your calendar. Please put it on the calendar every day.");
   // A goal with a day to finish by is asked after in 2 days, one without in 5.
   const slow = { id: "w", name: "Slow", slots: [{ day: 1, start: 0, end: 60 }], activity: [{ from: "2026-11-01" }], worked: [{ day: "2026-12-10", minutes: 30 }] };
   assert.equal(r.goalCheckin(slow, [], "2026-12-12", r.routineOf({})), null);

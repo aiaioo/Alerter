@@ -142,7 +142,8 @@ def meeting_times(tasks, key):
 # hours begin, it asks whether the user has started, if the goal's work is followed and nothing has been done for it that day. What is done for a goal
 # is seen in the tasks and events put under it (their "goal" is the goal's id; a one-time one done shows on the day
 # in its "doneOn", a repeating one on the days of its ticks) and in the goal's "worked" log: [{ day, minutes }].
-# A goal put off is one the user has let slip: "slips" is [{ on, due, dueTime, was, wasTime }] (the new and old day to finish
+# A goal's "target" is what the user wants of it ("three times a week", "three hours a day"); the check-in asks for what the
+# calendar lacks of it to be put there ("plan"). A goal put off is one the user has let slip: "slips" is [{ on, due, dueTime, was, wasTime }] (the new and old day to finish
 # by), the check-ins mention how often, and the time to say nothing ("pausedUntil", a day) lets it rest; a put-off counts as
 # the goal being looked at, so the days without progress count from it.
 GOAL_NUDGE_MAX = 3   # the most goals spoken of in a day
@@ -202,6 +203,55 @@ def with_content_time(goals, content):
     return out
 
 
+def goal_target(goal):
+    """What the user wants of a goal, from its "target": { amount, unit: "times" | "hours", per: "day" | "week" }, such as three
+    times a week or three hours a day; or None."""
+    t = goal.get("target")
+    if not isinstance(t, dict) or t.get("unit") not in ("times", "hours") or t.get("per") not in ("day", "week"):
+        return None
+    amount = t.get("amount")
+    if isinstance(amount, bool) or not isinstance(amount, (int, float)) or not 0 < amount <= (24 if t["per"] == "day" else 168):
+        return None
+    if t["unit"] == "times" and amount != int(amount):
+        return None
+    return {"amount": amount, "unit": t["unit"], "per": t["per"]}
+
+
+def _amount_text(amount):
+    return str(int(amount)) if amount == int(amount) else str(amount)
+
+
+def _hours_said(text):
+    return f"{text} {'hour' if text == '1' else 'hours'}"
+
+
+def goal_gap(goal):
+    """What the goal's hours on the calendar of the week (its "slots") lack of its target, said as a sentence that asks for the
+    rest to be put there; None if the calendar has what the user wants, or there is no target."""
+    t = goal_target(goal)
+    if not t:
+        return None
+    slots = [s for s in goal.get("slots") or [] if isinstance(s, dict) and s.get("end", 0) > s.get("start", 0)]
+    times = t["unit"] == "times"
+    need = t["amount"] if times else math.floor(t["amount"] * 60 + 0.5)
+    have_of = lambda ss: len(ss) if times else sum(s["end"] - s["start"] for s in ss)
+    amount = _amount_text(t["amount"])
+    wanted = (("once" if t["amount"] == 1 else f"{amount} times") if times else _hours_said(amount)) + f" a {t['per']}"
+    name = goal.get("name") or "A goal"
+    if t["per"] == "week":
+        have = have_of(slots)
+        if have >= need:
+            return None
+        said = "nothing" if have == 0 else (f"{have} time{'' if have == 1 else 's'}" if times else _hours_said(_number_text(have)))
+        return f"{name}: you want {wanted}, but your calendar has {said} this week. " + ("Please put it on the calendar." if have == 0 else "Please put the rest on the calendar.")
+    good = sum(1 for d in range(7) if have_of([s for s in slots if s.get("day") == d]) >= need)
+    if good == 7:
+        return None
+    if good == 0:
+        return f"{name}: you want {wanted}, but none of the 7 days have that on your calendar. Please put it on the calendar every day."
+    return f"{name}: you want {wanted}, but only {good} of 7 days have that on your calendar. Please fill in the other days."
+
+
 def goal_progress(goal, tasks, key):
     """What can be seen of the work for a goal by day "key": its one-time tasks and events (total, done), the
     minutes logged, the days something was done (days), the last of them, the days since then, or since the goal
@@ -242,7 +292,7 @@ def _progress_text(p, goal):
 
 def goal_checkin(goal, tasks, key, routine, progress=None):
     """What the Goal Shepherd says of a goal on day "key": (kind, days left, text), or None. The kinds, most
-    pressing first: "due", "empty" (nothing seen that would meet it), "notime" (no hours given to it) and "stalled"."""
+    pressing first: "due", "plan" (less on the calendar than its target), "empty" (nothing seen that would meet it), "notime" (no hours given to it) and "stalled"."""
     p = progress or goal_progress(goal, tasks, key)
     if p["paused"]:
         return None
@@ -263,6 +313,9 @@ def goal_checkin(goal, tasks, key, routine, progress=None):
         elif empty:
             text += " List the tasks still to do, one at a time."
         return ("due", left, text)
+    gap = goal_gap(goal)
+    if gap and p["age"] is not None and p["age"] >= 1:
+        return ("plan", 0, gap)
     if empty:
         return ("empty", 0, f"I can't see anything you're doing to meet {name}. List the tasks that would meet it, one at a time. What is the first one?"
                 + (" Then give it some hours." if notime else ""))
@@ -278,7 +331,7 @@ def goal_checkin(goal, tasks, key, routine, progress=None):
 
 def goal_checkins(goals, tasks, key, routine):
     """The goals to speak of on day "key", at most GOAL_NUDGE_MAX, as (goal, kind, text): those due soonest, then those
-    with nothing listed, with no hours, and with no progress. Of the last three, which of them come first turns with the
+    with less on the calendar than they should have, with nothing listed, with no hours, and with no progress. Of the last three, which of them come first turns with the
     day, so that every goal has its turn."""
     found = [(g, c) for g in goals or [] if not g.get("met") and not g.get("inactive") for c in [goal_checkin(g, tasks, key, routine)] if c]
     due = sorted((f for f in found if f[1][0] == "due"), key=lambda f: f[1][1])
@@ -286,7 +339,7 @@ def goal_checkins(goals, tasks, key, routine):
     if rest:
         turn = (_day(key) - date(1970, 1, 1)).days % len(rest)
         rest = rest[turn:] + rest[:turn]
-    rank = {"empty": 0, "notime": 1, "stalled": 2}
+    rank = {"plan": 0, "empty": 1, "notime": 2, "stalled": 3}
     rest.sort(key=lambda f: rank[f[1][0]])
     return [(g, c[0], c[2]) for g, c in (due + rest)[:GOAL_NUDGE_MAX]]
 

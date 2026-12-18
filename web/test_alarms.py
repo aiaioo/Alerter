@@ -129,7 +129,12 @@ linked = [
 ]
 g_slip = {**g_due, "id": "u", "name": "Tax", "slips": [{"on": "2026-12-08", "due": "2026-12-16", "was": "2026-12-10"}, {"on": "2026-12-12", "due": "2026-12-17", "was": "2026-12-16"}]}
 g_rest = {**g_due, "id": "r", "name": "Rest", "pausedUntil": "2026-12-16", "slips": [{"on": "2026-12-13", "due": "2026-12-20"}]}
-watched_x = watched + [g_slip, g_rest]
+tgt = lambda id, amount, unit, per, *slots: {"id": id, "name": id.upper(), "slots": [{"day": d, "start": a, "end": b} for d, a, b in slots], "activity": active("2026-12-01"),
+                                              "worked": [{"day": "2026-12-13", "minutes": 30}], "target": {"amount": amount, "unit": unit, "per": per}}
+g_targets = [tgt("tw", 3, "times", "week", (2, 0, 60)), tgt("hw", 2.5, "hours", "week", (1, 0, 60)), tgt("hd", 3, "hours", "day", (1, 0, 180), (2, 0, 120)),
+             tgt("td", 2, "times", "day", (1, 0, 60), (1, 100, 160)), tgt("full", 1, "times", "week", (3, 0, 60)), tgt("odd", 1.5, "times", "week"),
+             {**tgt("none", 1, "times", "week"), "activity": active("2026-12-14")}]
+watched_x = watched + [g_slip, g_rest] + g_targets
 nudge_routines = [{"enabled": True}, {"enabled": True, "goalCheckAt": "12:30", "goalCheckSound": "chime", "goalDueDays": 2, "goalStallDays": 3, "goalStartMinutes": 20},
                   {"enabled": True, "goalCheckAt": ""}, {"enabled": True, "goalStartMinutes": 0, "goalDueDays": 0, "goalStallDays": 0},
                   {"enabled": True, "goalCheckSound": "none"}, {"enabled": True, "goalCheckAt": "09:30", "goalStartMinutes": 70}]
@@ -238,6 +243,33 @@ assert check("2026-12-12", goals=[slow], with_tasks=[]) == [] and check("2026-12
 timed_goal = {**slow, "due": "2027-03-01"}
 assert check("2026-12-11", goals=[timed_goal], with_tasks=[]) == [] and "for 2 days" in check("2026-12-12", goals=[timed_goal], with_tasks=[])[0][2]
 assert check("2026-12-14", {"goalStallDaysTimed": 0}, goals=[timed_goal], with_tasks=[]) == [] and check("2026-12-14", {"goalStallDays": 0}, goals=[timed_goal], with_tasks=[])[0][0] == "goal w stalled"
+# A goal's target (three times a week, three hours a day): the check-in asks for what the calendar lacks to be put there.
+said = lambda g, day="2026-12-14": dict((i, t) for i, _, t in check(day, goals=[g], with_tasks=[]))
+assert said(tgt("Study", 3, "times", "week", (2, 0, 60))) == {"goal Study plan": "STUDY: you want 3 times a week, but your calendar has 1 time this week. Please put the rest on the calendar."}
+assert said(tgt("Study", 3, "times", "week")) == {"goal Study plan": "STUDY: you want 3 times a week, but your calendar has nothing this week. Please put it on the calendar."}
+assert said(tgt("Study", 1, "times", "week", (2, 0, 60))) == {}  # it has what it wants
+assert said(tgt("Study", 3, "times", "week", (1, 0, 60), (2, 0, 60), (4, 0, 60), (5, 0, 60))) == {}
+assert said(tgt("Gym", 1, "times", "week")) ["goal Gym plan"].startswith("GYM: you want once a week, but")
+assert said(tgt("Read", 2.5, "hours", "week", (1, 0, 60), (2, 0, 30)))["goal Read plan"] == "READ: you want 2.5 hours a week, but your calendar has 1.5 hours this week. Please put the rest on the calendar."
+assert said(tgt("Read", 1, "hours", "week", (1, 0, 30)))["goal Read plan"].startswith("READ: you want 1 hour a week, but your calendar has 0.5 hours this week.")
+assert said(tgt("Read", 2, "hours", "week", (1, 0, 60), (2, 0, 60))) == {}
+every = [(d, 0, 180) for d in range(7)]
+assert said(tgt("Study", 3, "hours", "day", *every)) == {}
+assert said(tgt("Study", 3, "hours", "day", *every[:4]))["goal Study plan"] == "STUDY: you want 3 hours a day, but only 4 of 7 days have that on your calendar. Please fill in the other days."
+assert said(tgt("Study", 3, "hours", "day", (1, 0, 60)))["goal Study plan"].startswith("STUDY: you want 3 hours a day, but none of the 7 days have that")
+assert said(tgt("Study", 3, "hours", "day", (1, 0, 120), (1, 150, 240)))["goal Study plan"].startswith("STUDY: you want 3 hours a day, but only 1 of 7 days")  # the stretches of a day add up
+assert "none of the 7 days" in said(tgt("Study", 3, "hours", "day"))["goal Study plan"]
+assert said(tgt("Study", 2, "times", "day", *[(d, 0, 60) for d in range(7)] + [(d, 100, 160) for d in range(7)])) == {}
+# A target that is not one is ignored; a goal made today waits a day; a goal resting is left alone.
+for bad in ({"amount": 0, "unit": "times", "per": "week"}, {"amount": 25, "unit": "hours", "per": "day"}, {"amount": 1.5, "unit": "times", "per": "week"}, {"amount": True, "unit": "times", "per": "week"},
+            {"amount": 2, "unit": "weeks", "per": "week"}, {"amount": 2, "unit": "times", "per": "month"}, "three", None):
+    assert alarms.goal_target({"target": bad}) is None and alarms.goal_gap({"target": bad}) is None, bad
+assert said({**tgt("Study", 3, "times", "week"), "activity": active("2026-12-14")}) == {}
+assert said({**tgt("Study", 3, "times", "week"), "pausedUntil": "2026-12-20"}) == {}
+# The target comes before nothing listed or no hours, and after a day to finish by that is near.
+both = {**tgt("Study", 3, "times", "week"), "due": "2026-12-16", "slots": []}
+assert list(said(both)) == ["goal Study due"]
+assert list(said({**both, "due": None})) == ["goal Study plan"]
 # Goals nobody follows get no such nudge; and bad data is skipped, not fatal.
 assert [a for a in python_alarms({"enabled": True}, [g_empty], [], "2026-12-15") if a["id"].endswith("begin")] == []
 junk = {"id": "j", "name": "Junk", "slots": [], "worked": ["x", {"day": 5}, {"day": "2026-13-45", "minutes": 4}, {"day": "2026-12-13", "minutes": "many"}], "activity": ["x"], "due": "soon", "estimate": "lots"}

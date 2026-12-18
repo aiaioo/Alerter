@@ -598,7 +598,7 @@ const progressOf = goal => goalProgress(withContent(goal), allTasks(), todayKey(
 const adviceFor = goal => goal.met || goal.inactive ? null : goalCheckin(withContent(goal), allTasks(), todayKey(), routineNow());
 
 // What a goal needs, in short, for its card: none if it is doing well.
-const NEEDS = { due: "Due soon", empty: "Nothing listed", notime: "No hours", stalled: "No progress" };
+const NEEDS = { due: "Due soon", plan: "Not on calendar", empty: "Nothing listed", notime: "No hours", stalled: "No progress" };
 
 // "3 days ago", "yesterday", "today".
 const agoText = days => days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
@@ -722,6 +722,27 @@ function putOffPanel(goal) {
   return [past, resting, ...(rows.length ? [element("ul", { className: "items hour-list" }, ...rows)] : []), form].filter(Boolean);
 }
 
+// What the user wants of a goal, such as three times a week or three hours a day, and whether the calendar has it: the Goal
+// Shepherd asks for what is missing to be put on the calendar.
+function targetPanel(goal) {
+  const t = goalTarget(goal);
+  const amount = element("input", { type: "number", min: 0.25, max: 168, step: 0.25, value: t?.amount ?? 3, required: true, ariaLabel: "How much" });
+  const unit = element("select", { ariaLabel: "Times or hours" }, new Option("times", "times", false, (t?.unit ?? "times") === "times"), new Option("hours", "hours", false, t?.unit === "hours"));
+  const per = element("select", { ariaLabel: "A day or a week" }, new Option("a week", "week", false, (t?.per ?? "week") === "week"), new Option("a day", "day", false, t?.per === "day"));
+  const form = element("form", { className: "slot-form" }, element("label", {}, "I want to do it ", amount, unit, per),
+    element("button", { className: "primary", textContent: "Save target" }));
+  form.onsubmit = event => {
+    event.preventDefault();
+    const next = { amount: Number(amount.value), unit: unit.value, per: per.value };
+    amount.setCustomValidity(goalTarget({ target: next }) ? "" : next.unit === "times" ? "Times must be a whole number, at most 24 a day." : "At most 24 hours a day, or 168 a week.");
+    if (!amount.reportValidity()) return;
+    change(goal.id, g => ({ ...g, target: next }));
+  };
+  const gap = t ? goalGap(goal) : null;
+  const status = t ? element("p", { className: gap ? "late" : "muted", textContent: gap ?? "Your calendar has what you want." }) : element("p", { className: "muted", textContent: "No target. Say how often, or for how long, you want to work on it, and the Shepherd will ask you to put it on the calendar." });
+  return [status, form, ...(t ? [button("Clear target", () => change(goal.id, g => ({ ...g, target: undefined })))] : [])];
+}
+
 // What the Goal Shepherd would say of the goal now, with a way to act on it.
 function adviceBanner(goal) {
   const advice = adviceFor(goal);
@@ -731,7 +752,7 @@ function adviceBanner(goal) {
   const noHours = !goal.slots.some(s => s.end > s.start);
   return [element("div", { className: "advice", role: "status" }, element("p", { textContent: advice.text }),
     element("div", { className: "actions" },
-      ...(noHours || advice.kind === "stalled" || advice.kind === "notime" ? [go("Give it hours", "p-hours")] : []),
+      ...(noHours || advice.kind === "stalled" || advice.kind === "notime" || advice.kind === "plan" ? [go(advice.kind === "plan" ? "Put it on the calendar" : "Give it hours", "p-hours")] : []),
       ...(advice.kind === "empty" || (advice.kind === "due" && p.pending.length === 0) ? [go("List its tasks", "t-new")] : []),
       ...(advice.kind !== "empty" ? [go("Log time", "p-log")] : [])))];
 }
@@ -814,7 +835,7 @@ function showGoal(goal) {
   const panel = (title, ...children) => element("section", { className: "card" }, element("h2", { textContent: title }), ...children);
   $("d-panels").replaceChildren(panel("Type", typeSelect(goal)),
     ...(goal.met ? [] : LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))),
-    panel("Finish by", finishForm(goal)), panel("Put off", ...putOffPanel(goal)), panel("Progress", ...progressPanel(goal)), panel("Tasks and events", ...tasksPanel(goal)),
+    panel("Finish by", finishForm(goal)), ...(goal.met ? [] : [panel("Target", ...targetPanel(goal))]), panel("Put off", ...putOffPanel(goal)), panel("Progress", ...progressPanel(goal)), panel("Tasks and events", ...tasksPanel(goal)),
     panel("Travel", travelForm(goal)), panel("Hours each week", ...hoursPanel(goal)),
     ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal))]),
     panel("Days active", ...activityPanel(goal)));
