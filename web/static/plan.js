@@ -598,8 +598,9 @@ function renderActualBar() {
   const rough = button("Brainstorm rough goals", () => setMode("brainstorm"), { className: brainstorming ? "primary" : "",
     title: "Roughly paint this week and next week of your goals calendar" });
   rough.setAttribute("aria-pressed", brainstorming);
-  const paint = button("Paint to update goals", () => setMode("paint"), { className: painting ? "primary" : "", disabled: view === "month",
-    title: view === "month" ? "Painting what you did needs the Day or Week view" : "" });
+  // The month has no hours to paint, so painting from there opens the Week view first.
+  const paint = button("Paint to update goals", () => { if (view === "month") openView("week"); setMode("paint"); },
+    { className: painting ? "primary" : "", title: view === "month" ? "Opens the Week view, where what you did is painted" : "" });
   paint.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
   const parts = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Mode" }, rough, paint, add)];
