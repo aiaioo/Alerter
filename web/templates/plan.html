@@ -24,7 +24,7 @@
     <div id="grid"></div>
   </section>
   <section class="card" id="tabs-card">
-    <div class="tabs" id="tab-list" role="tablist" aria-label="Goals, events, commemorations, progress and creating"></div>
+    <div class="tabs" id="tab-list" role="tablist" aria-label="Goals, events, commemorations, content, progress and creating"></div>
     <div id="tab-goals" role="tabpanel" aria-labelledby="tab-button-goals" hidden>
       <input type="search" id="goal-search" placeholder="Search by name, type or state" aria-label="Search goals by name, type or state" autocomplete="off">
       <p class="muted" id="no-goals" hidden>No goals yet. Make your first one under Create.</p>
@@ -58,6 +58,25 @@
     <div id="tab-commemorations" role="tabpanel" aria-labelledby="tab-button-commemorations" hidden>
       <p class="muted">Birthdays, anniversaries and festivals. Kept for good, whatever happens to the events on your calendar. They come from Google Calendar, and you can add your own under Create.</p>
       <div id="people-lists"></div>
+    </div>
+    <div id="tab-content" role="tabpanel" aria-labelledby="tab-button-content" hidden>
+      <section id="saved">
+        <form id="add-url" class="actions">
+          <input type="url" id="new-url" placeholder="Paste a web address to save" aria-label="Web address to save" required>
+          <button type="submit">Add</button>
+        </form>
+        <p id="add-error" class="muted" role="alert" hidden></p>
+        <p id="empty">Nothing saved yet. Paste a web address above, or use <strong>Save for later</strong> in the Goal Shepherd extension.</p>
+        <p class="filter"><a href="#create">+ New goal</a> <button type="button" id="filter-clear" hidden>Clear selection</button></p>
+        <div id="goal-drops" class="goal-drops" hidden>
+          <p class="muted">Drag a card onto a goal to add it to that goal's resources.</p>
+          <ul id="drop-goals"></ul>
+        </div>
+        <p id="filter" class="filter" hidden>
+          <span>Showing only</span> <span id="filter-goal" class="goal-tag selected"></span>
+        </p>
+        <ul class="items cards" id="queue"></ul>
+      </section>
     </div>
     <div id="tab-progress" role="tabpanel" aria-labelledby="tab-button-progress" hidden>
       <div class="create-grid">
@@ -185,6 +204,10 @@
 <script src="{{ url_for('static', filename='progresslog.js') }}"></script>
 <script>mountProgress($("plan-progress"));</script>
 <script src="{{ url_for('static', filename='occasions.js') }}"></script>
+<script src="{{ url_for('static', filename='resourcecard.js') }}"></script>
+<script src="{{ url_for('static', filename='usage-core.js') }}"></script>
+<script src="{{ url_for('static', filename='usage.js') }}"></script>
+<script src="{{ url_for('static', filename='queue.js') }}"></script>
 <script src="{{ url_for('static', filename='brainstorm-core.js') }}"></script>
 <script src="{{ url_for('static', filename='goaltab.js') }}"></script>
 <script src="{{ url_for('static', filename='brainstorm.js') }}"></script>

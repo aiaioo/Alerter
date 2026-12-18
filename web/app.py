@@ -157,11 +157,6 @@ def old_limits():
     return redirect(url_for("limits"), 301)
 
 
-@app.route("/queue/")
-def queue():
-    return page("queue.html")
-
-
 @app.route("/plan/")
 def plan():
     # Signed out, this is where visitors land, so it introduces the app.

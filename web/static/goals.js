@@ -435,7 +435,7 @@ function linksPanel(goal, { key, noun, type, placeholder }) {
 
 // A goal's web resources are its content: a link to the Content page with this goal selected.
 // (They are added and removed on the goal's own page.)
-const contentLink = goal => element("a", { className: "content-link", href: `/queue/?goal=${encodeURIComponent(goal.id)}`,
+const contentLink = goal => element("a", { className: "content-link", href: `/plan/?goal=${encodeURIComponent(goal.id)}#content`,
   textContent: `Web resources (${(goal.videos || []).length}) →`, title: `Show the content of ${goal.name}` });
 
 // The link and sub-goal sections that are expanded.

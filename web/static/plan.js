@@ -992,7 +992,7 @@ function render() {
 
 // ---- Tabs below the calendar ----
 
-const TABS = { goals: "Goals", events: "Events", commemorations: "Commemorations", progress: "Progress", create: "Create" };
+const TABS = { goals: "Goals", events: "Events", commemorations: "Commemorations", content: "Content", progress: "Progress", create: "Create" };
 let tab = "events";
 
 // Shows a tab. The tabs of the goals and their progress are drawn when they are shown.
@@ -1370,12 +1370,16 @@ if (location.hash.startsWith("#show=")) {
   const o = task && showAfter(task, todayKey(), undefined);
   if (o) { lastShown.set(task.id, o); reveal(o); }
 }
-// A link to "#create" (from the Content page, say) lands on the form for a new goal.
-if (location.hash === "#create") {
-  history.replaceState(null, "", location.pathname);
-  showTab("create");
-  $("goal-name").focus();
+// A link to "#create" lands on the form for a new goal, and one to "#content" on the saved content (with "?goal=" for one goal's).
+function openHash() {
+  if (location.hash !== "#create" && location.hash !== "#content") return;
+  const create = location.hash === "#create";
+  history.replaceState(null, "", location.pathname + location.search);
+  showTab(create ? "create" : "content");
+  if (create) $("goal-name").focus();
 }
+openHash();
+addEventListener("hashchange", openHash);
 // A card on the Events page links here to open that event's details.
 if (location.hash.startsWith("#todo=")) {
   const id = decodeURIComponent(location.hash.slice(6));

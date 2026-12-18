@@ -1,3 +1,5 @@
+// The saved pages: the Content tab of the Plan page. Wrapped, so that its names stay clear of the page's own.
+(() => {
 const $ = id => document.getElementById(id);
 const TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ' +
   'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg>';
@@ -178,3 +180,4 @@ $("add-url").onsubmit = event => {
   if (items().some(item => item.url === url.href)) return;
   saveToContent([url.href], show);
 };
+})();
