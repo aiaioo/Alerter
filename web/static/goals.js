@@ -777,6 +777,17 @@ function riskPanel(goal) {
       : `At your pace so far: ${riskHours(r.pace)} would be done by then. ${r.pace >= r.todo ? "Enough." : "Not enough."}`));
     long.push(line(r.free >= r.todo, `Free waking time: ${riskHours(r.free)} between now and then, after the other goals' hours and timed events. ${r.free >= r.todo ? "Enough." : "Not enough."}`));
   }
+  // Why it is at risk, specifically: each check that falls short, with by how much and what would put it right.
+  const why = [];
+  if (r.status === "risk" && r.todo > 0) {
+    const perDay = minutes => riskHours(Math.ceil(minutes / Math.max(1, r.days)));
+    if (r.days === 0) why.push(`The day to finish by (${dayText(r.finish)}, two days before ${dayText(goal.due)}) is today or has passed, and ${riskHours(r.todo)} are still to do.`);
+    else {
+      if (r.planned < r.todo) why.push(`The calendar is ${riskHours(r.todo - r.planned)} short: ${riskHours(r.todo)} are still to do and only ${riskHours(r.planned)} of the goal's weekly hours fall before ${dayText(r.finish)}. Add hours to its weekly calendar.`);
+      if (r.pace !== null && r.pace < r.todo) why.push(`Your pace is ${riskHours(r.todo - r.pace)} short: at the rate of the days worked so far you would do ${riskHours(r.pace)} of the ${riskHours(r.todo)} left. You would need about ${perDay(r.todo)} a day.`);
+      if (r.free < r.todo) why.push(`There is not the time: ${riskHours(r.todo)} are still to do and about ${riskHours(r.free)} of waking time is free before ${dayText(r.finish)} once the other goals and events are counted. Move the deadline, lower the estimate, or free up time.`);
+    }
+  }
   const how = element("details", {}, element("summary", { textContent: "How this is worked out" }),
     ...["The work should be finished two days before the day to finish by, always, so that there is room for fixing and checking.",
       `What is still to do is the estimate less the time you have logged, or spent on the goal's web resources and in terminals: ${riskHours(r.todo)}.`,
@@ -787,7 +798,8 @@ function riskPanel(goal) {
       "A goal that is not at risk has enough on all three."].map(text => element("p", { className: "muted", textContent: text })));
   return [element("p", { className: r.status === "risk" ? "late" : "muted", textContent: r.status === "risk"
       ? `At risk of missing ${dayText(goal.due)}. ${riskHours(r.todo)} to do by ${r.days ? dayText(r.finish) : "now"}.` : `On track for ${dayText(goal.due)}. ${riskHours(r.todo)} to do by ${dayText(r.finish)}.` }),
-    element("ul", { className: "risk-lines" }, ...long), how];
+    ...(why.length ? [element("h4", { textContent: "Why it is at risk" }), element("ul", { className: "risk-lines" }, ...why.map(t => element("li", { textContent: t })))] : []),
+    element("h4", { textContent: "What was checked" }), element("ul", { className: "risk-lines" }, ...long), how];
 }
 
 // What the Goal Shepherd would say of the goal now, with a way to act on it.

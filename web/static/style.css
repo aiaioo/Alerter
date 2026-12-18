@@ -903,3 +903,5 @@ progress { width: 100%; }
 
 /* A part of a panel with its own heading (the target under Finish by, putting off under the risk). */
 #d-panels .card h3 { margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 1.0625rem; }
+
+#d-panels .card h4 { margin: 12px 0 2px; font-size: 0.9375rem; }
