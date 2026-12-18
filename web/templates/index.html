@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ {"plan": "Plan", "goals": "Goals"}.get(request.endpoint, "Home") }}{% endblock %}
+{% block title %}{{ {"plan": "Goal Plan", "goals": "Goals"}.get(request.endpoint, "Home") }}{% endblock %}
 {% block heading %}Goal Shepherd{% endblock %}
 {% block tagline %}A smart calendar for smart goals.{% endblock %}
 {% block content %}
@@ -13,7 +13,7 @@
 {% endif %}
 <div class="areas">
   <a class="card tile" draggable="false" href="{{ url_for('plan') }}">
-    <h2>Plan</h2>
+    <h2>Goal Plan</h2>
     <p class="muted">A schedule of tasks mapped onto a field of goals.</p>
   </a>
   <a class="card tile" draggable="false" href="{{ url_for('shepherd') }}">

@@ -18,9 +18,11 @@
   </div>
   <nav>
     <div class="menu">
-    {% for endpoint, label in [("index", "Home"), ("plan", "Plan"), ("shepherd", "Shepherds"), ("limits", "Shields")] %}
+    {% for endpoint, label in [("index", "Home"), ("plan", "Goal Plan"), ("shepherd", "Shepherds"), ("limits", "Shields")] %}
     <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
+    </div>
+    <div class="menu">
     {% if user %}
     <a href="{{ url_for('metrics') }}"{% if request.endpoint == "metrics" %} aria-current="page"{% endif %}>Metrics</a>
     <a href="{{ url_for('account') }}"{% if request.endpoint == "account" %} aria-current="page"{% endif %}>Account</a>
