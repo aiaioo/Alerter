@@ -892,6 +892,10 @@ p.spaced { margin-bottom: 2.5em; }
 .goal-tasks a.task small { color: var(--muted); }
 progress { width: 100%; }
 .goal-pick { max-width: 11rem; }
+/* The event list's goal dropdown has its own arrow, with room kept for it, so that a long goal name is cut short before it, not run under it. */
+.actions > select.goal-pick { appearance: none; -webkit-appearance: none; padding-right: 28px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; }
 /* A goal at risk of slipping its day to finish by: marked on its card and in the paint palette. */
 .risk-badge { color: var(--danger); font-weight: 700; }
 .cards > .goal.at-risk { border: 2px solid var(--danger); }
