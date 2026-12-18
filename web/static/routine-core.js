@@ -244,15 +244,17 @@ const dayGap = (a, b) => dayNumber(b) - dayNumber(a);
 // Minutes as hours to a tenth, as text: 150 is "2.5", 120 is "2".
 const hoursText1 = minutes => { const tenths = Math.floor((minutes * 10 + 30) / 60); return tenths % 10 === 0 ? `${tenths / 10}` : `${Math.floor(tenths / 10)}.${tenths % 10}`; };
 
-// The goals with the days of time on their web resources ("content-days": { days: { day: { goal id: ms } } }) added to their
+// The goals with the days of time on their web resources ("content-days": { days: { day: { goal id: ms } }, terminal: the same for
+// time in terminals }) added to their
 // "worked" logs, a day counting if it comes to CONTENT_MIN minutes. The same goals if there are none.
 const CONTENT_MIN = 5;
 function withContentTime(goals, content) {
-  const days = content?.days;
-  if (!days || typeof days !== "object") return goals;
+  const sources = [content?.days, content?.terminal].filter(d => d && typeof d === "object");
+  if (!sources.length) return goals;
   return goals.map(goal => {
-    const extra = Object.entries(days).filter(([day, per]) => isDayText(day) && per && typeof per === "object" && Math.floor(wholeOf(per[goal.id]) / 60000) >= CONTENT_MIN)
-      .map(([day, per]) => ({ day, minutes: Math.floor(wholeOf(per[goal.id]) / 60000) }));
+    const ms = {};
+    for (const days of sources) for (const [day, per] of Object.entries(days)) if (isDayText(day) && per && typeof per === "object") ms[day] = (ms[day] || 0) + wholeOf(per[goal.id]);
+    const extra = Object.entries(ms).filter(([, n]) => Math.floor(n / 60000) >= CONTENT_MIN).map(([day, n]) => ({ day, minutes: Math.floor(n / 60000) }));
     return extra.length ? { ...goal, worked: [...(Array.isArray(goal.worked) ? goal.worked : []), ...extra] } : goal;
   });
 }

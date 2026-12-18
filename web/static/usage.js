@@ -17,7 +17,14 @@
   let terminal = [];
   window.terminalSpans = fetch("/api/terminal", { credentials: "same-origin" })
     .then(reply => reply.ok ? reply.json() : { spans: [] }).then(reply => terminal = reply.spans).catch(() => terminal);
-  window.terminalSpans.then(spans => { if (spans.length) dispatchEvent(new CustomEvent("store", { detail: KEY })); });
+  window.terminalSpans.then(spans => {
+    if (!spans.length) return;
+    dispatchEvent(new CustomEvent("store", { detail: KEY }));
+    // The same by day and goal, for the Goal Shepherd. The terminal spans are all of them, so this replaces the last.
+    const saved = store.get("content-days");
+    const terminal = lastDays(goalDays((store.get("goals") || []).filter(g => !g.met), spans));
+    if (JSON.stringify(terminal) !== JSON.stringify(saved?.terminal || {})) store.set("content-days", { ...saved, days: saved?.days || {}, terminal });
+  });
   // All the time on each resource, { address: ms }.
   window.timeSpent = () => addTime(doc().ms, resources(), terminal);
 

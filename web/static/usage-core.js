@@ -80,14 +80,18 @@ function goalDays(goals, spans) {
   return out;
 }
 
-// Adds days of goal time to the saved ones ("content-days": { days }), keeping the latest 120 days.
+// The latest 120 days of a { day: { goalId: ms } }.
+const lastDays = days => Object.fromEntries(Object.keys(days).sort().slice(-120).map(day => [day, days[day]]));
+
+// Adds days of goal time to the saved ones ("content-days": { days, terminal }), keeping the latest 120 days. "terminal" is
+// the time in terminals, which the site holds in full and so is worked out afresh each time, not added to.
 function mergeGoalDays(saved, added) {
   const days = { ...(saved?.days || {}) };
   for (const [day, per] of Object.entries(added)) {
     days[day] = { ...days[day] };
     for (const [id, ms] of Object.entries(per)) days[day][id] = (days[day][id] || 0) + ms;
   }
-  return { days: Object.fromEntries(Object.keys(days).sort().slice(-120).map(day => [day, days[day]])) };
+  return { ...saved, days: lastDays(days) };
 }
 
-if (typeof module !== "undefined") module.exports = { belongs, addTime, spent, byTime, goalDays, mergeGoalDays };
+if (typeof module !== "undefined") module.exports = { belongs, addTime, spent, byTime, goalDays, mergeGoalDays, lastDays };

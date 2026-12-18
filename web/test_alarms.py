@@ -225,7 +225,10 @@ assert "for 5 days" in check("2026-12-17", goals=[stuck_slip], with_tasks=[])[0]
 content = {"days": {"2026-12-13": {"f": 12 * 60000}, "2026-12-12": {"f": 4 * 60000}, "junk": {"f": 9 ** 9}}}
 assert alarms.with_content_time([g_new], None) == [g_new] and alarms.with_content_time([g_new], {"days": 5}) == [g_new]
 made = alarms.with_content_time([g_new, g_empty], content)
-assert made[0]["worked"] == [{"day": "2026-12-13", "minutes": 12}] and made[1] is g_empty and "worked" not in g_new
+assert made[0]["worked"] == [{"day": "2026-12-13", "minutes": 12}]
+# Time in terminals adds to the same day, and counts on its own.
+both = alarms.with_content_time([g_new], {"days": {"2026-12-13": {"f": 3 * 60000}}, "terminal": {"2026-12-13": {"f": 3 * 60000}, "2026-12-12": {"f": 6 * 60000}}})
+assert sorted((w["day"], w["minutes"]) for w in both[0]["worked"]) == [("2026-12-12", 6), ("2026-12-13", 6)] and made[1] is g_empty and "worked" not in g_new
 seen = alarms.instructions_for({"routine": {"enabled": True}, "goals": [{**g_empty, "id": "f"}], "content-days": content}, "2026-12-14")
 assert not any(a["id"].startswith("goal f empty") for a in seen["alarms"])  # something is being done for it
 assert any(a["id"].startswith("goal f empty") for a in alarms.instructions_for({"routine": {"enabled": True}, "goals": [{**g_empty, "id": "f"}]}, "2026-12-14")["alarms"])

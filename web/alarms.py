@@ -184,15 +184,20 @@ CONTENT_MIN = 5  # minutes of a day on a goal's web resources that count as work
 
 
 def with_content_time(goals, content):
-    """The goals with the days of time on their web resources ("content-days": { "days": { day: { goal id: ms } } }) added to
+    """The goals with the days of time on their web resources ("content-days": { "days": { day: { goal id: ms } }, "terminal": the same
+    for time in terminals }) added to
     their "worked" logs, a day counting if it comes to CONTENT_MIN minutes. The same goals if there are none."""
-    days = content.get("days") if isinstance(content, dict) else None
-    if not isinstance(days, dict):
+    sources = [d for d in ((content or {}).get("days"), (content or {}).get("terminal")) if isinstance(d, dict)] if isinstance(content, dict) else []
+    if not sources:
         return goals
     out = []
     for goal in goals:
-        extra = [{"day": day, "minutes": _whole(per.get(goal.get("id"))) // 60000} for day, per in days.items()
-                 if _is_day(day) and isinstance(per, dict) and _whole(per.get(goal.get("id"))) // 60000 >= CONTENT_MIN]
+        ms = {}
+        for days in sources:
+            for day, per in days.items():
+                if _is_day(day) and isinstance(per, dict):
+                    ms[day] = ms.get(day, 0) + _whole(per.get(goal.get("id")))
+        extra = [{"day": day, "minutes": n // 60000} for day, n in ms.items() if n // 60000 >= CONTENT_MIN]
         out.append({**goal, "worked": [*(goal["worked"] if isinstance(goal.get("worked"), list) else []), *extra]} if extra else goal)
     return out
 

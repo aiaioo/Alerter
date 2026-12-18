@@ -39,6 +39,7 @@ console.log("usage tests passed");
   assert.deepEqual(days, { "2026-12-17": { a: 30 * 60000 }, "2026-12-18": { a: 45 * 60000, b: 10 * 60000 } });
   const merged = mergeGoalDays({ days: { "2026-12-18": { a: 60000 } } }, days);
   assert.equal(merged.days["2026-12-18"].a, 45 * 60000 + 60000);
+  assert.deepEqual(mergeGoalDays({ days: {}, terminal: { x: { a: 1 } } }, {}).terminal, { x: { a: 1 } }); // the terminals' part is kept
   const long = Object.fromEntries(Array.from({ length: 130 }, (_, i) => [`2026-${String(1 + Math.floor(i / 28)).padStart(2, "0")}-${String(1 + i % 28).padStart(2, "0")}`, { a: 1 }]));
   assert.equal(Object.keys(mergeGoalDays({ days: long }, {}).days).length, 120);
   console.log("goal days tests passed");

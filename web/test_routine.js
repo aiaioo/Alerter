@@ -300,6 +300,8 @@ console.log("goal check-in tests passed");
   assert.deepEqual(made[0].worked, [{ day: "2026-12-01", minutes: 20 }, { day: "2026-12-10", minutes: 7 }, { day: "2026-12-11", minutes: 5 }]);
   assert.equal(made[1], goals[1]); // under five minutes: nothing
   assert.equal(r.withContentTime(goals, undefined), goals);
+  const both = r.withContentTime([{ id: "f" }], { days: { "2026-12-13": { f: 3 * 60000 } }, terminal: { "2026-12-13": { f: 3 * 60000 }, "2026-12-12": { f: 6 * 60000 } } });
+  assert.deepEqual(both[0].worked.map(w => [w.day, w.minutes]).sort(), [["2026-12-12", 6], ["2026-12-13", 6]]); // terminals add to the same day
   assert.equal(r.goalProgress(made[0], [], "2026-12-14").last, "2026-12-11");
   assert.equal(goals[0].worked.length, 1); // the saved goal is not changed
 }
