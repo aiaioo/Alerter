@@ -908,6 +908,9 @@ progress { width: 100%; }
 .risk-lines { list-style: none; padding: 0; margin: 8px 0; }
 .risk-lines li { padding: 2px 0; }
 .target-bar { accent-color: #22a559; }
+.card-target { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: 0.85rem; }
+.card-target input { width: 4.5em; }
+.card-target input, .card-target select { font-size: 0.85rem; padding: 3px 6px; border-radius: 8px; }
 .card-progress { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; font-size: 0.85rem; }
 
 .check-ins { margin-top: 2rem; }

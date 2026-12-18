@@ -745,6 +745,7 @@ function putOffPanel(goal) {
 
 // What the user wants of a goal, such as three times a week or three hours a day, and whether the calendar has it: the Goal
 // Shepherd asks for what is missing to be put on the calendar.
+const targetProblem = unit => unit === "times" ? "Times must be a whole number, at most 24 a day, 168 a week or 744 a month." : "At most 24 hours a day, 168 a week or 744 a month.";
 function targetPanel(goal) {
   const t = goalTarget(goal);
   const amount = element("input", { type: "number", min: 0.25, max: 744, step: 0.25, value: t?.amount ?? 3, required: true, ariaLabel: "How much" });
@@ -755,7 +756,7 @@ function targetPanel(goal) {
   form.onsubmit = event => {
     event.preventDefault();
     const next = { amount: Number(amount.value), unit: unit.value, per: per.value };
-    amount.setCustomValidity(goalTarget({ target: next }) ? "" : next.unit === "times" ? "Times must be a whole number, at most 24 a day, 168 a week or 744 a month." : "At most 24 hours a day, 168 a week or 744 a month.");
+    amount.setCustomValidity(goalTarget({ target: next }) ? "" : targetProblem(next.unit));
     if (!amount.reportValidity()) return;
     change(goal.id, g => ({ ...g, target: next }));
   };
@@ -843,13 +844,46 @@ const confirmDelete = goal => element("span", { className: "confirm", role: "ale
   button("Delete", () => { deleteGoal(goal); save(); }, { className: "danger" }),
   button("Cancel", () => { doomed = null; render(); }));
 
+// The goal's target, set on its card: saved as soon as a part is changed (an empty amount takes it away). The part changed has its
+// border flash green once the server has it, red if it couldn't be saved.
+function targetRow(goal) {
+  const t = goalTarget(goal);
+  const amount = element("input", { type: "number", min: 0.25, max: 744, step: 0.25, value: t?.amount ?? "", placeholder: "none", ariaLabel: `Target for ${goal.name}: how much` });
+  const unit = element("select", { ariaLabel: `Target for ${goal.name}: times or hours` }, new Option("times", "times", false, (t?.unit ?? "times") === "times"), new Option("hours", "hours", false, t?.unit === "hours"));
+  const per = element("select", { ariaLabel: `Target for ${goal.name}: a day, a week or a month` },
+    ...[["week", "a week"], ["day", "a day"], ["month", "a month"]].map(([v, text]) => new Option(text, v, false, (t?.per ?? "week") === v)));
+  const fields = { amount, unit, per };
+  for (const [name, node] of Object.entries(fields)) {
+    node.dataset.target = name;
+    node.onchange = () => {
+      const next = { amount: Number(amount.value), unit: unit.value, per: per.value };
+      const clearing = amount.value.trim() === "";
+      if (clearing && !t) return;
+      amount.setCustomValidity(clearing || goalTarget({ target: next }) ? "" : targetProblem(next.unit));
+      if (!amount.reportValidity()) return;
+      change(goal.id, g => ({ ...g, target: clearing ? undefined : next })).then(() => {
+        // The card was drawn afresh, so the part is found again.
+        const again = [...document.querySelectorAll("li.goal")].find(n => n.dataset.id === goal.id)?.querySelector(`[data-target="${name}"]`);
+        if (!again) return;
+        again.classList.remove("flash-saved", "flash-failed");
+        void again.offsetWidth; // so that the flash starts over
+        again.classList.add($("store-warning") ? "flash-failed" : "flash-saved");
+      });
+    };
+  }
+  // Using it must not pick or drag the card.
+  const row = element("div", { className: "card-target" }, element("span", { className: "muted", textContent: "Target" }), amount, unit, per);
+  row.onpointerdown = event => event.stopPropagation();
+  return row;
+}
+
 function card(goal) {
   const item = element("li", { className: `item goal${goal.id === current ? " current" : ""}${isRisky(goal) ? " at-risk" : ""}` });
   item.dataset.id = goal.id;
   item.style.setProperty("--c", goal.colour);
   const grip = gripFor(item, goal.name, keepOrder);
   item.onpointerdown = event => startDrag(item, event, keepOrder);
-  item.onclick = event => { if (!goal.met && !event.target.closest("button, details, select, .confirm")) pick(goal.id); };
+  item.onclick = event => { if (!goal.met && !event.target.closest("button, details, select, input, .confirm")) pick(goal.id); };
   const picture = pictureOf(goal);
   const advice = adviceFor(goal);
   const risky = isRisky(goal);
@@ -861,6 +895,7 @@ function card(goal) {
   const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
   item.append(picture, name, ...(goal.met ? [element("div", { className: "row" }, meta, detailsButton(goal))] : []), type,
     ...(finishText(goal, new Date()) ? [finishLine(goal)] : []),
+    ...(goal.met ? [] : [targetRow(goal)]),
     progressLine(goal),
     ...(risky ? [element("span", { className: "risk-badge", textContent: "⚠ At risk", title: risks.get(goal.id).reasons.join(" ") })] : []),
     ...(advice && advice.kind !== "risk" ? [element("span", { className: "late needs", textContent: NEEDS[advice.kind], title: advice.text })] : []),
