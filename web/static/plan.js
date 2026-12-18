@@ -1072,6 +1072,12 @@ function openEditor(id, occurrence = null, at = null) {
   $("e-kind").replaceChildren(...Object.entries(EVENT_TYPES).map(([value, textContent]) => element("option", { value, textContent })),
     ...Object.entries(OCCASIONS).map(([value, name]) => element("option", { value, textContent: name.replace(/ies$/, "y").replace(/s$/, "") })));
   $("e-kind").value = kindOf(task) || eventTypeOf(task);
+  // The goal it is for, if any: the Goal Shepherd counts it towards that goal. A goal since met or deleted is still shown if it was chosen.
+  const goalList = (store.get("goals") || []).filter(g => !g.met && !g.inactive || g.id === task.goal);
+  $("e-goal").replaceChildren(element("option", { value: "", textContent: "None" }),
+    ...goalList.map(g => element("option", { value: g.id, textContent: g.name })),
+    ...(task.goal && !goalList.some(g => g.id === task.goal) ? [element("option", { value: task.goal, textContent: "A goal that is gone" })] : []));
+  $("e-goal").value = task.goal || "";
   $("e-travel-h").value = task.travel >= 60 ? Math.floor(task.travel / 60) : "";
   $("e-travel-m").value = task.travel % 60 || "";
   $("e-how").replaceChildren(...["", "Zoom", "Google Meet", "Teams", "Webex", "Phone", "In person", "Other"].map(v => element("option", { value: v, textContent: v || "Not said" })));
@@ -1144,7 +1150,7 @@ function save(event) {
   const chosen = $("e-kind").value, was = kindOf(task);
   const kind = OCCASIONS[chosen] ? (chosen === was ? {} : { kind: chosen }) : was ? { kind: "" } : {};
   const type = OCCASIONS[chosen] ? {} : { type: chosen };
-  let next = { ...task, ...meeting, ...kind, ...type, title, repeat, due, dueTime, hours, days, length, places: task.places.filter(p => !editing.removing.has(p.id)) };
+  let next = { ...task, ...meeting, ...kind, ...type, title, repeat, due, dueTime, hours, days, length, goal: $("e-goal").value || undefined, places: task.places.filter(p => !editing.removing.has(p.id)) };
   // A new pattern or length applies everywhere the event already is.
   if (repeat !== task.repeat) {
     next.done = false;

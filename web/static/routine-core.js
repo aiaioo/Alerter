@@ -24,6 +24,9 @@ const DEFAULT_ROUTINE = {
   enabled: true, offDays: [0, 6], lockUntilReady: true,
   // Events: warnings well ahead of one with free time before it, and the early afternoon's word of the evening's.
   eventEarlyMinutes: [480, 240, 120, 60], eveningFrom: "17:00", eveningNoticeAt: "13:00",
+  // Goals: the Goal Shepherd's daily check-in (empty: none), its sound, how near a day to finish by is spoken of, how many days
+  // without progress are spoken of (0: never), and how long into a goal's hours it asks whether the user has started (0: never).
+  goalCheckAt: "10:00", goalCheckSound: "voice", goalDueDays: 7, goalStallDays: 5, goalStartMinutes: 10,
   off: {
     wake: "07:00", wakeSound: "voice", wakeRepeat: true,
     stages: [
@@ -213,6 +216,104 @@ function withShift(routine, weekday, shift) {
 // Whether waking, or going to bed, can be deferred 30 minutes more: not past midnight.
 const canDefer = (routine, kind, shift) => kind === "wake" || timeMinutes(shift?.moved?.sleep ?? routine.bed) + (shift?.sleep || 0) + DEFER_MINUTES < 1440;
 
+// ---- What the Goal Shepherd checks, as in web/alarms.py ----
+// Once a day (goalCheckAt) it speaks of the goals that need a word, a few at a time: one with a day to finish
+// by that is near (goalDueDays days, or just past), one with nothing listed or logged that would meet it, one
+// with no hours given to it, and one with no progress for goalStallDays days. And goalStartMinutes after a goal's
+// hours begin, it asks whether the user has started, if the goal's work is followed and nothing has been done for it that day.
+// What is done for a goal is seen in the tasks and events put under it (their "goal" is the goal's id; a one-time one done
+// shows on the day in its "doneOn", a repeating one on the days of its ticks) and in the goal's "worked" log: [{ day, minutes }].
+const GOAL_NUDGE_MAX = 3;   // the most goals spoken of in a day
+const GOAL_NUDGE_GAP = 3;   // minutes from one to the next
+const GOAL_EMPTY_DAYS = 2;  // days a goal may be active with nothing listed or logged
+const GOAL_LATE_DAYS = 14;  // days after the day to finish by that a goal is still spoken of
+
+const isDayText = value => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number), at = new Date(Date.UTC(y, m - 1, d));
+  return at.getUTCFullYear() === y && at.getUTCMonth() === m - 1 && at.getUTCDate() === d;
+};
+const isTimeText = value => typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+// A whole number of at least 0 from a saved value, or 0.
+const wholeOf = value => { const n = Math.floor(Number(value)); return Number.isFinite(n) && n > 0 ? n : 0; };
+const dayNumber = key => { const [y, m, d] = key.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+const dayGap = (a, b) => dayNumber(b) - dayNumber(a);
+// Minutes as hours to a tenth, as text: 150 is "2.5", 120 is "2".
+const hoursText1 = minutes => { const tenths = Math.floor((minutes * 10 + 30) / 60); return tenths % 10 === 0 ? `${tenths / 10}` : `${Math.floor(tenths / 10)}.${tenths % 10}`; };
+
+// What can be seen of the work for a goal by day "key": its one-time tasks and events (total, done), the minutes logged, the
+// days something was done (days), the last of them, the days since then, or since the goal became active if there is none
+// (idle), the goal's age in days (null if not known), and the tasks still to do, soonest first (pending).
+function goalProgress(goal, tasks, key) {
+  const mine = (tasks || []).filter(t => t.goal === goal.id);
+  const once = mine.filter(t => (t.repeat || "once") === "once");
+  const worked = (Array.isArray(goal.worked) ? goal.worked : []).filter(w => w && typeof w === "object" && isDayText(w.day) && w.day <= key && wholeOf(w.minutes) > 0);
+  const days = new Set([...worked.map(w => w.day),
+    ...once.filter(t => t.done && isDayText(t.doneOn) && t.doneOn <= key).map(t => t.doneOn),
+    ...mine.filter(t => (t.repeat || "once") !== "once").flatMap(t => (t.places || []).flatMap(p => Object.keys(p.done || {}))).filter(d => isDayText(d) && d <= key)]);
+  const periods = Array.isArray(goal.activity) ? goal.activity : [];
+  const period = periods.length && periods[periods.length - 1] && typeof periods[periods.length - 1] === "object" ? periods[periods.length - 1] : {};
+  const since = isDayText(period.from) && !period.to ? period.from : null;
+  const last = days.size ? [...days].sort().pop() : null;
+  const pending = once.filter(t => !t.done).map((t, i) => ({ t, i }))
+    .sort((a, b) => (isDayText(a.t.due) ? a.t.due : "9999-99-99").localeCompare(isDayText(b.t.due) ? b.t.due : "9999-99-99") || a.i - b.i).map(x => x.t);
+  return { linked: mine.length, total: once.length, done: once.filter(t => t.done).length,
+    minutes: worked.reduce((sum, w) => sum + wholeOf(w.minutes), 0), days, last,
+    age: since ? Math.max(0, dayGap(since, key)) : null,
+    idle: last || since ? Math.max(0, dayGap(last || since, key)) : null,
+    pending: pending.map(t => String(t.title || "A task").split("\n")[0].slice(0, 60)) };
+}
+
+function progressText(p, goal) {
+  if (p.total) return `${p.done} of ${p.total} task${p.total === 1 ? "" : "s"} done.`;
+  if (p.minutes) {
+    const hours = hoursText1(p.minutes);
+    const estimate = goal.estimate;
+    if (typeof estimate === "number" && Number.isFinite(estimate) && estimate > 0) return `${hours} of ${estimate} hours logged.`;
+    return `${hours} ${hours === "1" ? "hour" : "hours"} logged.`;
+  }
+  return "No progress is recorded yet.";
+}
+
+// What the Goal Shepherd says of a goal on day "key": { kind, left, text }, or null. The kinds, most pressing first:
+// "due", "empty" (nothing seen that would meet it), "notime" (no hours given to it) and "stalled".
+function goalCheckin(goal, tasks, key, routine, progress) {
+  const p = progress || goalProgress(goal, tasks, key);
+  const name = goal.name || "A goal";
+  const notime = !(goal.slots || []).some(s => (s.end || 0) > (s.start || 0));
+  const empty = p.age !== null && p.age >= GOAL_EMPTY_DAYS && p.linked === 0 && p.days.size === 0;
+  const near = wholeOf(routine.goalDueDays);
+  const left = near && isDayText(goal.due) ? dayGap(key, goal.due) : null;
+  if (left !== null && left >= -GOAL_LATE_DAYS && left <= near) {
+    const when = left < 0 ? (left === -1 ? "was due yesterday" : `was due ${-left} days ago`) : `is due ${left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`}`;
+    let text = `${name} ${when}. ${progressText(p, goal)}`;
+    if (p.total && p.done === p.total) text += " Everything listed is done. Mark the goal as met if it is finished.";
+    else if (notime) text += " Set aside time for it now.";
+    else if (empty) text += " List the tasks still to do, one at a time.";
+    return { kind: "due", left, text };
+  }
+  if (empty) return { kind: "empty", left: 0, text: `I can't see anything you're doing to meet ${name}. List the tasks that would meet it, one at a time. What is the first one?${notime ? " Then give it some hours." : ""}` };
+  if (notime && p.age !== null && p.age >= 1) return { kind: "notime", left: 0, text: `You haven't set aside any time for ${name}. Please allocate time for it.` };
+  const stall = wholeOf(routine.goalStallDays);
+  if (stall && !notime && p.idle !== null && p.idle >= stall) {
+    return { kind: "stalled", left: 0, text: p.last ? `You haven't made progress on ${name} for ${p.idle} days. Please allocate time for it today.`
+      : `You haven't made any progress on ${name} yet. Please allocate time for it today.` };
+  }
+  return null;
+}
+
+// The goals to speak of on day "key", at most GOAL_NUDGE_MAX, as { goal, kind, text }: those due soonest, then those with nothing
+// listed, with no hours, and with no progress. Of the last three, which of them come first turns with the day, so that every goal has its turn.
+function goalCheckins(goals, tasks, key, routine) {
+  const found = (goals || []).filter(g => !g.met && !g.inactive).map(goal => ({ goal, ...goalCheckin(goal, tasks, key, routine) })).filter(f => f.kind);
+  const due = found.filter(f => f.kind === "due").sort((a, b) => a.left - b.left);
+  let rest = found.filter(f => f.kind !== "due");
+  if (rest.length) { const turn = dayNumber(key) % rest.length; rest = [...rest.slice(turn), ...rest.slice(0, turn)]; }
+  const rank = { empty: 0, notime: 1, stalled: 2 };
+  rest.sort((a, b) => rank[a.kind] - rank[b.kind]);
+  return [...due, ...rest].slice(0, GOAL_NUDGE_MAX).map(({ goal, kind, text }) => ({ goal, kind, text }));
+}
+
 // Every alarm for one day, in order: { id, at (minutes), text, sound }. Alarms
 // that fall inside a meeting are left out. "shift" is what was deferred that day (shiftOf): the
 // wake-up and its steps, or the bed time and its steps, come that much later and their ids end
@@ -247,7 +348,11 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
   add(`bed${bedTag}`, sleep.goToBed.start, routine.bedSay || "Time to get into bed", routine.bedSound, false, undefined, { quiet: true });
   sleep.then.forEach((stage, i) => add(`sleepAfter${i}${bedTag}`, stage.start, stageText(stage), stage.sound, false, undefined, { quiet: true, ...(stage.sound === "lullaby" ? { minutes: Number(stage.minutes) || 0 } : {}) }));
   const warn = Number(routine.warnMinutes) || 0, warnAgain = Number(routine.warnAgain) || 0;
+  const began = wholeOf(routine.goalStartMinutes);
   for (const goal of goals.filter(g => !g.met && !g.inactive)) {
+    const progress = began ? goalProgress(goal, tasks, key) : null;
+    // Only for a goal whose work is followed: something is put under it, or logged for it.
+    const tracked = !!progress && (progress.linked > 0 || progress.days.size > 0);
     const todays = goal.slots.filter(s => s.day === day);
     const firstStart = Math.min(...todays.map(s => s.start));
     todays.forEach((s, i) => {
@@ -262,6 +367,11 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
       if (warnAgain && warnAgain !== warn) add(`${id} again`, s.start - before - warnAgain, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warnAgain} minutes`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
       if (before) add(`${id} leave`, s.start - before, `Leave now for ${goal.name}. Travel takes ${before} minutes.`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
       add(`${id} start`, s.start, `Time to start ${goal.name}`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
+      // Some minutes into the hours: has anything been done for the goal today? If not, it says where to begin.
+      if (tracked && !progress.days.has(key) && s.end - s.start > 2 * began) {
+        const first = progress.pending[0];
+        add(`${id} begin`, s.start + began, `Have you started ${goal.name}? ${first ? `Start with ${first}.` : "Begin with the first small step."}`, routine.goalCheckSound, false);
+      }
     });
   }
   // Every one of them is said. Something scheduled in the night, past bed time, or an event soon after waking (within READY_AFTER_WAKING,
@@ -323,6 +433,12 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
       const said = evening.map(o => `${(o.task.title || "An event").split("\n")[0].slice(0, 60)} at ${o.time}`).join(", ");
       add(`evening ${evening.map(o => o.time).join(",")}`, notice, `This evening you have ${said}.`, routine.eventWarnSound);
     }
+  }
+  // The Goal Shepherd's check-in, a meeting putting it off until the meeting is over.
+  if (isTimeText(routine.goalCheckAt)) {
+    let notice = timeMinutes(routine.goalCheckAt);
+    for (const m of [...busy].sort((a, b) => a.start - b.start || a.end - b.end)) if (m.start <= notice && notice < m.end) notice = m.end;
+    goalCheckins(goals, tasks, key, routine).forEach(({ goal, kind, text }, i) => add(`goal ${goal.id} ${kind}`, notice + GOAL_NUDGE_GAP * i, text, routine.goalCheckSound, false));
   }
   return list.filter(a => !busy.some(m => a.at >= m.start && a.at < m.end)).sort((a, b) => a.at - b.at);
 }
@@ -391,4 +507,4 @@ function routineLines(saved, weekday, record) {
   return lines;
 }
 
-if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes };
+if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, goalProgress, goalCheckin, goalCheckins };

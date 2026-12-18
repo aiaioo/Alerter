@@ -260,3 +260,34 @@ console.log("routine tests passed");
   const made = rr.alarmsFor("2026-12-14", rr.routineOf({ wakeMusic: "youtu.be/dQw4w9WgXcQ" }), [], []);
   assert.deepEqual(made.filter(a => a.prelude).map(a => [a.id, a.prelude]), [["wake", "/player?v=dQw4w9WgXcQ"]]);
 }
+
+// ---- What the Goal Shepherd can see of the work for a goal (goalProgress), and what it says (goalCheckin) ----
+{
+  const key = "2026-12-14";
+  const goal = { id: "g", name: "Thesis", slots: [], activity: [{ from: "2026-12-01", to: "2026-12-05" }, { from: "2026-12-08" }],
+    worked: [{ day: "2026-12-12", minutes: 90 }, { day: "2026-12-20", minutes: 10 }, { day: "x", minutes: 5 }, { day: "2026-12-11", minutes: 0 }] };
+  const tasks = [
+    { id: "a", goal: "g", repeat: "once", title: "Later\nline two", due: "2026-12-20", done: false },
+    { id: "b", goal: "g", repeat: "once", title: "Sooner", due: "2026-12-16", done: false },
+    { id: "c", goal: "g", repeat: "once", title: "Undated", done: false },
+    { id: "d", goal: "g", repeat: "once", title: "Done", done: true, doneOn: "2026-12-13" },
+    { id: "e", goal: "g", repeat: "weekly", title: "Gym", places: [{ done: { "2026-12-07": true, "2026-12-21": true } }] },
+    { id: "f", goal: "other", repeat: "once", title: "Not mine", done: true, doneOn: "2026-12-14" },
+  ];
+  const p = r.goalProgress(goal, tasks, key);
+  assert.deepEqual([p.linked, p.total, p.done, p.minutes, p.last, p.age, p.idle], [5, 4, 1, 90, "2026-12-13", 6, 1]);
+  assert.deepEqual([...p.days].sort(), ["2026-12-07", "2026-12-12", "2026-12-13"]); // nothing from after the day, nothing without minutes
+  assert.deepEqual(p.pending, ["Sooner", "Later", "Undated"]); // soonest first, first line only, undated last
+  // The age counts from the period that is still running; a goal with none has no age.
+  assert.equal(r.goalProgress({ ...goal, activity: [{ from: "2026-12-01", to: "2026-12-05" }] }, [], key).age, null);
+  assert.equal(r.goalProgress({ id: "x" }, [], key).idle, null);
+  assert.equal(r.goalCheckin({ ...goal, slots: [{ day: 1, start: 0, end: 60 }] }, tasks, key, r.routineOf({}))?.kind, undefined); // active yesterday: fine
+  const stuck = r.goalCheckin({ ...goal, slots: [{ day: 1, start: 0, end: 60 }] }, tasks, "2026-12-30", r.routineOf({}));
+  assert.deepEqual([stuck.kind, stuck.text], ["stalled", "You haven't made progress on Thesis for 9 days. Please allocate time for it today."]);
+  // The settings: 0 turns a kind off.
+  assert.equal(r.goalCheckin({ ...goal, slots: [{ day: 1, start: 0, end: 60 }] }, tasks, "2026-12-30", r.routineOf({ goalStallDays: 0 })), null);
+  assert.equal(r.goalCheckin({ ...goal, due: "2026-12-16" }, tasks, key, r.routineOf({ goalDueDays: 0 }))?.kind, "notime");
+  assert.equal(r.goalCheckin({ ...goal, due: "2026-12-16" }, tasks, key, r.routineOf({}))?.text, "Thesis is due in 2 days. 1 of 4 tasks done. Set aside time for it now.");
+  assert.equal(r.routineOf({}).goalCheckAt, "10:00");
+}
+console.log("goal check-in tests passed");

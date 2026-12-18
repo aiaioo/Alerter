@@ -50,7 +50,8 @@ async function saveFields(value) {
 let routine = routineOf(store.get("routine"));
 // The fields of the other Shepherds' cards (sleepshepherd.js, goalshepherd.js, eventshepherd.js).
 const OTHER_SHEPHERDS = ["bed", "bedSound", "bedRepeat", "bedName", "bedSay", "bedMinutes", "sleepBefore", "sleepAfter", "warnMinutes", "warnAgain", "warnSound", "warnRepeat",
-  "eventEarlyMinutes", "eventWarnMinutes", "eventWarnAgain", "eventWarnSound", "eventWarnRepeat", "nightWarnMinutes"];
+  "eventEarlyMinutes", "eventWarnMinutes", "eventWarnAgain", "eventWarnSound", "eventWarnRepeat", "nightWarnMinutes",
+  "goalCheckAt", "goalCheckSound", "goalDueDays", "goalStallDays", "goalStartMinutes"];
 // Which morning is being edited: a working day's, or a holiday's.
 let editing = "work";
 const morning = () => editing === "off" ? routine.off : routine;

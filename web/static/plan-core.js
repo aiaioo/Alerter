@@ -139,8 +139,12 @@ const movePlace = (task, id, date, time) => changePlace(task, id, p => ({ ...p, 
 const moveOne = (task, id, orig, date, time, length) => changePlace(task, id, p =>
   ({ ...p, moved: { ...p.moved, [orig]: { date, time, length: length ?? p.moved[orig]?.length } } }));
 
+// A one-time task that is done keeps the day it was ("doneOn"), which tells the Goal Shepherd when its goal last moved on.
 function withDone(task, id, orig, value) {
-  if (task.repeat === "once") return { ...task, done: value };
+  if (task.repeat === "once") {
+    const { doneOn, ...rest } = task;
+    return value ? { ...rest, done: true, doneOn: task.done && doneOn ? doneOn : keyOf(new Date()) } : { ...rest, done: false };
+  }
   return changePlace(task, id, p => {
     const done = { ...p.done };
     if (value) done[orig] = true;

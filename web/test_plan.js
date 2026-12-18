@@ -25,6 +25,12 @@ assert.deepEqual(["07", "08", "09"].map(d => on(report, `2026-12-${d}`)), [1, 0,
 assert.equal(p.addPlace(report, "2026-12-09", "14:00", newId).places.length, 2);
 const ticked = p.withDone(report, report.places[0].id, "2026-12-07", true);
 assert.equal(p.occurrences(ticked, "2026-12-09")[0].done, true);
+// A one-time task done keeps the day it was done, for the Goal Shepherd; taking the tick back forgets it.
+const today = p.keyOf(new Date());
+assert.deepEqual([ticked.done, ticked.doneOn], [true, today]);
+assert.equal(p.withDone({ ...ticked, doneOn: "2026-12-01" }, null, null, true).doneOn, "2026-12-01");
+const unticked = p.withDone(ticked, null, null, false);
+assert.deepEqual([unticked.done, "doneOn" in unticked], [false, false]);
 
 const gym = task("twice", "2026-12-07");
 assert.equal(gym.places.length, 2);

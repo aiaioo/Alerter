@@ -70,7 +70,8 @@ READY_AFTER_WAKING = 180  # minutes
 WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush, but the day is waiting for you."
 DEFAULTS = {"enabled": True, "lockUntilReady": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
             "warnSound": "voice", "warnMinutes": 30, "warnAgain": 5, "nightWarnMinutes": 60, "eventWarnSound": "voice", "eventWarnMinutes": 30, "eventWarnAgain": 5, "bedName": "Get into bed",
-            "eventEarlyMinutes": [480, 240, 120, 60], "eveningFrom": "17:00", "eveningNoticeAt": "13:00"}
+            "eventEarlyMinutes": [480, 240, 120, 60], "eveningFrom": "17:00", "eveningNoticeAt": "13:00",
+            "goalCheckAt": "10:00", "goalCheckSound": "voice", "goalDueDays": 7, "goalStallDays": 5, "goalStartMinutes": 10}
 
 
 
@@ -155,6 +156,129 @@ def meeting_times(tasks, key):
             for o in _occurrences(task, key) if o["time"] and not o["done"]]
 
 
+# ---- What the Goal Shepherd checks, as in routine-core.js ----
+# Once a day ("goalCheckAt") it speaks of the goals that need a word, a few at a time: one with a day to finish
+# by that is near ("goalDueDays" days, or just past), one with nothing listed or logged that would meet it, one
+# with no hours given to it, and one with no progress for "goalStallDays" days. And "goalStartMinutes" after a goal's
+# hours begin, it asks whether the user has started, if the goal's work is followed and nothing has been done for it that day. What is done for a goal
+# is seen in the tasks and events put under it (their "goal" is the goal's id; a one-time one done shows on the day
+# in its "doneOn", a repeating one on the days of its ticks) and in the goal's "worked" log: [{ day, minutes }].
+GOAL_NUDGE_MAX = 3   # the most goals spoken of in a day
+GOAL_NUDGE_GAP = 3   # minutes from one to the next
+GOAL_EMPTY_DAYS = 2  # days a goal may be active with nothing listed or logged
+GOAL_LATE_DAYS = 14  # days after the day to finish by that a goal is still spoken of
+
+
+def _is_day(value):
+    try:
+        return isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) is not None and bool(date.fromisoformat(value))
+    except ValueError:
+        return False
+
+
+def _is_time(value):
+    return isinstance(value, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value) is not None
+
+
+def _whole(value):
+    """A whole number of at least 0 from a saved value, or 0."""
+    try:
+        return max(0, int(float(value)))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def _days_between(a, b):
+    return (_day(b) - _day(a)).days
+
+
+def _number_text(minutes):
+    """Minutes as hours to a tenth, as text: 150 is "2.5", 120 is "2"."""
+    tenths = (minutes * 10 + 30) // 60
+    return f"{tenths // 10}" if tenths % 10 == 0 else f"{tenths // 10}.{tenths % 10}"
+
+
+def goal_progress(goal, tasks, key):
+    """What can be seen of the work for a goal by day "key": its one-time tasks and events (total, done), the
+    minutes logged, the days something was done (days), the last of them, the days since then, or since the goal
+    became active if there is none (idle), the goal's age in days (None if not known), the tasks still to do, soonest first."""
+    mine = [t for t in tasks or [] if t.get("goal") == goal.get("id")]
+    once = [t for t in mine if t.get("repeat", "once") == "once"]
+    worked = [w for w in goal.get("worked") or [] if isinstance(w, dict) and _is_day(w.get("day")) and w["day"] <= key and _whole(w.get("minutes")) > 0]
+    days = {w["day"] for w in worked}
+    days |= {t["doneOn"] for t in once if t.get("done") and _is_day(t.get("doneOn")) and t["doneOn"] <= key}
+    days |= {d for t in mine if t.get("repeat", "once") != "once" for p in t.get("places") or [] for d in (p.get("done") or {}) if _is_day(d) and d <= key}
+    periods = goal.get("activity") or []
+    period = periods[-1] if periods and isinstance(periods[-1], dict) else {}
+    since = period["from"] if _is_day(period.get("from")) and not period.get("to") else None
+    last = max(days) if days else None
+    pending = sorted((t for t in once if not t.get("done")), key=lambda t: t.get("due") if _is_day(t.get("due")) else "9999-99-99")
+    return {"linked": len(mine), "total": len(once), "done": sum(1 for t in once if t.get("done")),
+            "minutes": sum(_whole(w["minutes"]) for w in worked), "days": days, "last": last,
+            "age": max(0, _days_between(since, key)) if since else None,
+            "idle": max(0, _days_between(last or since, key)) if (last or since) else None,
+            "pending": [((t.get("title") or "A task").split("\n")[0])[:60] for t in pending]}
+
+
+def _progress_text(p, goal):
+    estimate = goal.get("estimate")
+    if p["total"]:
+        return f"{p['done']} of {p['total']} task{'' if p['total'] == 1 else 's'} done."
+    if p["minutes"]:
+        hours = _number_text(p["minutes"])
+        word = "hour" if hours == "1" else "hours"
+        if isinstance(estimate, (int, float)) and not isinstance(estimate, bool) and estimate > 0:
+            return f"{hours} of {int(estimate) if estimate == int(estimate) else estimate} hours logged."
+        return f"{hours} {word} logged."
+    return "No progress is recorded yet."
+
+
+def goal_checkin(goal, tasks, key, routine, progress=None):
+    """What the Goal Shepherd says of a goal on day "key": (kind, days left, text), or None. The kinds, most
+    pressing first: "due", "empty" (nothing seen that would meet it), "notime" (no hours given to it) and "stalled"."""
+    p = progress or goal_progress(goal, tasks, key)
+    name = goal.get("name") or "A goal"
+    notime = not any(s.get("end", 0) > s.get("start", 0) for s in goal.get("slots") or [])
+    empty = p["age"] is not None and p["age"] >= GOAL_EMPTY_DAYS and p["linked"] == 0 and not p["days"]
+    near = _whole(routine.get("goalDueDays"))
+    left = _days_between(key, goal["due"]) if near and _is_day(goal.get("due")) else None
+    if left is not None and -GOAL_LATE_DAYS <= left <= near:
+        when = ("was due yesterday" if left == -1 else f"was due {-left} days ago") if left < 0 else "is due " + ("today" if left == 0 else "tomorrow" if left == 1 else f"in {left} days")
+        text = f"{name} {when}. {_progress_text(p, goal)}"
+        if p["total"] and p["done"] == p["total"]:
+            text += " Everything listed is done. Mark the goal as met if it is finished."
+        elif notime:
+            text += " Set aside time for it now."
+        elif empty:
+            text += " List the tasks still to do, one at a time."
+        return ("due", left, text)
+    if empty:
+        return ("empty", 0, f"I can't see anything you're doing to meet {name}. List the tasks that would meet it, one at a time. What is the first one?"
+                + (" Then give it some hours." if notime else ""))
+    if notime and p["age"] is not None and p["age"] >= 1:
+        return ("notime", 0, f"You haven't set aside any time for {name}. Please allocate time for it.")
+    stall = _whole(routine.get("goalStallDays"))
+    if stall and not notime and p["idle"] is not None and p["idle"] >= stall:
+        return ("stalled", 0, f"You haven't made progress on {name} for {p['idle']} days. Please allocate time for it today." if p["last"]
+                else f"You haven't made any progress on {name} yet. Please allocate time for it today.")
+    return None
+
+
+def goal_checkins(goals, tasks, key, routine):
+    """The goals to speak of on day "key", at most GOAL_NUDGE_MAX, as (goal, kind, text): those due soonest, then those
+    with nothing listed, with no hours, and with no progress. Of the last three, which of them come first turns with the
+    day, so that every goal has its turn."""
+    found = [(g, c) for g in goals or [] if not g.get("met") and not g.get("inactive") for c in [goal_checkin(g, tasks, key, routine)] if c]
+    due = sorted((f for f in found if f[1][0] == "due"), key=lambda f: f[1][1])
+    rest = [f for f in found if f[1][0] != "due"]
+    if rest:
+        turn = (_day(key) - date(1970, 1, 1)).days % len(rest)
+        rest = rest[turn:] + rest[:turn]
+    rank = {"empty": 0, "notime": 1, "stalled": 2}
+    rest.sort(key=lambda f: rank[f[1][0]])
+    return [(g, c[0], c[2]) for g, c in (due + rest)[:GOAL_NUDGE_MAX]]
+
+
 # ---- Alarms, as in routine-core.js ----
 
 # The video of a YouTube link, as youtubeVideo in routine-core.js.
@@ -221,9 +345,13 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
             {"quiet": True, **({"minutes": int(st.get("minutes") or 0)} if st.get("sound") == "lullaby" else {})})
         at += int(st.get("minutes") or 0)
     warn, warn_again = int(routine["warnMinutes"] or 0), int(routine.get("warnAgain") or 0)
+    began = _whole(routine.get("goalStartMinutes"))
     for goal in goals or []:
         if goal.get("met") or goal.get("inactive"):
             continue
+        progress = goal_progress(goal, tasks, key) if began else None
+        # Only for a goal whose work is followed: something is put under it, or logged for it.
+        tracked = bool(progress) and bool(progress["linked"] or progress["days"])
         todays = [s for s in goal.get("slots", []) if s["day"] == day]
         first_start = min((s["start"] for s in todays), default=0)
         for i, slot in enumerate(todays):
@@ -244,6 +372,11 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
             if before:
                 add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
             add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
+            # Some minutes into the hours: has anything been done for the goal today? If not, it says where to begin.
+            if tracked and key not in progress["days"] and slot["end"] - slot["start"] > 2 * began:
+                first = progress["pending"][0] if progress["pending"] else None
+                add(f"{id} begin", slot["start"] + began, f"Have you started {name}? " + (f"Start with {first}." if first else "Begin with the first small step."),
+                    routine["goalCheckSound"], False)
     # Every one of them is said. Something scheduled in the night, past bed time, or an event soon after waking (within READY_AFTER_WAKING,
     # for which the user has to be ready): an hour before bed (nightWarnMinutes), one alarm says what, so that
     # the user can set an alarm to wake up for it. Tonight's things from bed time to midnight, and tomorrow's
@@ -320,6 +453,14 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
         if evening:
             add("evening " + ",".join(time for time, _ in evening), notice,
                 "This evening you have " + ", ".join(f"{title} at {time}" for time, title in evening) + ".", routine["eventWarnSound"])
+    # The Goal Shepherd's check-in, a meeting putting it off until the meeting is over.
+    if _is_time(routine["goalCheckAt"]):
+        notice = _minutes(routine["goalCheckAt"])
+        for s, e in sorted(busy):
+            if s <= notice < e:
+                notice = e
+        for i, (goal, kind, text) in enumerate(goal_checkins(goals, tasks, key, routine)):
+            add(f"goal {goal.get('id')} {kind}", notice + GOAL_NUDGE_GAP * i, text, routine["goalCheckSound"], False)
     return sorted((a for a in alarms if not any(s <= a["at"] < e for s, e in busy)), key=lambda a: a["at"])
 
 

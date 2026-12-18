@@ -31,6 +31,7 @@
     </section>
   </aside>
 </div>
+<div id="plan-link" data-plan="{{ url_for('plan') }}" hidden></div>
 <div id="goal-page" hidden>
   <p><a href="#">← All goals</a></p>
   <section class="card goal">
@@ -40,6 +41,7 @@
       <button class="primary">Rename</button>
     </form>
     <p class="muted" id="d-total"></p>
+    <div id="d-advice"></div>
     <div id="d-state"></div>
     <div class="actions" id="d-delete"></div>
   </section>

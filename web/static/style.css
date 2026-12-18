@@ -860,3 +860,14 @@ p.spaced { margin-bottom: 2.5em; }
 @keyframes alert-flash { 50% { box-shadow: 0 0 0 5px var(--danger); } }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 8px; }
 .legend i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 4px; }
+
+/* The Goal Shepherd on a goal: what it would say, a card's short note, and the tasks under a goal. */
+.advice { margin-top: 10px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); border-left: 4px solid var(--accent); }
+.advice p { margin: 0 0 8px; font-weight: 600; }
+.advice .actions { margin: 0; }
+.needs { font-size: 0.8rem; font-weight: 600; }
+.goal-tasks li { justify-content: flex-start; }
+.goal-tasks li.done a.task span { text-decoration: line-through; color: var(--muted); }
+.goal-tasks a.task { flex: 1; display: flex; flex-direction: column; padding: 2px 4px; }
+.goal-tasks a.task small { color: var(--muted); }
+progress { width: 100%; }

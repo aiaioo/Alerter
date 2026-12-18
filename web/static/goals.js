@@ -505,6 +505,9 @@ function stateBand(goal) {
 // hours may still overlap.
 function deleteGoal(goal) {
   removed.push(goal);
+  // Its tasks and events stay, under no goal.
+  const mine = allTasks().filter(t => t.goal === goal.id);
+  if (mine.length) store.set("tasks", allTasks().map(t => t.goal === goal.id ? { ...t, goal: undefined } : t));
   goals = goals.filter(g => g !== goal).map(g => g.subgoals?.includes(goal.id)
     ? { ...g, subgoals: [...new Set([...g.subgoals.filter(v => v !== goal.id), ...(goal.subgoals || [])])] } : g);
 }
@@ -579,6 +582,116 @@ function activityPanel(goal) {
     element("ul", { className: "items hour-list" }, ...rows)];
 }
 
+// ---- Progress, and the tasks and events under a goal ----
+// A task or event is under a goal when its "goal" is the goal's id (set here, or in its details on the Plan page). What is
+// done for a goal is seen in those that are done, and in the time logged for it (its "worked": [{ day, minutes }]); the Goal
+// Shepherd (routine-core.js) speaks of goals with no progress, no hours, nothing listed, or a day to finish by that is near.
+
+const allTasks = () => (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
+const planAddress = () => $("plan-link").dataset.plan;
+const saveTasks = list => store.set("tasks", list);
+const todayKey = () => dayKey(new Date());
+const routineNow = () => routineOf(store.get("routine"));
+const progressOf = goal => goalProgress(goal, allTasks(), todayKey());
+const adviceFor = goal => goal.met || goal.inactive ? null : goalCheckin(goal, allTasks(), todayKey(), routineNow());
+
+// What a goal needs, in short, for its card: none if it is doing well.
+const NEEDS = { due: "Due soon", empty: "Nothing listed", notime: "No hours", stalled: "No progress" };
+
+// "3 days ago", "yesterday", "today".
+const agoText = days => days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+
+// How far along a goal is, a bar and in words, and a way to log time spent on it.
+function progressPanel(goal) {
+  const p = progressOf(goal);
+  const estimateMinutes = Number(goal.estimate) > 0 ? goal.estimate * 60 : 0;
+  const bar = p.total ? { value: p.done, max: p.total } : estimateMinutes && p.minutes ? { value: Math.min(p.minutes, estimateMinutes), max: estimateMinutes } : null;
+  const last = p.last ? `Last progress ${agoText(dayGap(p.last, todayKey()))}.` : "Nothing done for it yet.";
+  const parts = [element("p", { className: "muted", textContent: `${progressText(p, goal)} ${p.total && p.minutes ? `${hoursText1(p.minutes)} h logged. ` : ""}${last}` })];
+  if (bar) parts.push(element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` }));
+  if (goal.met) return parts;
+  const minutes = element("input", { type: "number", min: 5, max: 1440, step: 5, value: 30, required: true, ariaLabel: "Minutes worked" });
+  const day = element("input", { type: "date", value: todayKey(), max: todayKey(), required: true, ariaLabel: "Day worked" });
+  const form = element("form", { className: "slot-form" }, element("label", {}, "Minutes worked ", minutes), element("label", {}, "Day ", day),
+    element("button", { className: "primary", textContent: "Log time" }));
+  form.onsubmit = event => {
+    event.preventDefault();
+    const entry = { day: day.value, minutes: Math.round(Number(minutes.value)) };
+    if (!(entry.minutes > 0) || !day.value) return;
+    change(goal.id, g => ({ ...g, worked: [...(g.worked || []), entry].sort((a, b) => a.day.localeCompare(b.day)).slice(-500) }));
+  };
+  const entries = [...(goal.worked || [])].reverse().slice(0, 8).map(w => {
+    const row = element("li", {}, element("span", { textContent: `${new Date(`${w.day}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}: ${w.minutes} min` }),
+      button("✕", () => change(goal.id, g => { const at = (g.worked || []).indexOf((g.worked || []).find(x => x.day === w.day && x.minutes === w.minutes)); return { ...g, worked: (g.worked || []).filter((_, i) => i !== at) }; }),
+        { title: "Remove", ariaLabel: `Remove ${w.minutes} minutes on ${w.day}` }));
+    return row;
+  });
+  return [...parts, form, ...(entries.length ? [element("ul", { className: "items hour-list" }, ...entries)] : [])];
+}
+
+// When a task or event is, in words.
+function taskWhen(task) {
+  if (task.repeat === "once" && task.due) return `Finish by ${new Date(`${task.due}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}${task.dueTime ? ` ${task.dueTime}` : ""}`;
+  const at = nextOccurrence(task, todayKey());
+  const day = at && new Date(`${at.date}T12:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  return task.repeat !== "once" ? `${REPEATS[task.repeat]}${at ? `, next ${day}${at.time ? ` ${at.time}` : ""}` : ""}` : at ? `${at.date < todayKey() ? "Was on" : "On"} ${day}${at.time ? ` ${at.time}` : ""}` : "Not on the calendar";
+}
+
+// The tasks and events under a goal, to tick off, take out or open; a way to list them one at a time; and to bring in others.
+function tasksPanel(goal) {
+  const mine = allTasks().filter(t => t.goal === goal.id);
+  const rows = mine.map(task => {
+    const once = task.repeat === "once";
+    const tick = once ? element("input", { type: "checkbox", checked: !!task.done, ariaLabel: `Done: ${task.title.split("\n")[0]}` }) : null;
+    if (tick) tick.onchange = () => { saveTasks(allTasks().map(t => t.id === task.id ? withDone(t, null, null, tick.checked) : t)); render(); };
+    return element("li", { className: task.done ? "done" : "" }, ...(tick ? [tick] : []),
+      element("a", { href: `${planAddress()}#todo=${encodeURIComponent(task.id)}`, className: "task", draggable: false },
+        element("span", { textContent: `${once ? "" : "↻ "}${task.title.split("\n")[0]}` }), element("small", { textContent: taskWhen(task) })),
+      button("✕", () => { saveTasks(allTasks().map(t => t.id === task.id ? { ...t, goal: undefined } : t)); render(); },
+        { title: "Take out of this goal", ariaLabel: `Take ${task.title.split("\n")[0]} out of ${goal.name}` }));
+  });
+  const list = element("ul", { className: "items hour-list goal-tasks" }, ...(rows.length ? rows : [element("li", { className: "muted", textContent: "Nothing listed yet" })]));
+  if (goal.met) return [list];
+  // One at a time: what is the next thing that would take it nearer to done?
+  const title = element("input", { id: "t-new", type: "text", maxlength: 200, required: true, pattern: ".*\\S.*", placeholder: mine.length ? "The next task" : "The first task", ariaLabel: `A task for ${goal.name}` });
+  const by = element("input", { type: "date", ariaLabel: "Finish by (optional)" });
+  const add = element("form", { className: "slot-form" }, element("label", {}, "A task that would take this goal nearer to done ", title),
+    element("label", {}, "Finish by (optional) ", by), element("button", { className: "primary", textContent: "Add task" }));
+  add.onsubmit = event => {
+    event.preventDefault();
+    const text = title.value.trim();
+    if (!text) return;
+    saveTasks([...allTasks(), { id: crypto.randomUUID(), title: text, repeat: "once", length: 30, due: by.value || null, dueTime: null, done: false, places: [], goal: goal.id }]);
+    render();
+    $("t-new")?.focus(); // ready for the next one
+  };
+  // Something already on the list, to bring under this goal.
+  const others = byProximity(allTasks().filter(t => !t.goal && !t.done && !t.kind), todayKey()).slice(0, 100);
+  const pick = element("select", { ariaLabel: "A task or event to put under this goal" }, new Option("Choose one…", ""), ...others.map(t => new Option(t.title.split("\n")[0].slice(0, 80), t.id)));
+  const bring = element("form", { className: "slot-form" }, element("label", {}, "Or one that is already on your list ", pick), element("button", { textContent: "Put under this goal" }));
+  bring.onsubmit = event => {
+    event.preventDefault();
+    if (!pick.value) return;
+    saveTasks(allTasks().map(t => t.id === pick.value ? { ...t, goal: goal.id } : t));
+    render();
+  };
+  return [list, add, ...(others.length ? [bring] : [])];
+}
+
+// What the Goal Shepherd would say of the goal now, with a way to act on it.
+function adviceBanner(goal) {
+  const advice = adviceFor(goal);
+  if (!advice) return [];
+  const go = (text, id) => button(text, () => { const node = $(id); node?.scrollIntoView({ block: "center" }); node?.focus?.(); });
+  const p = progressOf(goal);
+  const noHours = !goal.slots.some(s => s.end > s.start);
+  return [element("div", { className: "advice", role: "status" }, element("p", { textContent: advice.text }),
+    element("div", { className: "actions" },
+      ...(noHours || advice.kind === "stalled" || advice.kind === "notime" ? [go("Give it hours", "p-hours")] : []),
+      ...(advice.kind === "empty" || (advice.kind === "due" && p.pending.length === 0) ? [go("List its tasks", "t-new")] : []),
+      ...(advice.kind !== "empty" ? [go("Log time", "p-log")] : [])))];
+}
+
 // The goal's initial on its colour, or a tick once it is met.
 // A goal that has had its content looked at takes the picture of the content it has spent the most time on.
 function pictureOf(goal) {
@@ -607,6 +720,7 @@ function card(goal) {
   item.onpointerdown = event => startDrag(item, event, keepOrder);
   item.onclick = event => { if (!goal.met && !event.target.closest("button, details, select, .confirm")) pick(goal.id); };
   const picture = pictureOf(goal);
+  const advice = adviceFor(goal);
   // The title opens the goal's own page; a click elsewhere on the card picks the goal.
   const name = button(goal.name, () => { if (!goal.met) current = goal.id; location.hash = goal.id; }, { className: "name", title: `Details of ${goal.name}` });
   const meta = element("span", { className: "muted", textContent: total(goal) });
@@ -614,6 +728,7 @@ function card(goal) {
   const remove = button("✕", () => { doomed = goal.id; render(); }, { className: "close", title: "Delete", ariaLabel: `Delete ${goal.name}` });
   item.append(picture, name, ...(goal.met ? [element("div", { className: "row" }, meta, detailsButton(goal))] : []), type,
     ...(finishText(goal, new Date()) ? [finishLine(goal)] : []),
+    ...(advice ? [element("span", { className: "late needs", textContent: NEEDS[advice.kind], title: advice.text })] : []),
     element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove),
     stateBand(goal));
   if (!goal.met) item.append(hoursSection(goal), contentLink(goal), subgoalsSection(goal));
@@ -645,15 +760,22 @@ function showGoal(goal) {
   $("d-picture").replaceChildren(pictureOf(goal));
   $("d-picture").parentElement.style.setProperty("--c", goal.colour);
   $("d-total").replaceChildren(total(goal), element("br"), finishLine(goal));
+  $("d-advice").replaceChildren(...adviceBanner(goal));
   $("d-state").replaceChildren(stateBand(goal));
   $("d-delete").replaceChildren(doomed === goal.id ? confirmDelete(goal)
     : button("Delete goal", () => { doomed = goal.id; render(); }));
   const panel = (title, ...children) => element("section", { className: "card" }, element("h2", { textContent: title }), ...children);
   $("d-panels").replaceChildren(panel("Type", typeSelect(goal)),
     ...(goal.met ? [] : LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))),
-    panel("Finish by", finishForm(goal)), panel("Travel", travelForm(goal)), panel("Hours each week", ...hoursPanel(goal)),
+    panel("Finish by", finishForm(goal)), panel("Progress", ...progressPanel(goal)), panel("Tasks and events", ...tasksPanel(goal)),
+    panel("Travel", travelForm(goal)), panel("Hours each week", ...hoursPanel(goal)),
     ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal))]),
     panel("Days active", ...activityPanel(goal)));
+  // Where the banner's buttons lead.
+  const find = title => [...$("d-panels").children].find(n => n.querySelector("h2")?.textContent === title);
+  const hours = find("Hours each week"), progress = find("Progress");
+  if (hours) { hours.id = "p-hours"; hours.tabIndex = -1; }
+  if (progress) progress.querySelector("input[type=number]")?.setAttribute("id", "p-log");
 }
 
 $("detail-form").onsubmit = event => {
@@ -734,7 +856,7 @@ $("new-goal").onsubmit = event => {
 };
 
 addEventListener("store", event => {
-  if (event.detail === "content-time") render();
+  if (event.detail === "content-time" || event.detail === "tasks" || event.detail === "routine") render();
   if (event.detail === "goals" || event.detail === NEXT_KEY) { goals = load(); known = snapshot(goals); render(); }
   // The wake and bed lines come from the routine, which is edited on the Shepherd page.
   if (event.detail === "routine") $("week").replaceChildren(weekGrid());

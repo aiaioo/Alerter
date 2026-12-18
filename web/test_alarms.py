@@ -109,6 +109,111 @@ console.log(JSON.stringify(cases.map(c => c.dates.map(d =>
 else:
     print("(node not found: not comparing with routine-core.js)")
 
+# ---- The Goal Shepherd: check-ins on goals, and a nudge to start ----
+active = lambda day: [{"from": day}]
+g_due = {"id": "d", "name": "Report", "slots": [{"day": 3, "start": 600, "end": 720}], "due": "2026-12-17", "estimate": 10,
+         "activity": active("2026-12-01"), "worked": [{"day": "2026-12-10", "minutes": 150}]}
+g_empty = {"id": "e", "name": "Garden", "slots": [{"day": 2, "start": 600, "end": 660}], "activity": active("2026-12-10")}
+g_none = {"id": "z", "name": "Read", "slots": [], "activity": active("2026-12-01"), "worked": [{"day": "2026-12-13", "minutes": 20}]}
+g_stuck = {"id": "s", "name": "Piano", "slots": [{"day": 3, "start": 900, "end": 960}], "activity": active("2026-11-01"), "worked": [{"day": "2026-12-05", "minutes": 30}]}
+g_work = {"id": "t", "name": "Thesis", "slots": [{"day": 1, "start": 600, "end": 720}, {"day": 1, "start": 900, "end": 930}], "activity": active("2026-12-01"), "due": "2026-12-14", "dueTime": "17:00"}
+g_new = {"id": "f", "name": "Fresh", "slots": []}
+g_off = {"id": "o", "name": "Paused", "slots": [], "inactive": True, "activity": active("2026-11-01")}
+watched = [g_due, g_empty, g_none, g_stuck, g_work, g_new, g_off]
+linked = [
+    task("t1", "Draft chapter 1\nwith notes", "once", place("2026-12-20", None), goal="t", due="2026-12-19"),
+    task("t2", "Collect sources", "once", goal="t", done=True, doneOn="2026-12-10"),
+    task("t3", "Outline", "once", goal="t", due="2026-12-15"),
+    task("t4", "Gym", "weekly", place("2026-12-07", "07:00", 30, done={"2026-12-07": True, "2026-12-14": True}), goal="s"),
+    task("t5", "Other", "once", goal="nobody"),
+]
+nudge_routines = [{"enabled": True}, {"enabled": True, "goalCheckAt": "12:30", "goalCheckSound": "chime", "goalDueDays": 2, "goalStallDays": 3, "goalStartMinutes": 20},
+                  {"enabled": True, "goalCheckAt": ""}, {"enabled": True, "goalStartMinutes": 0, "goalDueDays": 0, "goalStallDays": 0},
+                  {"enabled": True, "goalCheckSound": "none"}, {"enabled": True, "goalCheckAt": "09:30", "goalStartMinutes": 70}]
+nudge_dates = ["2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-20", "2026-12-31"]
+nudge_tasks = linked + [tasks[0]]
+meeting = timed("mtg", "10:00", 60, title="Meeting")
+if shutil.which("node"):
+    script = """
+const fs = require("fs");
+Object.assign(globalThis, require("./static/plan-core.js"));
+const r = require("./static/routine-core.js");
+const { routines, goals, tasks, dates } = JSON.parse(fs.readFileSync(0, "utf8"));
+console.log(JSON.stringify(routines.map(rt => dates.map(d => r.alarmsFor(d, r.routineOf(rt), goals, tasks.map(t => upgrade(t, () => "x"))).filter(a => /^(goal |\\S+ \\d+@\\d+ begin)/.test(a.id))))));
+"""
+    done = subprocess.run(["node", "-e", script], input=json.dumps({"routines": nudge_routines, "goals": watched, "tasks": nudge_tasks + [meeting], "dates": nudge_dates}), cwd=HERE, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    expected, spoken = json.loads(done.stdout), 0
+    for rt, per_day in zip(nudge_routines, expected):
+        for day, js in zip(nudge_dates, per_day):
+            py = [a for a in python_alarms(rt, watched, nudge_tasks + [meeting], day) if a["id"].startswith("goal ") or a["id"].endswith(" begin")]
+            assert py == js, f"{day} {rt}:\n python {py}\n js     {js}"
+            spoken += len(py)
+    assert spoken > 40, spoken  # the cases do say things
+
+def check(day, routine=None, goals=watched, with_tasks=nudge_tasks):
+    return [(a["id"], a["at"], a["text"]) for a in python_alarms({"enabled": True, **(routine or {})}, goals, with_tasks, day) if a["id"].startswith("goal ")]
+# A Monday: the goal due soonest first (Thesis is due today, with one of three tasks done and no time left over), then those with nothing listed.
+monday = check("2026-12-14")
+assert [i for i, _, _ in monday] == ["goal t due", "goal d due", "goal e empty"], monday
+assert monday[0][1:] == (600, "Thesis is due today. 1 of 3 tasks done."), monday[0]
+assert monday[1][1:] == (603, "Report is due in 3 days. 2.5 of 10 hours logged."), monday[1]
+assert monday[2][1:] == (606, "I can't see anything you're doing to meet Garden. List the tasks that would meet it, one at a time. What is the first one?"), monday[2]
+# Not past three a day; the rest wait their turn, and the turn moves on each day.
+assert len(monday) == 3
+later = check("2026-12-15")
+assert [i for i, _, _ in later] == ["goal t due", "goal d due", "goal e empty"]
+assert later[0][2].startswith("Thesis was due yesterday.") and later[1][2] == "Report is due in 2 days. 2.5 of 10 hours logged."
+assert dict((i, t) for i, _, t in check("2026-12-18"))["goal d due"].startswith("Report was due yesterday.")
+assert dict((i, t) for i, _, t in check("2026-12-20"))["goal d due"].startswith("Report was due 3 days ago.")
+assert not any(i.endswith(" due") for i, _, _ in check("2027-01-05"))  # long past: left alone
+# The ones without a day near: no hours at all, and no progress for days, and (with only those) every goal has its turn.
+rest = [g for g in watched if g["id"] in "zse"]
+kinds = dict((i, t) for i, _, t in check("2026-12-14", goals=rest, with_tasks=[]))
+assert list(kinds) == ["goal e empty", "goal z notime", "goal s stalled"]  # nothing listed, then no hours, then no progress
+assert kinds["goal z notime"] == "You haven't set aside any time for Read. Please allocate time for it."
+# Of more than three alike, a different three have their turn each day, and every goal gets one.
+many = [{**g_empty, "id": f"e{n}", "name": f"G{n}"} for n in range(5)]
+turns = [[i for i, _, _ in check(f"2026-12-{day}", goals=many, with_tasks=[])] for day in range(14, 19)]
+assert all(len(t) == 3 for t in turns) and len({tuple(t) for t in turns}) == 5 and {i for t in turns for i in t} == {f"goal e{n} empty" for n in range(5)}
+stalled = dict((i, t) for i, _, t in check("2026-12-14", goals=[g_stuck], with_tasks=[]))
+assert stalled == {"goal s stalled": "You haven't made progress on Piano for 9 days. Please allocate time for it today."}, stalled
+assert dict((i, t) for i, _, t in check("2026-12-14", goals=[{**g_stuck, "worked": []}], with_tasks=[]))["goal s empty"].startswith("I can't see anything")
+assert dict((i, t) for i, _, t in check("2026-12-14", goals=[{**g_stuck, "worked": []}], with_tasks=[task("x", "T", "once", goal="s")]))["goal s stalled"] == \
+    "You haven't made any progress on Piano yet. Please allocate time for it today."
+# A goal made today, or paused or met, is left alone; so is a goal with a day too far off.
+assert check("2026-12-14", goals=[g_new, g_off, {**g_empty, "met": True}], with_tasks=[]) == []
+assert check("2026-12-14", goals=[{**g_empty, "due": "2026-12-30"}], with_tasks=[])[0][0] == "goal e empty"
+# All the tasks done says so; nothing done says so, and asks for hours where there are none.
+done_all = [task("a", "A", "once", goal="d", done=True), task("b", "B", "once", goal="d", done=True)]
+assert check("2026-12-14", goals=[g_due], with_tasks=done_all)[0][2] == "Report is due in 3 days. 2 of 2 tasks done. Everything listed is done. Mark the goal as met if it is finished."
+nothing = {"id": "q", "name": "Q", "slots": [], "due": "2026-12-15", "activity": active("2026-12-13")}
+assert check("2026-12-14", goals=[nothing], with_tasks=[])[0][2] == "Q is due tomorrow. No progress is recorded yet. Set aside time for it now."
+assert check("2026-12-14", goals=[{**nothing, "slots": [{"day": 1, "start": 0, "end": 60}], "activity": active("2026-12-01")}], with_tasks=[])[0][2] == \
+    "Q is due tomorrow. No progress is recorded yet. List the tasks still to do, one at a time."
+# The settings: the time (empty: none), how near, and the sound.
+assert [a for a in check("2026-12-14", {"goalCheckAt": ""})] == [] and check("2026-12-14", {"goalCheckSound": "none"}) == []
+assert check("2026-12-14", {"goalCheckAt": "12:30", "goalDueDays": 2})[0][1] == 750 and [i for i, _, _ in check("2026-12-14", {"goalDueDays": 2})] == ["goal t due", "goal e empty", "goal z notime"]
+assert check("2026-12-14", {"goalCheckAt": "garbage"}) == []
+# A meeting at the time puts the check-in off until it is over (10:00 to 11:00).
+assert check("2026-12-14", {"goalCheckAt": "10:30"}, with_tasks=nudge_tasks + [meeting])[0][1] == 660 and check("2026-12-14", {"goalCheckAt": "10:30"}, with_tasks=nudge_tasks)[0][1] == 630
+# Starting: ten minutes into the hours of a goal that is followed, if nothing was done for it that day; starting with its soonest task.
+begins = lambda day, **r: [(a["id"], a["at"], a["text"]) for a in python_alarms({"enabled": True, **r}, watched, nudge_tasks, day) if a["id"].endswith(" begin")]
+assert begins("2026-12-14") == [("t 0@600 begin", 610, "Have you started Thesis? Start with Outline."), ("t 1@900 begin", 910, "Have you started Thesis? Start with Outline.")], begins("2026-12-14")
+assert begins("2026-12-14", goalStartMinutes=0) == [] and begins("2026-12-14", goalStartMinutes=20)[0][1] == 620
+assert [a[0] for a in begins("2026-12-14", goalStartMinutes=15)] == ["t 0@600 begin"]  # the half hour is not long enough for it
+# Done that day (a task ticked, hours logged), it says nothing.
+did = [{**x, "doneOn": "2026-12-14"} if x["id"] == "t2" else x for x in nudge_tasks]
+assert begins("2026-12-14") != [] and [a for a in python_alarms({"enabled": True}, watched, did, "2026-12-14") if a["id"].startswith("t ") and a["id"].endswith("begin")] == []
+logged = [{**g_work, "worked": [{"day": "2026-12-14", "minutes": 25}]}]
+assert [a for a in python_alarms({"enabled": True}, logged, [], "2026-12-14") if a["id"].endswith("begin")] == []
+assert [a["text"] for a in python_alarms({"enabled": True}, [{**g_work, "worked": [{"day": "2026-12-13", "minutes": 25}]}], [], "2026-12-14") if a["id"].endswith("begin")][0] \
+    == "Have you started Thesis? Begin with the first small step."
+# Goals nobody follows get no such nudge; and bad data is skipped, not fatal.
+assert [a for a in python_alarms({"enabled": True}, [g_empty], [], "2026-12-15") if a["id"].endswith("begin")] == []
+junk = {"id": "j", "name": "Junk", "slots": [], "worked": ["x", {"day": 5}, {"day": "2026-13-45", "minutes": 4}, {"day": "2026-12-13", "minutes": "many"}], "activity": ["x"], "due": "soon", "estimate": "lots"}
+assert check("2026-12-14", goals=[junk], with_tasks=[{"id": "w", "goal": "j", "repeat": "once", "places": [], "doneOn": 3, "done": True}]) == []
+
 # ---- Well ahead of an event with free time before it, and the evening's events early in the afternoon ----
 made = alarms.alarms_for("2026-12-14", {"enabled": True}, [], gappy)
 ahead = {(a["id"].split()[1], a["at"]) for a in made if " ahead" in a["id"]}
