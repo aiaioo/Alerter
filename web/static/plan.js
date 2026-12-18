@@ -252,7 +252,17 @@ function row(task) {
   if (!kindOf(task)) {
     const goal = element("select", { className: "goal-pick", ariaLabel: `Goal for ${shortName(task)}`, title: "The goal this is for" },
       ...goalChoices(store.get("goals"), task).map(o => new Option(o.value ? o.label : "No goal", o.value, false, o.value === (task.goal || ""))));
-    goal.onchange = () => replace({ ...task, goal: goal.value || undefined }, `${shortName(task)}: ${goal.value ? `for ${goal.selectedOptions[0].text}` : "no goal"}`);
+    goal.dataset.task = task.id;
+    // Saved as soon as it is changed: the dropdown's border flashes green once the server has it, red if it couldn't.
+    goal.onchange = async () => {
+      await replace({ ...task, goal: goal.value || undefined }, `${shortName(task)}: ${goal.value ? `for ${goal.selectedOptions[0].text}` : "no goal"}`);
+      // The list was drawn afresh, so the dropdown is found again.
+      const fresh = [...document.querySelectorAll("select.goal-pick")].find(s => s.dataset.task === task.id);
+      if (!fresh) return;
+      fresh.classList.remove("flash-saved", "flash-failed");
+      void fresh.offsetWidth; // so that the flash starts over
+      fresh.classList.add(document.getElementById("store-warning") ? "flash-failed" : "flash-saved");
+    };
     actions.append(goal);
   }
   actions.append(button("Details", () => openEditor(task.id), { className: "details-button", ariaLabel: `Details of ${shortName(task)}` }));
