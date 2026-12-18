@@ -61,12 +61,13 @@ function commit(next, message) {
   previous = tasks;
   pending = null;
   tasks = next.map(withTotal);
-  store.set("tasks", tasks);
+  const saved = store.set("tasks", tasks);
   $("message").textContent = message;
   $("status").hidden = false;
   clearTimeout(commit.timer);
   commit.timer = setTimeout(() => $("status").hidden = true, 8000);
   render();
+  return saved;
 }
 const find = id => tasks.find(t => t.id === id);
 const replace = (task, message) => commit(tasks.map(t => t.id === task.id ? task : t), message);
@@ -327,6 +328,23 @@ function chip(o) {
   open.title = `${task.title}${o.time ? ` at ${o.time}, ${o.length} minutes` : ""}`;
   const node = element("div", { className: `chip${o.done ? " done" : ""}` }, open);
   node.dataset.key = chipKey(o);
+  // A switch for Done, saved as soon as it is changed: the block's border flashes green once the server has it, red if it couldn't.
+  if (!kindOf(task)) {
+    const key = chipKey(o);
+    const done = element("input", { type: "checkbox", role: "switch", checked: o.done, ariaLabel: `Done: ${shortName(task)}`, title: o.done ? "Done" : "Mark done" });
+    done.onchange = async () => {
+      const value = done.checked;
+      await replace(withDone(task, o.place.id, o.orig, value), `${shortName(task)} marked ${value ? "done" : "not done"}`);
+      // The calendar was drawn afresh, so the block is found again.
+      const block = $("grid").querySelector(`.chip[data-key="${key}"]`);
+      if (!block) return;
+      block.classList.remove("flash-saved", "flash-failed");
+      void block.offsetWidth; // so that the flash starts over
+      block.classList.add(document.getElementById("store-warning") ? "flash-failed" : "flash-saved");
+    };
+    done.onclick = event => event.stopPropagation();
+    node.append(element("label", { className: "switch chip-done" }, done));
+  }
   if (pending && pending.id === task.id && pending.placeId === o.place.id && pending.date === o.date) {
     node.classList.add("pending-card");
     node.append(pendingNode());

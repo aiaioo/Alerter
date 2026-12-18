@@ -782,6 +782,14 @@ input.flash-failed, select.flash-failed, label.switch.flash-failed { animation: 
 label.switch.flash-saved, label.switch.flash-failed { border-radius: 8px; }
 @keyframes flash-field { 0%, 40% { border-color: var(--flash); box-shadow: 0 0 0 3px var(--flash); } }
 
+/* The Done switch in a block on the calendar, small, at its right; the block's border flashes as it is saved. */
+.chip .chip-done { flex: none; margin-left: auto; align-self: center; padding-left: 4px; }
+.chip .chip-done input { width: 22px; height: 12px; border-radius: 6px; }
+.chip .chip-done input::after { top: 1.5px; left: 1.5px; width: 9px; height: 9px; }
+.chip .chip-done input:checked::after { left: 11.5px; }
+.chip.flash-failed { animation: flash-failed 1.2s ease-out; }
+@keyframes flash-failed { from { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); } }
+
 /* A card flashes green as what was entered in it is saved. */
 .flash-saved { animation: flash-saved 1.2s ease-out; }
 @keyframes flash-saved { from { border-color: #22a559; box-shadow: 0 0 0 2px #22a559; } }
