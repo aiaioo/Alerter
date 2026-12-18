@@ -127,6 +127,9 @@ linked = [
     task("t4", "Gym", "weekly", place("2026-12-07", "07:00", 30, done={"2026-12-07": True, "2026-12-14": True}), goal="s"),
     task("t5", "Other", "once", goal="nobody"),
 ]
+g_slip = {**g_due, "id": "u", "name": "Tax", "slips": [{"on": "2026-12-08", "due": "2026-12-16", "was": "2026-12-10"}, {"on": "2026-12-12", "due": "2026-12-17", "was": "2026-12-16"}]}
+g_rest = {**g_due, "id": "r", "name": "Rest", "pausedUntil": "2026-12-16", "slips": [{"on": "2026-12-13", "due": "2026-12-20"}]}
+watched_x = watched + [g_slip, g_rest]
 nudge_routines = [{"enabled": True}, {"enabled": True, "goalCheckAt": "12:30", "goalCheckSound": "chime", "goalDueDays": 2, "goalStallDays": 3, "goalStartMinutes": 20},
                   {"enabled": True, "goalCheckAt": ""}, {"enabled": True, "goalStartMinutes": 0, "goalDueDays": 0, "goalStallDays": 0},
                   {"enabled": True, "goalCheckSound": "none"}, {"enabled": True, "goalCheckAt": "09:30", "goalStartMinutes": 70}]
@@ -141,12 +144,12 @@ const r = require("./static/routine-core.js");
 const { routines, goals, tasks, dates } = JSON.parse(fs.readFileSync(0, "utf8"));
 console.log(JSON.stringify(routines.map(rt => dates.map(d => r.alarmsFor(d, r.routineOf(rt), goals, tasks.map(t => upgrade(t, () => "x"))).filter(a => /^(goal |\\S+ \\d+@\\d+ begin)/.test(a.id))))));
 """
-    done = subprocess.run(["node", "-e", script], input=json.dumps({"routines": nudge_routines, "goals": watched, "tasks": nudge_tasks + [meeting], "dates": nudge_dates}), cwd=HERE, capture_output=True, text=True)
+    done = subprocess.run(["node", "-e", script], input=json.dumps({"routines": nudge_routines, "goals": watched_x, "tasks": nudge_tasks + [meeting], "dates": nudge_dates}), cwd=HERE, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     expected, spoken = json.loads(done.stdout), 0
     for rt, per_day in zip(nudge_routines, expected):
         for day, js in zip(nudge_dates, per_day):
-            py = [a for a in python_alarms(rt, watched, nudge_tasks + [meeting], day) if a["id"].startswith("goal ") or a["id"].endswith(" begin")]
+            py = [a for a in python_alarms(rt, watched_x, nudge_tasks + [meeting], day) if a["id"].startswith("goal ") or a["id"].endswith(" begin")]
             assert py == js, f"{day} {rt}:\n python {py}\n js     {js}"
             spoken += len(py)
     assert spoken > 40, spoken  # the cases do say things
@@ -209,6 +212,23 @@ logged = [{**g_work, "worked": [{"day": "2026-12-14", "minutes": 25}]}]
 assert [a for a in python_alarms({"enabled": True}, logged, [], "2026-12-14") if a["id"].endswith("begin")] == []
 assert [a["text"] for a in python_alarms({"enabled": True}, [{**g_work, "worked": [{"day": "2026-12-13", "minutes": 25}]}], [], "2026-12-14") if a["id"].endswith("begin")][0] \
     == "Have you started Thesis? Begin with the first small step."
+# A goal that has been put off says so, and the days without progress count from the day it was put off. One resting says nothing until its day.
+assert check("2026-12-14", goals=[g_slip], with_tasks=[])[0][2] == "Tax is due in 3 days. 2.5 of 10 hours logged. It has been put off 2 times."
+assert check("2026-12-14", goals=[{**g_slip, "slips": g_slip["slips"][:1]}], with_tasks=[])[0][2].endswith("It has been put off once.")
+assert check("2026-12-14", goals=[g_rest], with_tasks=[]) == [] and check("2026-12-15", goals=[g_rest], with_tasks=[]) == []
+assert check("2026-12-16", goals=[g_rest], with_tasks=[])[0][2].endswith("It has been put off once.")
+assert [a for a in python_alarms({"enabled": True}, [{**g_work, "pausedUntil": "2026-12-20"}], [task("x", "T", "once", goal="t")], "2026-12-14") if a["id"].endswith("begin")] == []
+stuck_slip = {**g_stuck, "slips": [{"on": "2026-12-12", "due": "2026-12-30"}]}
+assert dict((i, t) for i, _, t in check("2026-12-14", goals=[stuck_slip], with_tasks=[])) == {}  # put off two days ago: not 9 days without progress
+assert "for 5 days" in check("2026-12-17", goals=[stuck_slip], with_tasks=[])[0][2]
+# Time on a goal's web resources is work done for it, as the days in "content-days".
+content = {"days": {"2026-12-13": {"f": 12 * 60000}, "2026-12-12": {"f": 4 * 60000}, "junk": {"f": 9 ** 9}}}
+assert alarms.with_content_time([g_new], None) == [g_new] and alarms.with_content_time([g_new], {"days": 5}) == [g_new]
+made = alarms.with_content_time([g_new, g_empty], content)
+assert made[0]["worked"] == [{"day": "2026-12-13", "minutes": 12}] and made[1] is g_empty and "worked" not in g_new
+seen = alarms.instructions_for({"routine": {"enabled": True}, "goals": [{**g_empty, "id": "f"}], "content-days": content}, "2026-12-14")
+assert not any(a["id"].startswith("goal f empty") for a in seen["alarms"])  # something is being done for it
+assert any(a["id"].startswith("goal f empty") for a in alarms.instructions_for({"routine": {"enabled": True}, "goals": [{**g_empty, "id": "f"}]}, "2026-12-14")["alarms"])
 # Goals nobody follows get no such nudge; and bad data is skipped, not fatal.
 assert [a for a in python_alarms({"enabled": True}, [g_empty], [], "2026-12-15") if a["id"].endswith("begin")] == []
 junk = {"id": "j", "name": "Junk", "slots": [], "worked": ["x", {"day": 5}, {"day": "2026-13-45", "minutes": 4}, {"day": "2026-12-13", "minutes": "many"}], "activity": ["x"], "due": "soon", "estimate": "lots"}

@@ -55,4 +55,39 @@ function spent(ms) {
 // A goal's resources, the one with the most time first; those with no time are left out.
 const byTime = (goal, totals) => (goal.videos || []).filter(url => (totals[url] || 0) > 0).sort((a, b) => totals[b] - totals[a]);
 
-if (typeof module !== "undefined") module.exports = { belongs, addTime, spent, byTime };
+// Milliseconds on each goal's web resources by local day, from spans { url, start, end }: { "2026-12-18": { goalId: ms } }.
+// A span goes to the goal whose resource fits it best, and is split at midnight. The Goal Shepherd counts a day of it as
+// progress (withContentTime in routine-core.js), which the total in "content-time" cannot say, having no days.
+function goalDays(goals, spans) {
+  const out = {};
+  const two = n => String(n).padStart(2, "0");
+  for (const { url, start, end } of spans) {
+    if (!(end > start)) continue;
+    let best = null, score = 0;
+    for (const goal of goals) for (const resource of goal.videos || []) {
+      const s = belongs(resource, url);
+      if (s > score) { best = goal.id; score = s; }
+    }
+    if (!best) continue;
+    for (let at = start; at < end;) {
+      const d = new Date(at);
+      const stop = Math.min(end, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime());
+      const day = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+      out[day] = { ...out[day], [best]: (out[day]?.[best] || 0) + stop - at };
+      at = stop;
+    }
+  }
+  return out;
+}
+
+// Adds days of goal time to the saved ones ("content-days": { days }), keeping the latest 120 days.
+function mergeGoalDays(saved, added) {
+  const days = { ...(saved?.days || {}) };
+  for (const [day, per] of Object.entries(added)) {
+    days[day] = { ...days[day] };
+    for (const [id, ms] of Object.entries(per)) days[day][id] = (days[day][id] || 0) + ms;
+  }
+  return { days: Object.fromEntries(Object.keys(days).sort().slice(-120).map(day => [day, days[day]])) };
+}
+
+if (typeof module !== "undefined") module.exports = { belongs, addTime, spent, byTime, goalDays, mergeGoalDays };

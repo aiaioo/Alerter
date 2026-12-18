@@ -180,7 +180,7 @@ function drawEighth(routine, times, state, now) {
 // The alarms of a day, from the routine, the goals' hours (and the next day's, for the night) and the calendar.
 function alarmsOn(dayKey) {
   const today = keyOf(new Date());
-  const goals = day => goalsForAlarms(store.get("goals") || [], store.get(NEXT_KEY), store.get("actuals"), day, today);
+  const goals = day => goalsForAlarms(withContentTime(store.get("goals") || [], store.get("content-days")), store.get(NEXT_KEY), store.get("actuals"), day, today);
   const tasks = (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
   return alarmsFor(dayKey, routineOf(store.get("routine")), goals(dayKey), tasks, shiftOf(store.get("shifts"), dayKey), goals(addDays(dayKey, 1)));
 }

@@ -291,3 +291,16 @@ console.log("routine tests passed");
   assert.equal(r.routineOf({}).goalCheckAt, "10:00");
 }
 console.log("goal check-in tests passed");
+
+// ---- Time on a goal's resources counts as work done (withContentTime) ----
+{
+  const goals = [{ id: "a", worked: [{ day: "2026-12-01", minutes: 20 }] }, { id: "b" }];
+  const content = { days: { "2026-12-10": { a: 7 * 60000, b: 4 * 60000 + 59999 }, "2026-12-11": { a: 5 * 60000 }, bad: { a: 9e9 }, "2026-12-12": null } };
+  const made = r.withContentTime(goals, content);
+  assert.deepEqual(made[0].worked, [{ day: "2026-12-01", minutes: 20 }, { day: "2026-12-10", minutes: 7 }, { day: "2026-12-11", minutes: 5 }]);
+  assert.equal(made[1], goals[1]); // under five minutes: nothing
+  assert.equal(r.withContentTime(goals, undefined), goals);
+  assert.equal(r.goalProgress(made[0], [], "2026-12-14").last, "2026-12-11");
+  assert.equal(goals[0].worked.length, 1); // the saved goal is not changed
+}
+console.log("content time tests passed");

@@ -163,6 +163,9 @@ def meeting_times(tasks, key):
 # hours begin, it asks whether the user has started, if the goal's work is followed and nothing has been done for it that day. What is done for a goal
 # is seen in the tasks and events put under it (their "goal" is the goal's id; a one-time one done shows on the day
 # in its "doneOn", a repeating one on the days of its ticks) and in the goal's "worked" log: [{ day, minutes }].
+# A goal put off is one the user has let slip: "slips" is [{ on, due, dueTime, was, wasTime }] (the new and old day to finish
+# by), the check-ins mention how often, and the time to say nothing ("pausedUntil", a day) lets it rest; a put-off counts as
+# the goal being looked at, so the days without progress count from it.
 GOAL_NUDGE_MAX = 3   # the most goals spoken of in a day
 GOAL_NUDGE_GAP = 3   # minutes from one to the next
 GOAL_EMPTY_DAYS = 2  # days a goal may be active with nothing listed or logged
@@ -198,6 +201,23 @@ def _number_text(minutes):
     return f"{tenths // 10}" if tenths % 10 == 0 else f"{tenths // 10}.{tenths % 10}"
 
 
+CONTENT_MIN = 5  # minutes of a day on a goal's web resources that count as work done for it
+
+
+def with_content_time(goals, content):
+    """The goals with the days of time on their web resources ("content-days": { "days": { day: { goal id: ms } } }) added to
+    their "worked" logs, a day counting if it comes to CONTENT_MIN minutes. The same goals if there are none."""
+    days = content.get("days") if isinstance(content, dict) else None
+    if not isinstance(days, dict):
+        return goals
+    out = []
+    for goal in goals:
+        extra = [{"day": day, "minutes": _whole(per.get(goal.get("id"))) // 60000} for day, per in days.items()
+                 if _is_day(day) and isinstance(per, dict) and _whole(per.get(goal.get("id"))) // 60000 >= CONTENT_MIN]
+        out.append({**goal, "worked": [*(goal["worked"] if isinstance(goal.get("worked"), list) else []), *extra]} if extra else goal)
+    return out
+
+
 def goal_progress(goal, tasks, key):
     """What can be seen of the work for a goal by day "key": its one-time tasks and events (total, done), the
     minutes logged, the days something was done (days), the last of them, the days since then, or since the goal
@@ -212,11 +232,14 @@ def goal_progress(goal, tasks, key):
     period = periods[-1] if periods and isinstance(periods[-1], dict) else {}
     since = period["from"] if _is_day(period.get("from")) and not period.get("to") else None
     last = max(days) if days else None
+    slips = [x["on"] for x in goal.get("slips") or [] if isinstance(x, dict) and _is_day(x.get("on")) and x["on"] <= key]
+    seen = max([d for d in (last, since, max(slips) if slips else None) if d], default=None)
+    paused = _is_day(goal.get("pausedUntil")) and key < goal["pausedUntil"]
     pending = sorted((t for t in once if not t.get("done")), key=lambda t: t.get("due") if _is_day(t.get("due")) else "9999-99-99")
     return {"linked": len(mine), "total": len(once), "done": sum(1 for t in once if t.get("done")),
             "minutes": sum(_whole(w["minutes"]) for w in worked), "days": days, "last": last,
             "age": max(0, _days_between(since, key)) if since else None,
-            "idle": max(0, _days_between(last or since, key)) if (last or since) else None,
+            "idle": max(0, _days_between(seen, key)) if seen else None, "slips": len(slips), "paused": bool(paused),
             "pending": [((t.get("title") or "A task").split("\n")[0])[:60] for t in pending]}
 
 
@@ -237,6 +260,8 @@ def goal_checkin(goal, tasks, key, routine, progress=None):
     """What the Goal Shepherd says of a goal on day "key": (kind, days left, text), or None. The kinds, most
     pressing first: "due", "empty" (nothing seen that would meet it), "notime" (no hours given to it) and "stalled"."""
     p = progress or goal_progress(goal, tasks, key)
+    if p["paused"]:
+        return None
     name = goal.get("name") or "A goal"
     notime = not any(s.get("end", 0) > s.get("start", 0) for s in goal.get("slots") or [])
     empty = p["age"] is not None and p["age"] >= GOAL_EMPTY_DAYS and p["linked"] == 0 and not p["days"]
@@ -245,6 +270,8 @@ def goal_checkin(goal, tasks, key, routine, progress=None):
     if left is not None and -GOAL_LATE_DAYS <= left <= near:
         when = ("was due yesterday" if left == -1 else f"was due {-left} days ago") if left < 0 else "is due " + ("today" if left == 0 else "tomorrow" if left == 1 else f"in {left} days")
         text = f"{name} {when}. {_progress_text(p, goal)}"
+        if p["slips"]:
+            text += " It has been put off once." if p["slips"] == 1 else f" It has been put off {p['slips']} times."
         if p["total"] and p["done"] == p["total"]:
             text += " Everything listed is done. Mark the goal as met if it is finished."
         elif notime:
@@ -351,7 +378,7 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
             continue
         progress = goal_progress(goal, tasks, key) if began else None
         # Only for a goal whose work is followed: something is put under it, or logged for it.
-        tracked = bool(progress) and bool(progress["linked"] or progress["days"])
+        tracked = bool(progress) and bool(progress["linked"] or progress["days"]) and not progress["paused"]
         todays = [s for s in goal.get("slots", []) if s["day"] == day]
         first_start = min((s["start"] for s in todays), default=0)
         for i, slot in enumerate(todays):
@@ -589,6 +616,7 @@ def instructions_for(docs, today):
     if not routine["enabled"]:
         return None
     goals = [g for g in docs.get("goals") or [] if isinstance(g, dict) and isinstance(g.get("slots", []), list)]
+    goals = with_content_time(goals, docs.get("content-days"))
     tasks = [upgrade(t) for t in docs.get("tasks") or [] if isinstance(t, dict)]
     days = [today, _add_days(today, 1)]
     shifts = docs.get("shifts") if isinstance(docs.get("shifts"), dict) else {}

@@ -47,6 +47,9 @@
     // Another tab of this page may have added these already.
     if (now.since[device] !== last) return;
     const ms = addTime(now.ms, resources(), reply.spans);
+    // The same time by day and goal, which the Goal Shepherd counts as progress.
+    const added = goalDays((store.get("goals") || []).filter(g => !g.met), reply.spans);
+    if (Object.keys(added).length) store.set("content-days", mergeGoalDays(store.get("content-days"), added));
     // Nothing new to add: not worth a save on every page.
     if (JSON.stringify(ms) === JSON.stringify(now.ms)) return;
     store.set(KEY, { ms, since: { ...now.since, [device]: end } });

@@ -592,8 +592,10 @@ const planAddress = () => $("plan-link").dataset.plan;
 const saveTasks = list => store.set("tasks", list);
 const todayKey = () => dayKey(new Date());
 const routineNow = () => routineOf(store.get("routine"));
-const progressOf = goal => goalProgress(goal, allTasks(), todayKey());
-const adviceFor = goal => goal.met || goal.inactive ? null : goalCheckin(goal, allTasks(), todayKey(), routineNow());
+// The goal with the time on its web resources counted among the time worked.
+const withContent = goal => withContentTime([goal], store.get("content-days"))[0];
+const progressOf = goal => goalProgress(withContent(goal), allTasks(), todayKey());
+const adviceFor = goal => goal.met || goal.inactive ? null : goalCheckin(withContent(goal), allTasks(), todayKey(), routineNow());
 
 // What a goal needs, in short, for its card: none if it is doing well.
 const NEEDS = { due: "Due soon", empty: "Nothing listed", notime: "No hours", stalled: "No progress" };
@@ -608,6 +610,8 @@ function progressPanel(goal) {
   const bar = p.total ? { value: p.done, max: p.total } : estimateMinutes && p.minutes ? { value: Math.min(p.minutes, estimateMinutes), max: estimateMinutes } : null;
   const last = p.last ? `Last progress ${agoText(dayGap(p.last, todayKey()))}.` : "Nothing done for it yet.";
   const parts = [element("p", { className: "muted", textContent: `${progressText(p, goal)} ${p.total && p.minutes ? `${hoursText1(p.minutes)} h logged. ` : ""}${last}` })];
+  const content = withContent(goal).worked?.length - (goal.worked?.length || 0);
+  if (content > 0) parts.push(element("p", { className: "muted", textContent: `Includes time on its web resources, on ${content} day${content === 1 ? "" : "s"}.` }));
   if (bar) parts.push(element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` }));
   if (goal.met) return parts;
   const minutes = element("input", { type: "number", min: 5, max: 1440, step: 5, value: 30, required: true, ariaLabel: "Minutes worked" });
@@ -678,6 +682,32 @@ function tasksPanel(goal) {
   return [list, add, ...(others.length ? [bring] : [])];
 }
 
+// Putting a goal off: a new day (and time) to finish by, kept with the old one as a slip, so that the Shepherd knows the goal
+// has been let slip. It can also say nothing about the goal until a day ("pausedUntil").
+const dayText = day => new Date(`${day}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+function putOffPanel(goal) {
+  const slips = goal.slips || [];
+  const past = slips.length ? element("p", { className: "muted", textContent: `Put off ${slips.length === 1 ? "once" : `${slips.length} times`}.` }) : null;
+  const rows = [...slips].reverse().slice(0, 8).map(x => element("li", {}, element("span", {
+    textContent: `${dayText(x.on)}: ${x.was ? dayText(x.was) : "no day set"} → ${dayText(x.due)}${x.dueTime ? ` ${x.dueTime}` : ""}` })));
+  const resting = goal.pausedUntil > todayKey() ? element("p", { className: "muted" }, `No check-ins on this goal until ${dayText(goal.pausedUntil)}. `,
+    button("Resume now", () => change(goal.id, g => ({ ...g, pausedUntil: undefined })))) : null;
+  if (goal.met) return [past, ...(rows.length ? [element("ul", { className: "items hour-list" }, ...rows)] : [])].filter(Boolean);
+  const due = element("input", { type: "date", min: todayKey(), required: true, value: goal.due && goal.due > todayKey() ? goal.due : "" , ariaLabel: "New day to finish by" });
+  const time = element("input", { type: "time", value: goal.dueTime || "", ariaLabel: "New time to finish by (optional)" });
+  const rest = element("input", { type: "date", min: todayKey(), ariaLabel: "No check-ins until (optional)" });
+  const form = element("form", { className: "slot-form" },
+    element("label", {}, "New day to finish by ", due), element("label", {}, "Time (optional) ", time),
+    element("label", {}, "No check-ins until (optional) ", rest), element("button", { className: "primary", textContent: "Put off" }));
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!due.value) return;
+    const slip = { on: todayKey(), due: due.value, ...(time.value ? { dueTime: time.value } : {}), ...(goal.due ? { was: goal.due } : {}), ...(goal.dueTime ? { wasTime: goal.dueTime } : {}) };
+    change(goal.id, g => ({ ...g, due: due.value, dueTime: time.value || null, slips: [...(g.slips || []), slip].slice(-50), pausedUntil: rest.value || undefined }));
+  };
+  return [past, resting, ...(rows.length ? [element("ul", { className: "items hour-list" }, ...rows)] : []), form].filter(Boolean);
+}
+
 // What the Goal Shepherd would say of the goal now, with a way to act on it.
 function adviceBanner(goal) {
   const advice = adviceFor(goal);
@@ -721,6 +751,7 @@ function card(goal) {
   item.onclick = event => { if (!goal.met && !event.target.closest("button, details, select, .confirm")) pick(goal.id); };
   const picture = pictureOf(goal);
   const advice = adviceFor(goal);
+  const resting = !goal.met && goal.pausedUntil > todayKey();
   // The title opens the goal's own page; a click elsewhere on the card picks the goal.
   const name = button(goal.name, () => { if (!goal.met) current = goal.id; location.hash = goal.id; }, { className: "name", title: `Details of ${goal.name}` });
   const meta = element("span", { className: "muted", textContent: total(goal) });
@@ -729,6 +760,7 @@ function card(goal) {
   item.append(picture, name, ...(goal.met ? [element("div", { className: "row" }, meta, detailsButton(goal))] : []), type,
     ...(finishText(goal, new Date()) ? [finishLine(goal)] : []),
     ...(advice ? [element("span", { className: "late needs", textContent: NEEDS[advice.kind], title: advice.text })] : []),
+    ...(resting ? [element("span", { className: "muted needs", textContent: `Resting until ${dayText(goal.pausedUntil)}` })] : []),
     element("span", { className: "notch left" }, grip), element("span", { className: "notch right" }, remove),
     stateBand(goal));
   if (!goal.met) item.append(hoursSection(goal), contentLink(goal), subgoalsSection(goal));
@@ -767,7 +799,7 @@ function showGoal(goal) {
   const panel = (title, ...children) => element("section", { className: "card" }, element("h2", { textContent: title }), ...children);
   $("d-panels").replaceChildren(panel("Type", typeSelect(goal)),
     ...(goal.met ? [] : LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))),
-    panel("Finish by", finishForm(goal)), panel("Progress", ...progressPanel(goal)), panel("Tasks and events", ...tasksPanel(goal)),
+    panel("Finish by", finishForm(goal)), panel("Put off", ...putOffPanel(goal)), panel("Progress", ...progressPanel(goal)), panel("Tasks and events", ...tasksPanel(goal)),
     panel("Travel", travelForm(goal)), panel("Hours each week", ...hoursPanel(goal)),
     ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal))]),
     panel("Days active", ...activityPanel(goal)));
@@ -856,7 +888,7 @@ $("new-goal").onsubmit = event => {
 };
 
 addEventListener("store", event => {
-  if (event.detail === "content-time" || event.detail === "tasks" || event.detail === "routine") render();
+  if (event.detail === "content-time" || event.detail === "content-days" || event.detail === "tasks" || event.detail === "routine") render();
   if (event.detail === "goals" || event.detail === NEXT_KEY) { goals = load(); known = snapshot(goals); render(); }
   // The wake and bed lines come from the routine, which is edited on the Shepherd page.
   if (event.detail === "routine") $("week").replaceChildren(weekGrid());

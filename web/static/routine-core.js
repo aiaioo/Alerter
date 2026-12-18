@@ -223,6 +223,9 @@ const canDefer = (routine, kind, shift) => kind === "wake" || timeMinutes(shift?
 // hours begin, it asks whether the user has started, if the goal's work is followed and nothing has been done for it that day.
 // What is done for a goal is seen in the tasks and events put under it (their "goal" is the goal's id; a one-time one done
 // shows on the day in its "doneOn", a repeating one on the days of its ticks) and in the goal's "worked" log: [{ day, minutes }].
+// A goal put off is one the user has let slip: "slips" is [{ on, due, dueTime, was, wasTime }] (the new and old day to finish
+// by), the check-ins mention how often, and the time to say nothing ("pausedUntil", a day) lets it rest; a put-off counts as
+// the goal being looked at, so the days without progress count from it.
 const GOAL_NUDGE_MAX = 3;   // the most goals spoken of in a day
 const GOAL_NUDGE_GAP = 3;   // minutes from one to the next
 const GOAL_EMPTY_DAYS = 2;  // days a goal may be active with nothing listed or logged
@@ -241,6 +244,19 @@ const dayGap = (a, b) => dayNumber(b) - dayNumber(a);
 // Minutes as hours to a tenth, as text: 150 is "2.5", 120 is "2".
 const hoursText1 = minutes => { const tenths = Math.floor((minutes * 10 + 30) / 60); return tenths % 10 === 0 ? `${tenths / 10}` : `${Math.floor(tenths / 10)}.${tenths % 10}`; };
 
+// The goals with the days of time on their web resources ("content-days": { days: { day: { goal id: ms } } }) added to their
+// "worked" logs, a day counting if it comes to CONTENT_MIN minutes. The same goals if there are none.
+const CONTENT_MIN = 5;
+function withContentTime(goals, content) {
+  const days = content?.days;
+  if (!days || typeof days !== "object") return goals;
+  return goals.map(goal => {
+    const extra = Object.entries(days).filter(([day, per]) => isDayText(day) && per && typeof per === "object" && Math.floor(wholeOf(per[goal.id]) / 60000) >= CONTENT_MIN)
+      .map(([day, per]) => ({ day, minutes: Math.floor(wholeOf(per[goal.id]) / 60000) }));
+    return extra.length ? { ...goal, worked: [...(Array.isArray(goal.worked) ? goal.worked : []), ...extra] } : goal;
+  });
+}
+
 // What can be seen of the work for a goal by day "key": its one-time tasks and events (total, done), the minutes logged, the
 // days something was done (days), the last of them, the days since then, or since the goal became active if there is none
 // (idle), the goal's age in days (null if not known), and the tasks still to do, soonest first (pending).
@@ -255,12 +271,15 @@ function goalProgress(goal, tasks, key) {
   const period = periods.length && periods[periods.length - 1] && typeof periods[periods.length - 1] === "object" ? periods[periods.length - 1] : {};
   const since = isDayText(period.from) && !period.to ? period.from : null;
   const last = days.size ? [...days].sort().pop() : null;
+  const slips = (Array.isArray(goal.slips) ? goal.slips : []).filter(x => x && typeof x === "object" && isDayText(x.on) && x.on <= key).map(x => x.on);
+  const seen = [last, since, slips.length ? [...slips].sort().pop() : null].filter(Boolean).sort().pop() || null;
+  const paused = isDayText(goal.pausedUntil) && key < goal.pausedUntil;
   const pending = once.filter(t => !t.done).map((t, i) => ({ t, i }))
     .sort((a, b) => (isDayText(a.t.due) ? a.t.due : "9999-99-99").localeCompare(isDayText(b.t.due) ? b.t.due : "9999-99-99") || a.i - b.i).map(x => x.t);
   return { linked: mine.length, total: once.length, done: once.filter(t => t.done).length,
     minutes: worked.reduce((sum, w) => sum + wholeOf(w.minutes), 0), days, last,
     age: since ? Math.max(0, dayGap(since, key)) : null,
-    idle: last || since ? Math.max(0, dayGap(last || since, key)) : null,
+    idle: seen ? Math.max(0, dayGap(seen, key)) : null, slips: slips.length, paused,
     pending: pending.map(t => String(t.title || "A task").split("\n")[0].slice(0, 60)) };
 }
 
@@ -279,6 +298,7 @@ function progressText(p, goal) {
 // "due", "empty" (nothing seen that would meet it), "notime" (no hours given to it) and "stalled".
 function goalCheckin(goal, tasks, key, routine, progress) {
   const p = progress || goalProgress(goal, tasks, key);
+  if (p.paused) return null;
   const name = goal.name || "A goal";
   const notime = !(goal.slots || []).some(s => (s.end || 0) > (s.start || 0));
   const empty = p.age !== null && p.age >= GOAL_EMPTY_DAYS && p.linked === 0 && p.days.size === 0;
@@ -287,6 +307,7 @@ function goalCheckin(goal, tasks, key, routine, progress) {
   if (left !== null && left >= -GOAL_LATE_DAYS && left <= near) {
     const when = left < 0 ? (left === -1 ? "was due yesterday" : `was due ${-left} days ago`) : `is due ${left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`}`;
     let text = `${name} ${when}. ${progressText(p, goal)}`;
+    if (p.slips) text += p.slips === 1 ? " It has been put off once." : ` It has been put off ${p.slips} times.`;
     if (p.total && p.done === p.total) text += " Everything listed is done. Mark the goal as met if it is finished.";
     else if (notime) text += " Set aside time for it now.";
     else if (empty) text += " List the tasks still to do, one at a time.";
@@ -352,7 +373,7 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
   for (const goal of goals.filter(g => !g.met && !g.inactive)) {
     const progress = began ? goalProgress(goal, tasks, key) : null;
     // Only for a goal whose work is followed: something is put under it, or logged for it.
-    const tracked = !!progress && (progress.linked > 0 || progress.days.size > 0);
+    const tracked = !!progress && (progress.linked > 0 || progress.days.size > 0) && !progress.paused;
     const todays = goal.slots.filter(s => s.day === day);
     const firstStart = Math.min(...todays.map(s => s.start));
     todays.forEach((s, i) => {
@@ -507,4 +528,4 @@ function routineLines(saved, weekday, record) {
   return lines;
 }
 
-if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, goalProgress, goalCheckin, goalCheckins };
+if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, withContentTime, goalProgress, goalCheckin, goalCheckins };
