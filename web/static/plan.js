@@ -914,8 +914,12 @@ function step(direction) {
 function renderCalendar() {
   renderActualBar();
   document.querySelector(".calendar").classList.toggle("brainstorming", brainstorming);
+  // Brainstorming keeps only the longer views, which leave it for the calendar of hours.
+  for (const node of $("views").children) {
+    node.hidden = brainstorming && !["half", "day", "week"].includes(node.value);
+    node.toggleAttribute("aria-current", !brainstorming && node.value === view);
+  }
   if (brainstorming) return renderBrainstorm();
-  for (const node of $("views").children) node.toggleAttribute("aria-current", node.value === view);
   const full = { weekday: "long", day: "numeric", month: "long" };
   const size = SPANS[view];
   if (view === "three" && following) {
@@ -1275,7 +1279,7 @@ for (const box of [$("e-p-name"), $("e-p-email")]) box.onkeydown = event => { if
 for (const select of [$("e-repeat")]) {
   select.append(...Object.entries(REPEATS).map(([value, textContent]) => element("option", { value, textContent })));
 }
-$("views").append(...Object.entries(VIEWS).map(([value, textContent]) => button(textContent, () => openView(value), { value })));
+$("views").append(...Object.entries(VIEWS).map(([value, textContent]) => button(textContent, () => { if (brainstorming) setMode("add"); openView(value); }, { value })));
 
 // A click on an empty part of the calendar asks only what the event is; it is put there once, for half an hour.
 let slot = null;
