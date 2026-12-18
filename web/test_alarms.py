@@ -302,9 +302,16 @@ assert said(tgt("Study", 3, "hours", "day", (1, 0, 60)))["goal Study plan"].star
 assert said(tgt("Study", 3, "hours", "day", (1, 0, 120), (1, 150, 240)))["goal Study plan"].startswith("STUDY: you want 3 hours a day, but only 1 of 7 days")  # the stretches of a day add up
 assert "none of the 7 days" in said(tgt("Study", 3, "hours", "day"))["goal Study plan"]
 assert said(tgt("Study", 2, "times", "day", *[(d, 0, 60) for d in range(7)] + [(d, 100, 160) for d in range(7)])) == {}
+# A month is 52/12 weeks of the calendar: one weekly slot gives 4 times, or 4 hours of an hour, a month.
+assert said(tgt("Gym", 4, "times", "month", (1, 0, 60))) == {}
+assert said(tgt("Gym", 5, "times", "month", (1, 0, 60)))["goal Gym plan"] == "GYM: you want 5 times a month, but your calendar has 4 times a month. Please put the rest on the calendar."
+assert said(tgt("Gym", 8, "times", "month", (1, 0, 60), (3, 0, 60))) == {}
+assert said(tgt("Gym", 2, "times", "month"))["goal Gym plan"].startswith("GYM: you want 2 times a month, but your calendar has nothing a month.")
+assert said(tgt("Read", 8, "hours", "month", (1, 0, 120))) == {}
+assert said(tgt("Read", 9, "hours", "month", (1, 0, 120)))["goal Read plan"].startswith("READ: you want 9 hours a month, but your calendar has 8.7 hours a month.")
 # A target that is not one is ignored; a goal made today waits a day; a goal resting is left alone.
 for bad in ({"amount": 0, "unit": "times", "per": "week"}, {"amount": 25, "unit": "hours", "per": "day"}, {"amount": 1.5, "unit": "times", "per": "week"}, {"amount": True, "unit": "times", "per": "week"},
-            {"amount": 2, "unit": "weeks", "per": "week"}, {"amount": 2, "unit": "times", "per": "month"}, "three", None):
+            {"amount": 2, "unit": "weeks", "per": "week"}, {"amount": 2, "unit": "times", "per": "year"}, {"amount": 745, "unit": "hours", "per": "month"}, "three", None):
     assert alarms.goal_target({"target": bad}) is None and alarms.goal_gap({"target": bad}) is None, bad
 assert said({**tgt("Study", 3, "times", "week"), "activity": active("2026-12-14")}) == {}
 assert said({**tgt("Study", 3, "times", "week"), "pausedUntil": "2026-12-20"}) == {}

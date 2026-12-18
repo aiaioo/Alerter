@@ -204,14 +204,18 @@ def with_content_time(goals, content):
     return out
 
 
+TARGET_MAX = {"day": 24, "week": 168, "month": 744}
+
+
 def goal_target(goal):
-    """What the user wants of a goal, from its "target": { amount, unit: "times" | "hours", per: "day" | "week" }, such as three
-    times a week or three hours a day; or None."""
+    """What the user wants of a goal, from its "target": { amount, unit: "times" | "hours", per: "day" | "week" | "month" }, such
+    as three times a week, three hours a day or two times a month; or None. The calendar is one week that repeats, so a month of it
+    is 52/12 weeks."""
     t = goal.get("target")
-    if not isinstance(t, dict) or t.get("unit") not in ("times", "hours") or t.get("per") not in ("day", "week"):
+    if not isinstance(t, dict) or t.get("unit") not in ("times", "hours") or t.get("per") not in TARGET_MAX:
         return None
     amount = t.get("amount")
-    if isinstance(amount, bool) or not isinstance(amount, (int, float)) or not 0 < amount <= (24 if t["per"] == "day" else 168):
+    if isinstance(amount, bool) or not isinstance(amount, (int, float)) or not 0 < amount <= TARGET_MAX[t["per"]]:
         return None
     if t["unit"] == "times" and amount != int(amount):
         return None
@@ -239,12 +243,12 @@ def goal_gap(goal):
     amount = _amount_text(t["amount"])
     wanted = (("once" if t["amount"] == 1 else f"{amount} times") if times else _hours_said(amount)) + f" a {t['per']}"
     name = goal.get("name") or "A goal"
-    if t["per"] == "week":
-        have = have_of(slots)
+    if t["per"] in ("week", "month"):
+        have = have_of(slots) * 52 // 12 if t["per"] == "month" else have_of(slots)
         if have >= need:
             return None
         said = "nothing" if have == 0 else (f"{have} time{'' if have == 1 else 's'}" if times else _hours_said(_number_text(have)))
-        return f"{name}: you want {wanted}, but your calendar has {said} this week. " + ("Please put it on the calendar." if have == 0 else "Please put the rest on the calendar.")
+        return f"{name}: you want {wanted}, but your calendar has {said} {'a month' if t['per'] == 'month' else 'this week'}. " + ("Please put it on the calendar." if have == 0 else "Please put the rest on the calendar.")
     good = sum(1 for d in range(7) if have_of([s for s in slots if s.get("day") == d]) >= need)
     if good == 7:
         return None

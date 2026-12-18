@@ -261,12 +261,13 @@ function withContentTime(goals, content) {
   });
 }
 
-// What the user wants of a goal, from its "target": { amount, unit: "times" | "hours", per: "day" | "week" }, such as three times
-// a week or three hours a day; or null.
+// What the user wants of a goal, from its "target": { amount, unit: "times" | "hours", per: "day" | "week" | "month" }, such as three times
+// a week, three hours a day or two times a month; or null. The calendar is one week that repeats, so a month of it is 52/12 weeks.
+const TARGET_MAX = { day: 24, week: 168, month: 744 };
 function goalTarget(goal) {
   const t = goal.target;
-  if (!t || typeof t !== "object" || !["times", "hours"].includes(t.unit) || !["day", "week"].includes(t.per)) return null;
-  if (typeof t.amount !== "number" || !(t.amount > 0 && t.amount <= (t.per === "day" ? 24 : 168))) return null;
+  if (!t || typeof t !== "object" || !["times", "hours"].includes(t.unit) || !Object.hasOwn(TARGET_MAX, t.per)) return null;
+  if (typeof t.amount !== "number" || !(t.amount > 0 && t.amount <= TARGET_MAX[t.per])) return null;
   if (t.unit === "times" && !Number.isInteger(t.amount)) return null;
   return { amount: t.amount, unit: t.unit, per: t.per };
 }
@@ -284,11 +285,11 @@ function goalGap(goal) {
   const amount = `${t.amount}`;
   const wanted = `${times ? (t.amount === 1 ? "once" : `${amount} times`) : hoursSaid(amount)} a ${t.per}`;
   const name = goal.name || "A goal";
-  if (t.per === "week") {
-    const have = haveOf(slots);
+  if (t.per === "week" || t.per === "month") {
+    const have = t.per === "month" ? Math.floor(haveOf(slots) * 52 / 12) : haveOf(slots);
     if (have >= need) return null;
     const said = have === 0 ? "nothing" : times ? `${have} time${have === 1 ? "" : "s"}` : hoursSaid(hoursText1(have));
-    return `${name}: you want ${wanted}, but your calendar has ${said} this week. ${have === 0 ? "Please put it on the calendar." : "Please put the rest on the calendar."}`;
+    return `${name}: you want ${wanted}, but your calendar has ${said} ${t.per === "month" ? "a month" : "this week"}. ${have === 0 ? "Please put it on the calendar." : "Please put the rest on the calendar."}`;
   }
   const good = [0, 1, 2, 3, 4, 5, 6].filter(d => haveOf(slots.filter(s => s.day === d)) >= need).length;
   if (good === 7) return null;
@@ -306,8 +307,8 @@ function targetProgress(goal) {
   const need = times ? t.amount : Math.floor(t.amount * 60 + 0.5);
   const haveOf = ss => times ? ss.length : ss.reduce((sum, s) => sum + s.end - s.start, 0);
   const wanted = `${times ? (t.amount === 1 ? "once" : `${t.amount} times`) : hoursSaid(`${t.amount}`)} a ${t.per}`;
-  if (t.per === "week") {
-    const have = haveOf(slots);
+  if (t.per === "week" || t.per === "month") {
+    const have = t.per === "month" ? Math.floor(haveOf(slots) * 52 / 12) : haveOf(slots);
     return { value: Math.min(have, need), max: need, text: `Target ${wanted}: ${times ? `${have} of ${t.amount}` : `${hoursText1(have)} of ${t.amount} h`} on the calendar` };
   }
   const good = [0, 1, 2, 3, 4, 5, 6].filter(d => haveOf(slots.filter(s => s.day === d)) >= need).length;

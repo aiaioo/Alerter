@@ -747,15 +747,15 @@ function putOffPanel(goal) {
 // Shepherd asks for what is missing to be put on the calendar.
 function targetPanel(goal) {
   const t = goalTarget(goal);
-  const amount = element("input", { type: "number", min: 0.25, max: 168, step: 0.25, value: t?.amount ?? 3, required: true, ariaLabel: "How much" });
+  const amount = element("input", { type: "number", min: 0.25, max: 744, step: 0.25, value: t?.amount ?? 3, required: true, ariaLabel: "How much" });
   const unit = element("select", { ariaLabel: "Times or hours" }, new Option("times", "times", false, (t?.unit ?? "times") === "times"), new Option("hours", "hours", false, t?.unit === "hours"));
-  const per = element("select", { ariaLabel: "A day or a week" }, new Option("a week", "week", false, (t?.per ?? "week") === "week"), new Option("a day", "day", false, t?.per === "day"));
+  const per = element("select", { ariaLabel: "A day, a week or a month" }, new Option("a week", "week", false, (t?.per ?? "week") === "week"), new Option("a day", "day", false, t?.per === "day"), new Option("a month", "month", false, t?.per === "month"));
   const form = element("form", { className: "slot-form" }, element("label", {}, "I want to do it ", amount, unit, per),
     element("button", { className: "primary", textContent: "Save target" }));
   form.onsubmit = event => {
     event.preventDefault();
     const next = { amount: Number(amount.value), unit: unit.value, per: per.value };
-    amount.setCustomValidity(goalTarget({ target: next }) ? "" : next.unit === "times" ? "Times must be a whole number, at most 24 a day." : "At most 24 hours a day, or 168 a week.");
+    amount.setCustomValidity(goalTarget({ target: next }) ? "" : next.unit === "times" ? "Times must be a whole number, at most 24 a day, 168 a week or 744 a month." : "At most 24 hours a day, 168 a week or 744 a month.");
     if (!amount.reportValidity()) return;
     change(goal.id, g => ({ ...g, target: next }));
   };

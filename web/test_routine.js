@@ -301,6 +301,13 @@ console.log("routine tests passed");
     { value: 1, max: 7, text: "Target 1 hour a day: 1 of 7 days on the calendar" });
   assert.equal(r.targetProgress({ ...target, target: null }), null);
   assert.equal(r.goalGap({ ...target, target: { amount: 3, unit: "hours", per: "day" } }), "Study: you want 3 hours a day, but none of the 7 days have that on your calendar. Please put it on the calendar every day.");
+  // A month is 52/12 weeks of the calendar.
+  const monthly = (amount, unit, ...slots) => ({ ...target, target: { amount, unit, per: "month" }, slots });
+  assert.equal(r.goalGap(monthly(4, "times", { day: 1, start: 0, end: 60 })), null);
+  assert.equal(r.goalGap(monthly(5, "times", { day: 1, start: 0, end: 60 })), "Study: you want 5 times a month, but your calendar has 4 times a month. Please put the rest on the calendar.");
+  assert.equal(r.goalGap(monthly(9, "hours", { day: 1, start: 0, end: 120 })).startsWith("Study: you want 9 hours a month, but your calendar has 8.7 hours a month."), true);
+  assert.deepEqual(r.targetProgress(monthly(8, "times", { day: 1, start: 0, end: 60 })), { value: 4, max: 8, text: "Target 8 times a month: 4 of 8 on the calendar" });
+  assert.equal(r.goalTarget({ target: { amount: 745, unit: "hours", per: "month" } }), null);
   // A goal with a day to finish by is asked after in 2 days, one without in 5.
   const slow = { id: "w", name: "Slow", slots: [{ day: 1, start: 0, end: 60 }], activity: [{ from: "2026-11-01" }], worked: [{ day: "2026-12-10", minutes: 30 }] };
   assert.equal(r.goalCheckin(slow, [], "2026-12-12", r.routineOf({})), null);
