@@ -639,9 +639,9 @@ function progressPanel(goal) {
   if (content > 0) parts.push(element("p", { className: "muted", textContent: `Includes time on its web resources, on ${content} day${content === 1 ? "" : "s"}.` }));
   if (bar) parts.push(element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` }));
   if (goal.met) return parts;
-  const minutes = element("input", { type: "number", min: 5, max: 1440, step: 5, value: 30, required: true, ariaLabel: "Add minutes worked today" });
+  const minutes = element("input", { type: "number", min: 5, max: 1440, step: 5, value: 30, required: true, ariaLabel: "Add minutes worked now" });
   // Time is logged under today's date.
-  const form = element("form", { className: "slot-form" }, element("label", {}, "Add minutes worked today ", minutes),
+  const form = element("form", { className: "slot-form" }, element("label", {}, "Add minutes worked now ", minutes),
     element("button", { className: "primary", textContent: "Log time" }));
   form.onsubmit = event => {
     event.preventDefault();
