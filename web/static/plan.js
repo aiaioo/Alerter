@@ -1377,8 +1377,17 @@ if (location.hash.startsWith("#show=")) {
   const o = task && showAfter(task, todayKey(), undefined);
   if (o) { lastShown.set(task.id, o); reveal(o); }
 }
-// A link to "#create" lands on the form for a new goal, and one to "#content" on the saved content (with "?goal=" for one goal's).
+function openMeetings() {
+  showTab("meetings");
+  $("tabs-card").scrollIntoView();
+}
+$("coordinate").onclick = openMeetings;
+// A link to "#meetings" opens the Meetings tab, one to "#create" lands on the form for a new goal, and one to "#content" on the saved content (with "?goal=" for one goal's).
 function openHash() {
+  if (location.hash === "#meetings") {
+    history.replaceState(null, "", location.pathname + location.search);
+    return openMeetings();
+  }
   if (location.hash !== "#create" && location.hash !== "#content") return;
   const create = location.hash === "#create";
   history.replaceState(null, "", location.pathname + location.search);

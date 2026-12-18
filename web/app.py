@@ -168,6 +168,9 @@ def invite():
     user = auth.current_user()
     if not user:
         return redirect(url_for("auth.signin", next=request.path))
+    # The page lives in the Plan page's Meetings tab; on its own it is only that tab's frame.
+    if not request.args.get("embed"):
+        return redirect(url_for("plan") + "#meetings")
     return page("invite.html", email=user.email, called=invites.called(user.id), verified=invites.verified(user.id))
 
 

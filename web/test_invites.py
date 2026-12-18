@@ -29,7 +29,7 @@ meeting = {"people": [{"email": "Bo@x.example", "group": 1, "in_charge": True}, 
 assert app.test_client().post("/api/invites", json=meeting).status_code == 401
 assert "Confirm your email" in ann.post("/api/invites", json=meeting).json["error"]
 assert ann.get("/api/verify-email").json == {"verified": False}
-assert 'id="form" inert' in ann.get("/invite/").get_data(as_text=True)  # nothing to lose before confirming
+assert 'id="form" inert' in ann.get("/invite/?embed=1").get_data(as_text=True)  # nothing to lose before confirming
 
 # Confirming the address: opening the link does nothing, pressing the button does.
 assert ann.post("/api/verify-email", json={}).status_code == 200
@@ -38,7 +38,7 @@ token = csrf(ann, path)
 assert "Confirm your email" in ann.post("/api/invites", json=meeting).json["error"]
 assert ann.post(path, data={"csrf": token}).status_code == 200
 assert ann.get("/api/verify-email").json == {"verified": True}
-assert " inert" not in ann.get("/invite/").get_data(as_text=True)
+assert " inert" not in ann.get("/invite/?embed=1").get_data(as_text=True)
 
 assert "person in charge" in ann.post("/api/invites", json={**meeting, "people": [{"email": "a@b.co", "group": 1}]}).json["error"]
 assert "https" in ann.post("/api/invites", json={**meeting, "url": "javascript:alert(1)"}).json["error"]
@@ -250,7 +250,7 @@ assert ann.post(f"/api/invites/{latest()['id']}/remove", json={}).status_code ==
 # With a name on the account, its first word is in the title, and nothing can add a header line.
 assert ann.post("/account/name", data={"csrf": csrf(ann, "/account/"), "name": " Ann\r\nLee "}).status_code == 302
 assert 'value="Ann Lee"' in ann.get("/account/").get_data(as_text=True)
-assert 'value="Ann checking when you&#39;re free"' in ann.get("/invite/").get_data(as_text=True)
+assert 'value="Ann checking when you&#39;re free"' in ann.get("/invite/?embed=1").get_data(as_text=True)
 sent.clear()
 assert ann.post("/api/invites", json={**two, "people": [{"email": "gu@x.example", "group": 1, "in_charge": True}], "slots": [[at(15), at(16)]]}).status_code == 200
 assert sent[0]["subject"] == "Ann checking when you're free"
