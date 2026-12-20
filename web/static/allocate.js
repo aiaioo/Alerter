@@ -65,7 +65,7 @@ function roughPaintable() {
   return allGoals().filter(g => !g.met && ids.includes(g.id));
 }
 
-// The tools in the bar above the calendar: the eraser, then a swatch for each goal that can be painted with.
+// The tools in the bar above the calendar: the brush and the eraser, then a swatch for each goal that can be painted with.
 function roughTools() {
   // Painting with a goal that is not active makes it active.
   const paintable = roughPaintable();
@@ -86,6 +86,8 @@ function roughTools() {
   });
   const eraser = button("Eraser", () => { roughErasing = true; render(); }, { className: "tool", title: "Clear painted time" });
   eraser.setAttribute("aria-pressed", roughErasing);
+  const brushTool = button("Paint goals roughly", () => { roughErasing = false; render(); }, { className: "paint-glow", title: "Paint goals into the calendar, three hours at a time" });
+  brushTool.setAttribute("aria-pressed", !roughErasing);
   const ask = "Prioritize at least 3 goals by painting them into the calendar for the coming week.";
   const how = roughErasing ? "Sweep over the calendar to erase hours, three hours at a time."
     : `Sweep over the calendar to paint “${paintable.find(g => g.id === roughBrush)?.name}”, three hours at a time. Choose another goal here or on its card.`;
@@ -95,7 +97,7 @@ function roughTools() {
     ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how} ${where} These are the hours you intend: Adjust goals is for what you did.`)
     : element("p", { className: "muted" }, element("strong", { textContent: ask }), ` You have no priority goals for ${roughWeekShown ? "next" : "this"} week to paint. `,
       button("Choose them in Prioritize goals", () => { priorityWeek = roughWeekShown; setMode("prioritize"); }));
-  return [weekSwitch(), ...(roughWeekShown ? [carryButton()] : []), ...(view === "week" ? [] : daySwitch()), eraser, element("div", { className: "break" }), ...swatches, help];
+  return [weekSwitch(), ...(roughWeekShown ? [carryButton()] : []), ...(view === "week" ? [] : daySwitch()), brushTool, eraser, element("div", { className: "break" }), ...swatches, help];
 }
 
 // Copies this week's hours into next week, on request only.
