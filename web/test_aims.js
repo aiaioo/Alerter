@@ -25,4 +25,10 @@ assert.deepEqual(keys(six, { chosen }), [`day:${today}`, `work:c:${today}`, `wor
 assert.deepEqual(a.prioritiesOn(six, { week: "2026-12-07", ids: ["a"] }, today), []);
 assert.deepEqual(a.prioritiesOn([goal("a", { met: true }), goal("b")], { week: "2026-12-14", ids: ["a", "b"] }, today), ["b"]);
 assert.equal(a.aimsToday({ goals: six, today, timedOn: all }).status.dates, "6 of 6 goals have an end date");
+// A goal past its end date is asked to be put off; one due today is not, nor one that is met.
+const late = [goal("a", { due: "2026-12-15", dueTime: "17:00" }), goal("b", { due: today }), goal("c", { due: "2026-01-01", met: true })];
+assert.deepEqual(keys(late).filter(k => k.startsWith("late:")), ["late:a:2026-12-15"]);
+assert.deepEqual([a.dueIn(today, "week"), a.dueIn(today, "month"), a.dueIn("2027-01-31", "month")], ["2026-12-23", "2027-01-16", "2027-02-28"]);
+assert.deepEqual(a.withDue(late[0], "2026-12-23", today).slips, [{ on: today, due: "2026-12-23", was: "2026-12-15", dueTime: "17:00", wasTime: "17:00" }]);
+assert.deepEqual(a.withDue(goal("d"), "2026-12-23", today), goal("d", { due: "2026-12-23" }));
 console.log("ok");

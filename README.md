@@ -33,7 +33,8 @@ browsing history and alerts you to these patterns:
 
 - **Shepherds page** — opens with what the Goal Shepherd suggests for the day
   (`web/static/aims-core.js`): time for a goal on empty days, end dates for six
-  goals, and three priorities each week. A suggestion can be added to the task
+  goals, three priorities each week, and a week's or a month's deferral of a
+  goal past its end date, in one click. A suggestion can be added to the task
   list. Its daily check-in is shown there, and said aloud only if asked for. The
   Shepherds' alert settings are below, a tab each.
 - **Website alarms** — the alarms set on the website's Shepherds page (the Waker

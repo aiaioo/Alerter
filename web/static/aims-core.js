@@ -2,13 +2,24 @@
 //   day       no day of the week ahead is left without time for a goal
 //   dates     at least DATED_GOALS goals have a day to finish by
 //   priority  PRIORITIES of those goals are chosen as each week's priorities, and get time
-// Needs plan-core.js (addDays) and weeks-core.js (mondayOf).
+//   late      a goal not completed by its end date is put off, by a week or a month
+// Needs plan-core.js (addDays, addMonths) and weeks-core.js (mondayOf).
 const DATED_GOALS = 6, PRIORITIES = 3, AIM_DAYS = 7;
 
 // The priorities chosen for the week of "today", as the ids of goals still open. Last week's lapse.
 function prioritiesOn(goals, chosen, today) {
   if (chosen?.week !== mondayOf(today)) return [];
   return chosen.ids.filter(id => goals.some(g => g.id === id && !g.met)).slice(0, PRIORITIES);
+}
+
+// The end date a week or a month from today.
+const dueIn = (today, span) => span === "week" ? addDays(today, 7) : addMonths(today, 1);
+
+// The goal with a new end date. Moving one it already had is kept as a slip, as "Put off" on the goal's page keeps it.
+function withDue(goal, due, today) {
+  if (!goal.due) return { ...goal, due };
+  const slip = { on: today, due, was: goal.due, ...(goal.dueTime ? { dueTime: goal.dueTime, wasTime: goal.dueTime } : {}) };
+  return { ...goal, due, slips: [...(goal.slips || []), slip].slice(-50) };
 }
 
 // { goals, chosen (prefs.priorities), today, timedOn: day -> Set of the ids of goals with hours that day }
@@ -24,6 +35,11 @@ function aimsToday({ goals, chosen, today, timedOn }) {
   const suggest = (aim, key, title, to, goalId) => suggestions.push({ aim, key, title, to, ...(goalId ? { goalId } : {}) });
   const named = day => day === today ? "today" : day === addDays(today, 1) ? "tomorrow"
     : `on ${new Date(`${day}T12:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" })}`;
+
+  for (const goal of open.filter(g => g.due && g.due < today)) {
+    const was = new Date(`${goal.due}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    suggest("late", `late:${goal.id}:${goal.due}`, `Defer ${goal.name} by a week or a month: it was due on ${was}`, "goals", goal.id);
+  }
 
   const empty = Array.from({ length: AIM_DAYS }, (_, i) => addDays(today, i)).filter(day => !timedOn(day).size);
   if (empty.length && open.length) {
@@ -58,4 +74,4 @@ function aimsToday({ goals, chosen, today, timedOn }) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { DATED_GOALS, PRIORITIES, prioritiesOn, aimsToday };
+if (typeof module !== "undefined") module.exports = { DATED_GOALS, PRIORITIES, prioritiesOn, aimsToday, dueIn, withDue };
