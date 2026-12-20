@@ -16,14 +16,14 @@ assert.deepEqual(keys([goal("a"), goal("b")]), [`day:${today}`, "new", "due:a", 
 assert.equal(keys([goal("a")], { timedOn: day => day < "2026-12-18" ? new Set(["a"]) : new Set() })[0], "day:2026-12-18");
 
 const six = ["a", "b", "c", "d", "e", "f"].map(id => goal(id, { due: "2027-01-01" }));
-const chosen = { week: "2026-12-14", ids: ["b", "c", "d"] };
+const chosen = { weeks: { "2026-12-14": ["b", "c", "d"] } };
 assert.deepEqual(keys(six, { chosen, timedOn: () => new Set(["b", "c", "d"]) }), []);
 assert.deepEqual(keys(six, { chosen, timedOn: all }), ["b", "c", "d"].map(id => `work:${id}:${today}`));
 // The empty day is given to the first priority, which is then not asked for twice.
 assert.deepEqual(keys(six, { chosen }), [`day:${today}`, `work:c:${today}`, `work:d:${today}`]);
 // Last week's priorities lapse, and a goal that is met is no longer one.
-assert.deepEqual(a.prioritiesOn(six, { week: "2026-12-07", ids: ["a"] }, today), []);
-assert.deepEqual(a.prioritiesOn([goal("a", { met: true }), goal("b")], { week: "2026-12-14", ids: ["a", "b"] }, today), ["b"]);
+assert.deepEqual(a.prioritiesOn(six, { weeks: { "2026-12-07": ["a"] } }, today), []);
+assert.deepEqual(a.prioritiesOn([goal("a", { met: true }), goal("b")], { weeks: { "2026-12-14": ["a", "b"] } }, today), ["b"]);
 assert.equal(a.aimsToday({ goals: six, today, timedOn: all }).status.dates, "6 of 6 goals have an end date");
 // A goal past its end date is asked to be put off; one due today is not, nor one that is met.
 const late = [goal("a", { due: "2026-12-15", dueTime: "17:00" }), goal("b", { due: today }), goal("c", { due: "2026-01-01", met: true })];

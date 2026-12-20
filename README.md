@@ -33,7 +33,7 @@ browsing history and alerts you to these patterns:
 
 - **Shepherds page** — opens with what the Goal Shepherd suggests for the day
   (`web/static/aims-core.js`): time for a goal on empty days, end dates for six
-  goals, three priorities each week, and a week's or a month's deferral of a
+  goals, three priorities each week (chosen on the Plan page), and a week's or a month's deferral of a
   goal past its end date, in one click. A suggestion can be added to the task
   list. Its daily check-in is shown there, and said aloud only if asked for. The
   Shepherds' alert settings are below, a tab each.
@@ -143,7 +143,7 @@ browsing history and alerts you to these patterns:
   into the coming week, and lists only the week's priority goals to paint with. It shows this week and next week (this week first) of the goals calendar and paints a goal's hours
   roughly, three hours at a time. If next week has no hours by Saturday, "Carry over this week's goals" appears, to copy this week's
   to it (rules in `allocate-core.js`, tested by `node test_allocate.js`). Below the calendar are tabs: Goals (cards, as on the Goals page, which keeps each goal's
-  details), Events, Commemorations, Progress and Create (goals, tasks and commemorations).
+  details), Events, Meetings, Content, Progress, Commemorations and Shields.
 
   *Actual weeks.* On the Plan page, "Adjust goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the

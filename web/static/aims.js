@@ -1,12 +1,12 @@
 // The first section of the Shepherds page: the Goal Shepherd's suggestions for today, shown as tasks, each of which can be put
-// on the task list; the week's priorities are chosen here too. Also the tabs of the Shepherds' settings, further down.
+// on the task list. Also the tabs of the Shepherds' settings, further down.
 // Rules in aims-core.js.
 (() => {
   const box = $("aims");
   const goalsNow = () => store.get("goals") || [];
   const tasksNow = () => (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
-  const chosen = () => (store.get("prefs") || {}).priorities;
-  let choosing = false, drawn = "", moved = ""; // "moved" says which end date was last changed here
+  const chosen = () => store.get(PRIORITY_KEY);
+  let drawn = "", moved = ""; // "moved" says which end date was last changed here
 
   const timedOn = today => day => {
     const weekday = weekdayOf(day);
@@ -31,14 +31,8 @@
     window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin);
   }
 
-  function choose(id, on) {
-    const today = keyOf(new Date()), ids = prioritiesOn(goalsNow(), chosen(), today).filter(other => other !== id);
-    store.set("prefs", { ...store.get("prefs"), priorities: { week: mondayOf(today), ids: on ? [...ids, id] : ids } });
-    choosing = true;
-    draw();
-  }
-
-  const LINKS = { plan: ["Open the plan", () => "/plan/"], goals: ["Open the goal", id => id ? `/goals/#${encodeURIComponent(id)}` : "/goals/"] };
+  const LINKS = { plan: ["Open the plan", () => "/plan/"], goals: ["Open the goal", id => id ? `/goals/#${encodeURIComponent(id)}` : "/goals/"],
+    priorities: ["Prioritize goals", () => "/plan/#prioritize"] };
 
   function row(s, tasks) {
     const listed = tasks.some(t => t.suggestion === s.key && !t.done);
@@ -54,20 +48,6 @@
     const add = button(listed ? "On your task list ✓" : "Add to task list", () => addTask(s), { disabled: listed });
     actions.push(add);
     return element("li", { className: "item" }, element("span", { className: "name", textContent: s.title }), element("span", { className: "actions" }, ...actions));
-  }
-
-  function picker(today) {
-    const open = goalsNow().filter(g => !g.met), ids = prioritiesOn(goalsNow(), chosen(), today);
-    if (!open.length) return [];
-    const details = element("details", { className: "priorities", open: choosing },
-      element("summary", { textContent: ids.length ? `This week's priorities: ${ids.map(id => open.find(g => g.id === id).name).join(", ")}` : "Choose this week's priorities" }),
-      // Those with an end date first: they are the ones to choose among.
-      element("ul", { className: "items" }, ...[...open].sort((a, b) => !a.due - !b.due).map(goal => {
-        return element("li", {}, switchBox(`${goal.name}${goal.due ? "" : " (no end date)"}`, ids.includes(goal.id), on => choose(goal.id, on),
-          { disabled: !ids.includes(goal.id) && ids.length >= PRIORITIES }));
-      })));
-    details.ontoggle = () => { choosing = details.open; };
-    return [details];
   }
 
   function draw() {
@@ -88,8 +68,7 @@
         : element("p", {}, element("a", { href: "/goals/", textContent: "Make your first goal" }), " to get suggestions."),
       ...(moved ? [element("p", { role: "status", textContent: moved })] : []),
       suggestions.length ? element("ul", { className: "items" }, ...suggestions.map(s => row(s, tasks)))
-        : element("p", { className: "muted", textContent: "Nothing to suggest: your goals are in good shape today." }),
-      ...picker(today));
+        : element("p", { className: "muted", textContent: "Nothing to suggest: your goals are in good shape today." }));
   }
 
   addEventListener("store", draw);

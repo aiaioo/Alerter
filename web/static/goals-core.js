@@ -141,18 +141,20 @@ function detach(goals, id, subId) {
 const isLate = (goal, now) => !goal.met && !!goal.due && new Date(`${goal.due}T${goal.dueTime || "23:59"}:59`) < now;
 
 // A goal's estimate, time to finish by and buffer, in words, or "" if it has none.
-// The buffer is the days before then that are kept for fixing and checking.
+// The buffer is the days before then that are kept for fixing and checking; once the
+// deadline has passed, or the goal is met, there is no work left to plan around it.
 function finishText(goal, now) {
   const dayOf = date => date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const day = goal.due && dayOf(new Date(`${goal.due}T00:00`));
-  let buffer = goal.buffer && `${goal.buffer} day${goal.buffer === 1 ? "" : "s"} of buffer`;
+  const late = isLate(goal, now), over = late || goal.met;
+  let buffer = !over && goal.buffer && `${goal.buffer} day${goal.buffer === 1 ? "" : "s"} of buffer`;
   if (buffer && goal.due) {
     const ready = new Date(`${goal.due}T00:00`);
     ready.setDate(ready.getDate() - goal.buffer);
     buffer += `, so finish the work by ${dayOf(ready)}`;
   }
   return [goal.estimate && `Estimated ${goal.estimate} h`,
-    day && `${isLate(goal, now) ? "Was due" : "Finish by"} ${day}${goal.dueTime ? ` ${goal.dueTime}` : ""}`, buffer].filter(Boolean).join(" · ");
+    day && `${late ? "Deadline passed:" : goal.met ? "Due" : "Finish by"} ${day}${goal.dueTime ? ` ${goal.dueTime}` : ""}`, buffer].filter(Boolean).join(" · ");
 }
 
 // A date as "2026-12-09", and the day that is some days from one.

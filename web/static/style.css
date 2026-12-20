@@ -240,13 +240,16 @@ button.slot { display: block; width: 100%; border: 0; border-radius: 0; padding:
 .handle::after { content: ""; position: absolute; left: 50%; width: 24px; margin-left: -12px; top: 1px; border-top: 2px solid var(--accent); }
 @media (pointer: coarse) { .handle { height: 7px; } }
 button.open { flex: 1; min-width: 0; border: 0; border-radius: 0; padding: 0; text-align: left; overflow-wrap: anywhere; cursor: grab; }
-.open small { margin-left: 6px; }
 .times .chip { cursor: grab; align-items: stretch; }
 body.dragging-event .times .chip { pointer-events: none; }
 /* The button is what is dragged, so it fills the whole block, with its words at the top. */
 .times button.open { display: flex; align-items: flex-start; justify-content: flex-start; }
-.times button.open > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.times button.open > small { flex: none; }
+.times button.open > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: normal; }
+/* In a narrow block that is tall enough, the words get its whole width and the Done switch goes in the corner below them. */
+.times .chip { container-type: size; }
+@container (max-width: 100px) and (min-height: 40px) {
+  .times .chip .chip-done { position: absolute; right: 3px; bottom: 5px; }
+}
 /* While placing, fade what is already there. */
 .placing .times .chip { opacity: .6; }
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 40rem; }
@@ -254,7 +257,6 @@ body.dragging-event .times .chip { pointer-events: none; }
 .cell { min-height: 6.5rem; padding: 4px; border: 1px solid var(--line); margin: 0 -1px -1px 0; cursor: pointer; }
 .cell.outside { opacity: .5; }
 button.number { border: 0; padding: 0 8px; margin-bottom: 2px; font-weight: 600; }
-.cell .open small { display: none; }
 dialog { width: min(28rem, calc(100% - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink); }
 dialog::backdrop { background: #0007; }
 #edit > label { display: grid; gap: 4px; margin-bottom: 12px; }
@@ -282,7 +284,6 @@ dialog::backdrop { background: #0007; }
 #status button { margin-left: 8px; padding: 2px 14px; color: inherit; }
 /* A half-hour block has room for one line only. */
 .times button.open { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.days-7 .times .open small { display: none; }
 
 /* Narrow screens: the theme button sits beside the title, and the page links
    become a full-width row of equal tabs underneath. */

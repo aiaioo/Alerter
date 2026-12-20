@@ -155,6 +155,10 @@
 
   const finishLine = goal => element("span", { className: isLate(goal, new Date()) ? "late" : "muted", textContent: finishText(goal, new Date()) });
 
+  // A goal past its end date and not completed can be put off, as on the Shepherds page (dueIn and withDue in aims-core.js).
+  const deferButtons = goal => isLate(goal, new Date()) ? ["week", "month"].map(span => button(`Defer a ${span}`,
+    () => change(goal.id, g => withDue(g, dueIn(todayKey(), span), todayKey())), { title: `End date: ${dueIn(todayKey(), span)}` })) : [];
+
   // Asks before a goal is deleted.
   const confirmDelete = goal => element("span", { className: "confirm", role: "alert" },
     element("span", { textContent: `Delete ${goal.name} and its hours?` }),
@@ -183,6 +187,7 @@
       element("span", { className: "muted", textContent: hoursLine(goal) }),
       goal.met ? element("span", { className: "muted", textContent: typeOf(goal) }) : typeSelect(goal),
       ...(finishText(goal, new Date()) ? [finishLine(goal)] : []),
+      ...(isLate(goal, new Date()) ? [element("span", { className: "actions" }, ...deferButtons(goal))] : []),
       ...(goal.met ? [] : [targetRow(goal)]),
       progressLine(goal),
       ...(risky ? [element("span", { className: "risk-badge", textContent: "⚠ At risk", title: risks.get(goal.id).reasons.join(" ") })] : []),

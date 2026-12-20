@@ -106,6 +106,10 @@ assert.deepEqual(g.reopened(goals, old).slots, [slot(1, 600, 630), slot(2, 600, 
   assert.equal(g.isLate(goal, new Date("2026-12-19T00:00")), true);
   assert.equal(g.isLate({ ...goal, dueTime: "09:00" }, new Date("2026-12-18T12:00")), true);
   assert.equal(g.finishText({}, new Date()), "");
+  // Past the deadline, or once met, the buffer's advice is dropped.
+  const buffered = { ...goal, buffer: 2 };
+  assert.equal(g.finishText(buffered, new Date("2026-12-20T12:00")), "Estimated 20 h · Deadline passed: 18 Dec 2026");
+  assert.equal(g.finishText({ ...buffered, met: true }, new Date("2026-12-20T12:00")), "Estimated 20 h · Due 18 Dec 2026");
   assert.equal(g.finishText({ due: "2027-01-02", buffer: 3 }, new Date("2026-12-01T00:00")),
     "Finish by 2 Jan 2027 · 3 days of buffer, so finish the work by 30 Dec 2026");
 }

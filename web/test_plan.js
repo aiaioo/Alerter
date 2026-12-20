@@ -407,3 +407,12 @@ assert.equal(p.eventTypeOf({ where: "Cafe" }), "event");
 assert.equal(p.eventTypeOf({ people: [{ email: "a@b.co" }] }), "meeting");
 assert.equal(p.eventTypeOf({ link: "https://zoom.us/j/1", where: "Cafe" }), "meeting");
 assert.equal(p.eventTypeOf({ type: "task", where: "Cafe" }), "task");
+
+// The Plan page's scripts share one scope, where a second function of a name silently replaces the first
+// (which once turned the calendar's events into goal capsules).
+{
+  const fs = require("node:fs");
+  const names = ["plan.js", "modes.js"].flatMap(file => [...fs.readFileSync(`${__dirname}/static/${file}`, "utf8")
+    .matchAll(/^(?:async )?(?:function\*? |const |let |var )([$\w]+)/gm)].map(m => m[1]));
+  require("node:assert").deepEqual(names.filter((name, i) => names.indexOf(name) !== i), []);
+}

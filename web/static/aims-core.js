@@ -3,14 +3,13 @@
 //   dates     at least DATED_GOALS goals have a day to finish by
 //   priority  PRIORITIES of those goals are chosen as each week's priorities, and get time
 //   late      a goal not completed by its end date is put off, by a week or a month
-// Needs plan-core.js (addDays, addMonths) and weeks-core.js (mondayOf).
+// The priorities are those chosen on the Plan page (Prioritize goals).
+// Needs plan-core.js (addDays, addMonths) and weeks-core.js (mondayOf, prioritiesOf).
 const DATED_GOALS = 6, PRIORITIES = 3, AIM_DAYS = 7;
 
-// The priorities chosen for the week of "today", as the ids of goals still open. Last week's lapse.
-function prioritiesOn(goals, chosen, today) {
-  if (chosen?.week !== mondayOf(today)) return [];
-  return chosen.ids.filter(id => goals.some(g => g.id === id && !g.met)).slice(0, PRIORITIES);
-}
+// The priorities chosen for the week of "today", as the ids of goals still open. "doc" is the "priorities" document.
+const prioritiesOn = (goals, doc, today) =>
+  prioritiesOf(doc, mondayOf(today)).filter(id => goals.some(g => g.id === id && !g.met)).slice(0, PRIORITIES);
 
 // The end date a week or a month from today.
 const dueIn = (today, span) => span === "week" ? addDays(today, 7) : addMonths(today, 1);
@@ -22,7 +21,7 @@ function withDue(goal, due, today) {
   return { ...goal, due, slips: [...(goal.slips || []), slip].slice(-50) };
 }
 
-// { goals, chosen (prefs.priorities), today, timedOn: day -> Set of the ids of goals with hours that day }
+// { goals, chosen (the "priorities" document), today, timedOn: day -> Set of the ids of goals with hours that day }
 // gives { status: { day, dates, priority }, suggestions: [{ key, aim, title, goalId?, to }] }.
 // "title" is what the task is called if it is added to the list; "to" is where it is done ("plan", "goals", "priorities").
 function aimsToday({ goals, chosen, today, timedOn }) {

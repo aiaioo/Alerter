@@ -341,7 +341,6 @@ function chip(o) {
   const open = draggable(button("", () => openEditor(task.id, o), { className: "open" }),
     task.id, moveOf(o));
   open.append(element("span", { textContent: `${o.done ? "✓ " : ""}${task.repeat === "once" ? "" : "↻ "}${shortName(task)}` }));
-  if (o.time) open.append(element("small", { textContent: o.time }));
   open.title = `${task.title}${o.time ? ` at ${o.time}, ${o.length} minutes` : ""}`;
   const node = element("div", { className: `chip${o.done ? " done" : ""}` }, open);
   node.dataset.key = chipKey(o);
@@ -389,7 +388,6 @@ function handle(node, o, edge, from) {
       result = resize(start, o.length, edge, minutes);
       node.style.top = `${(result.start - from) / 60 * HOUR}px`;
       node.style.height = `${result.length / 60 * HOUR - 1}px`;
-      node.querySelector("small").textContent = `${timeOf(result.start)} · ${result.length} min`;
     };
     bar.onpointerup = bar.onpointercancel = end => {
       bar.onpointermove = bar.onpointerup = bar.onpointercancel = null;
@@ -1029,7 +1027,7 @@ function render() {
 
 // ---- Tabs below the calendar ----
 
-const TABS = { goals: "Goals", events: "Events", commemorations: "Commemorations", content: "Content", progress: "Progress", shields: "Shields", meetings: "Meetings" };
+const TABS = { goals: "Goals", events: "Events", meetings: "Meetings", content: "Content", progress: "Progress", commemorations: "Commemorations", shields: "Shields" };
 let tab = "events";
 
 // Shows a tab. The tabs of the goals and their progress are drawn when they are shown.

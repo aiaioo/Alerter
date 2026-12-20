@@ -254,6 +254,10 @@ function travelForm(goal) {
 // The estimate and time to finish by, as a line for the card and details.
 const finishLine = goal => element("span", { className: isLate(goal, new Date()) ? "late" : "muted", textContent: finishText(goal, new Date()) });
 
+// A goal past its end date and not completed can be put off, as on the Shepherds page (dueIn and withDue in aims-core.js).
+const deferButtons = goal => isLate(goal, new Date()) ? ["week", "month"].map(span => button(`Defer a ${span}`,
+  () => change(goal.id, g => withDue(g, dueIn(todayKey(), span), todayKey())), { title: `End date: ${dueIn(todayKey(), span)}` })) : [];
+
 // How long the goal should take, and when to finish it by. All are optional.
 function finishForm(goal) {
   const estimate = element("input", { type: "number", min: 0.25, step: 0.25, value: goal.estimate ?? "" });
@@ -548,7 +552,8 @@ function showGoal(goal) {
   }
   $("d-picture").replaceChildren(pictureOf(goal));
   $("d-picture").parentElement.style.setProperty("--c", goal.colour);
-  $("d-total").replaceChildren(total(goal), element("br"), finishLine(goal));
+  $("d-total").replaceChildren(total(goal), element("br"), finishLine(goal),
+    ...(isLate(goal, new Date()) ? [element("span", { className: "actions" }, ...deferButtons(goal))] : []));
   $("d-advice").replaceChildren(...adviceBanner(goal));
   $("d-state").replaceChildren(stateBand(goal));
   $("d-delete").replaceChildren(doomed === goal.id ? confirmDelete(goal)

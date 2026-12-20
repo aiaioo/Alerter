@@ -27,7 +27,7 @@ function copyPriorities(week, ids) {
 }
 
 // A goal's capsule, which is dragged from one area to the other (or, from the keyboard, moved by pressing it).
-function draggable(goal, week, chosen) {
+function draggableGoal(goal, week, chosen) {
   const node = capsuleOf("button", goal);
   node.type = "button";
   node.title = chosen ? "Drag out to take it off the priorities" : "Drag into the priority area";
@@ -66,7 +66,7 @@ function priorityBoard() {
   const chosen = ids.map(id => open.find(g => g.id === id)).filter(Boolean);
   const rest = open.filter(g => !ids.includes(g.id));
   const zone = (name, className, list, empty) => element("div", { className: `drop-zone ${className}`, role: "group", ariaLabel: name },
-    list.length ? element("div", { className: "capsules" }, ...list.map(g => draggable(g, monday, className === "priority")))
+    list.length ? element("div", { className: "capsules" }, ...list.map(g => draggableGoal(g, monday, className === "priority")))
       : element("span", { className: "muted", textContent: empty }));
   const priorities = zone("Priorities", "priority", chosen, "Drag goals here.");
   // This week's priorities can be copied to next week, and next week's back to this one.
@@ -103,4 +103,10 @@ function renderPlanning() {
     return element("li", {}, link);
   }));
   if (planning === "prioritize") $("prioritize-panel").replaceChildren(...priorityBoard());
+}
+
+// The Shepherds page links here to have the week's priorities chosen.
+if (location.hash === "#prioritize") {
+  history.replaceState(null, "", location.pathname + location.search);
+  setMode("prioritize");
 }
