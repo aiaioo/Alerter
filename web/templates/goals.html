@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Goals{% endblock %}
 {% block heading %}Goals{% endblock %}
-{% block tagline %}One goal: its hours, resources, sub-goals and progress.{% endblock %}
+{% block tagline %}One goal: its hours, resources, shields, sub-goals and progress.{% endblock %}
 {% block content %}
 <div id="plan-link" data-plan="{{ url_for('plan') }}" hidden></div>
 <div id="goal-page">
@@ -19,7 +19,12 @@
     <div class="actions" id="d-delete"></div>
   </section>
   <div id="d-panels"></div>
+  <div id="goal-shield" hidden>
+    <p class="muted" id="status" role="status">Looking for the Goal Shepherd extension…</p>
+    <div id="goal-groups"></div>
+  </div>
 </div>
+{% include "_shield_template.html" %}
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='goals-core.js') }}"></script>
@@ -31,4 +36,6 @@
 <script src="{{ url_for('static', filename='usage-core.js') }}"></script>
 <script src="{{ url_for('static', filename='usage.js') }}"></script>
 <script src="{{ url_for('static', filename='goals.js') }}"></script>
+<script src="{{ url_for('static', filename='phrases.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 {% endblock %}

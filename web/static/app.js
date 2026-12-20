@@ -1,3 +1,5 @@
+// Shields: the groups on the Shields page, and a goal's own limits on its page.
+(() => {
 const $ = id => document.getElementById(id);
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ' +
@@ -11,6 +13,11 @@ let longLimit = null;
 let suggestions = [];
 // Includes the limits of goals not shown here, so that saving keeps them.
 let goalLimits;
+let groups;
+// The settings the page shows, as JSON.
+let drawn;
+// This runs on the Shields page, and on a goal's page for that goal's shields.
+const goalPage = !!document.getElementById("goal-shield");
 // Every topic by id. Groups and goals list ids, so an edit shows in all of them.
 const topics = new Map();
 // False for an extension that hasn't been reloaded, which would drop allowed sites.
@@ -234,8 +241,10 @@ function deleteTopic(id) {
 // Brings the library and every card up to date with the topics. Items being
 // edited are left as they are.
 function showTopics() {
-  const listed = values($("library"));
-  for (const id of topics.keys()) if (!listed.includes(id)) addItem("topics", id, $("library"));
+  if (!goalPage) {
+    const listed = values($("library"));
+    for (const id of topics.keys()) if (!listed.includes(id)) addItem("topics", id, $("library"));
+  }
   for (const item of document.querySelectorAll(".topics > li, #library > li")) {
     if (!item.querySelector("form, .confirm")) item.view_();
   }
@@ -315,16 +324,19 @@ function addGroup(group) {
   $("groups").append(card);
 }
 
-// A goal's card: its name and hours come from the Goals page, so only its topics
-// and sites are edited here.
-function addGoal(goal) {
+// The shields of the goal whose page is open. Its name and hours are the goal's
+// own, so only its topics and sites are edited here. A met goal has none.
+function showGoal() {
+  const goal = (store.get("goals") || []).find(g => g.id === location.hash.slice(1) && !g.met);
+  $("goal-shield").hidden = !goal;
+  $("goal-groups").replaceChildren();
+  if (!goal || !goalLimits) return;
   const card = groupCard({ topics: [], sites: [], ...goalLimits[goal.id] }, GOAL_KINDS);
   card.goal_ = goal.id;
-  const time = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  const hours = goal.slots.map(s => `${DAYS[s.day]} ${time(s.start)} to ${time(s.end)}`).join(", ");
-  card.querySelector(".group-head").append(element("h2", { textContent: goal.name }),
-    element("p", { className: "muted", textContent: goal.inactive ? "Inactive, so these limits don't apply."
-      : hours || "No hours yet, so these limits don't apply." }));
+  card.querySelector(".group-head").append(element("h2", { textContent: "Shields" }),
+    element("p", { className: "muted", textContent: "These limits apply during this goal's hours, on top of the groups on the Shields page. With any topic or listed site, YouTube Shorts and autoplay, and videos on Facebook, Instagram and X, are barred then too. Topics are shared: editing one changes it in every group and goal that uses it." }),
+    ...(goal.inactive || !goal.slots.length ? [element("p", { className: "late",
+      textContent: `${goal.inactive ? "This goal is inactive" : "This goal has no hours yet"}, so these limits don't apply.` })] : []));
   card.querySelector(".hours-part").remove();
   card.querySelector(".topics").previousElementSibling.textContent =
     "During this goal's hours, only YouTube videos whose titles mention one of these are shown, and only Facebook, Instagram and X posts whose text does. If your groups also limit topics, a video must match both.";
@@ -332,14 +344,8 @@ function addGoal(goal) {
   card.querySelector(".allow-mode > p").textContent =
     "During this goal's hours, these are the only sites you can visit, besides Goal Shepherd. Include any sign-in sites they need. Nothing is blocked until you add one.";
   $("goal-groups").append(card);
-}
-
-function showGoals() {
-  const goals = (store.get("goals") || []).filter(g => !g.met);
-  $("goal-groups").replaceChildren();
-  goals.forEach(addGoal);
-  $("no-goals").hidden = goals.length > 0;
-  $("goal-limits").hidden = false;
+  showSuggestions();
+  showTopics();
 }
 
 const post = msg => window.postMessage({ from: "minclutter-page", ...msg }, location.origin);
@@ -350,6 +356,7 @@ const readCard = (card, kinds) => ({
   ...Object.fromEntries(kinds.map(kind => [kind, values(card.querySelector(`.${kind}`))])),
 });
 const readGroups = () => [...$("groups").children].map(card => ({ name: card.value_, ...readCard(card, Object.keys(KINDS)) }));
+// A goal's page changes only that goal's limits; the groups and budgets go back as last received.
 const readGoals = () => ({ ...goalLimits,
   ...Object.fromEntries([...$("goal-groups").children].map(card => [card.goal_, readCard(card, GOAL_KINDS)])) });
 
@@ -392,9 +399,6 @@ function showBreaks() {
   }
   $("breaks").hidden = false;
 }
-setInterval(showBreaks, 1000);
-$("take-break").onclick = () => post({ type: "break" });
-
 // Asks about each frequently visited site until the user has answered.
 function showSuggestions() {
   for (const card of document.querySelectorAll(".group")) {
@@ -422,82 +426,111 @@ function save() {
   $("status").textContent = "Saving…";
   showSuggestions();
   showTopics();
-  post({ type: "save", settings: { dailyLimit, longLimit, breaksPerDay, topicLibrary: [...topics].map(([id, t]) => ({ id, ...t })), groups: readGroups(), ...(goalLimits && { goalLimits: readGoals() }) } });
+  if (goalPage) goalLimits = readGoals();
+  post({ type: "save", settings: { dailyLimit, longLimit, breaksPerDay, topicLibrary: [...topics].map(([id, t]) => ({ id, ...t })), groups: goalPage ? groups : readGroups(), ...(goalLimits && { goalLimits }) } });
+}
+
+// Shows the settings as the extension has them.
+function draw(settings) {
+  drawn = JSON.stringify(settings);
+  ({ dailyLimit, groups, goalLimits } = settings);
+  breaksPerDay = settings.breaksPerDay ?? 6;
+  longLimit = settings.longLimit ?? null;
+  topics.clear();
+  for (const { id, ...topic } of settings.topicLibrary) topics.set(id, topic);
+  if (goalPage) return showGoal();
+  $("breaks-per-day").value = breaksPerDay;
+  $("limit").value = dailyLimit;
+  $("long-limit").value = longLimit ?? "";
+  $("groups").replaceChildren();
+  $("library").replaceChildren();
+  groups.forEach(addGroup);
+  showSuggestions();
+  showTopics();
+  showAddForm("topics", document);
 }
 
 window.addEventListener("message", event => {
   const msg = event.data;
-  if (event.source !== window || !msg || msg.from !== "minclutter-extension") return;
+  if (event.source !== window || !msg || msg.from !== "minclutter-extension" || !msg.settings) return;
+  const saved = saving;
   if (saving) $("status").textContent = "Saved.";
   else if (!loaded) $("status").textContent = "Connected to the extension.";
   saving = false;
-  // An extension that hasn't been reloaded doesn't report the switch.
-  if (typeof msg.enabled === "boolean") {
-    $("enabled").checked = msg.enabled;
-    $("toggle").hidden = false;
+  if (!goalPage) {
+    // An extension that hasn't been reloaded doesn't report the switch.
+    if (typeof msg.enabled === "boolean") {
+      $("enabled").checked = msg.enabled;
+      $("toggle").hidden = false;
+    }
+    // An extension that hasn't been reloaded doesn't report this setting.
+    if (typeof msg.allowAutoplay === "boolean") {
+      $("autoplay").checked = !msg.allowAutoplay;
+      $("autoplay-card").hidden = false;
+    }
+    usage = msg.usage;
+    breaks = msg.breaks;
+    showBreaks();
   }
-  // An extension that hasn't been reloaded doesn't report this setting.
-  if (typeof msg.allowAutoplay === "boolean") {
-    $("autoplay").checked = !msg.allowAutoplay;
-    $("autoplay-card").hidden = false;
-  }
-  usage = msg.usage;
-  breaks = msg.breaks;
-  showBreaks();
-  if (loaded) return showUsage();
   // Saving from this page would lose settings held by an out-of-date extension.
   if (!msg.settings.groups || !msg.settings.topicLibrary) {
     $("status").textContent = "Reload the Goal Shepherd extension, then reload this page.";
     return;
   }
-  loaded = true;
   allowLists = msg.allowLists === true;
-  dailyLimit = msg.settings.dailyLimit;
-  breaksPerDay = msg.settings.breaksPerDay ?? 6;
-  $("breaks-per-day").max = msg.maxBreaks ?? 16;
-  $("breaks-per-day").value = breaksPerDay;
-  $("limit").value = dailyLimit;
-  longLimit = msg.settings.longLimit ?? null;
-  $("long-limit").value = longLimit ?? "";
-  for (const { id, ...topic } of msg.settings.topicLibrary) topics.set(id, topic);
-  msg.settings.groups.forEach(addGroup);
   suggestions = msg.suggestions || [];
+  if (!goalPage) $("breaks-per-day").max = msg.maxBreaks ?? 16;
+  if (saved) drawn = JSON.stringify(msg.settings);
+  // Drawn at first, and again if changed elsewhere (another tab, page or device).
+  else if (JSON.stringify(msg.settings) !== drawn) draw(msg.settings);
+  loaded = true;
   // An extension that hasn't been reloaded can't hold goals' limits.
-  goalLimits = msg.settings.goalLimits;
-  if (goalLimits) showGoals();
-  else $("status").textContent = "Reload the Goal Shepherd extension to set limits for your goals.";
-  showSuggestions();
-  showTopics();
-  showAddForm("topics", document);
+  if (goalPage) {
+    $("status").hidden = !!goalLimits && !saved;
+    if (!goalLimits) $("status").textContent = "Reload the Goal Shepherd extension to set limits for your goals.";
+    return;
+  }
   showUsage();
   $("settings").hidden = false;
   $("restrictions").hidden = false;
 });
 
-// Goals changed in another tab: redraw, so that met goals drop out.
-addEventListener("store", event => {
-  if (event.detail !== "goals" || !loaded || !goalLimits) return;
-  goalLimits = readGoals();
-  showGoals();
-  showSuggestions();
-  showTopics();
-});
+// The same settings are edited here and on other pages, so ask again on return.
+addEventListener("focus", () => post({ type: "get" }));
 
-$("enabled").onchange = () => post({ type: "toggle", enabled: $("enabled").checked });
-$("autoplay").onchange = () => post({ type: "autoplay", allow: !$("autoplay").checked });
-$("new-group").onsubmit = event => {
-  event.preventDefault();
-  addGroup({ name: $("group-name").value.trim(), windows: [], topics: [], sites: [] });
-  $("group-name").value = "";
-  save();
-};
-$("budget").onsubmit = event => {
-  event.preventDefault();
-  dailyLimit = Number($("limit").value);
-  breaksPerDay = Number($("breaks-per-day").value);
-  longLimit = $("long-limit").value === "" ? null : Number($("long-limit").value);
-  save();
-};
+if (goalPage) {
+  addEventListener("hashchange", showGoal);
+  // The goal's state or hours changed, here or elsewhere.
+  let seen;
+  const shownGoal = () => JSON.stringify((store.get("goals") || []).filter(g => g.id === location.hash.slice(1)).map(g => [g.met, g.inactive, g.slots]));
+  const redraw = () => {
+    if (shownGoal() !== seen) showGoal();
+    seen = shownGoal();
+  };
+  addEventListener("store", event => { if (event.detail === "goals") redraw(); });
+  // goals.js saves without an event, so look after anything done on the page.
+  for (const type of ["click", "submit"]) addEventListener(type, () => setTimeout(redraw));
+  showGoal();
+  seen = shownGoal();
+} else {
+  $("enabled").onchange = () => post({ type: "toggle", enabled: $("enabled").checked });
+  $("autoplay").onchange = () => post({ type: "autoplay", allow: !$("autoplay").checked });
+  $("new-group").onsubmit = event => {
+    event.preventDefault();
+    addGroup({ name: $("group-name").value.trim(), windows: [], topics: [], sites: [] });
+    $("group-name").value = "";
+    save();
+  };
+  $("budget").onsubmit = event => {
+    event.preventDefault();
+    dailyLimit = Number($("limit").value);
+    breaksPerDay = Number($("breaks-per-day").value);
+    longLimit = $("long-limit").value === "" ? null : Number($("long-limit").value);
+    save();
+  };
+  setInterval(showBreaks, 1000);
+  $("take-break").onclick = () => post({ type: "break" });
+}
 
 // The extension's content script may attach after this page's script runs, so
 // the first request can go unheard: ask again until it answers.
@@ -510,3 +543,4 @@ setTimeout(() => {
   clearInterval(asking);
   if (!loaded) $("status").textContent = "Still can't reach the extension. If it is installed, reload this page; otherwise install it first.";
 }, 10000);
+})();

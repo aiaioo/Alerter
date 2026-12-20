@@ -119,10 +119,6 @@ label.day:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset
 #groups { margin: 40px 0; }
 #groups > .group { margin-bottom: 32px; }
 #groups > .group:last-child { margin-bottom: 0; }
-#goal-limits { margin: 80px 0; }
-#goal-limits > h2 { font-size: 1.75rem; margin: 0 0 12px; }
-#goal-limits > p { margin: 0 0 24px; }
-#goal-groups > .group { margin-bottom: 32px; }
 /* Shown only while the group's topic list is empty. */
 .no-topics { display: none; margin-top: 12px; }
 .topics:empty + .no-topics { display: block; }
@@ -424,6 +420,9 @@ button.paint-glow { border: 3px solid #22c55e; font-weight: 700; animation: pain
 #goal-page { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 16px; align-items: start; }
 #goal-page > p:first-child { grid-column: 1 / -1; margin: 0; }
 #d-panels { display: contents; }
+/* The goal's shields span the page, so that their parts sit side by side. */
+#goal-shield { grid-column: 1 / -1; }
+#goal-shield > .group { margin: 0; }
 #detail-form { margin: 12px 0 0; }
 #d-total { margin: 8px 0; }
 #d-delete { margin-top: 12px; }

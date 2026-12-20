@@ -1,0 +1,46 @@
+<template id="group-template">
+  <section class="card group">
+    <div class="group-head"></div>
+    <div class="parts">
+      <div class="hours-part">
+        <h3>Restricted hours</h3>
+        <p class="muted"><strong>During restricted hours, YouTube Shorts and videos on Facebook, Instagram and X are not allowed.</strong> Time slots can't overlap, within or across groups. An end time earlier than the start runs past midnight.</p>
+        <ul class="items windows"></ul>
+        <div class="add-windows"></div>
+      </div>
+      <div>
+        <h3>Allowed topics</h3>
+        <p class="muted">During this group's hours (or all the time, if it has none), YouTube videos whose titles mention none of the allowed topics are hidden, as are Facebook, Instagram and X posts whose text mentions none. The topic name counts as a keyphrase.</p>
+        <ul class="items topics"></ul>
+        <p class="no-topics"><strong>No topics added, so all topics are allowed.</strong></p>
+        <div class="existing-topics" hidden>
+          <p class="muted">Add one of your topics:</p>
+          <div class="actions choices"></div>
+        </div>
+        <p class="muted">Or create a new one. You can then add it to any group or goal.</p>
+        <div class="add-topics"></div>
+      </div>
+      <div>
+        <h3 class="sites-title">Restricted sites</h3>
+        <label class="switch allow-switch" hidden>Only allow listed sites <input type="checkbox" role="switch" class="allow-only"></label>
+        <div class="restrict-mode">
+          <p class="muted">Blocked during this group's hours. Nothing is blocked if it has none.</p>
+          <ul class="items sites"></ul>
+          <button type="button" class="new-site" aria-expanded="false">+ Add sites</button>
+          <div class="adding-site" hidden>
+            <div class="add-sites"></div>
+            <div class="suggestions" hidden>
+              <p><strong>You visit these often. Restrict them during these hours?</strong></p>
+              <ul class="items suggested"></ul>
+            </div>
+          </div>
+        </div>
+        <div class="allow-mode" hidden>
+          <p class="muted">During this group's hours, these are the only sites you can visit, besides Goal Shepherd. Include any sign-in sites they need. Nothing is blocked until you add one.</p>
+          <ul class="items allowed"></ul>
+          <div class="add-allowed"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
