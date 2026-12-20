@@ -1,7 +1,8 @@
 // Run with: node web/test_allocate.js
 const assert = require("node:assert");
-Object.assign(globalThis, require("./static/plan-core.js"), require("./static/goals-core.js"), require("./static/weeks-core.js"));
-const { paintRough, carryOver, nextPlanned, carryDue, roughNextDoc, roughSlots, roughMinutes } = require("./static/allocate-core.js");
+Object.assign(globalThis, require("./static/plan-core.js"), require("./static/routine-core.js"), require("./static/goals-core.js"), require("./static/weeks-core.js"));
+Object.assign(globalThis, require("./static/actual-core.js"));
+const { paintRough, carryOver, nextPlanned, carryDue, followPlan, roughNextDoc, roughSlots, roughMinutes } = require("./static/allocate-core.js");
 
 const today = "2026-12-10"; // a Thursday; this week began on Monday 2026-12-07 and next week begins on 2026-12-14
 const slot = (day, start, end) => ({ day, start, end });
@@ -102,5 +103,14 @@ assert.deepEqual(slotsOf(r.goals, "a"), [slot(1, 540, 720), slot(6, 0, 180)]);
 assert.equal(roughMinutes({ slots: [slot(1, 540, 720), slot(2, 0, 60)] }), 240);
 assert.equal(roughMinutes({}), 0);
 assert.deepEqual(roughSlots(goals()).a, [slot(1, 540, 720)]);
+
+// An adjusted week's own copy takes what is allocated or taken away, and keeps the rest of what was painted.
+const record = { week: "2026-12-07", slots: [["a", 1, 600, 720], ["b", 2, 0, 60]], goals: {} };
+const was = [{ id: "a", name: "A", colour: "red", slots: [slot(1, 540, 720)] }];
+const added = followPlan(record, was, [{ ...was[0], slots: [slot(1, 540, 720), slot(3, 0, 180)] }]);
+assert.deepEqual(added.slots, [["a", 1, 600, 720], ["b", 2, 0, 60], ["a", 3, 0, 180]]);
+assert.deepEqual(added.goals.a, { name: "A", colour: "red" });
+assert.deepEqual(followPlan(record, was, [{ ...was[0], slots: [] }]).slots, [["b", 2, 0, 60]]);
+assert.equal(followPlan(record, was, was), record);
 
 console.log("ok");

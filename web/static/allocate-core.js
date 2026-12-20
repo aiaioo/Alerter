@@ -47,10 +47,33 @@ function carryOver(goals, next, today) {
   return same ? { goals, next } : { goals, next: nextWeekOf(list, today) };
 }
 
+// A week that has been adjusted is shown from its own copy (the "actuals" document, actual-core.js), so hours allocated or
+// taken away afterwards are made in the copy too. "before" and "after" are the week's goals around the change. The same
+// record is returned if there is no difference to it.
+function followPlan(record, before, after) {
+  let slots = record.slots;
+  const names = { ...record.goals };
+  const added = [];
+  for (const goal of after) {
+    const was = before.find(g => g.id === goal.id)?.slots || [], now = goal.slots || [];
+    // What the goal no longer has is cut from its own painted hours only.
+    for (const gone of was.flatMap(slot => without(slot, now))) {
+      slots = slots.flatMap(s => s[0] !== goal.id || s[1] !== gone.day ? [s]
+        : without({ day: gone.day, start: s[2], end: s[3] }, [gone]).map(left => [goal.id, left.day, left.start, left.end]));
+    }
+    for (const gained of now.flatMap(slot => without(slot, was))) added.push([goal, gained]);
+  }
+  for (const [goal, { day, start, end }] of added) {
+    slots = paintSlots(slots, goal.id, day, start, end);
+    names[goal.id] = { name: goal.name, colour: goal.colour };
+  }
+  return JSON.stringify(slots) === JSON.stringify(record.slots) ? record : { ...record, slots, goals: names };
+}
+
 // The hours of every goal in the week, as { goalId: [{ day, start, end }] }.
 const roughSlots = goals => Object.fromEntries(goals.map(g => [g.id, g.slots || []]));
 
 // The minutes of hours a goal has in a week, as the Goals page counts them.
 const roughMinutes = goal => (goal.slots || []).reduce((sum, s) => sum + s.end - s.start, 0);
 
-if (typeof module !== "undefined") module.exports = { roughNextDoc, nextPlanned, carryDue, paintRough, carryOver, roughSlots, roughMinutes };
+if (typeof module !== "undefined") module.exports = { roughNextDoc, nextPlanned, carryDue, followPlan, paintRough, carryOver, roughSlots, roughMinutes };

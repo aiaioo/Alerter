@@ -221,5 +221,14 @@ function keepRough(base, state) {
   const edits = weeks.map(([key, week]) => goalEdit(roughSlots(goalsFor(base.goals, base.next, key, today)), roughSlots(goalsFor(goals, state.next, key, today)), week)).filter(Boolean);
   if (edits.length) store.set("goal-edits", { edits: [...(store.get("goal-edits")?.edits || []), ...edits].slice(-EDIT_LOG) });
   if (state.next !== base.next) store.set(NEXT_KEY, state.next);
+  // A week that has been adjusted takes the change in its own copy too.
+  let actuals = store.get(ACTUAL_KEY);
+  for (const [key, week] of weeks) {
+    const record = actuals?.[week];
+    if (!record) continue;
+    const kept = followPlan(record, goalsFor(base.goals, base.next, key, today), goalsFor(goals, state.next, key, today));
+    if (kept !== record) actuals = { ...actuals, [week]: kept };
+  }
+  if (actuals) store.set(ACTUAL_KEY, actuals);
   store.set("goals", goals).then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
 }
