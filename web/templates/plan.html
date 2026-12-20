@@ -6,15 +6,6 @@
 <div class="planner">
   {% if show_instruction %}<h2 id="instruction">Overlay your goals with the todos and tasks needed to accomplish them. Paint over the goals if you have to. <span class="second-line">Each todo can be inserted multiple times into the calendar till the task has been completed.</span></h2>{% endif %}
   <section class="card calendar">
-    <div class="toolbar">
-      <div class="menu" id="views" role="group" aria-label="Calendar view"></div>
-      <div class="actions">
-        <button type="button" id="coordinate">Coordinate meeting</button>
-        <button type="button" id="prev" aria-label="Earlier">‹</button>
-        <button type="button" id="today">Today</button>
-        <button type="button" id="next" aria-label="Later">›</button>
-      </div>
-    </div>
     <div class="bar-row">
       <div id="actual-bar" class="actual-bar" hidden></div>
       <div id="brush-tools" class="actual-bar" hidden></div>
@@ -25,6 +16,15 @@
       <ul class="capsules" id="brainstorm-goals" aria-label="Your goals"></ul>
     </div>
     <div id="prioritize-panel" hidden></div>
+    <div class="toolbar">
+      <div class="menu" id="views" role="group" aria-label="Calendar view"></div>
+      <div class="actions">
+        <button type="button" id="coordinate">Coordinate meeting</button>
+        <button type="button" id="prev" aria-label="Earlier">‹</button>
+        <button type="button" id="today">Today</button>
+        <button type="button" id="next" aria-label="Later">›</button>
+      </div>
+    </div>
     <h2 id="range"></h2>
     <div id="picked" class="picked" role="status" hidden></div>
     <div id="grid"></div>

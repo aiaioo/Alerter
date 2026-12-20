@@ -1,4 +1,4 @@
-// The Plan page's goal capsule: a button under the calendar's toolbar naming the current goal (the one whose hours are on now,
+// The Plan page's goal capsule: a button under the mode buttons naming the current goal (the one whose hours are on now,
 // else the next today, else the first open one). It opens a popup with what the Goal Shepherd would say about the goal,
 // and the parts of the goal's own page that get it going: the tasks under it, and the time logged for it.
 // Runs after plan.js, whose `tasks`, `commit`, `element`, `button` and `withDone` it uses.
