@@ -95,7 +95,7 @@
     dialog.close();
     cursor = todayKey(); roughBrush = goal.id; roughErasing = false; roughWeekShown = 0;
     openView("week");
-    setMode("brainstorm");
+    setMode("allocate");
     document.querySelector(".calendar").scrollIntoView();
   }
 

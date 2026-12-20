@@ -19,6 +19,11 @@
       <div id="actual-bar" class="actual-bar" hidden></div>
       <div id="goal-capsule" class="goal-capsule-row" hidden></div>
     </div>
+    <div id="brainstorm-panel" hidden>
+      <div id="brainstorm-form"></div>
+      <ul class="capsules" id="brainstorm-goals" aria-label="Your goals"></ul>
+    </div>
+    <div id="prioritize-panel" hidden></div>
     <h2 id="range"></h2>
     <div id="picked" class="picked" role="status" hidden></div>
     <div id="grid"></div>
@@ -32,7 +37,7 @@
             <input id="goal-name" aria-label="New goal" placeholder="Your goal" maxlength="100" required pattern=".*\S.*">
             <button class="primary">Create</button>
           </form>
-          <p class="muted" id="goal-made" role="status">A new goal is not active until it has hours. Paint some with Prioritize goals.</p>
+          <p class="muted" id="goal-made" role="status">A new goal is not active until it has hours. Paint some with Allocate time.</p>
         </div>
       <input type="search" id="goal-search" placeholder="Search by name, type or state" aria-label="Search goals by name, type or state" autocomplete="off">
       <p class="muted" id="no-goals" hidden>No goals yet. Make your first one with the New goal form above.</p>
@@ -206,9 +211,10 @@
 <script src="{{ url_for('static', filename='usage-core.js') }}"></script>
 <script src="{{ url_for('static', filename='usage.js') }}"></script>
 <script src="{{ url_for('static', filename='queue.js') }}"></script>
-<script src="{{ url_for('static', filename='brainstorm-core.js') }}"></script>
+<script src="{{ url_for('static', filename='allocate-core.js') }}"></script>
 <script src="{{ url_for('static', filename='goaltab.js') }}"></script>
-<script src="{{ url_for('static', filename='brainstorm.js') }}"></script>
+<script src="{{ url_for('static', filename='allocate.js') }}"></script>
 <script src="{{ url_for('static', filename='goalnudge.js') }}"></script>
+<script src="{{ url_for('static', filename='modes.js') }}"></script>
 <script src="{{ url_for('static', filename='endofday.js') }}"></script>
 {% endblock %}

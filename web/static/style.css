@@ -957,12 +957,23 @@ button.goal-capsule:hover { background: var(--accent); color: var(--on-accent); 
 #goal-close { position: absolute; top: 12px; right: 12px; }
 #goal-dialog .nudges { margin: 8px 0; padding-left: 20px; }
 
-.mode-switch { display: inline-flex; gap: 0; }
+.mode-switch { display: inline-flex; flex-wrap: wrap; gap: 0; row-gap: 4px; }
 .mode-switch button { border-radius: 0; }
 .mode-switch button:first-child { border-radius: 6px 0 0 6px; }
 .mode-switch button:last-child { border-radius: 0 6px 6px 0; }
 .mode-switch button + button { margin-left: -1px; }
 
+
+/* Brainstorm goals and Prioritize goals, in place of the calendar: goals as capsules. */
+.calendar.planning > .toolbar, .calendar.planning #range, .calendar.planning #grid { display: none; }
+.capsules { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.capsule { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border: 1px solid var(--c); border-radius: 999px; background: var(--card); color: var(--ink); }
+.capsule::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+button.capsule { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+button.capsule.dragging { position: relative; z-index: 5; cursor: grabbing; pointer-events: none; box-shadow: 0 4px 12px rgb(0 0 0 / 0.2); }
+.drop-zone { min-height: 64px; margin: 8px 0 16px; padding: 12px; border: 2px dashed var(--line); border-radius: 12px; }
+.drop-zone.priority { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+#brainstorm-form .new-panel { margin: 8px 0 16px; }
 
 /* The tabs below the calendar: Goals, Events, Commemorations, Progress and Create. */
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
@@ -981,8 +992,8 @@ button.goal-capsule:hover { background: var(--accent); color: var(--on-accent); 
 .new-panel #new-goal, .new-panel #new-todo { max-width: none; }
 .new-panel > form.account { margin-top: 0; }
 
-/* Prioritize goals: this week and next week of the goals calendar, in cells of three hours. */
-.calendar.brainstorming .toolbar .actions { display: none; }
+/* Allocate time: this week and next week of the goals calendar, in cells of three hours. */
+.calendar.allocating .toolbar .actions { display: none; }
 .rough .head span.col { padding: 6px; text-align: center; font-weight: 600; }
 .rough .col.times { touch-action: none; cursor: cell; user-select: none; -webkit-user-select: none; }
 .rough.erasing .col.times { cursor: not-allowed; }

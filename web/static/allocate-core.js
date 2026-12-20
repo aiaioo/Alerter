@@ -1,6 +1,6 @@
-// Brainstorming rough goals on the Plan page: this week and next week of the goals calendar, painted three hours at a time as on
+// Allocating time to goals on the Plan page: this week and next week of the goals calendar, painted three hours at a time as on
 // the Goals page. The hours of this week are the goals' own "slots"; next week's are in the "nextweek" document (weeks-core.js),
-// empty until painted or carried over from this week. No page access, so test_brainstorm.js can run it
+// empty until painted or carried over from this week. No page access, so test_allocate.js can run it
 // under Node; it needs the globals of plan-core.js, goals-core.js and weeks-core.js, which the page loads first.
 
 // Next week's own calendar, if there is one for the week after today's.

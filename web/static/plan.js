@@ -438,8 +438,9 @@ const activeGoals = (key = todayKey()) => goalsOn(key).filter(g => !g.met && !g.
 // Painting what was done, over the hours the Goals page intended, in half hours. It is kept for
 // each week in the "actuals" document (actual-core.js), with the week's wake and bed times.
 let painting = false; // Whether the pointer paints actual hours.
-let adding = true; // Whether tasks are being added to the calendar. The usual mode; adding, painting and brainstorming take turns, and one is always on.
-let brainstorming = false; // Whether the calendar shows this week and next week of the goals calendar, to paint roughly (brainstorm.js).
+let adding = true; // Whether tasks are being added to the calendar. The usual mode; adding, painting, allocating and planning take turns, and one is always on.
+let planning = null; // "brainstorm" (making goals) or "prioritize" (choosing the week's), shown in place of the calendar (modes.js).
+let allocating = false; // Whether the calendar shows this week and next week of the goals calendar, to paint roughly (allocate.js).
 let brush = null; // The goal painted with.
 let tool = "goal"; // "goal" paints the brush, "restore" is the eraser (back to what was intended), "nothing" marks time as not spent on a goal.
 let draftActuals = null; // The actuals as a stroke of paint leaves them, before it is saved.
@@ -601,17 +602,24 @@ function renderActualBar() {
   // The month has no hours to paint, so painting is off there, and adding tasks is on in its place.
   if (view === "month" && painting) { painting = false; adding = true; }
   bar.hidden = false;
-  // Three modes, one always selected: roughly painting the goals calendar, painting actual hours, or adding tasks to the calendar.
-  const rough = button("Prioritize goals", () => setMode("brainstorm"), { className: brainstorming ? "primary" : "",
+  // Five modes, one always selected: making goals, choosing the week's priorities, roughly painting the goals calendar, painting
+  // actual hours, or adding tasks to the calendar.
+  const early = [["Brainstorm goals", "brainstorm", "Create goals"], ["Prioritize goals", "prioritize", "Choose the goals that matter most this week"]]
+    .map(([name, mode, title]) => {
+      const b = button(name, () => setMode(mode), { className: planning === mode ? "primary" : "", title });
+      b.setAttribute("aria-pressed", planning === mode);
+      return b;
+    });
+  const rough = button("Allocate time", () => setMode("allocate"), { className: allocating ? "primary" : "",
     title: "Paint at least 3 goals into the calendar for the coming week" });
-  rough.setAttribute("aria-pressed", brainstorming);
+  rough.setAttribute("aria-pressed", allocating);
   // The month has no hours to paint, so painting from there opens the Week view first.
-  const paint = button("Paint to update goals", () => { if (view === "month") openView("week"); setMode("paint"); },
+  const paint = button("Adjust goals", () => { if (view === "month") openView("week"); setMode("paint"); },
     { className: painting ? "primary" : "", title: view === "month" ? "Opens the Week view, where what you did is painted" : "" });
   paint.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
-  const parts = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Mode" }, rough, paint, add)];
-  if (brainstorming) parts.push(...roughTools());
+  const parts = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Mode" }, ...early, rough, paint, add)];
+  if (allocating) parts.push(...roughTools());
   else if (painting) {
     // Every goal not completed can be painted with; painting with an inactive one makes it active.
     const paintable = allGoals().filter(g => !g.met);
@@ -924,13 +932,16 @@ function step(direction) {
 
 function renderCalendar() {
   renderActualBar();
-  document.querySelector(".calendar").classList.toggle("brainstorming", brainstorming);
-  // Brainstorming has the longer views only, and so does painting what was done, which has no month.
+  document.querySelector(".calendar").classList.toggle("allocating", allocating);
+  document.querySelector(".calendar").classList.toggle("planning", Boolean(planning));
+  // Allocating has the longer views only, and so does painting what was done, which has no month.
   for (const node of $("views").children) {
-    node.hidden = (brainstorming && !["half", "day", "week"].includes(node.value)) || (painting && node.value === "month");
+    node.hidden = (allocating && !["half", "day", "week"].includes(node.value)) || (painting && node.value === "month");
     node.toggleAttribute("aria-current", node.value === view);
   }
-  if (brainstorming) return renderBrainstorm();
+  if (typeof renderPlanning === "function") renderPlanning();
+  if (planning) return;
+  if (allocating) return renderAllocate();
   const full = { weekday: "long", day: "numeric", month: "long" };
   const size = SPANS[view];
   if (view === "three" && following) {
@@ -972,7 +983,7 @@ function renderPicked() {
     const when = `${format(date, { weekday: "short", day: "numeric", month: "short" })}${time ? ` at ${time}` : ""}`;
     $("picked").replaceChildren(element("span", { textContent: `${when} selected. Choose an event.` }),
       element("span", { className: "actions" },
-        button("Choose", () => { adding = true; painting = brainstorming = false; showTab("events"); $("tabs-card").scrollIntoView(); }, { className: "narrow-only primary" }),
+        button("Choose", () => { adding = true; painting = allocating = false; planning = null; showTab("events"); $("tabs-card").scrollIntoView(); }, { className: "narrow-only primary" }),
         button("New", () => openNew(date, time ?? null)),
         button("Cancel", () => { selected = null; render(); })));
   }
@@ -986,17 +997,18 @@ function addTasksButton() {
   return b;
 }
 
-// Turns to a mode ("brainstorm", "paint" or "add"), and to the tab with what it works on: the goals to paint with, or the events to add.
+// Turns to a mode ("brainstorm", "prioritize", "allocate", "paint" or "add"), and to the tab with what it works on: the goals to paint with, or the events to add.
 function setMode(mode) {
-  const starting = mode === "brainstorm" && !brainstorming;
-  brainstorming = mode === "brainstorm";
+  const starting = mode === "allocate" && !allocating;
+  allocating = mode === "allocate";
   painting = mode === "paint";
   adding = mode === "add";
-  // Prioritizing is of a week, so it starts on the Week view; the Half day and Day views can be chosen from there.
+  planning = mode === "brainstorm" || mode === "prioritize" ? mode : null;
+  // Time is allocated by the week, so it starts on the Week view; the Half day and Day views can be chosen from there.
   if (starting && view !== "week") show("week");
   // An event waiting for a place, or a place waiting for an event, is for the calendar of hours, not the rough one.
-  if (brainstorming) picked = selected = null;
-  if (brainstorming) showTab("goals");
+  if (allocating || planning) picked = selected = null;
+  if (allocating || planning) showTab("goals");
   else if (adding) showTab("events");
   else render();
 }
@@ -1379,7 +1391,7 @@ function importCalendar() {
     .filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) || "Updated events from Google Calendar");
 }
 addEventListener("store", event => { if (event.detail === "gcal") importCalendar(); });
-addEventListener("store", event => { if (event.detail === "goals" || event.detail === "routine" || event.detail === "shifts" || event.detail === "actuals" || event.detail === "goal-history" || event.detail === NEXT_KEY) render(); });
+addEventListener("store", event => { if (event.detail === "goals" || event.detail === "routine" || event.detail === "shifts" || event.detail === "actuals" || event.detail === "goal-history" || event.detail === NEXT_KEY || event.detail === PRIORITY_KEY) render(); });
 addEventListener("store", event => { if (event.detail === "tasks") { tasks = load(); previous = null; $("status").hidden = true; render(); } });
 // Move the "now" line along, but never in the middle of a drag.
 setInterval(() => { if (!picked && !resizing) render(); }, 60000);

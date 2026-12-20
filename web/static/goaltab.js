@@ -162,12 +162,12 @@
     button("Cancel", () => { doomed = null; forced = true; render(); }));
 
   function card(goal) {
-    const brush = typeof brainstorming !== "undefined" && brainstorming && !goal.met;
+    const brush = typeof allocating !== "undefined" && allocating && !goal.met;
     const risky = isRisky(goal);
     const item = element("li", { className: `item goal${brush ? " pickable" : ""}${brush && goal.id === roughBrush && !roughErasing ? " current" : ""}${risky ? " at-risk" : ""}` });
     item.dataset.id = goal.id;
     item.style.setProperty("--c", goal.colour);
-    // While prioritizing, a click on the card chooses the goal to paint with.
+    // While allocating time, a click on the card chooses the goal to paint with.
     item.onclick = event => {
       if (!brush || event.target.closest("a, button, details, select, input, .confirm")) return;
       roughBrush = goal.id;
@@ -256,8 +256,8 @@
     roughBrush = goal.id;
     roughErasing = false;
     keep(before, [...before, goal]);
-    // While prioritizing, the goal is already the brush: no link is needed.
-    $g("goal-made").replaceChildren(`Made “${name}”. It is not active until it has hours. `, ...(brainstorming ? [] : [button("Prioritize it", () => setMode("brainstorm"))]));
+    // While allocating time, the goal is already the brush: no link is needed.
+    $g("goal-made").replaceChildren(`Made “${name}”. It is not active until it has hours. `, ...(allocating ? [] : [button("Allocate time to it", () => setMode("allocate"))]));
   };
 
   addEventListener("store", event => { if (event.detail === "content-time" || event.detail === "content-days") window.renderGoalTab(); });

@@ -44,4 +44,16 @@ function goalsFor(goals, next, key, today) {
 // A next-week document holding the hours the goals have, for the week after "today"'s.
 const nextWeekOf = (goals, today) => ({ week: nextMondayOf(today), slots: Object.fromEntries(goals.map(g => [g.id, g.slots.map(s => ({ ...s }))])) });
 
-if (typeof module !== "undefined") module.exports = { NEXT_KEY, mondayOf, nextMondayOf, withNextWeek, hasNextWeek, rolledOver, goalsFor, nextWeekOf };
+// The goals marked as a week's priorities, in the "priorities" document: { weeks: { Monday: [goalId] } }.
+// Like the hours, they are not carried from one week to the next.
+const PRIORITY_KEY = "priorities";
+const prioritiesOf = (doc, week) => doc?.weeks?.[week] || [];
+
+// The document with a goal made a priority of a week, or no longer one; the same document if it already is as asked.
+function withPriority(doc, week, id, on) {
+  const ids = prioritiesOf(doc, week);
+  if (ids.includes(id) === on) return doc;
+  return { ...doc, weeks: { ...doc?.weeks, [week]: on ? [...ids, id] : ids.filter(other => other !== id) } };
+}
+
+if (typeof module !== "undefined") module.exports = { PRIORITY_KEY, prioritiesOf, withPriority, NEXT_KEY, mondayOf, nextMondayOf, withNextWeek, hasNextWeek, rolledOver, goalsFor, nextWeekOf };

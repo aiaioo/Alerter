@@ -1,7 +1,7 @@
-// Run with: node web/test_brainstorm.js
+// Run with: node web/test_allocate.js
 const assert = require("node:assert");
 Object.assign(globalThis, require("./static/plan-core.js"), require("./static/goals-core.js"), require("./static/weeks-core.js"));
-const { paintRough, carryOver, roughNextDoc, roughSlots, roughMinutes } = require("./static/brainstorm-core.js");
+const { paintRough, carryOver, roughNextDoc, roughSlots, roughMinutes } = require("./static/allocate-core.js");
 
 const today = "2026-12-10"; // a Thursday; this week began on Monday 2026-12-07 and next week begins on 2026-12-14
 const slot = (day, start, end) => ({ day, start, end });

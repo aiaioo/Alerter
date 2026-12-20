@@ -46,4 +46,11 @@ assert.equal(made.week, "2026-12-14");
 assert.deepEqual(made.slots, { a: [{ day: 1, start: 540, end: 720 }], b: [{ day: 2, start: 60, end: 120 }] });
 made.slots.a[0].day = 5;
 assert.equal(goals[0].slots[0].day, 1);
+// Priorities are by the week, and are not carried over.
+const first = w.withPriority(undefined, "2026-12-14", "a", true);
+assert.deepEqual(w.prioritiesOf(first, "2026-12-14"), ["a"]);
+assert.deepEqual(w.prioritiesOf(first, "2026-12-21"), []);
+assert.equal(w.withPriority(first, "2026-12-14", "a", true), first);
+assert.equal(w.withPriority(first, "2026-12-14", "b", false), first);
+assert.deepEqual(w.withPriority(first, "2026-12-14", "a", false).weeks["2026-12-14"], []);
 console.log("weeks tests passed");

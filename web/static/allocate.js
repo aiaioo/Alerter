@@ -1,6 +1,6 @@
-// Prioritize goals, a mode of the Plan page: the calendar shows this week and next week of the goals calendar, and
+// Allocate time, a mode of the Plan page: the calendar shows this week and next week of the goals calendar, and
 // sweeping over it paints a goal's hours roughly, three hours at a time, as on the Goals page. The rules of painting, of carrying
-// this week over, and of the weeks, are in brainstorm-core.js and weeks-core.js. Runs after plan.js, whose
+// this week over, and of the weeks, are in allocate-core.js and weeks-core.js. Runs after plan.js, whose
 // `store`, `element`, `button`, `render`, `follow` and the rest it uses, and after goaltab.js, which tells which goals are at risk.
 
 const ROUGH_HOUR = 64; // Height in pixels of an hour, as in the Plan calendar's day and week views.
@@ -86,7 +86,7 @@ function roughTools() {
   const where = roughWeekShown ? "The coming week starts empty: to repeat this week's hours, click “Carry over this week's goals”."
     : "This is the present week: choose Next week for the coming one.";
   const help = paintable.length
-    ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how} ${where} These are the hours you intend: Paint to update goals is for what you did.`)
+    ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how} ${where} These are the hours you intend: Adjust goals is for what you did.`)
     : element("p", { className: "muted" }, element("strong", { textContent: ask }), " You have no goals yet to paint. ", button("Create a goal", () => $("goal-name").focus()));
   return [weekSwitch(), ...(roughWeekShown ? [carryButton()] : []), ...(view === "week" ? [] : daySwitch()), eraser, element("div", { className: "break" }), ...swatches, help];
 }
@@ -152,7 +152,7 @@ function drawRough() {
 }
 
 // Draws the week in place of the calendar (renderCalendar in plan.js calls this in the mode).
-function renderBrainstorm() {
+function renderAllocate() {
   scrollKey = "";
   const start = addDays(mondayOf(todayKey()), roughWeekShown * 7);
   const note = roughWeekShown ?  (Object.values(roughNextDoc(roughState().next, todayKey())?.slots || {}).some(s => s.length) ? "as planned" : "nothing planned yet") : "the present week";
