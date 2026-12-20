@@ -99,7 +99,7 @@ function roughTools() {
   const where = roughWeekShown ? `The coming week starts empty${carry ? ": to repeat this week's hours, click “Carry over this week's goals”" : ""}.`
     : "This is the present week: choose Next week for the coming one.";
   const help = paintable.length
-    ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how} ${where} These are the hours you intend: Adjust goals is for what you did.`)
+    ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how} ${where} These are the hours you intend: Adjust time is for what you did.`)
     : element("p", { className: "muted" }, element("strong", { textContent: ask }), ` You have no priority goals for ${roughWeekShown ? "next" : "this"} week to paint. `,
       button("Choose them in Prioritize goals", choose));
   // The brush and the eraser, and below them the goals, are just above the calendar's heading, beside the goal's capsule.

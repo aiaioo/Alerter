@@ -139,13 +139,13 @@ browsing history and alerts you to these patterns:
   kept by the week in the `priorities` document and are not carried over unless copied, with "Copy to next week" or
   "Copy to prev week" (`modes.js`).
 
-  *Allocate time.* On the Plan page, this mode (left of "Adjust goals") asks you to paint at least 3 goals
+  *Allocate time.* On the Plan page, this mode (left of "Adjust time") asks you to paint at least 3 goals
   into the coming week, and lists only the week's priority goals to paint with. It shows this week and next week (this week first) of the goals calendar and paints a goal's hours
   roughly, three hours at a time. If next week has no hours by Saturday, "Carry over this week's goals" appears, to copy this week's
   to it (rules in `allocate-core.js`, tested by `node test_allocate.js`). Below the calendar are tabs: Goals (cards, as on the Goals page, which keeps each goal's
   details), Events, Meetings, Content, Progress, Commemorations and Shields.
 
-  *Actual weeks.* On the Plan page, "Adjust goals" paints the goals you
+  *Actual weeks.* On the Plan page, "Adjust time" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
   eraser), with Undo for the last stroke. An inactive goal is listed too, and
   becomes active once it is painted with. The Goals page keeps the intended

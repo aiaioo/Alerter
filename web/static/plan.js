@@ -612,7 +612,7 @@ function renderActualBar() {
     title: "Paint at least 3 goals into the calendar for the coming week" });
   rough.setAttribute("aria-pressed", allocating);
   // The month has no hours to paint, so painting from there opens the Week view first.
-  const paint = button("Adjust goals", () => { if (view === "month") openView("week"); setMode("paint"); },
+  const paint = button("Adjust time", () => { if (view === "month") openView("week"); setMode("paint"); },
     { className: painting ? "primary" : "", title: view === "month" ? "Opens the Week view, where what you did is painted" : "" });
   paint.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
