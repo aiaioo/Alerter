@@ -602,8 +602,8 @@ function renderActualBar() {
   if (view === "month" && painting) { painting = false; adding = true; }
   bar.hidden = false;
   // Three modes, one always selected: roughly painting the goals calendar, painting actual hours, or adding tasks to the calendar.
-  const rough = button("Brainstorm rough goals", () => setMode("brainstorm"), { className: brainstorming ? "primary" : "",
-    title: "Roughly paint this week and next week of your goals calendar" });
+  const rough = button("Prioritize goals", () => setMode("brainstorm"), { className: brainstorming ? "primary" : "",
+    title: "Paint at least 3 goals into the calendar for the coming week" });
   rough.setAttribute("aria-pressed", brainstorming);
   // The month has no hours to paint, so painting from there opens the Week view first.
   const paint = button("Paint to update goals", () => { if (view === "month") openView("week"); setMode("paint"); },
@@ -988,11 +988,12 @@ function addTasksButton() {
 
 // Turns to a mode ("brainstorm", "paint" or "add"), and to the tab with what it works on: the goals to paint with, or the events to add.
 function setMode(mode) {
+  const starting = mode === "brainstorm" && !brainstorming;
   brainstorming = mode === "brainstorm";
   painting = mode === "paint";
   adding = mode === "add";
-  // Brainstorming has the Half day, Day and Week views; one of them is the view when it starts.
-  if (brainstorming && !["half", "day", "week"].includes(view)) show("week");
+  // Prioritizing is of a week, so it starts on the Week view; the Half day and Day views can be chosen from there.
+  if (starting && view !== "week") show("week");
   // An event waiting for a place, or a place waiting for an event, is for the calendar of hours, not the rough one.
   if (brainstorming) picked = selected = null;
   if (brainstorming) showTab("goals");

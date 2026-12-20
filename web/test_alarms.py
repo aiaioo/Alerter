@@ -409,13 +409,14 @@ print("alarm tests passed")
 gs = [{"id": "a", "name": "A", "slots": [{"day": 1, "start": 540, "end": 600}]}, {"id": "b", "name": "B", "slots": []}]
 nw = {"week": "2026-12-14", "slots": {"a": [{"day": 3, "start": 60, "end": 120}]}}
 today = "2026-12-10"  # a Thursday
-assert alarms.goals_for(gs, {}, "2026-12-15", today) is gs and alarms.goals_for(gs, None, "2026-12-15", today) is gs
+assert alarms.goals_for(gs, {}, today, today) is gs and all(g["slots"] == [] for g in alarms.goals_for(gs, None, "2026-12-15", today))  # unplanned: empty
 assert alarms.goals_for(gs, nw, today, today) is gs and alarms.goals_for(gs, nw, "2026-12-13", today) is gs  # this week, up to its Sunday
 assert alarms.goals_for(gs, nw, "2026-12-14", today)[0]["slots"][0]["day"] == 3 and alarms.goals_for(gs, nw, "2026-12-14", today)[1]["slots"] == []
 assert alarms.goals_for(gs, nw, "2026-12-20", today)[0]["slots"][0]["day"] == 3  # the Sunday ends next week
-assert alarms.goals_for(gs, nw, "2026-12-21", today) is gs  # later weeks follow this week's
+assert alarms.goals_for(gs, nw, "2026-12-21", today)[0]["slots"] == []  # later weeks are empty
 assert alarms.goals_for(gs, nw, "2026-12-14", "2026-12-14")[0]["slots"][0]["day"] == 3  # its week has begun: it is this week's
-assert alarms.goals_for(gs, nw, "2026-12-21", "2026-12-14")[0]["slots"][0]["day"] == 3  # and the weeks after follow it
+assert alarms.goals_for(gs, nw, "2026-12-21", "2026-12-14")[0]["slots"] == []  # nothing is carried over
+assert alarms.goals_for(gs, nw, "2026-12-21", "2026-12-21")[0]["slots"] == []  # nor once that week has begun
 assert gs[0]["slots"][0]["day"] == 1
 sat_alarms = [a["id"] for a in alarms.instructions_for({"goals": [{**gs[0], "id": "a", "slots": [{"day": 0, "start": 540, "end": 600}]}], "nextweek": {"week": "2026-12-14", "slots": {}}}, "2026-12-13")["alarms"] if a["date"] == "2026-12-13"]
 assert any(i.startswith("a ") for i in sat_alarms)  # Sunday the 13th is in this week: its hours (Sunday 09:00) stay

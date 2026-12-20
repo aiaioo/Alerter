@@ -98,13 +98,11 @@
   // Whether a goal is being worked on: it is active and has hours on the calendar, or anything has been done for it.
   const workedOn = goal => { const { p } = progressSummary(goal); return p.days.size > 0 || p.done > 0 || (!goal.inactive && goal.slots.some(s => s.end > s.start)); };
 
-  // The hours the goal has in a week, and in next week if that has a calendar of its own.
+  // The hours the goal has this week, and next week.
   function hoursLine(goal) {
     const said = minutes => minutes ? `${+(minutes / 60).toFixed(2)} h` : "no hours";
     const today = todayKey();
-    const own = roughNextDoc(store.get(NEXT_KEY), today);
-    if (!own) return `${roughMinutes(goal) ? said(roughMinutes(goal)) : "No hours"}${roughMinutes(goal) ? " a week" : " yet"}`;
-    const next = goalsFor(allGoals(), own, nextMondayOf(today), today).find(g => g.id === goal.id);
+    const next = goalsFor(allGoals(), store.get(NEXT_KEY), nextMondayOf(today), today).find(g => g.id === goal.id);
     return `${said(roughMinutes(goal))} this week · ${said(next ? roughMinutes(next) : 0)} next week`;
   }
 
@@ -169,7 +167,7 @@
     const item = element("li", { className: `item goal${brush ? " pickable" : ""}${brush && goal.id === roughBrush && !roughErasing ? " current" : ""}${risky ? " at-risk" : ""}` });
     item.dataset.id = goal.id;
     item.style.setProperty("--c", goal.colour);
-    // While brainstorming, a click on the card chooses the goal to paint with.
+    // While prioritizing, a click on the card chooses the goal to paint with.
     item.onclick = event => {
       if (!brush || event.target.closest("a, button, details, select, input, .confirm")) return;
       roughBrush = goal.id;
@@ -258,8 +256,8 @@
     roughBrush = goal.id;
     roughErasing = false;
     keep(before, [...before, goal]);
-    // While brainstorming, the goal is already the brush: no link is needed.
-    $g("goal-made").replaceChildren(`Made “${name}”. It is not active until it has hours. `, ...(brainstorming ? [] : [button("Brainstorm it", () => setMode("brainstorm"))]));
+    // While prioritizing, the goal is already the brush: no link is needed.
+    $g("goal-made").replaceChildren(`Made “${name}”. It is not active until it has hours. `, ...(brainstorming ? [] : [button("Prioritize it", () => setMode("brainstorm"))]));
   };
 
   addEventListener("store", event => { if (event.detail === "content-time" || event.detail === "content-days") window.renderGoalTab(); });

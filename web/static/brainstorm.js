@@ -1,13 +1,13 @@
-// Brainstorm rough goals, a mode of the Plan page: the calendar shows this week and next week of the goals calendar, and
-// sweeping over it paints a goal's hours roughly, three hours at a time, as on the Goals page. The rules of painting, and of next
-// week being a copy of this one until it is painted over, are in brainstorm-core.js and weeks-core.js. Runs after plan.js, whose
+// Prioritize goals, a mode of the Plan page: the calendar shows this week and next week of the goals calendar, and
+// sweeping over it paints a goal's hours roughly, three hours at a time, as on the Goals page. The rules of painting, of carrying
+// this week over, and of the weeks, are in brainstorm-core.js and weeks-core.js. Runs after plan.js, whose
 // `store`, `element`, `button`, `render`, `follow` and the rest it uses, and after goaltab.js, which tells which goals are at risk.
 
 const ROUGH_HOUR = 64; // Height in pixels of an hour, as in the Plan calendar's day and week views.
 const ROUGH_DAYS = [1, 2, 3, 4, 5, 6, 0];
 let roughBrush = null; // The goal painted with.
 let roughErasing = false; // Whether the pointer erases instead.
-let roughWeekShown = 0; // The week on show: 0 is this week, 1 is next week.
+let roughWeekShown = 1; // The week on show: 0 is this week, 1 is next week, the one to be prioritized.
 let roughDay = Math.max(0, ROUGH_DAYS.indexOf(new Date().getDay())); // The day on show in the Day and Half day views, as a place in ROUGH_DAYS.
 let roughHalf = minutesNow() < 720 ? 0 : 720; // Where the Half day view starts: midnight or noon.
 let roughDraft = null; // { goals, next } as a stroke of paint leaves them, before they are saved.
@@ -80,11 +80,24 @@ function roughTools() {
   });
   const eraser = button("Eraser", () => { roughErasing = true; render(); }, { className: "tool", title: "Clear painted time" });
   eraser.setAttribute("aria-pressed", roughErasing);
+  const ask = "Prioritize at least 3 goals by painting them into the calendar for the coming week.";
+  const how = roughErasing ? "Sweep over the calendar to erase hours, three hours at a time."
+    : `Sweep over the calendar to paint “${paintable.find(g => g.id === roughBrush)?.name}”, three hours at a time. Choose another goal here or on its card.`;
+  const where = roughWeekShown ? "The coming week starts empty: to repeat this week's hours, click “Carry over this week's goals”."
+    : "This is the present week: choose Next week for the coming one.";
   const help = paintable.length
-    ? element("p", { className: "muted", textContent: roughErasing ? "Sweep over the calendar to erase hours, three hours at a time."
-      : `Sweep over the calendar to paint “${paintable.find(g => g.id === roughBrush).name}”, three hours at a time, on the week shown. Choose another goal here or on its card. Next week is a copy of this week until you first paint it; after that it is a calendar of its own, which becomes this week's when the week begins. These are the hours you intend: Paint to update goals is for what you did.` })
-    : element("p", { className: "muted" }, "You have no goals yet to paint. ", button("Create a goal", () => $("goal-name").focus()));
-  return [weekSwitch(), ...(view === "week" ? [] : daySwitch()), eraser, element("div", { className: "break" }), ...swatches, help];
+    ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how} ${where} These are the hours you intend: Paint to update goals is for what you did.`)
+    : element("p", { className: "muted" }, element("strong", { textContent: ask }), " You have no goals yet to paint. ", button("Create a goal", () => $("goal-name").focus()));
+  return [weekSwitch(), ...(roughWeekShown ? [carryButton()] : []), ...(view === "week" ? [] : daySwitch()), eraser, element("div", { className: "break" }), ...swatches, help];
+}
+
+// Copies this week's hours into next week, on request only.
+function carryButton() {
+  const base = { goals: allGoals(), next: store.get(NEXT_KEY) };
+  const state = carryOver(base.goals, base.next, todayKey());
+  return button("Carry over this week's goals", () => { keepRough(base, state); forceGoalTab(); render(); },
+    { disabled: state.next === base.next, title: state.next === base.next ? "There are no hours of this week left to add to next week"
+      : "Add this week's goal hours to next week; what you have painted there stays" });
 }
 
 // A goal's hours on a day, as a block over the cells. Hours that overlap (a goal and its sub-goal) sit side by side.
@@ -142,7 +155,7 @@ function drawRough() {
 function renderBrainstorm() {
   scrollKey = "";
   const start = addDays(mondayOf(todayKey()), roughWeekShown * 7);
-  const note = roughWeekShown ? (roughNextDoc(roughState().next, todayKey()) ? "a calendar of its own" : "a copy of this week until you paint it") : "the weekly template";
+  const note = roughWeekShown ?  (Object.values(roughNextDoc(roughState().next, todayKey())?.slots || {}).some(s => s.length) ? "as planned" : "nothing planned yet") : "the present week";
   const shown = view === "week" ? `${format(start, { day: "numeric", month: "short" })} to ${format(addDays(start, 6), { day: "numeric", month: "short", year: "numeric" })}`
     : format(addDays(start, roughDay), { weekday: "long", day: "numeric", month: "long" }) + (view === "half" ? (roughHalf ? ", noon to midnight" : ", midnight to noon") : "");
   $("range").textContent = `${roughWeekShown ? "Next week" : "This week"}: ${shown}, ${note}`;

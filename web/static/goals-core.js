@@ -252,4 +252,4 @@ function resourceLabel(link) {
   return text && text[0].toUpperCase() + text.slice(1);
 }
 
-if (typeof module !== "undefined") module.exports = { viewableToday, CELL, cellOf, cellSlot, paint, erase, GOAL_TYPES, typeOf, webAddress, goalState, stateChanges, mergeWork, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };
+if (typeof module !== "undefined") module.exports = { without, viewableToday, CELL, cellOf, cellSlot, paint, erase, GOAL_TYPES, typeOf, webAddress, goalState, stateChanges, mergeWork, resourceLabel, snap, clashes, taken, gapAround, drawn, join, reopened, subgoalChoices, under, blocking, detach, beside, isLate, finishText, dayKey, track, daysActive };

@@ -242,13 +242,14 @@
     if (handed && Date.now() - handed.at < 30000) addEventListener("DOMContentLoaded", () => banner(handed.text, handed.hid, handed.after, handed.defer));
   } catch { sessionStorage.removeItem("popup"); }
 
-  // When the week that next week's calendar was made for begins, that calendar becomes this week's
-  // (weeks-core.js), and next week is a copy of it again. Done by whichever page sees it first.
+  // When a new week begins, the calendar planned for it becomes this week's (empty, if it was not planned)
+  // and the next is empty again (weeks-core.js). Done by whichever page sees it first.
   function rollOver() {
     const done = rolledOver(store.get("goals"), store.get(NEXT_KEY), keyOf(new Date()));
     if (!done) return;
-    store.set("goals", done.goals).then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
     store.set(NEXT_KEY, done.next);
+    if (done.goals === store.get("goals")) return; // only next week was made ready
+    store.set("goals", done.goals).then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
     dispatchEvent(new CustomEvent("store", { detail: "goals" }));
   }
   rollOver();

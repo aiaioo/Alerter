@@ -90,10 +90,10 @@
         button("Plan hours for the week", () => plan(goal)))];
   }
 
-  // The rough calendar of this week and next, with this goal to paint with.
+  // The rough calendar, on this week, with this goal to paint with.
   function plan(goal) {
     dialog.close();
-    cursor = todayKey(); roughBrush = goal.id; roughErasing = false;
+    cursor = todayKey(); roughBrush = goal.id; roughErasing = false; roughWeekShown = 0;
     openView("week");
     setMode("brainstorm");
     document.querySelector(".calendar").scrollIntoView();

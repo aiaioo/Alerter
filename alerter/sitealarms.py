@@ -665,17 +665,19 @@ def _monday(key):
 
 
 def goals_for(goals, nextweek, key, today):
-    """The goals as they stand in the week of day "key": a week runs Monday to Sunday. Next week has a
-    calendar of its own once it was painted over (the "nextweek" document, { week: its Monday, slots:
-    { goal id: [slots] } }); until then it, and the weeks after, are this week's. When its week has
-    begun, it is this week's. As goalsFor in weeks-core.js."""
+    """The goals as they stand in the week of day "key": a week runs Monday to Sunday. The "nextweek"
+    document, { week: its Monday, slots: { goal id: [slots] } }, holds the hours planned for a week;
+    when that week has begun they are this week's. Nothing is carried from one week to the next, so a
+    week after this one that was not planned, or one that has begun since the planned one, has no
+    hours. As goalsFor in weeks-core.js."""
     has = isinstance(nextweek, dict) and isinstance(nextweek.get("week"), str) and isinstance(nextweek.get("slots"), dict)
-    def with_next(gs):
-        return [{**g, "slots": [dict(s) for s in (nextweek["slots"].get(g.get("id")) or []) if isinstance(s, dict)]} for g in gs]
-    if has and nextweek["week"] <= _monday(today):
-        return with_next(goals)  # its week has begun: this week's calendar, and so the later weeks'
-    if has and nextweek["week"] == _monday(key) and _monday(key) > _monday(today):
-        return with_next(goals)
+    def with_slots(slots):
+        return [{**g, "slots": [dict(s) for s in (slots.get(g.get("id")) or []) if isinstance(s, dict)]} for g in goals]
+    this, week = _monday(today), _monday(key)
+    if week > this:
+        return with_slots(nextweek["slots"] if has and nextweek["week"] == week else {})
+    if has and nextweek["week"] <= this:
+        return with_slots(nextweek["slots"] if nextweek["week"] == this else {})
     return goals
 
 

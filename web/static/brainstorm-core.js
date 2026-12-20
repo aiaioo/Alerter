@@ -1,6 +1,6 @@
 // Brainstorming rough goals on the Plan page: this week and next week of the goals calendar, painted three hours at a time as on
-// the Goals page. The hours of this week are the goals' own "slots"; next week is a copy of them until it is first painted over,
-// and then a calendar of its own in the "nextweek" document (weeks-core.js). No page access, so test_brainstorm.js can run it
+// the Goals page. The hours of this week are the goals' own "slots"; next week's are in the "nextweek" document (weeks-core.js),
+// empty until painted or carried over from this week. No page access, so test_brainstorm.js can run it
 // under Node; it needs the globals of plan-core.js, goals-core.js and weeks-core.js, which the page loads first.
 
 // Next week's own calendar, if there is one for the week after today's.
@@ -15,7 +15,7 @@ function paintRough(goals, next, today, week, id, day, cell) {
   const viewed = goalsFor(goals, next, week ? nextMondayOf(today) : today, today);
   const painted = id ? paint(viewed, id, day, cell) : erase(viewed, day, cell);
   if (!week) return { goals: painted, next };
-  // Next week keeps its own hours from the first change on; this week's goals keep this week's hours.
+  // Next week's hours are kept apart; this week's goals keep this week's hours.
   const changed = roughNextDoc(next, today) || painted.some((g, i) => JSON.stringify(g.slots) !== JSON.stringify(viewed[i].slots));
   if (!changed) return { goals, next };
   let mine = goals;
@@ -27,10 +27,24 @@ function paintRough(goals, next, today, week, id, day, cell) {
   return { goals: mine, next: nextWeekOf(painted, today) };
 }
 
+// This week's hours of the active goals added to next week's, as { goals, next }; what is already planned there stays, and
+// takes precedence. The same goals and next are returned if there is nothing to add.
+function carryOver(goals, next, today) {
+  const planned = goalsFor(goals, next, nextMondayOf(today), today);
+  let list = planned;
+  for (const goal of goalsFor(goals, next, today, today).filter(g => !g.met && !g.inactive)) {
+    const used = blocking(list, goal.id).filter(other => other.goal.id !== goal.id);
+    const free = goal.slots.flatMap(slot => without(slot, used));
+    list = list.map(g => g.id === goal.id ? { ...g, slots: free.reduce(join, g.slots) } : g);
+  }
+  const same = JSON.stringify(roughSlots(list)) === JSON.stringify(roughSlots(planned));
+  return same ? { goals, next } : { goals, next: nextWeekOf(list, today) };
+}
+
 // The hours of every goal in the week, as { goalId: [{ day, start, end }] }.
 const roughSlots = goals => Object.fromEntries(goals.map(g => [g.id, g.slots || []]));
 
 // The minutes of hours a goal has in a week, as the Goals page counts them.
 const roughMinutes = goal => (goal.slots || []).reduce((sum, s) => sum + s.end - s.start, 0);
 
-if (typeof module !== "undefined") module.exports = { roughNextDoc, paintRough, roughSlots, roughMinutes };
+if (typeof module !== "undefined") module.exports = { roughNextDoc, paintRough, carryOver, roughSlots, roughMinutes };

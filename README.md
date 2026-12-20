@@ -97,12 +97,11 @@ browsing history and alerts you to these patterns:
   (`POST /api/defer`) and drawn on the calendar as dotted lines, with the
   wake and bed lines at their new times.
 
-  *This week and next.* The Goals page has a calendar for this week and one
-  for next week (weeks run Monday to Sunday). Next week is a copy of this week's
-  until you change it there; from then on it is a calendar of its own (the
-  `nextweek` document). When its week begins it becomes this week's, and next
-  week is a copy again. The Plan page and the alarms use next week's hours for
-  its days. This week's calendar is saved as you change it, and is saved for
+  *This week and next.* Weeks run Monday to Sunday. Next week starts empty: paint
+  hours on it, or carry this week's over to it (the `nextweek` document). Nothing is
+  carried over unless you ask. When its week begins it becomes this week's, so a week
+  that was not planned begins empty. The Plan page and the alarms use next week's
+  hours for its days. This week's calendar is saved as you change it, and is saved for
   good at midnight after Sunday in your own time zone; a saved week is never
   changed (the server refuses it).
 
@@ -135,9 +134,10 @@ browsing history and alerts you to these patterns:
   name from the Account page (else your email address). Server code is `web/invites.py`; reminders are sent by
   `flask --app app send-reminders`, which `deploy.py` runs every quarter hour. Emails need `POSTMARK_TOKEN`; without it they are logged.
 
-  *Brainstorm rough goals.* On the Plan page, this mode (left of "Paint to update goals") shows this week and next week
-  of the goals calendar and paints a goal's hours roughly, three hours at a time (rules in `brainstorm-core.js`, tested by
-  `node test_brainstorm.js`). Below the calendar are tabs: Goals (cards, as on the Goals page, which keeps each goal's
+  *Prioritize goals.* On the Plan page, this mode (left of "Paint to update goals") asks you to paint at least 3 goals
+  into the coming week. It shows this week and next week (next week first) of the goals calendar and paints a goal's hours
+  roughly, three hours at a time. "Carry over this week's goals" adds this week's hours to next week, leaving what is
+  already painted there (rules in `brainstorm-core.js`, tested by `node test_brainstorm.js`). Below the calendar are tabs: Goals (cards, as on the Goals page, which keeps each goal's
   details), Events, Commemorations, Progress and Create (goals, tasks and commemorations).
 
   *Actual weeks.* On the Plan page, "Paint to update goals" paints the goals you
