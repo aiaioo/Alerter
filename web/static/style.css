@@ -994,6 +994,7 @@ button.capsule.dragging { position: relative; z-index: 5; cursor: grabbing; poin
 
 /* Allocate time: this week and next week of the goals calendar, in cells of three hours. */
 .calendar.allocating .toolbar .actions { display: none; }
+#grid > .mode-switch { margin-bottom: 8px; }
 .rough .head span.col { padding: 6px; text-align: center; font-weight: 600; }
 .rough .col.times { touch-action: none; cursor: cell; user-select: none; -webkit-user-select: none; }
 .rough.erasing .col.times { cursor: not-allowed; }

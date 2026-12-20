@@ -1,7 +1,7 @@
 // Run with: node web/test_allocate.js
 const assert = require("node:assert");
 Object.assign(globalThis, require("./static/plan-core.js"), require("./static/goals-core.js"), require("./static/weeks-core.js"));
-const { paintRough, carryOver, roughNextDoc, roughSlots, roughMinutes } = require("./static/allocate-core.js");
+const { paintRough, carryOver, nextPlanned, carryDue, roughNextDoc, roughSlots, roughMinutes } = require("./static/allocate-core.js");
 
 const today = "2026-12-10"; // a Thursday; this week began on Monday 2026-12-07 and next week begins on 2026-12-14
 const slot = (day, start, end) => ({ day, start, end });
@@ -48,6 +48,15 @@ assert.deepEqual(r.next.slots.a, []);
 assert.deepEqual(slotsOf(r.goals, "a"), [slot(1, 540, 720)]);
 r = paintRough(goals(), {}, today, 0, null, 1, 3);
 assert.deepEqual(slotsOf(r.goals, "a"), []);
+
+// Carrying over is offered on Saturday and Sunday, while next week has no hours.
+const empty = { week: "2026-12-14", slots: {} }, filled = { week: "2026-12-14", slots: { a: [slot(1, 0, 180)] } };
+assert.equal(carryDue(empty, "2026-12-11"), false); // Friday
+assert.equal(carryDue(empty, "2026-12-12"), true); // Saturday
+assert.equal(carryDue(empty, "2026-12-13"), true); // Sunday
+assert.equal(carryDue(filled, "2026-12-12"), false);
+assert.equal(carryDue({ week: "2026-12-14", slots: { a: [] } }, "2026-12-12"), true);
+assert.equal(nextPlanned(filled, today), true);
 
 // Carrying over adds this week's hours to next week, only when asked.
 let c = carryOver(goals(), {}, today);

@@ -6,6 +6,12 @@
 // Next week's own calendar, if there is one for the week after today's.
 const roughNextDoc = (next, today) => hasNextWeek(next) && next.week === nextMondayOf(today) ? next : null;
 
+// Whether next week has any hours of its own yet.
+const nextPlanned = (next, today) => Object.values(roughNextDoc(next, today)?.slots || {}).some(slots => slots.length);
+
+// Whether carrying this week's hours over is offered: from Saturday on, while next week has not been planned.
+const carryDue = (next, today) => [6, 0].includes(weekdayOf(today)) && !nextPlanned(next, today);
+
 // A cell painted with a goal (its id), or erased (id null), on this week (week 0) or next week (week 1), as { goals, next }:
 // the goals to save, whose own hours are this week's, and the next-week document. Painting a goal that is not active puts it to
 // use, so it becomes active, and gets back only those of its hours that nobody else has taken. A goal that is met takes no paint.
@@ -47,4 +53,4 @@ const roughSlots = goals => Object.fromEntries(goals.map(g => [g.id, g.slots || 
 // The minutes of hours a goal has in a week, as the Goals page counts them.
 const roughMinutes = goal => (goal.slots || []).reduce((sum, s) => sum + s.end - s.start, 0);
 
-if (typeof module !== "undefined") module.exports = { roughNextDoc, paintRough, carryOver, roughSlots, roughMinutes };
+if (typeof module !== "undefined") module.exports = { roughNextDoc, nextPlanned, carryDue, paintRough, carryOver, roughSlots, roughMinutes };

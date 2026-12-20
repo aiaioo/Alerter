@@ -91,22 +91,22 @@ function roughTools() {
   const ask = "Prioritize at least 3 goals by painting them into the calendar for the coming week.";
   const how = roughErasing ? "Sweep over the calendar to erase hours, three hours at a time."
     : `Sweep over the calendar to paint “${paintable.find(g => g.id === roughBrush)?.name}”, three hours at a time. Choose another goal here or on its card.`;
-  const where = roughWeekShown ? "The coming week starts empty: to repeat this week's hours, click “Carry over this week's goals”."
+  const carry = roughWeekShown === 1 && carryDue(store.get(NEXT_KEY), todayKey());
+  const where = roughWeekShown ? `The coming week starts empty${carry ? ": to repeat this week's hours, click “Carry over this week's goals”" : ""}.`
     : "This is the present week: choose Next week for the coming one.";
   const help = paintable.length
     ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how} ${where} These are the hours you intend: Adjust goals is for what you did.`)
     : element("p", { className: "muted" }, element("strong", { textContent: ask }), ` You have no priority goals for ${roughWeekShown ? "next" : "this"} week to paint. `,
       button("Choose them in Prioritize goals", () => { priorityWeek = roughWeekShown; setMode("prioritize"); }));
-  return [weekSwitch(), ...(roughWeekShown ? [carryButton()] : []), ...(view === "week" ? [] : daySwitch()), brushTool, eraser, element("div", { className: "break" }), ...swatches, help];
+  return [...(carry ? [carryButton()] : []), ...(view === "week" ? [] : daySwitch()), brushTool, eraser, element("div", { className: "break" }), ...swatches, help];
 }
 
-// Copies this week's hours into next week, on request only.
+// Copies this week's hours into next week, on request only (offered as carryDue says).
 function carryButton() {
   const base = { goals: allGoals(), next: store.get(NEXT_KEY) };
   const state = carryOver(base.goals, base.next, todayKey());
   return button("Carry over this week's goals", () => { keepRough(base, state); forceGoalTab(); render(); },
-    { disabled: state.next === base.next, title: state.next === base.next ? "There are no hours of this week left to add to next week"
-      : "Add this week's goal hours to next week; what you have painted there stays" });
+    { disabled: state.next === base.next, title: state.next === base.next ? "This week has no hours to carry over" : "Copy this week's goal hours to next week" });
 }
 
 // A goal's hours on a day, as a block over the cells. Hours that overlap (a goal and its sub-goal) sit side by side.
@@ -156,7 +156,8 @@ function drawRough() {
   // A view just opened starts at seven in the morning, or at the top of half a day; after that the hours stay where they were scrolled.
   const top = roughScrolled === view ? $("grid").querySelector(".scroll")?.scrollTop : (view === "half" ? 0 : 7 * ROUGH_HOUR);
   roughScrolled = view;
-  $("grid").replaceChildren(roughGrid());
+  // Which week is chosen just above its calendar.
+  $("grid").replaceChildren(weekSwitch(), roughGrid());
   $("grid").querySelector(".scroll").scrollTop = top ?? 0;
 }
 
@@ -164,7 +165,7 @@ function drawRough() {
 function renderAllocate() {
   scrollKey = "";
   const start = addDays(mondayOf(todayKey()), roughWeekShown * 7);
-  const note = roughWeekShown ?  (Object.values(roughNextDoc(roughState().next, todayKey())?.slots || {}).some(s => s.length) ? "as planned" : "nothing planned yet") : "the present week";
+  const note = roughWeekShown ?  (nextPlanned(roughState().next, todayKey()) ? "as planned" : "nothing planned yet") : "the present week";
   const shown = view === "week" ? `${format(start, { day: "numeric", month: "short" })} to ${format(addDays(start, 6), { day: "numeric", month: "short", year: "numeric" })}`
     : format(addDays(start, roughDay), { weekday: "long", day: "numeric", month: "long" }) + (view === "half" ? (roughHalf ? ", noon to midnight" : ", midnight to noon") : "");
   $("range").textContent = `${roughWeekShown ? "Next week" : "This week"}: ${shown}, ${note}`;
