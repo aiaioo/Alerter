@@ -3,7 +3,7 @@
 // week's priority area. The priorities are kept as in weeks-core.js. Runs after plan.js, whose `store`, `element`, `button`,
 // `allGoals`, `planning` and `render` it uses.
 
-let priorityWeek = 1; // The week whose priorities are on show: 0 is this week, 1 is next week, as in Allocate time.
+let priorityWeek = 0; // The week whose priorities are on show: 0 is this week, 1 is next week, as in Allocate time.
 
 const capsuleOf = (tag, goal) => {
   const node = element(tag, { className: "capsule", textContent: goal.name });

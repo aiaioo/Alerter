@@ -7,7 +7,7 @@ const ROUGH_HOUR = 64; // Height in pixels of an hour, as in the Plan calendar's
 const ROUGH_DAYS = [1, 2, 3, 4, 5, 6, 0];
 let roughBrush = null; // The goal painted with.
 let roughErasing = false; // Whether the pointer erases instead.
-let roughWeekShown = 1; // The week on show: 0 is this week, 1 is next week, the one to be prioritized.
+let roughWeekShown = 0; // The week on show: 0 is this week, 1 is next week.
 let roughDay = Math.max(0, ROUGH_DAYS.indexOf(new Date().getDay())); // The day on show in the Day and Half day views, as a place in ROUGH_DAYS.
 let roughHalf = minutesNow() < 720 ? 0 : 720; // Where the Half day view starts: midnight or noon.
 let roughDraft = null; // { goals, next } as a stroke of paint leaves them, before they are saved.
@@ -87,7 +87,8 @@ function roughTools() {
   const eraser = button("Eraser", () => { roughErasing = true; render(); }, { className: "tool", title: "Clear painted time" });
   eraser.setAttribute("aria-pressed", roughErasing);
   // With no priority goal to paint with, the brush leads to where they are chosen.
-  const choose = () => { priorityWeek = roughWeekShown; setMode("prioritize"); };
+  // It is the priorities of the week on show that are wanted, not this week's as on entering the mode.
+  const choose = () => { setMode("prioritize"); priorityWeek = roughWeekShown; render(); };
   const brushTool = button("Paint goals roughly", () => { if (!paintable.length) return choose(); roughErasing = false; render(); }, { className: "paint-glow",
     title: paintable.length ? "Paint goals into the calendar, three hours at a time" : "Choose priority goals to paint with first" });
   brushTool.setAttribute("aria-pressed", !roughErasing);
@@ -102,7 +103,7 @@ function roughTools() {
     : element("p", { className: "muted" }, element("strong", { textContent: ask }), ` You have no priority goals for ${roughWeekShown ? "next" : "this"} week to paint. `,
       button("Choose them in Prioritize goals", choose));
   // The brush and the eraser, and below them the goals, are just above the calendar's heading, beside the goal's capsule.
-  $("brush-tools").replaceChildren(brushTool, eraser, element("div", { className: "break" }), ...swatches);
+  $("brush-tools").replaceChildren(brushTool, eraser, ...(swatches.length ? [element("div", { className: "break" }), ...swatches] : []));
   return [...(carry ? [carryButton()] : []), ...(view === "week" ? [] : daySwitch()), help];
 }
 

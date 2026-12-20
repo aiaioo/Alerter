@@ -940,6 +940,9 @@ function renderCalendar() {
     node.toggleAttribute("aria-current", node.value === view);
   }
   $("brush-tools").hidden = !allocating;
+  // While allocating time, the goal's capsule is on the line of the view buttons, where there are no arrows.
+  const line = document.querySelector(allocating ? ".calendar > .toolbar" : ".calendar > .bar-row");
+  if ($("goal-capsule").parentElement !== line) line.append($("goal-capsule"));
   if (typeof renderPlanning === "function") renderPlanning();
   if (planning) return;
   if (allocating) return renderAllocate();
@@ -1001,6 +1004,9 @@ function addTasksButton() {
 // Turns to a mode ("brainstorm", "prioritize", "allocate", "paint" or "add"), and to the tab with what it works on: the goals to paint with, or the events to add.
 function setMode(mode) {
   const starting = mode === "allocate" && !allocating;
+  // A mode that shows one of two weeks is entered on this week.
+  if (starting) roughWeekShown = 0;
+  if (mode === "prioritize" && planning !== "prioritize") priorityWeek = 0;
   allocating = mode === "allocate";
   painting = mode === "paint";
   adding = mode === "add";

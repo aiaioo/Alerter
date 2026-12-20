@@ -1001,6 +1001,7 @@ button.capsule.dragging { position: relative; z-index: 5; cursor: grabbing; poin
 /* The bar takes its own line, so that the brush and eraser share the next with the goal's capsule. */
 .calendar.allocating .bar-row > #actual-bar { flex-basis: 100%; }
 #brush-tools[hidden] { display: none; }
+.toolbar > .goal-capsule-row { margin-top: 0; margin-bottom: 0; }
 .rough .head span.col { padding: 6px; text-align: center; font-weight: 600; }
 .rough .col.times { touch-action: none; cursor: cell; user-select: none; -webkit-user-select: none; }
 .rough.erasing .col.times { cursor: not-allowed; }
