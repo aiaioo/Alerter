@@ -90,12 +90,13 @@
         button("Plan hours for the week", () => plan(goal)))];
   }
 
-  // The rough calendar, on this week, with this goal to paint with.
+  // The rough calendar, on this week, with this goal to paint with: asking to plan its hours makes it a priority.
   function plan(goal) {
     dialog.close();
     cursor = todayKey(); roughBrush = goal.id; roughErasing = false; roughWeekShown = 0;
     openView("week");
     setMode("allocate");
+    prioritize(0, goal.id, true);
     document.querySelector(".calendar").scrollIntoView();
   }
 

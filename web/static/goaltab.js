@@ -162,7 +162,7 @@
     button("Cancel", () => { doomed = null; forced = true; render(); }));
 
   function card(goal) {
-    const brush = typeof allocating !== "undefined" && allocating && !goal.met;
+    const brush = typeof allocating !== "undefined" && allocating && roughPaintable().some(g => g.id === goal.id);
     const risky = isRisky(goal);
     const item = element("li", { className: `item goal${brush ? " pickable" : ""}${brush && goal.id === roughBrush && !roughErasing ? " current" : ""}${risky ? " at-risk" : ""}` });
     item.dataset.id = goal.id;
@@ -253,11 +253,9 @@
     const goal = { id: crypto.randomUUID(), name, colour, type: "Work", met: false, inactive: true, slots: [] };
     $g("goal-name").value = "";
     $g("goal-search").value = ""; // so that the new goal's card is seen
-    roughBrush = goal.id;
-    roughErasing = false;
     keep(before, [...before, goal]);
-    // While allocating time, the goal is already the brush: no link is needed.
-    $g("goal-made").replaceChildren(`Made “${name}”. It is not active until it has hours. `, ...(allocating ? [] : [button("Allocate time to it", () => setMode("allocate"))]));
+    // Only priority goals are given time in Allocate time, so choosing it as one comes first.
+    $g("goal-made").replaceChildren(`Made “${name}”. It is not active until it has hours. `, button("Prioritize it", () => setMode("prioritize")));
   };
 
   addEventListener("store", event => { if (event.detail === "content-time" || event.detail === "content-days") window.renderGoalTab(); });

@@ -139,7 +139,7 @@ browsing history and alerts you to these patterns:
   kept by the week in the `priorities` document and are not carried over (`modes.js`).
 
   *Allocate time.* On the Plan page, this mode (left of "Adjust goals") asks you to paint at least 3 goals
-  into the coming week. It shows this week and next week (next week first) of the goals calendar and paints a goal's hours
+  into the coming week, and lists only the week's priority goals to paint with. It shows this week and next week (next week first) of the goals calendar and paints a goal's hours
   roughly, three hours at a time. "Carry over this week's goals" adds this week's hours to next week, leaving what is
   already painted there (rules in `allocate-core.js`, tested by `node test_allocate.js`). Below the calendar are tabs: Goals (cards, as on the Goals page, which keeps each goal's
   details), Events, Commemorations, Progress and Create (goals, tasks and commemorations).

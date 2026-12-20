@@ -59,10 +59,16 @@ function daySwitch() {
   return groups;
 }
 
+// The goals that can be painted with: the priorities of the week on show (modes.js), less those completed.
+function roughPaintable() {
+  const ids = prioritiesOf(store.get(PRIORITY_KEY), addDays(mondayOf(todayKey()), roughWeekShown * 7));
+  return allGoals().filter(g => !g.met && ids.includes(g.id));
+}
+
 // The tools in the bar above the calendar: the eraser, then a swatch for each goal that can be painted with.
 function roughTools() {
-  // Every goal not completed can be painted with, so that a new one is here at once; painting with one that is not active makes it active.
-  const paintable = allGoals().filter(g => !g.met);
+  // Painting with a goal that is not active makes it active.
+  const paintable = roughPaintable();
   if (!paintable.some(g => g.id === roughBrush)) roughBrush = (paintable.find(g => !g.inactive) ?? paintable[0])?.id ?? null;
   // Those at risk come first, marked, since they are the ones that need hours on the calendar.
   const risks = goalRisks();
@@ -87,7 +93,8 @@ function roughTools() {
     : "This is the present week: choose Next week for the coming one.";
   const help = paintable.length
     ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how} ${where} These are the hours you intend: Adjust goals is for what you did.`)
-    : element("p", { className: "muted" }, element("strong", { textContent: ask }), " You have no goals yet to paint. ", button("Create a goal", () => $("goal-name").focus()));
+    : element("p", { className: "muted" }, element("strong", { textContent: ask }), ` You have no priority goals for ${roughWeekShown ? "next" : "this"} week to paint. `,
+      button("Choose them in Prioritize goals", () => { priorityWeek = roughWeekShown; setMode("prioritize"); }));
   return [weekSwitch(), ...(roughWeekShown ? [carryButton()] : []), ...(view === "week" ? [] : daySwitch()), eraser, element("div", { className: "break" }), ...swatches, help];
 }
 
