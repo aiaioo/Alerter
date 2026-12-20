@@ -4,6 +4,8 @@
 {% block tagline %}Shepherds that shepherd goals.{% endblock %}
 {% block content %}
 {# Each shepherd is an agent of its own, with its own cards. More will follow the Waker Shepherd. #}
+<section class="card" id="aims" aria-label="Suggested for today"></section>
+
 <div class="agent" id="waker-shepherd">
 <section class="card shepherd" aria-live="off">
   <ul class="occasion-cards" id="s-occasions" aria-label="Birthdays and anniversaries today" hidden></ul>
@@ -30,28 +32,33 @@
 </section>
 </div>
 
-<div class="agent" id="goal-shepherd">
-<h2 class="agent-name">Goal Shepherd</h2>
+<section class="card" id="shepherd-alerts">
+<h2>Alerts</h2>
+<div class="tabs" id="shepherd-tabs" role="tablist" aria-label="Alerts of each Shepherd">
+  <button type="button" role="tab" id="tab-goal-shepherd" aria-controls="goal-shepherd">Goal Shepherd</button>
+  <button type="button" role="tab" id="tab-event-shepherd" aria-controls="event-shepherd">Task Shepherd</button>
+  <button type="button" role="tab" id="tab-waker-settings" aria-controls="waker-settings">Waker Shepherd</button>
+  <button type="button" role="tab" id="tab-sleep-shepherd" aria-controls="sleep-shepherd">Sleep Shepherd</button>
+</div>
+<div id="goal-shepherd" role="tabpanel" aria-labelledby="tab-goal-shepherd">
 <p class="muted">Warns you as the hours for your goals approach.</p>
-<section class="card" id="goalcard"></section>
+<section id="goalcard"></section>
 </div>
 
-<div class="agent" id="event-shepherd">
-<h2 class="agent-name">Task Shepherd</h2>
+<div id="event-shepherd" role="tabpanel" aria-labelledby="tab-event-shepherd">
 <p class="muted">Warns you before the events on your calendar: earlier too when you are free before one, and at 1 pm about those from 5 pm. It shows events at the top of this page 7, 4 and 2 days ahead. Meetings between 9 am and 6 pm on working days get neither these nor the warnings 4 hours or more ahead.</p>
-<section class="card" id="eventcard"></section>
+<section id="eventcard"></section>
 </div>
-<div class="agent" id="waker-settings">
-<h2 class="agent-name">Waker Shepherd</h2>
+<div id="waker-settings" role="tabpanel" aria-labelledby="tab-waker-settings">
 <p class="muted">Wakes you up and walks you through getting ready.</p>
-<section class="card" id="routine"></section>
+<section id="routine"></section>
 </div>
 
-<div class="agent" id="sleep-shepherd">
-<h2 class="agent-name">Sleep Shepherd</h2>
+<div id="sleep-shepherd" role="tabpanel" aria-labelledby="tab-sleep-shepherd">
 <p class="muted">Reminds you to go to bed, so that you get your sleep.</p>
-<section class="card" id="sleep"></section>
+<section id="sleep"></section>
 </div>
+</section>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='switch.js') }}"></script>
@@ -62,6 +69,8 @@
 <script src="{{ url_for('static', filename='eventshepherd.js') }}"></script>
 <script src="{{ url_for('static', filename='actual-core.js') }}"></script>
 <script src="{{ url_for('static', filename='shepherd.js') }}"></script>
+<script src="{{ url_for('static', filename='aims-core.js') }}"></script>
+<script src="{{ url_for('static', filename='aims.js') }}"></script>
 <script src="{{ url_for('static', filename='progresslog.js') }}"></script>
 <script>mountProgress($("s-progress"), goalsToday);</script>
 {% endblock %}

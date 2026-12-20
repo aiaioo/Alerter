@@ -50,9 +50,11 @@
     if (document.querySelector("dialog[open]")) return;
     const now = new Date(), today = keyOf(now);
     // The days not yet asked about: up to today once it is time, else up to yesterday.
-    const upTo = now.getHours() * 60 + now.getMinutes() >= askMinute((store.get("routine") || {}).bed) ? today : addDays(today, -1);
+    const upTo = now.getHours() * 60 + now.getMinutes() >= askMinute((store.get("routine") || {}).bed, (store.get("routine") || {}).endOfDayBefore) ? today : addDays(today, -1);
     const from = asked() ? addDays(asked(), 1) : upTo;
     if (from > upTo) return;
+    // Turned off (the Goal Shepherd's tab): the days are passed over, so that turning it on again brings no backlog.
+    if ((store.get("routine") || {}).endOfDayOn === false) return markAsked(upTo);
     const entries = dueOn(tasks(), from, upTo);
     if (!entries.length) return markAsked(upTo);
     ask(entries, upTo);

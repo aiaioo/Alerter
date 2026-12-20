@@ -8,8 +8,14 @@
   let shownId = "";
 
   const openGoals = () => (store.get("goals") || []).filter(g => !g.met && !g.inactive);
+  // The open goals with today's hours as painted, where today was painted over.
+  const todaysGoals = () => goalsForAlarms(openGoals(), store.get(NEXT_KEY), store.get("actuals"), todayKey(), todayKey());
+  const timeLeft = goal => {
+    const now = new Date(), at = now.getHours() * 60 + now.getMinutes();
+    return (goal?.slots || []).some(s => s.day === now.getDay() && s.end > s.start && s.end > at);
+  };
   function currentGoal() {
-    const open = openGoals();
+    const open = todaysGoals();
     const now = new Date(), at = now.getHours() * 60 + now.getMinutes();
     const slots = open.flatMap(g => (g.slots || []).filter(s => s.day === now.getDay() && s.end > s.start).map(s => ({ g, ...s })));
     return (slots.find(s => s.start <= at && at < s.end) || slots.filter(s => s.start > at).sort((a, b) => a.start - b.start)[0])?.g || open[0];
@@ -42,6 +48,68 @@
     return element("ul", { className: "items hour-list goal-tasks" }, ...(rows.length ? rows : [element("li", { className: "muted", textContent: "Nothing listed yet" })]));
   }
 
+  // Up to three free hours in what is left of today, two hours or more apart: clear of every goal's hours and travel,
+  // of events and of getting ready, and before bed, with room for this goal's own travel either side.
+  function freeHours(goal) {
+    const today = todayKey(), day = weekdayOf(today), goals = goalsForAlarms(openGoals(), store.get(NEXT_KEY), store.get("actuals"), today, today);
+    const routine = store.get("routine"), record = (store.get("shifts") || {})[today];
+    const lines = routineLines(routine, day, record), at = kind => lines.find(l => l.kind === kind)?.at;
+    const wake = at("wake") ?? 7 * 60, bed = at("bed") > wake ? at("bed") : at("bed") === undefined ? 22 * 60 : 1440;
+    const ready = routineBand(routine, day, shiftOf(store.get("shifts"), today));
+    const busy = [
+      ...goals.flatMap(g => g.slots.filter(s => s.day === day)), ...travelBands(goals, day), ...(ready ? [ready] : []),
+      ...dayPlan(tasks, today).filter(o => o.time && !o.done).map(o => ({ start: timeMinutes(o.time), end: timeMinutes(o.time) + (o.length || 30) })),
+    ];
+    const { before, after } = travelOf(goal), found = [];
+    for (let start = Math.ceil(Math.max(wake, minutesNow()) / 30) * 30; start + 60 + after <= bed && found.length < 3; start += 30) {
+      if (busy.some(b => b.start < start + 60 + after && b.end > start - before)) continue;
+      found.push(start);
+      start += 90; // with the step, the next is at least two hours on
+    }
+    return found;
+  }
+
+  // Gives the goal an hour today, as painting it on the calendar would (so Undo there takes it back).
+  function book(goal, start) {
+    const today = todayKey();
+    const changes = [0, ACTUAL_CELL].map(m => [goal.id, weekdayOf(today), start + m, start + m + ACTUAL_CELL]);
+    store.set(ACTUAL_KEY, painted(store.get(ACTUAL_KEY) || {}, new Map([[mondayOf(today), changes]])));
+    render();
+    showCapsule();
+    draw();
+  }
+
+  // Ways to give a goal time when it has none left today.
+  function scheduling(goal) {
+    const free = freeHours(goal);
+    const hours = free.map(start => button(`${timeOf(start)}–${timeOf(start + 60)}`, () => book(goal, start), { title: `Set this hour aside today for ${goal.name}` }));
+    return [element("h3", { textContent: "Schedule it" }),
+      element("p", { className: "muted", textContent: `No time is set aside for it for the rest of today. ${free.length ? "Pick a free hour:" : "There is no free hour left today."}` }),
+      element("div", { className: "actions" }, ...hours),
+      element("div", { className: "actions" }, button("Choose the time on today's calendar", () => allocate(goal), { className: "primary" }),
+        button("Plan hours for the week", () => plan(goal)))];
+  }
+
+  // The rough calendar of this week and next, with this goal to paint with.
+  function plan(goal) {
+    dialog.close();
+    cursor = todayKey(); roughBrush = goal.id; roughErasing = false;
+    openView("week");
+    setMode("brainstorm");
+    document.querySelector(".calendar").scrollIntoView();
+  }
+
+  // Today's calendar, with painting on and this goal to paint with, a little before the present time.
+  function allocate(goal) {
+    dialog.close();
+    cursor = todayKey(); brush = goal.id; tool = "goal";
+    openView("day");
+    setMode("paint");
+    const scroller = $g("grid").querySelector(".scroll");
+    if (scroller) scroller.scrollTop = Math.max(0, minutesNow() / 60 - 1) * HOUR;
+    document.querySelector(".calendar").scrollIntoView();
+  }
+
   function draw() {
     const goal = openGoals().find(g => g.id === shownId);
     if (!goal) { body.replaceChildren(line("This goal is no longer open.")); return; }
@@ -57,9 +125,13 @@
       body.querySelector("input[type=text]")?.focus(); // ready for the next one
     };
     const progress = progressBox;
+    const todays = todaysGoals().find(g => g.id === goal.id);
+    const ahead = (todays?.slots || []).filter(s => s.day === weekdayOf(todayKey()) && s.end > minutesNow()).sort((a, b) => a.start - b.start);
+    const give = timeLeft(todays) ? [line(`Set aside today: ${ahead.map(s => `${timeOf(s.start)}–${timeOf(s.end)}`).join(", ")}.`)] : scheduling(goal);
     body.replaceChildren(
       element("h2", { textContent: goal.name }),
       element("ul", { className: "nudges" }, ...nudges(goal).map(text => element("li", { textContent: text }))),
+      ...give,
       element("h3", { textContent: "Tasks and events" }), taskRows(goal), form,
       progress,
       element("p", {}, element("a", { href: `${dialog.dataset.goals}#${encodeURIComponent(goal.id)}`, textContent: "Open the goal's page" })));
@@ -80,7 +152,7 @@
   }
 
   $g("goal-close").onclick = () => dialog.close();
-  addEventListener("store", event => { if (event.detail === "goals" || event.detail === "tasks") { showCapsule(); if (dialog.open) draw(); } });
+  addEventListener("store", event => { if (["goals", "tasks", "actuals"].includes(event.detail)) { showCapsule(); if (dialog.open) draw(); } });
   setInterval(showCapsule, 60000);
   showCapsule();
 })();

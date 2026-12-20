@@ -50,7 +50,7 @@ WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush
 DEFAULTS = {"enabled": True, "lockUntilReady": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
             "warnSound": "voice", "warnMinutes": 30, "warnAgain": 5, "nightWarnMinutes": 60, "eventWarnSound": "voice", "eventWarnMinutes": 30, "eventWarnAgain": 5, "bedName": "Get into bed",
             "eventEarlyMinutes": [480, 240, 120, 60], "eveningFrom": "17:00", "eveningNoticeAt": "13:00",
-            "goalCheckAt": "10:00", "goalCheckSound": "voice", "goalDueDays": 7, "goalStallDays": 5, "goalStallDaysTimed": 2, "goalStartMinutes": 10}
+            "goalCheckOn": False, "goalLeaveOn": True, "goalStartOn": True, "wakeEventsOn": True, "endOfDayOn": True, "endOfDayBefore": 120, "goalCheckAt": "10:00", "goalCheckSound": "voice", "goalDueDays": 7, "goalStallDays": 5, "goalStallDaysTimed": 2, "goalStartMinutes": 10}
 
 
 
@@ -464,7 +464,7 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
     todays = sorted(((o["time"], ((task.get("title") or "An event").split("\n")[0])[:60]) for task in tasks or []
                      for o in _occurrences(task, key) if o["time"] and not o["done"]), key=lambda e: e[0])
     n = len(todays)
-    events_today = {"afterHeard": f"Today you have {'one event' if n == 1 else f'{n} events'}: " + ", ".join(f"{title} at {time}" for time, title in todays) + "."} if n else {}
+    events_today = {"afterHeard": f"Today you have {'one event' if n == 1 else f'{n} events'}: " + ", ".join(f"{title} at {time}" for time, title in todays) + "."} if n and routine["wakeEventsOn"] else {}
     # With music, the wake-up (and what else of the morning is due with it) sounds once the song has played.
     video = YOUTUBE_VIDEO.match(str(morning.get("wakeMusic") or "").strip())
     add(f"wake{wake_tag}", wake, morning.get("wakeSay") or WAKE_TEXT.format(time=spoken),
@@ -515,9 +515,10 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
             if warn_again and warn_again != warn:
                 add(f"{id} again", slot["start"] - before - warn_again,
                     f"{name} {'needs you to leave' if before else 'starts'} in {warn_again} minutes", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
-            if before:
+            if before and routine["goalLeaveOn"]:
                 add(f"{id} leave", slot["start"] - before, f"Leave now for {name}. Travel takes {before} minutes.", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
-            add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
+            if routine["goalStartOn"]:
+                add(f"{id} start", slot["start"], f"Time to start {name}", routine["warnSound"], routine.get("warnRepeat"), None, DELAYABLE)
             # Some minutes into the hours: has anything been done for the goal today? If not, it says where to begin.
             if tracked and key not in progress["days"] and slot["end"] - slot["start"] > 2 * began:
                 first = progress["pending"][0] if progress["pending"] else None
@@ -600,7 +601,7 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
             add("evening " + ",".join(time for time, _ in evening), notice,
                 "This evening you have " + ", ".join(f"{title} at {time}" for time, title in evening) + ".", routine["eventWarnSound"])
     # The Goal Shepherd's check-in, a meeting putting it off until the meeting is over.
-    if _is_time(routine["goalCheckAt"]):
+    if routine["goalCheckOn"] and _is_time(routine["goalCheckAt"]):
         notice = _minutes(routine["goalCheckAt"])
         for s, e in sorted(busy):
             if s <= notice < e:

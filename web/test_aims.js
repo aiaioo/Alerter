@@ -1,0 +1,28 @@
+// Run with: node web/test_aims.js
+const assert = require("node:assert");
+Object.assign(globalThis, require("./static/plan-core.js"));
+Object.assign(globalThis, require("./static/weeks-core.js"));
+const a = require("./static/aims-core.js");
+
+const today = "2026-12-16"; // a Wednesday
+const goal = (id, more) => ({ id, name: id.toUpperCase(), slots: [], ...more });
+const none = () => new Set(), all = () => new Set(["a"]);
+const keys = (goals, more) => a.aimsToday({ goals, today, timedOn: none, ...more }).suggestions.map(s => s.key);
+
+assert.deepEqual(keys([]), ["new"]);
+// An empty day, too few goals, goals with no end date, and no priorities.
+assert.deepEqual(keys([goal("a"), goal("b")]), [`day:${today}`, "new", "due:a", "due:b", "priority:2026-12-14"]);
+// The first empty day of the week ahead is the one asked for.
+assert.equal(keys([goal("a")], { timedOn: day => day < "2026-12-18" ? new Set(["a"]) : new Set() })[0], "day:2026-12-18");
+
+const six = ["a", "b", "c", "d", "e", "f"].map(id => goal(id, { due: "2027-01-01" }));
+const chosen = { week: "2026-12-14", ids: ["b", "c", "d"] };
+assert.deepEqual(keys(six, { chosen, timedOn: () => new Set(["b", "c", "d"]) }), []);
+assert.deepEqual(keys(six, { chosen, timedOn: all }), ["b", "c", "d"].map(id => `work:${id}:${today}`));
+// The empty day is given to the first priority, which is then not asked for twice.
+assert.deepEqual(keys(six, { chosen }), [`day:${today}`, `work:c:${today}`, `work:d:${today}`]);
+// Last week's priorities lapse, and a goal that is met is no longer one.
+assert.deepEqual(a.prioritiesOn(six, { week: "2026-12-07", ids: ["a"] }, today), []);
+assert.deepEqual(a.prioritiesOn([goal("a", { met: true }), goal("b")], { week: "2026-12-14", ids: ["a", "b"] }, today), ["b"]);
+assert.equal(a.aimsToday({ goals: six, today, timedOn: all }).status.dates, "6 of 6 goals have an end date");
+console.log("ok");

@@ -61,6 +61,6 @@ function deferred(task, entry, day) {
 }
 
 // The time of day (minutes) to ask about what is left: two hours before bed, but not before the morning.
-const askMinute = bed => Math.max(minutesOf(bed || "22:30") - 120, 6 * 60);
+const askMinute = (bed, before = 120) => Math.max(minutesOf(bed || "22:30") - before, 6 * 60);
 
 if (typeof module !== "undefined") module.exports = { isTodo, isCollaborative, isDone, effortDays, effortText, timeAllocated, withTotal, minutesText, startBy, isPast, timelineOf, dueOn, deferred, askMinute };

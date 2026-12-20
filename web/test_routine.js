@@ -351,3 +351,12 @@ console.log("content time tests passed");
   assert.equal(risk(goal([], 700)).todo, 0);
 }
 console.log("risk tests passed");
+
+// Each of these alerts can be turned off.
+{
+  const goals = [{ id: "g", name: "Gym", travelBefore: 30, slots: [{ day: 1, start: 600, end: 660 }] }];
+  const ids = more => r.alarmsFor("2026-12-14", r.routineOf(more), goals, []).map(a => a.id);
+  const has = (more, end) => ids(more).some(id => id.startsWith("g ") && id.endsWith(end));
+  assert.deepEqual([has({}, "leave"), has({}, "start")], [true, true]);
+  assert.deepEqual([has({ goalLeaveOn: false }, "leave"), has({ goalStartOn: false }, "start")], [false, false]);
+}

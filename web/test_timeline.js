@@ -49,4 +49,5 @@ assert.equal(t.deferred(item.task, item, "2026-12-12").due, "2026-12-12");
 assert.equal(t.askMinute("22:30"), 20 * 60 + 30);
 assert.equal(t.askMinute(undefined), 20 * 60 + 30);
 assert.equal(t.askMinute("07:00"), 6 * 60);
+assert.equal(t.askMinute("22:30", 30), 22 * 60);
 console.log("timeline tests passed");

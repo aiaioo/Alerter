@@ -31,6 +31,11 @@ browsing history and alerts you to these patterns:
   arrival time and commute duration, so you leave home with enough margin
   to get there on time.
 
+- **Shepherds page** — opens with what the Goal Shepherd suggests for the day
+  (`web/static/aims-core.js`): time for a goal on empty days, end dates for six
+  goals, and three priorities each week. A suggestion can be added to the task
+  list. Its daily check-in is shown there, and said aloud only if asked for. The
+  Shepherds' alert settings are below, a tab each.
 - **Website alarms** — the alarms set on the website's Shepherds page (the Waker
   Shepherd's wake time, getting-ready stages, and travel before goal hours, the
   Sleep Shepherd's bed time, the Goal Shepherd's warnings before goals, and the

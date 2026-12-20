@@ -26,7 +26,7 @@ const DEFAULT_ROUTINE = {
   eventEarlyMinutes: [480, 240, 120, 60], eveningFrom: "17:00", eveningNoticeAt: "13:00",
   // Goals: the Goal Shepherd's daily check-in (empty: none), its sound, how near a day to finish by is spoken of, how many days
   // without progress are spoken of (0: never; for a goal with a day to finish by, goalStallDaysTimed), and how long into a goal's hours it asks whether the user has started (0: never).
-  goalCheckAt: "10:00", goalCheckSound: "voice", goalDueDays: 7, goalStallDays: 5, goalStallDaysTimed: 2, goalStartMinutes: 10,
+  goalCheckOn: false, goalLeaveOn: true, goalStartOn: true, wakeEventsOn: true, endOfDayOn: true, endOfDayBefore: 120, goalCheckAt: "10:00", goalCheckSound: "voice", goalDueDays: 7, goalStallDays: 5, goalStallDaysTimed: 2, goalStartMinutes: 10,
   off: {
     wake: "07:00", wakeSound: "voice", wakeRepeat: true,
     stages: [
@@ -473,7 +473,7 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
   // Once the wake-up is heard (and not deferred), it tells the day's events: all the timed ones not done.
   const todays = dayPlan(tasks, key).filter(o => o.time && !o.done).sort((a, b) => minutesOf(a.time) - minutesOf(b.time))
     .map(o => `${(o.task.title || "An event").split("\n")[0].slice(0, 60)} at ${o.time}`);
-  const eventsToday = todays.length ? { afterHeard: `Today you have ${todays.length === 1 ? "one event" : `${todays.length} events`}: ${todays.join(", ")}.` } : {};
+  const eventsToday = routine.wakeEventsOn && todays.length ? { afterHeard: `Today you have ${todays.length === 1 ? "one event" : `${todays.length} events`}: ${todays.join(", ")}.` } : {};
   // With music, the wake-up (and what else of the morning is due with it) sounds once the song has played (see PRELUDE in playback-core.js).
   const video = youtubeVideo(morning.wakeMusic);
   add(`wake${wakeTag}`, wake, wakeText(morning.wake, morning.wakeSay), morning.wakeSound, morning.wakeRepeat, "gentle", { defer: "wake", ...eventsToday, ...(video ? { prelude: `/player?v=${video}` } : {}) });
@@ -506,8 +506,8 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
       const id = `${goal.id} ${i}@${s.start}`;
       if (warn) add(`${id} warn`, s.start - before - warn, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warn} minutes`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
       if (warnAgain && warnAgain !== warn) add(`${id} again`, s.start - before - warnAgain, `${goal.name} ${before ? "needs you to leave" : "starts"} in ${warnAgain} minutes`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
-      if (before) add(`${id} leave`, s.start - before, `Leave now for ${goal.name}. Travel takes ${before} minutes.`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
-      add(`${id} start`, s.start, `Time to start ${goal.name}`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
+      if (before && routine.goalLeaveOn) add(`${id} leave`, s.start - before, `Leave now for ${goal.name}. Travel takes ${before} minutes.`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
+      if (routine.goalStartOn) add(`${id} start`, s.start, `Time to start ${goal.name}`, routine.warnSound, routine.warnRepeat, undefined, DELAYABLE);
       // Some minutes into the hours: has anything been done for the goal today? If not, it says where to begin.
       if (tracked && !progress.days.has(key) && s.end - s.start > 2 * began) {
         const first = progress.pending[0];
@@ -576,7 +576,7 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
     }
   }
   // The Goal Shepherd's check-in, a meeting putting it off until the meeting is over.
-  if (isTimeText(routine.goalCheckAt)) {
+  if (routine.goalCheckOn && isTimeText(routine.goalCheckAt)) {
     let notice = timeMinutes(routine.goalCheckAt);
     for (const m of [...busy].sort((a, b) => a.start - b.start || a.end - b.end)) if (m.start <= notice && notice < m.end) notice = m.end;
     goalCheckins(goals, tasks, key, saved).forEach(({ goal, kind, text }, i) => add(`goal ${goal.id} ${kind}`, notice + GOAL_NUDGE_GAP * i, text, routine.goalCheckSound, false));

@@ -63,6 +63,7 @@ routines = [
     {"enabled": True, "eventWarnMinutes": 5, "eventWarnAgain": 5, "warnMinutes": 20, "warnAgain": 5, "warnRepeat": True, "lockUntilReady": True},
     {"enabled": False},
     {"wakeMusic": "youtube.com/watch?list=x&v=dQw4w9WgXcQ", "off": {"wakeMusic": "https://example.com/song"}},
+    {"enabled": True, "goalLeaveOn": False, "goalStartOn": False, "wakeEventsOn": False},
 ]
 dates = ["2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-21", "2026-12-22", "2027-01-31"]
 
@@ -156,6 +157,7 @@ const r = require("./static/routine-core.js");
 const { routines, goals, tasks, dates } = JSON.parse(fs.readFileSync(0, "utf8"));
 console.log(JSON.stringify(routines.map(rt => dates.map(d => r.alarmsFor(d, r.routineOf(rt), goals, tasks.map(t => upgrade(t, () => "x"))).filter(a => /^(goal |\\S+ \\d+@\\d+ begin)/.test(a.id))))));
 """
+    nudge_routines = [{"goalCheckOn": True, **r} for r in nudge_routines] + [{"enabled": True}]
     done = subprocess.run(["node", "-e", script], input=json.dumps({"routines": nudge_routines, "goals": watched_x, "tasks": nudge_tasks + [meeting], "dates": nudge_dates}), cwd=HERE, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     expected, spoken = json.loads(done.stdout), 0
@@ -167,7 +169,7 @@ console.log(JSON.stringify(routines.map(rt => dates.map(d => r.alarmsFor(d, r.ro
     assert spoken > 40, spoken  # the cases do say things
 
 def check(day, routine=None, goals=watched, with_tasks=nudge_tasks):
-    return [(a["id"], a["at"], a["text"]) for a in python_alarms({"enabled": True, **(routine or {})}, goals, with_tasks, day) if a["id"].startswith("goal ")]
+    return [(a["id"], a["at"], a["text"]) for a in python_alarms({"enabled": True, "goalCheckOn": True, **(routine or {})}, goals, with_tasks, day) if a["id"].startswith("goal ")]
 # A Monday: the goal due soonest first (Thesis is due today, with one of three tasks done and no time left over), then those with nothing listed.
 monday = check("2026-12-14")
 assert [i for i, _, _ in monday] == ["goal t due", "goal d due", "goal e empty"], monday
@@ -210,6 +212,7 @@ assert check("2026-12-14", goals=[{**nothing, "slots": [{"day": 1, "start": 0, "
 assert [a for a in check("2026-12-14", {"goalCheckAt": ""})] == [] and check("2026-12-14", {"goalCheckSound": "none"}) == []
 assert check("2026-12-14", {"goalCheckAt": "12:30", "goalDueDays": 2})[0][1] == 750 and [i for i, _, _ in check("2026-12-14", {"goalDueDays": 2})] == ["goal t due", "goal d risk", "goal e empty"]
 assert check("2026-12-14", {"goalCheckAt": "garbage"}) == []
+assert check("2026-12-14", {"goalCheckOn": False}) == []  # off unless asked for
 # A meeting at the time puts the check-in off until it is over (10:00 to 11:00).
 assert check("2026-12-14", {"goalCheckAt": "10:30"}, with_tasks=nudge_tasks + [meeting])[0][1] == 660 and check("2026-12-14", {"goalCheckAt": "10:30"}, with_tasks=nudge_tasks)[0][1] == 630
 # Starting: ten minutes into the hours of a goal that is followed, if nothing was done for it that day; starting with its soonest task.
@@ -243,7 +246,7 @@ both = alarms.with_content_time([g_new], {"days": {"2026-12-13": {"f": 3 * 60000
 assert sorted((w["day"], w["minutes"]) for w in both[0]["worked"]) == [("2026-12-12", 6), ("2026-12-13", 6)] and made[1] is g_empty and "worked" not in g_new
 seen = alarms.instructions_for({"routine": {"enabled": True}, "goals": [{**g_empty, "id": "f"}], "content-days": content}, "2026-12-14")
 assert not any(a["id"].startswith("goal f empty") for a in seen["alarms"])  # something is being done for it
-assert any(a["id"].startswith("goal f empty") for a in alarms.instructions_for({"routine": {"enabled": True}, "goals": [{**g_empty, "id": "f"}]}, "2026-12-14")["alarms"])
+assert any(a["id"].startswith("goal f empty") for a in alarms.instructions_for({"routine": {"enabled": True, "goalCheckOn": True}, "goals": [{**g_empty, "id": "f"}]}, "2026-12-14")["alarms"])
 # A goal with a day to finish by (not yet near) is asked after in 2 days of no progress, one without in 5.
 slow = {"id": "w", "name": "Slow", "slots": [{"day": 1, "start": 0, "end": 60}], "activity": active("2026-11-01"), "worked": [{"day": "2026-12-10", "minutes": 30}]}
 assert check("2026-12-12", goals=[slow], with_tasks=[]) == [] and check("2026-12-15", goals=[slow], with_tasks=[])[0][0] == "goal w stalled"
