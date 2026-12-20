@@ -226,8 +226,10 @@ assert month("2026-12", [], 0).json == {"value": [{"time": 1}], "version": 1}
 assert b"saves-2026-12" not in ann.get("/plan/").data and b"saves-2026-12" in ann.get("/metrics/").data
 
 assert 'action="/signin"' not in ann.get("/home/").get_data(as_text=True)
-for path in ("/home/", "/plan/", "/goals/", "/shields/", "/metrics/", "/account/"):
+for path in ("/home/", "/plan/", "/goals/", "/metrics/", "/account/"):
     assert ann.get(path).status_code == 200, path
+assert ann.get("/shields/").location == "/plan/#shields"
+assert b'id="tab-shields"' in ann.get("/plan/").data
 assert ann.get("/queue/").status_code == 404  # the saved content is a tab of the Plan page
 
 result = app.test_cli_runner().invoke(args=["set-password", "ann@example.com"], input="another one\nanother one\n")

@@ -939,6 +939,7 @@ function renderCalendar() {
     node.hidden = (allocating && !["half", "day", "week"].includes(node.value)) || (painting && node.value === "month");
     node.toggleAttribute("aria-current", node.value === view);
   }
+  $("brush-tools").hidden = !allocating;
   if (typeof renderPlanning === "function") renderPlanning();
   if (planning) return;
   if (allocating) return renderAllocate();
@@ -1022,7 +1023,7 @@ function render() {
 
 // ---- Tabs below the calendar ----
 
-const TABS = { goals: "Goals", events: "Events", commemorations: "Commemorations", content: "Content", progress: "Progress", meetings: "Meetings" };
+const TABS = { goals: "Goals", events: "Events", commemorations: "Commemorations", content: "Content", progress: "Progress", shields: "Shields", meetings: "Meetings" };
 let tab = "events";
 
 // Shows a tab. The tabs of the goals and their progress are drawn when they are shown.
@@ -1414,6 +1415,12 @@ function openMeetings() {
 $("coordinate").onclick = openMeetings;
 // A link to "#meetings" opens the Meetings tab, one to "#create" lands on the form for a new goal, and one to "#content" on the saved content (with "?goal=" for one goal's).
 function openHash() {
+  if (location.hash === "#shields") {
+    history.replaceState(null, "", location.pathname + location.search);
+    showTab("shields");
+    $("tabs-card").scrollIntoView();
+    return;
+  }
   if (location.hash === "#meetings") {
     history.replaceState(null, "", location.pathname + location.search);
     return openMeetings();

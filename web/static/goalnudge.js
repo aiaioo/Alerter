@@ -96,7 +96,7 @@
     cursor = todayKey(); roughBrush = goal.id; roughErasing = false; roughWeekShown = 0;
     openView("week");
     setMode("allocate");
-    prioritize(0, goal.id, true);
+    prioritize(mondayOf(todayKey()), goal.id, true);
     document.querySelector(".calendar").scrollIntoView();
   }
 

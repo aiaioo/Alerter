@@ -65,7 +65,7 @@ function roughPaintable() {
   return allGoals().filter(g => !g.met && ids.includes(g.id));
 }
 
-// The tools in the bar above the calendar: the brush and the eraser, then a swatch for each goal that can be painted with.
+// The tools above the calendar: the brush, the eraser and a swatch for each goal that can be painted with (in #brush-tools), and in the bar the rest.
 function roughTools() {
   // Painting with a goal that is not active makes it active.
   const paintable = roughPaintable();
@@ -86,19 +86,24 @@ function roughTools() {
   });
   const eraser = button("Eraser", () => { roughErasing = true; render(); }, { className: "tool", title: "Clear painted time" });
   eraser.setAttribute("aria-pressed", roughErasing);
-  const brushTool = button("Paint goals roughly", () => { roughErasing = false; render(); }, { className: "paint-glow", title: "Paint goals into the calendar, three hours at a time" });
+  // With no priority goal to paint with, the brush leads to where they are chosen.
+  const choose = () => { priorityWeek = roughWeekShown; setMode("prioritize"); };
+  const brushTool = button("Paint goals roughly", () => { if (!paintable.length) return choose(); roughErasing = false; render(); }, { className: "paint-glow",
+    title: paintable.length ? "Paint goals into the calendar, three hours at a time" : "Choose priority goals to paint with first" });
   brushTool.setAttribute("aria-pressed", !roughErasing);
   const ask = "Prioritize at least 3 goals by painting them into the calendar for the coming week.";
   const how = roughErasing ? "Sweep over the calendar to erase hours, three hours at a time."
-    : `Sweep over the calendar to paint “${paintable.find(g => g.id === roughBrush)?.name}”, three hours at a time. Choose another goal here or on its card.`;
+    : `Sweep over the calendar to paint “${paintable.find(g => g.id === roughBrush)?.name}”, three hours at a time. Choose another goal below the brush or on its card.`;
   const carry = roughWeekShown === 1 && carryDue(store.get(NEXT_KEY), todayKey());
   const where = roughWeekShown ? `The coming week starts empty${carry ? ": to repeat this week's hours, click “Carry over this week's goals”" : ""}.`
     : "This is the present week: choose Next week for the coming one.";
   const help = paintable.length
     ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how} ${where} These are the hours you intend: Adjust goals is for what you did.`)
     : element("p", { className: "muted" }, element("strong", { textContent: ask }), ` You have no priority goals for ${roughWeekShown ? "next" : "this"} week to paint. `,
-      button("Choose them in Prioritize goals", () => { priorityWeek = roughWeekShown; setMode("prioritize"); }));
-  return [...(carry ? [carryButton()] : []), ...(view === "week" ? [] : daySwitch()), brushTool, eraser, element("div", { className: "break" }), ...swatches, help];
+      button("Choose them in Prioritize goals", choose));
+  // The brush and the eraser, and below them the goals, are just above the calendar's heading, beside the goal's capsule.
+  $("brush-tools").replaceChildren(brushTool, eraser, element("div", { className: "break" }), ...swatches);
+  return [...(carry ? [carryButton()] : []), ...(view === "week" ? [] : daySwitch()), help];
 }
 
 // Copies this week's hours into next week, on request only (offered as carryDue says).

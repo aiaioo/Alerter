@@ -134,9 +134,10 @@ browsing history and alerts you to these patterns:
   name from the Account page (else your email address). Server code is `web/invites.py`; reminders are sent by
   `flask --app app send-reminders`, which `deploy.py` runs every quarter hour. Emails need `POSTMARK_TOKEN`; without it they are logged.
 
-  *Brainstorm goals* and *Prioritize goals.* The first two modes on the Plan page. In the first you create goals. In the
+  *Brainstorm goals* and *Prioritize goals.* The first two modes on the Plan page. In the first you create goals; its capsules open each goal's page, and the tabs below are hidden. In the
   second you drag goals' capsules into and out of the priority area for this week or next week (next week first); they are
-  kept by the week in the `priorities` document and are not carried over (`modes.js`).
+  kept by the week in the `priorities` document and are not carried over unless copied, with "Copy to next week" or
+  "Copy to prev week" (`modes.js`).
 
   *Allocate time.* On the Plan page, this mode (left of "Adjust goals") asks you to paint at least 3 goals
   into the coming week, and lists only the week's priority goals to paint with. It shows this week and next week (next week first) of the goals calendar and paints a goal's hours

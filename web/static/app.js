@@ -1,6 +1,8 @@
-// Shields: the groups on the Shields page, and a goal's own limits on its page.
+// Shields: the groups in the Plan page's Shields tab, and a goal's own limits on its page.
 (() => {
 const $ = id => document.getElementById(id);
+// Where the state of the extension is said: in the Shields tab, or on a goal's page.
+const note = () => $("shield-status") || $("status");
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ' +
   'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg>';
@@ -16,7 +18,7 @@ let goalLimits;
 let groups;
 // The settings the page shows, as JSON.
 let drawn;
-// This runs on the Shields page, and on a goal's page for that goal's shields.
+// This runs in the Shields tab, and on a goal's page for that goal's shields.
 const goalPage = !!document.getElementById("goal-shield");
 // Every topic by id. Groups and goals list ids, so an edit shows in all of them.
 const topics = new Map();
@@ -334,7 +336,7 @@ function showGoal() {
   const card = groupCard({ topics: [], sites: [], ...goalLimits[goal.id] }, GOAL_KINDS);
   card.goal_ = goal.id;
   card.querySelector(".group-head").append(element("h2", { textContent: "Shields" }),
-    element("p", { className: "muted", textContent: "These limits apply during this goal's hours, on top of the groups on the Shields page. With any topic or listed site, YouTube Shorts and autoplay, and videos on Facebook, Instagram and X, are barred then too. Topics are shared: editing one changes it in every group and goal that uses it." }),
+    element("p", { className: "muted", textContent: "These limits apply during this goal's hours, on top of the groups in the Plan page's Shields tab. With any topic or listed site, YouTube Shorts and autoplay, and videos on Facebook, Instagram and X, are barred then too. Topics are shared: editing one changes it in every group and goal that uses it." }),
     ...(goal.inactive || !goal.slots.length ? [element("p", { className: "late",
       textContent: `${goal.inactive ? "This goal is inactive" : "This goal has no hours yet"}, so these limits don't apply.` })] : []));
   card.querySelector(".hours-part").remove();
@@ -367,7 +369,7 @@ function showUsage() {
   const tally = (watched, limit) => `${watched} watched, ${limit === null ? "no limit" : `${Math.max(0, limit - watched)} left`}`;
   $("used-shorts").textContent = tally(usage.shorts, dailyLimit);
   $("used-long").textContent = tally(usage.long, longLimit);
-  $("today").hidden = false;
+  $("shield-today").hidden = false;
 }
 
 // The break button, its countdown and the last week's breaks, newest day first.
@@ -423,7 +425,7 @@ function showSuggestions() {
 
 function save() {
   saving = true;
-  $("status").textContent = "Saving…";
+  note().textContent = "Saving…";
   showSuggestions();
   showTopics();
   if (goalPage) goalLimits = readGoals();
@@ -454,8 +456,8 @@ window.addEventListener("message", event => {
   const msg = event.data;
   if (event.source !== window || !msg || msg.from !== "minclutter-extension" || !msg.settings) return;
   const saved = saving;
-  if (saving) $("status").textContent = "Saved.";
-  else if (!loaded) $("status").textContent = "Connected to the extension.";
+  if (saving) note().textContent = "Saved.";
+  else if (!loaded) note().textContent = "Connected to the extension.";
   saving = false;
   if (!goalPage) {
     // An extension that hasn't been reloaded doesn't report the switch.
@@ -474,7 +476,7 @@ window.addEventListener("message", event => {
   }
   // Saving from this page would lose settings held by an out-of-date extension.
   if (!msg.settings.groups || !msg.settings.topicLibrary) {
-    $("status").textContent = "Reload the Goal Shepherd extension, then reload this page.";
+    note().textContent = "Reload the Goal Shepherd extension, then reload this page.";
     return;
   }
   allowLists = msg.allowLists === true;
@@ -486,8 +488,8 @@ window.addEventListener("message", event => {
   loaded = true;
   // An extension that hasn't been reloaded can't hold goals' limits.
   if (goalPage) {
-    $("status").hidden = !!goalLimits && !saved;
-    if (!goalLimits) $("status").textContent = "Reload the Goal Shepherd extension to set limits for your goals.";
+    note().hidden = !!goalLimits && !saved;
+    if (!goalLimits) note().textContent = "Reload the Goal Shepherd extension to set limits for your goals.";
     return;
   }
   showUsage();
@@ -541,6 +543,6 @@ const asking = setInterval(() => {
 }, 500);
 setTimeout(() => {
   clearInterval(asking);
-  if (!loaded) $("status").textContent = "Still can't reach the extension. If it is installed, reload this page; otherwise install it first.";
+  if (!loaded) note().textContent = "Still can't reach the extension. If it is installed, reload this page; otherwise install it first.";
 }, 10000);
 })();

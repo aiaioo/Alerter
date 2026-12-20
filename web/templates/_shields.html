@@ -1,9 +1,6 @@
-{% extends "base.html" %}
-{% block title %}Shields{% endblock %}
-{% block heading %}Shields{% endblock %}
-{% block tagline %}Limit your own social media exposure.{% endblock %}
-{% block content %}
-<p id="status" role="status">Looking for the Goal Shepherd extension…</p>
+{# The Shields tab of the Plan page: limits that the browser extension holds (app.js). #}
+<p class="muted">Limit your own social media exposure.</p>
+<p id="shield-status" class="muted" role="status">Looking for the Goal Shepherd extension…</p>
 <div class="card" id="toggle" hidden>
   <label class="switch">Restrictions <input type="checkbox" role="switch" id="enabled"></label>
   <p class="muted">Switch off to drop all limits for now.</p>
@@ -14,7 +11,7 @@
     <label class="switch">Disable YouTube autoplay outside restricted hours <input type="checkbox" role="switch" id="autoplay"></label>
     <p class="muted">YouTube autoplay is always off during restricted hours. Switch this on to disable it the rest of the time too.</p>
   </section>
-  <section class="card" id="today" hidden>
+  <section class="card" id="shield-today" hidden>
     <h2>Videos watched today</h2>
     <p>Shorts: <strong id="used-shorts"></strong></p>
     <p>Long videos: <strong id="used-long"></strong></p>
@@ -57,11 +54,6 @@
     <ul class="items" id="library"></ul>
     <div class="add-library"></div>
   </section>
-  <p class="muted">A goal's own topics and sites are on the goal's page: open it from the <a href="{{ url_for('plan') }}">Goal Plan</a>.</p>
+  <p class="muted">A goal's own topics and sites are on the goal's page: open it from the Goals tab.</p>
 </div>
 {% include "_shield_template.html" %}
-{% endblock %}
-{% block scripts %}
-<script src="{{ url_for('static', filename='phrases.js') }}"></script>
-<script src="{{ url_for('static', filename='app.js') }}"></script>
-{% endblock %}

@@ -17,6 +17,7 @@
     </div>
     <div class="bar-row">
       <div id="actual-bar" class="actual-bar" hidden></div>
+      <div id="brush-tools" class="actual-bar" hidden></div>
       <div id="goal-capsule" class="goal-capsule-row" hidden></div>
     </div>
     <div id="brainstorm-panel" hidden>
@@ -29,7 +30,7 @@
     <div id="grid"></div>
   </section>
   <section class="card" id="tabs-card">
-    <div class="tabs" id="tab-list" role="tablist" aria-label="Goals, events, commemorations, content, progress and meetings"></div>
+    <div class="tabs" id="tab-list" role="tablist" aria-label="Goals, events, commemorations, content, progress, shields and meetings"></div>
     <div id="tab-goals" role="tabpanel" aria-labelledby="tab-button-goals" hidden>
         <div class="create-panel new-panel" id="goal-panel">
           <h3>New goal</h3>
@@ -120,6 +121,9 @@
           <ul class="items" id="progress-list"></ul>
         </div>
       </div>
+    </div>
+    <div id="tab-shields" role="tabpanel" aria-labelledby="tab-button-shields" hidden>
+      {% include "_shields.html" %}
     </div>
     <div id="tab-meetings" role="tabpanel" aria-labelledby="tab-button-meetings" hidden>
       <iframe id="meeting-frame" title="Coordinate meeting" data-src="{{ url_for('invite', embed=1) }}"></iframe>
@@ -214,6 +218,8 @@
 <script src="{{ url_for('static', filename='allocate-core.js') }}"></script>
 <script src="{{ url_for('static', filename='goaltab.js') }}"></script>
 <script src="{{ url_for('static', filename='allocate.js') }}"></script>
+<script src="{{ url_for('static', filename='phrases.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 <script src="{{ url_for('static', filename='goalnudge.js') }}"></script>
 <script src="{{ url_for('static', filename='modes.js') }}"></script>
 <script src="{{ url_for('static', filename='endofday.js') }}"></script>

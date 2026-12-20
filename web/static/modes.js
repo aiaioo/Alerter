@@ -18,6 +18,14 @@ function prioritize(week, id, on) {
   render();
 }
 
+// Adds the goals to the priorities of another week; those already there stay.
+function copyPriorities(week, ids) {
+  const doc = store.get(PRIORITY_KEY), next = ids.reduce((made, id) => withPriority(made, week, id, true), doc);
+  if (next === doc) return;
+  store.set(PRIORITY_KEY, next);
+  render();
+}
+
 // A goal's capsule, which is dragged from one area to the other (or, from the keyboard, moved by pressing it).
 function draggable(goal, week, chosen) {
   const node = capsuleOf("button", goal);
@@ -60,11 +68,18 @@ function priorityBoard() {
   const zone = (name, className, list, empty) => element("div", { className: `drop-zone ${className}`, role: "group", ariaLabel: name },
     list.length ? element("div", { className: "capsules" }, ...list.map(g => draggable(g, monday, className === "priority")))
       : element("span", { className: "muted", textContent: empty }));
+  const priorities = zone("Priorities", "priority", chosen, "Drag goals here.");
+  // This week's priorities can be copied to next week, and next week's back to this one.
+  const other = addDays(mondayOf(todayKey()), (1 - priorityWeek) * 7);
+  const added = chosen.filter(g => !prioritiesOf(store.get(PRIORITY_KEY), other).includes(g.id));
+  const name = priorityWeek ? "Copy to prev week" : "Copy to next week";
+  priorities.append(element("div", { className: "actions" }, button(name, () => copyPriorities(other, chosen.map(g => g.id)), { disabled: !added.length,
+    title: added.length ? `Add these goals to ${priorityWeek ? "this" : "next"} week's priorities` : chosen.length ? "They are all there already" : "There are no priorities to copy" })));
   return [
     element("div", { className: "mode-switch", role: "group", ariaLabel: "Which week's priorities" }, ...weeks),
     element("p", { className: "muted", textContent: "Drag the goals that matter most in the week into the priority area, and drag them out to take them off." }),
     element("h3", { textContent: `Priorities (${chosen.length})` }),
-    zone("Priorities", "priority", chosen, "Drag goals here."),
+    priorities,
     element("h3", { textContent: "Other goals" }),
     zone("Other goals", "others", rest, open.length ? "Every goal is a priority." : "No goals yet. Make some with Brainstorm goals."),
   ];
@@ -78,6 +93,14 @@ function renderPlanning() {
   else if (!brainstorm && form.parentElement.id === "brainstorm-form") $("tab-goals").prepend(form);
   $("brainstorm-panel").hidden = !brainstorm;
   $("prioritize-panel").hidden = planning !== "prioritize";
-  if (brainstorm) $("brainstorm-goals").replaceChildren(...allGoals().filter(g => !g.met).map(g => capsuleOf("li", g)));
+  // The tabs below, with the goals' cards, are put away while goals are being made.
+  $("tabs-card").hidden = brainstorm;
+  // Each capsule, with a square, leads to the goal's own page.
+  if (brainstorm) $("brainstorm-goals").replaceChildren(...allGoals().filter(g => !g.met).map(g => {
+    const link = capsuleOf("a", g);
+    link.href = `${$("goal-dialog").dataset.goals}#${encodeURIComponent(g.id)}`;
+    link.title = `Details of ${g.name}`;
+    return element("li", {}, link);
+  }));
   if (planning === "prioritize") $("prioritize-panel").replaceChildren(...priorityBoard());
 }
