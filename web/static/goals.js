@@ -173,7 +173,7 @@ function linksPanel(goal, { key, noun, type, placeholder }) {
 
 // Ticks mark which other goals are this one's sub-goals.
 function subgoalsPanel(goal) {
-  const rows = subgoalChoices(goals, goal).map(other => {
+  const rows = inGoalOrder(subgoalChoices(goals, goal)).map(other => {
     const row = switchBox(other.name, goal.subgoals?.includes(other.id), (on, box) => {
       if (on) change(goal.id, g => ({ ...g, subgoals: [...(g.subgoals || []), other.id] }));
       else {

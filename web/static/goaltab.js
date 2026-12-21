@@ -219,7 +219,7 @@
 
   // How far each goal has got, for the Progress tab.
   function progressList() {
-    const goals = allGoals();
+    const goals = inGoalOrder(allGoals());
     $g("no-progress").hidden = goals.length > 0;
     $g("progress-list").replaceChildren(...goals.map(goal => {
       const item = element("li", { className: "item goal" }, element("strong", { textContent: goal.name }), progressLine(goal));
@@ -237,7 +237,7 @@
     if (typing && !now) return;
     window.goalRisks();
     if (tab === "progress") return progressList();
-    const goals = allGoals(), open = goals.filter(g => !g.met), atRisk = open.filter(isRisky), rest = open.filter(g => !isRisky(g));
+    const goals = inGoalOrder(allGoals()), open = goals.filter(g => !g.met), atRisk = open.filter(isRisky), rest = open.filter(g => !isRisky(g));
     // Goals that have been worked on come first, then those not yet worked on.
     const worked = rest.filter(workedOn);
     $g("no-goals").hidden = goals.length > 0;

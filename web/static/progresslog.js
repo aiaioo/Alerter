@@ -22,7 +22,7 @@ function mountProgress(root, goalsToday = () => store.get("goals") || [], fixed 
   function draw() {
     if (busy || root.contains(document.activeElement)) return; // not while typing or choosing
     const now = new Date(), today = keyOf(now);
-    const open = (store.get("goals") || []).filter(g => !g.met && !g.inactive);
+    const open = inGoalOrder((store.get("goals") || []).filter(g => !g.met && !g.inactive));
     if (!open.length) { root.replaceChildren(); return; }
     if (!open.some(g => g.id === chosen)) chosen = "";
     const id = (fixed && fixed()) || chosen || suggested(now, open);

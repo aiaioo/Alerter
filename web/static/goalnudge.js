@@ -7,7 +7,7 @@
   const capsule = $g("goal-capsule"), dialog = $g("goal-dialog"), body = $g("goal-body");
   let shownId = "";
 
-  const openGoals = () => (store.get("goals") || []).filter(g => !g.met && !g.inactive);
+  const openGoals = () => inGoalOrder((store.get("goals") || []).filter(g => !g.met && !g.inactive));
   // The open goals with today's hours as painted, where today was painted over.
   const todaysGoals = () => goalsForAlarms(openGoals(), store.get(NEXT_KEY), store.get("actuals"), todayKey(), todayKey());
   const timeLeft = goal => {

@@ -31,7 +31,7 @@ function card({ url, title, added, image, done }) {
   if (done) meta.textContent += ` · ✓\u00a0${word[0].toUpperCase()}${word.slice(1)}`;
   const show = () => {
     // The goals this page is already a resource of.
-    const inGoals = (store.get("goals") || []).filter(goal => goal.videos?.includes(url));
+    const inGoals = inGoalOrder(store.get("goals")).filter(goal => goal.videos?.includes(url));
     // Takes the page off the resources of these goals.
     const unlink = ids => store.set("goals", (store.get("goals") || []).map(g => ids.includes(g.id) ? { ...g, videos: g.videos?.filter(v => v !== url) } : g));
     // Asks on the card before anything is deleted; "from" is the button pressed. One question at a time.
@@ -92,7 +92,7 @@ function card({ url, title, added, image, done }) {
 
 // Goals to drop a card on. A goal's resources are allowed while it is active.
 function showDrops() {
-  const goals = (store.get("goals") || []).filter(goal => !goal.met);
+  const goals = inGoalOrder((store.get("goals") || []).filter(goal => !goal.met));
   $("goal-drops").hidden = !goals.length;
   $("drop-goals").replaceChildren(...goals.map(goal => {
     const chip = element("li", { className: `drop${goal.inactive ? " inactive" : ""}${goal.id === selected ? " selected" : ""}${viewableToday(goal) ? " viewable" : ""}`, textContent: goal.name,

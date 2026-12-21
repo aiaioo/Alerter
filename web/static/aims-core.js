@@ -54,7 +54,7 @@ function aimsToday({ goals, chosen, today, timedOn, weeks }) {
   const open = goals.filter(g => !g.met);
   const dated = open.filter(g => g.due);
   const ids = prioritiesOn(goals, chosen, today);
-  const priorities = ids.map(id => open.find(g => g.id === id));
+  const priorities = open.filter(g => ids.includes(g.id));
   const needed = Math.min(PRIORITIES, open.length);
   const suggestions = [];
   const suggest = (aim, key, title, to, goalId) => suggestions.push({ aim, key, title, to, ...(goalId ? { goalId } : {}) });

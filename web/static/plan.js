@@ -124,13 +124,6 @@ function place(date, time) {
   }
 }
 
-// Goals with those at risk of missing their deadline first, as the swatches of both painting modes list them.
-function riskFirst(goals) {
-  const risks = goalRisks();
-  const risky = g => risks.get(g.id)?.status === "risk";
-  return [...goals.filter(risky), ...goals.filter(g => !risky(g))];
-}
-
 // A move waiting to be confirmed: the card is shown where it would go, with the capsule on it, and goes back only if the move
 // is cancelled. { question, id, placeId, date (it would land on), task (as it would be), apply }.
 let pending = null;
@@ -258,7 +251,7 @@ function row(task) {
   // The goal it is for, which the Goal Shepherd counts it towards.
   if (!kindOf(task)) {
     const goal = element("select", { className: "goal-pick", ariaLabel: `Goal for ${shortName(task)}`, title: "The goal this is for" },
-      ...goalChoices(store.get("goals"), task).map(o => new Option(o.value ? o.label : "No goal", o.value, false, o.value === (task.goal || ""))));
+      ...goalChoices(inGoalOrder(store.get("goals")), task).map(o => new Option(o.value ? o.label : "No goal", o.value, false, o.value === (task.goal || ""))));
     goal.dataset.task = task.id;
     // Saved as soon as it is changed: the dropdown's border flashes green once the server has it, red if it couldn't.
     goal.onchange = async () => {
@@ -620,10 +613,10 @@ function renderActualBar() {
   if (allocating) parts.push(...roughTools());
   else if (painting) {
     // Every goal not completed can be painted with; painting with an inactive one makes it active.
-    const paintable = allGoals().filter(g => !g.met);
+    const paintable = inGoalOrder(allGoals().filter(g => !g.met));
     if (!brush || !paintable.some(g => g.id === brush)) brush = (paintable.find(g => !g.inactive) ?? paintable[0])?.id ?? null;
     const risks = goalRisks();
-    const swatches = riskFirst(paintable).map(g => {
+    const swatches = paintable.map(g => {
       const risky = risks.get(g.id)?.status === "risk";
       const b = button(risky ? `⚠ ${g.name}` : g.name, () => { brush = g.id; tool = "goal"; render(); }, { className: `swatch${g.inactive ? " inactive" : ""}${risky ? " risky" : ""}`,
         title: g.inactive ? `Paint with ${g.name} (not active: painting makes it active)` : `Paint with ${g.name}` });
@@ -1204,7 +1197,7 @@ function openEditor(id, occurrence = null, at = null) {
     ...Object.entries(OCCASIONS).map(([value, name]) => element("option", { value, textContent: name.replace(/ies$/, "y").replace(/s$/, "") })));
   $("e-kind").value = kindOf(task) || eventTypeOf(task);
   // The goal it is for, if any: the Goal Shepherd counts it towards that goal. A goal since met or deleted is still shown if it was chosen.
-  $("e-goal").replaceChildren(...goalChoices(store.get("goals"), task).map(o => element("option", { value: o.value, textContent: o.value ? o.label : "None" })));
+  $("e-goal").replaceChildren(...goalChoices(inGoalOrder(store.get("goals")), task).map(o => element("option", { value: o.value, textContent: o.value ? o.label : "None" })));
   $("e-goal").value = task.goal || "";
   $("e-travel-h").value = task.travel >= 60 ? Math.floor(task.travel / 60) : "";
   $("e-travel-m").value = task.travel % 60 || "";

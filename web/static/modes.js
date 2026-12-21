@@ -61,9 +61,9 @@ function priorityBoard() {
     return b;
   });
   const ids = prioritiesOf(store.get(PRIORITY_KEY), monday);
-  // Completed goals are left out; the priorities are in the order they were chosen.
-  const open = allGoals().filter(g => !g.met);
-  const chosen = ids.map(id => open.find(g => g.id === id)).filter(Boolean);
+  // Completed goals are left out; both areas are in the standard order.
+  const open = inGoalOrder(allGoals().filter(g => !g.met));
+  const chosen = open.filter(g => ids.includes(g.id));
   const rest = open.filter(g => !ids.includes(g.id));
   const zone = (name, className, list, empty) => element("div", { className: `drop-zone ${className}`, role: "group", ariaLabel: name },
     list.length ? element("div", { className: "capsules" }, ...list.map(g => draggableGoal(g, monday, className === "priority")))
@@ -96,7 +96,7 @@ function renderPlanning() {
   // The tabs below, with the goals' cards, are put away while goals are being made.
   $("tabs-card").hidden = brainstorm;
   // Each capsule, with a square, leads to the goal's own page.
-  if (brainstorm) $("brainstorm-goals").replaceChildren(...allGoals().filter(g => !g.met).map(g => {
+  if (brainstorm) $("brainstorm-goals").replaceChildren(...inGoalOrder(allGoals().filter(g => !g.met)).map(g => {
     const link = capsuleOf("a", g);
     link.href = `${$("goal-dialog").dataset.goals}#${encodeURIComponent(g.id)}`;
     link.title = `Details of ${g.name}`;

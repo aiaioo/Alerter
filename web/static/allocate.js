@@ -62,7 +62,7 @@ function daySwitch() {
 // The goals that can be painted with: the priorities of the week on show (modes.js), less those completed.
 function roughPaintable() {
   const ids = prioritiesOf(store.get(PRIORITY_KEY), addDays(mondayOf(todayKey()), roughWeekShown * 7));
-  return allGoals().filter(g => !g.met && ids.includes(g.id));
+  return inGoalOrder(allGoals().filter(g => !g.met && ids.includes(g.id)));
 }
 
 // The tools above the calendar: the brush, the eraser and a swatch for each goal that can be painted with (in #brush-tools), and in the bar the rest.
@@ -70,10 +70,10 @@ function roughTools() {
   // Painting with a goal that is not active makes it active.
   const paintable = roughPaintable();
   if (!paintable.some(g => g.id === roughBrush)) roughBrush = (paintable.find(g => !g.inactive) ?? paintable[0])?.id ?? null;
-  // Those at risk come first, marked, since they are the ones that need hours on the calendar.
+  // Those at risk (first, in the standard order) are marked, since they are the ones that need hours on the calendar.
   const risks = goalRisks();
   const risky = g => risks.get(g.id)?.status === "risk";
-  const swatches = riskFirst(paintable).map(g => {
+  const swatches = paintable.map(g => {
     const b = button(risky(g) ? `⚠ ${g.name}` : g.name, () => { roughBrush = g.id; roughErasing = false; render(); },
       { className: `swatch round${g.inactive ? " inactive" : ""}${risky(g) ? " risky" : ""}`,
         title: g.inactive ? `Paint with ${g.name} (not active yet: painting makes it active)` : `Paint with ${g.name}` });
