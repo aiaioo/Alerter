@@ -618,6 +618,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { upcomingWarnings, keyOf, weekdayOf, minutesOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, goalChoices, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, eventTypeOf, EVENT_TYPES, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
+  module.exports = { upcomingWarnings, keyOf, weekdayOf, minutesOf, timeOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, goalChoices, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, eventTypeOf, EVENT_TYPES, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }

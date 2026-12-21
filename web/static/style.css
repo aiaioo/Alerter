@@ -728,8 +728,8 @@ footer { margin-top: 64px; text-align: center; }
 .tl-note { display: block; padding: 2px 12px 6px; }
 .tl-note.collab { color: var(--accent); }
 .tl-more { height: 1px; }
-.end-of-day { max-width: min(32rem, 94vw); }
-.end-of-day .item { display: flex; flex-direction: column; gap: 4px; }
+.suggestion-popup { max-width: min(32rem, 94vw); }
+.suggestion-popup .item { display: flex; flex-direction: column; gap: 4px; }
 /* In a timeline, each event is one compact line, not a tile. */
 .timeline.cards > .item { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-radius: 12px; }
 .timeline.cards > .item .thumb { width: 36px; height: 36px; aspect-ratio: auto; flex: none; border-radius: 8px; }
@@ -737,11 +737,12 @@ footer { margin-top: 64px; text-align: center; }
 .timeline.cards > .item .name { flex: 1 1 10rem; }
 .timeline.cards > .item .tl-note { flex-basis: 100%; padding: 0; }
 /* The same gap between the list and the first button as between the buttons. */
-.end-of-day .items { margin: 0; }
-.end-of-day .item { margin-top: 0; }
-.end-of-day .items, .end-of-day > .actions { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.end-of-day .items { align-items: stretch; }
-.end-of-day > .actions { margin-top: 12px; }
+.suggestion-popup .items { margin: 0; }
+.suggestion-popup .item { margin-top: 0; }
+.suggestion-popup .items, .suggestion-popup > .actions { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.suggestion-popup .items { align-items: stretch; }
+.suggestion-popup > .actions { margin-top: 12px; }
+#aims .item small, .suggestion-popup .item small { display: block; }
 .card-actions { display: flex; gap: 6px; }
 .card-actions > * { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 0.8125rem; background: none; color: var(--accent); text-decoration: none; cursor: pointer; }
 /* A move waiting to be confirmed: the card being moved is outlined in red, with a two-tone capsule just below it. */

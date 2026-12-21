@@ -7,7 +7,7 @@
 agentCard({
   id: "goalcard",
   keys: ["warnMinutes", "warnAgain", "warnSound", "warnRepeat", "goalCheckOn", "goalCheckAt", "goalCheckSound", "goalDueDays", "goalStallDays", "goalStallDaysTimed", "goalStartMinutes",
-    "goalLeaveOn", "goalStartOn", "nightWarnMinutes", "endOfDayOn", "endOfDayBefore", "eveningNoticeAt", "eveningFrom", "wakeEventsOn"],
+    "goalLeaveOn", "goalStartOn", "nightWarnMinutes", "endOfDayOn", "morningPopupAfter", "eveningPopupAt", "eveningNoticeAt", "eveningFrom", "wakeEventsOn"],
   summary: draft => {
     const warnings = [draft.warnMinutes, draft.warnAgain].map(Number).filter((m, i, all) => m > 0 && all.indexOf(m) === i);
     const before = warnings.length
@@ -63,9 +63,11 @@ agentCard({
       element("div", { className: "routine-row" }, element("span", { textContent: "Warn of goals and events in the night" }),
         element("span", {}, minutes("nightWarnMinutes", "Minutes before bed to warn of a goal or event in the night", 360), " min before bed")),
       element("p", { className: "muted", textContent: "Also warns of events soon after you wake. 0 for no warning." }),
-      onOff("endOfDayOn", "Ask about tasks and events not marked done (a popup on the website)"),
-      element("div", { className: "routine-row" }, element("span", { textContent: "Ask this long before bed" }),
-        element("span", {}, minutes("endOfDayBefore", "Minutes before bed to ask about what is not done", 720), " min")),
+      onOff("endOfDayOn", "Pop up the top suggestions, morning and evening (on the website)"),
+      element("div", { className: "routine-row" }, element("span", { textContent: "In the morning" }),
+        element("span", {}, minutes("morningPopupAfter", "Minutes after waking to pop up suggestions", 720), " min after waking")),
+      element("div", { className: "routine-row" }, element("span", { textContent: "In the evening, at" }),
+        element("span", {}, clockAt("eveningPopupAt", "Time of day to pop up suggestions in the evening"))),
       element("div", { className: "routine-row" }, element("span", { textContent: "Tell of the evening's events at" }),
         element("span", {}, clockAt("eveningNoticeAt", "Time of day to tell of the evening's events"), " ",
           button("Don't tell", () => { draft.eveningNoticeAt = ""; redraw(); }, { ariaLabel: "Turn off the word about the evening's events" }))),

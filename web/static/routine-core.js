@@ -26,7 +26,7 @@ const DEFAULT_ROUTINE = {
   eventEarlyMinutes: [480, 240, 120, 60], eveningFrom: "17:00", eveningNoticeAt: "13:00",
   // Goals: the Goal Shepherd's daily check-in (empty: none), its sound, how near a day to finish by is spoken of, how many days
   // without progress are spoken of (0: never; for a goal with a day to finish by, goalStallDaysTimed), and how long into a goal's hours it asks whether the user has started (0: never).
-  goalCheckOn: false, goalLeaveOn: true, goalStartOn: true, wakeEventsOn: true, endOfDayOn: true, endOfDayBefore: 120, goalCheckAt: "10:00", goalCheckSound: "voice", goalDueDays: 7, goalStallDays: 5, goalStallDaysTimed: 2, goalStartMinutes: 10,
+  goalCheckOn: false, goalLeaveOn: true, goalStartOn: true, wakeEventsOn: true, endOfDayOn: true, morningPopupAfter: 15, eveningPopupAt: "20:30", goalCheckAt: "10:00", goalCheckSound: "voice", goalDueDays: 7, goalStallDays: 5, goalStallDaysTimed: 2, goalStartMinutes: 10,
   off: {
     wake: "07:00", wakeSound: "voice", wakeRepeat: true,
     stages: [
@@ -211,6 +211,15 @@ function withShift(routine, weekday, shift) {
   const wakeAt = shift.moved?.wake ?? (off ? routine.off.wake : routine.wake);
   const wake = shift.wake || shift.moved?.wake ? (off ? { off: { ...routine.off, wake: laterBy(wakeAt, shift.wake || 0) } } : { wake: laterBy(wakeAt, shift.wake || 0) }) : {};
   return { ...routine, ...wake, ...(shift.sleep || shift.moved?.sleep ? { bed: laterBy(shift.moved?.sleep ?? routine.bed, shift.sleep || 0) } : {}) };
+}
+
+// Which popup of suggestions the time has come for, as "YYYY-MM-DD morning" or "... evening"; null before the morning's.
+// The morning's is some minutes after waking (as deferred that day), the evening's at a time of day.
+function popupSlot(routine, shift, key, minute) {
+  const weekday = weekdayOf(key);
+  if (minute >= timeMinutes(routine.eveningPopupAt || DEFAULT_ROUTINE.eveningPopupAt)) return `${key} evening`;
+  const wake = timeMinutes(profileOn(withShift(routine, weekday, shift), weekday).wake);
+  return minute >= wake + routine.morningPopupAfter ? `${key} morning` : null;
 }
 
 // Whether waking, or going to bed, can be deferred 30 minutes more: not past midnight.
@@ -648,4 +657,4 @@ function routineLines(saved, weekday, record) {
   return lines;
 }
 
-if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, withContentTime, goalTarget, goalGap, targetProgress, goalRisk, goalProgress, goalCheckin, goalCheckins };
+if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, withContentTime, goalTarget, goalGap, targetProgress, goalRisk, goalProgress, goalCheckin, goalCheckins, popupSlot };

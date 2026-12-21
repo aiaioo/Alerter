@@ -350,6 +350,15 @@ console.log("content time tests passed");
   assert.equal(risk(goal([], 0, { met: true })), null);
   assert.equal(risk(goal([], 700)).todo, 0);
 }
+// The popups of suggestions: some minutes after waking, and in the evening.
+{
+  const r = require("./static/routine-core.js"), routine = r.routineOf(null);
+  assert.equal(r.popupSlot(routine, null, "2026-12-21", 5 * 60 + 44), null);
+  assert.equal(r.popupSlot(routine, null, "2026-12-21", 5 * 60 + 45), "2026-12-21 morning");
+  assert.equal(r.popupSlot(routine, { wake: 30, sleep: 0 }, "2026-12-21", 6 * 60), null);
+  assert.equal(r.popupSlot(routine, null, "2026-12-20", 7 * 60), null); // a Sunday: up at 7
+  assert.equal(r.popupSlot(routine, null, "2026-12-21", 20 * 60 + 30), "2026-12-21 evening");
+}
 console.log("risk tests passed");
 
 // Each of these alerts can be turned off.

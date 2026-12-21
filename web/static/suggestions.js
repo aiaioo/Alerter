@@ -1,0 +1,97 @@
+// What the Goal Shepherd suggests today, and the row that shows each suggestion, for the Shepherds page (aims.js) and
+// the popups (suggestionpopup.js). First come events and to-dos of the last week that are over and not marked done, then
+// what aims-core.js suggests for the goals, then what the daily check-in would say. Needs plan-core.js, weeks-core.js,
+// routine-core.js, actual-core.js, timeline-core.js and aims-core.js.
+const shepherdSuggestions = (() => {
+  const h = (tag, props = {}, ...kids) => { const node = Object.assign(document.createElement(tag), props); node.append(...kids); return node; };
+  const press = (textContent, onclick, props = {}) => h("button", { type: "button", textContent, onclick, ...props });
+  const OVERDUE_DAYS = 7;
+  const goalsNow = () => store.get("goals") || [];
+  const tasksNow = () => (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
+  const say = day => dateOf(day).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+
+  // The pages show their lists again.
+  function saveTasks(next) {
+    store.set("tasks", next);
+    dispatchEvent(new CustomEvent("store", { detail: "tasks" }));
+  }
+  const change = (id, edit) => saveTasks(tasksNow().map(t => t.id === id ? edit(t) : t));
+
+  // What is over and not marked done, the latest first.
+  function overdue(date) {
+    const today = keyOf(date), minute = date.getHours() * 60 + date.getMinutes();
+    const evening = timeMinutes(routineOf(store.get("routine")).eveningPopupAt || DEFAULT_ROUTINE.eveningPopupAt);
+    return dueOn(tasksNow(), `${addDays(today, -OVERDUE_DAYS)} 00:00`, `${today} ${timeOf(minute)}`, evening).map(entry => {
+      const { task, place, kind } = entry;
+      const day = place?.date ?? task.due, time = place ? place.time : task.dueTime;
+      // It moves to today if it would not be over by now, else to tomorrow.
+      const end = time ? minutesOf(time) + (place?.length || 0) : evening;
+      const to = day < today && end > minute ? today : addDays(today, 1);
+      return { key: `undone:${task.id}:${day}`, entry, to, at: `${day} ${time || ""}`,
+        title: task.title.split("\n")[0], when: `${kind === "todo" ? "To finish by" : "On"} ${say(day)}${time ? ` ${time}` : ""}` };
+    }).sort((a, b) => b.at.localeCompare(a.at));
+  }
+
+  const timedOn = today => day => {
+    const weekday = weekdayOf(day);
+    return new Set(goalsForAlarms(goalsNow(), store.get(NEXT_KEY), store.get("actuals"), day, today)
+      .filter(g => !g.met && !g.inactive && g.slots.some(s => s.day === weekday && s.end > s.start)).map(g => g.id));
+  };
+
+  // { status, suggestions }, as aimsToday gives them, with the rest added.
+  function all(date = new Date()) {
+    const today = keyOf(date);
+    const { status, suggestions } = aimsToday({ goals: goalsNow(), chosen: store.get(PRIORITY_KEY), today, timedOn: timedOn(today) });
+    // What the daily check-in would say: days to finish by that are near, goals at risk or stalled, and the like.
+    for (const { goal, kind, text } of goalCheckins(goalsNow(), tasksNow(), today, routineOf(store.get("routine")))) {
+      if (goal.due && goal.due < today && (kind === "due" || kind === "risk")) continue; // already asked to defer it
+      suggestions.push({ key: `check:${goal.id}:${kind}`, title: text, to: "goals", goalId: goal.id });
+    }
+    return { status, suggestions: [...overdue(date), ...suggestions] };
+  }
+
+  function addTask(s) {
+    saveTasks([...tasksNow(), { id: crypto.randomUUID(), title: s.title, repeat: "once", length: 30, due: null, dueTime: null, done: false, places: [],
+      suggestion: s.key, ...(s.goalId ? { goal: s.goalId } : {}) }]);
+  }
+
+  async function setDue(id, span, told) {
+    const today = keyOf(new Date()), due = dueIn(today, span);
+    const goals = goalsNow().map(g => g.id === id ? withDue(g, due, today) : g);
+    const sent = store.set("goals", goals);
+    told(`${goals.find(g => g.id === id).name} now ends on ${new Date(`${due}T12:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}.`);
+    dispatchEvent(new CustomEvent("store", { detail: "goals" }));
+    await sent;
+    // The extension is told, so that it has the goals as they now are.
+    window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin);
+  }
+
+  const LINKS = { plan: ["Open the plan", () => "/plan/"], goals: ["Open the goal", id => id ? `/goals/#${encodeURIComponent(id)}` : "/goals/"],
+    priorities: ["Prioritize goals", () => "/plan/#prioritize"] };
+
+  // "told" is given a line to show when a goal's end date is changed.
+  function row(s, told = () => {}) {
+    const item = (name, ...actions) => h("li", { className: "item" }, ...name, h("span", { className: "actions" }, ...actions));
+    const name = h("span", { className: "name", textContent: s.title });
+    if (s.entry) {
+      const { task, place } = s.entry;
+      return item([name, h("small", { className: "muted", textContent: s.when })],
+        press("Done", () => change(task.id, t => withDone(t, place?.id, place?.date, true)), { className: "primary" }),
+        press(`Move to ${s.to === keyOf(new Date()) ? "today" : "tomorrow"}`, () => change(task.id, t => deferred(t, s.entry, s.to))));
+    }
+    const listed = tasksNow().some(t => t.suggestion === s.key && !t.done);
+    const actions = [];
+    if (LINKS[s.to]) actions.push(h("a", { href: LINKS[s.to][1](s.goalId), textContent: s.to === "goals" && !s.goalId ? "Open your goals" : LINKS[s.to][0] }));
+    // One click gives the goal an end date, or a later one.
+    if (s.aim === "late" || s.key.startsWith("due:")) {
+      for (const span of ["week", "month"]) {
+        const text = s.aim === "late" ? `Defer a ${span}` : `In a ${span}`;
+        actions.push(press(text, () => setDue(s.goalId, span, told), { title: `End date: ${dueIn(keyOf(new Date()), span)}` }));
+      }
+    }
+    actions.push(press(listed ? "On your task list ✓" : "Add to task list", () => addTask(s), { disabled: listed }));
+    return item([name], ...actions);
+  }
+
+  return { all, row };
+})();

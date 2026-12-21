@@ -40,14 +40,17 @@ assert.equal(t.minutesText(45), "45m");
 
 // The end of the day.
 const all = [placed("e", today, "10:00"), todo("d", { due: today }), todo("later", { due: "2026-12-12" }), { ...placed("done", today), done: true }, placed("old", "2026-12-01")];
-assert.deepEqual(t.dueOn(all, today, today).map(e => [e.task.id, e.kind]), [["e", "event"], ["d", "todo"]]);
-const [event, item] = t.dueOn(all, today, today);
+const evening = 20 * 60 + 30, since = "2026-12-10 20:30";
+assert.deepEqual(t.dueOn(all, since, `${today} 20:30`, evening).map(e => [e.task.id, e.kind]), [["e", "event"], ["d", "todo"]]);
+// What has no time waits for the evening; an event is over when it ends.
+assert.deepEqual(t.dueOn(all, since, `${today} 11:00`, evening).map(e => e.task.id), ["e"]);
+assert.deepEqual(t.dueOn(all, since, `${today} 10:59`, evening), []);
+const late = [placed("late", today, "21:30"), todo("night", { due: today, dueTime: "23:00" })];
+assert.deepEqual(t.dueOn(late, since, `${today} 22:29`, evening), []);
+assert.deepEqual(t.dueOn(late, since, `${today} 22:30`, evening).map(e => e.task.id), ["late"]);
+assert.deepEqual(t.dueOn(late, since, `${today} 23:00`, evening).map(e => e.task.id), ["late", "night"]);
+const [event, item] = t.dueOn(all, since, `${today} 20:30`, evening);
 assert.equal(t.deferred(event.task, event, "2026-12-12").places[0].date, "2026-12-12");
 assert.equal(t.deferred(event.task, event, "2026-12-12").places[0].time, "10:00");
 assert.equal(t.deferred(item.task, item, "2026-12-12").due, "2026-12-12");
-// Two hours before bed.
-assert.equal(t.askMinute("22:30"), 20 * 60 + 30);
-assert.equal(t.askMinute(undefined), 20 * 60 + 30);
-assert.equal(t.askMinute("07:00"), 6 * 60);
-assert.equal(t.askMinute("22:30", 30), 22 * 60);
 console.log("timeline tests passed");

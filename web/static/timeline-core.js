@@ -44,14 +44,19 @@ function timelineOf(tasks, mode, today) {
   return rows.sort((a, b) => (a.key === null) - (b.key === null) || sign * String(a.key).localeCompare(String(b.key)) || sign * a.time.localeCompare(b.time) || a.i - b.i);
 }
 
-// What is still undone on or before a day (for the end of day): events with a place that day, and to-dos due then.
-// Each is { task, kind: "event" | "todo", place }.
-function dueOn(tasks, from, to) {
+// When something on a day is over, as "YYYY-MM-DD HH:MM": an event when it ends, a to-do at its finish-by time, and
+// what has no time at the evening's ("evening", in minutes).
+const overAt = (day, time, length, evening) => `${day} ${timeOf(Math.min(time ? minutesOf(time) + (length || 0) : evening, 1440))}`;
+
+// What is still undone and was over after "since" and by "now" (both as overAt gives them):
+// events by their places, and to-dos by the day they are due. Each is { task, kind: "event" | "todo", place }.
+function dueOn(tasks, since, now, evening) {
+  const come = at => at > since && at <= now;
   return tasks.flatMap(task => {
     if (kindOf(task) || task.repeat !== "once" || task.done) return [];
-    const place = task.places.find(p => p.date >= from && p.date <= to);
+    const place = task.places.find(p => come(overAt(p.date, p.time, p.length, evening)));
     if (place) return [{ task, kind: "event", place }];
-    return !task.places.length && task.due && task.due >= from && task.due <= to ? [{ task, kind: "todo", place: null }] : [];
+    return !task.places.length && task.due && come(overAt(task.due, task.dueTime, 0, evening)) ? [{ task, kind: "todo", place: null }] : [];
   });
 }
 
@@ -60,7 +65,4 @@ function deferred(task, entry, day) {
   return entry.kind === "event" ? movePlace(task, entry.place.id, day, entry.place.time) : { ...task, due: day };
 }
 
-// The time of day (minutes) to ask about what is left: two hours before bed, but not before the morning.
-const askMinute = (bed, before = 120) => Math.max(minutesOf(bed || "22:30") - before, 6 * 60);
-
-if (typeof module !== "undefined") module.exports = { isTodo, isCollaborative, isDone, effortDays, effortText, timeAllocated, withTotal, minutesText, startBy, isPast, timelineOf, dueOn, deferred, askMinute };
+if (typeof module !== "undefined") module.exports = { isTodo, isCollaborative, isDone, effortDays, effortText, timeAllocated, withTotal, minutesText, startBy, isPast, timelineOf, dueOn, deferred, overAt };

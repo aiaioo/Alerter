@@ -71,7 +71,7 @@ WAKE_TEXT = "Good morning. It's {time}. Time to wake up, gently. There's no rush
 DEFAULTS = {"enabled": True, "lockUntilReady": True, "offDays": [0, 6], "wakeRepeat": True, "wake": "05:30", "bed": "22:30", "wakeSound": "voice", "bedSound": "voice",
             "warnSound": "voice", "warnMinutes": 30, "warnAgain": 5, "nightWarnMinutes": 60, "eventWarnSound": "voice", "eventWarnMinutes": 30, "eventWarnAgain": 5, "bedName": "Get into bed",
             "eventEarlyMinutes": [480, 240, 120, 60], "eveningFrom": "17:00", "eveningNoticeAt": "13:00",
-            "goalCheckOn": False, "goalLeaveOn": True, "goalStartOn": True, "wakeEventsOn": True, "endOfDayOn": True, "endOfDayBefore": 120, "goalCheckAt": "10:00", "goalCheckSound": "voice", "goalDueDays": 7, "goalStallDays": 5, "goalStallDaysTimed": 2, "goalStartMinutes": 10}
+            "goalCheckOn": False, "goalLeaveOn": True, "goalStartOn": True, "wakeEventsOn": True, "endOfDayOn": True, "morningPopupAfter": 15, "eveningPopupAt": "20:30", "goalCheckAt": "10:00", "goalCheckSound": "voice", "goalDueDays": 7, "goalStallDays": 5, "goalStallDaysTimed": 2, "goalStartMinutes": 10}
 
 
 
