@@ -3,9 +3,11 @@
 //             a goal, and one later than tomorrow goes below the other suggestions
 //   dates     at least DATED_GOALS goals have a day to finish by
 //   priority  PRIORITIES of those goals are chosen as each week's priorities, and get time
+//   habits    an active habit-forming (repeating) goal, which is one with a target such as three times a week or twice a
+//             month, has that on the calendar this week and next
 //   late      a goal not completed by its end date is put off, by a week or a month
 // The priorities are those chosen on the Plan page (Prioritize goals).
-// Needs plan-core.js (addDays, addMonths) and weeks-core.js (mondayOf, prioritiesOf).
+// Needs plan-core.js (addDays, addMonths), weeks-core.js (mondayOf, prioritiesOf) and routine-core.js (goalTarget, targetProgress).
 const DATED_GOALS = 6, PRIORITIES = 3, AIM_DAYS = 7;
 
 // The priorities chosen for the week of "today", as the ids of goals still open. "doc" is the "priorities" document.
@@ -22,10 +24,33 @@ function withDue(goal, due, today) {
   return { ...goal, due, slips: [...(goal.slips || []), slip].slice(-50) };
 }
 
-// { goals, chosen (the "priorities" document), today, timedOn: day -> Set of the ids of goals with hours that day }
-// gives { status: { day, dates, priority }, suggestions: [{ key, aim, title, goalId?, to, later? }] }.
+// The habit-forming goals short of their targets, as { goal, when, text }. "weeks" is the goals as they stand this week and
+// next, each with that week's hours. A day's or a week's target is looked for in each week, this one first; a month's in the
+// two weeks together, as its share of a fortnight.
+function habitGaps([now, next]) {
+  const habits = now.filter(g => !g.met && !g.inactive && goalTarget(g));
+  return { total: habits.length, short: habits.flatMap(goal => {
+    const later = { ...goal, slots: next.find(g => g.id === goal.id)?.slots || [] };
+    const t = goalTarget(goal);
+    if (t.per === "month") {
+      const slots = [...goal.slots, ...later.slots].filter(s => s.end > s.start);
+      const have = t.unit === "times" ? slots.length : slots.reduce((sum, s) => sum + s.end - s.start, 0) / 60;
+      const need = t.amount * 2 * 12 / 52;
+      return have >= (t.unit === "times" ? Math.ceil(need) : need) ? [] : [{ goal, when: "this week or next", text: targetProgress(goal).text.split(":")[0] }];
+    }
+    for (const [when, week] of [["this week", goal], ["next week", later]]) {
+      const { value, max, text } = targetProgress(week);
+      if (value < max) return [{ goal, when, text }];
+    }
+    return [];
+  }) };
+}
+
+// { goals, chosen (the "priorities" document), today, timedOn: day -> Set of the ids of goals with hours that day,
+//   weeks: [this week's goals, next week's] (as habitGaps takes them) }
+// gives { status: { day, dates, priority, habits? }, suggestions: [{ key, aim, title, goalId?, to, later? }] }.
 // "title" is what the task is called if it is added to the list; "to" is where it is done ("plan", "goals", "priorities").
-function aimsToday({ goals, chosen, today, timedOn }) {
+function aimsToday({ goals, chosen, today, timedOn, weeks }) {
   const open = goals.filter(g => !g.met);
   const dated = open.filter(g => g.due);
   const ids = prioritiesOn(goals, chosen, today);
@@ -65,8 +90,13 @@ function aimsToday({ goals, chosen, today, timedOn }) {
   for (const goal of priorities.filter(g => !timed.has(g.id))) {
     suggest("priority", `work:${goal.id}:${today}`, `Give time to your priority ${goal.name} today`, "plan", goal.id);
   }
+  const habits = weeks ? habitGaps(weeks) : { total: 0, short: [] };
+  for (const { goal, when, text } of habits.short) {
+    suggest("habits", `habit:${goal.id}:${when}`, `Put ${goal.name} on the calendar ${when}. ${text}`, "plan", goal.id);
+  }
   return {
     status: {
+      ...(habits.total && { habits: `${habits.total - habits.short.length} of ${habits.total} habit goals have their time on the calendar` }),
       day: empty.length ? `${AIM_DAYS - empty.length} of the next ${AIM_DAYS} days have time for a goal` : `Each of the next ${AIM_DAYS} days has time for a goal`,
       dates: `${Math.min(dated.length, DATED_GOALS)} of ${DATED_GOALS} goals have an end date`,
       priority: `${ids.length} of ${PRIORITIES} priorities chosen for this week`,

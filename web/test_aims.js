@@ -2,6 +2,7 @@
 const assert = require("node:assert");
 Object.assign(globalThis, require("./static/plan-core.js"));
 Object.assign(globalThis, require("./static/weeks-core.js"));
+Object.assign(globalThis, require("./static/routine-core.js"));
 const a = require("./static/aims-core.js");
 
 const today = "2026-12-16"; // a Wednesday
@@ -36,4 +37,17 @@ assert.deepEqual(keys(late).filter(k => k.startsWith("late:")), ["late:a:2026-12
 assert.deepEqual([a.dueIn(today, "week"), a.dueIn(today, "month"), a.dueIn("2027-01-31", "month")], ["2026-12-23", "2027-01-16", "2027-02-28"]);
 assert.deepEqual(a.withDue(late[0], "2026-12-23", today).slips, [{ on: today, due: "2026-12-23", was: "2026-12-15", dueTime: "17:00", wasTime: "17:00" }]);
 assert.deepEqual(a.withDue(goal("d"), "2026-12-23", today), goal("d", { due: "2026-12-23" }));
+// Habit-forming goals: what the target asks for is on the calendar this week and next.
+const slots = n => Array.from({ length: n }, (_, day) => ({ day, start: 600, end: 660 }));
+const habit = (now, next, per = "week", amount = 3) => {
+  const g = goal("a", { target: { amount, unit: "times", per }, slots: slots(now) });
+  return a.aimsToday({ goals: [g], today, timedOn: all, weeks: [[g], [{ ...g, slots: slots(next) }]] });
+};
+const asked = (...args) => habit(...args).suggestions.filter(s => s.aim === "habits").map(s => s.key);
+assert.deepEqual(asked(3, 3), []);
+assert.deepEqual(asked(1, 0), ["habit:a:this week"]);
+assert.deepEqual(asked(3, 2), ["habit:a:next week"]);
+assert.deepEqual(asked(1, 0, "month", 2), []);
+assert.deepEqual(asked(0, 0, "month", 2), ["habit:a:this week or next"]);
+assert.equal(habit(3, 3).status.habits, "1 of 1 habit goals have their time on the calendar");
 console.log("ok");

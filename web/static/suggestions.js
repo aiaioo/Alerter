@@ -38,13 +38,22 @@ const shepherdSuggestions = (() => {
       .filter(g => !g.met && !g.inactive && g.slots.some(s => s.day === weekday && s.end > s.start)).map(g => g.id));
   };
 
+  // The goals with the hours they have in a week, those adjusted on the Plan page included.
+  function weekOf(monday, today) {
+    const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map(day => ({ weekday: weekdayOf(day),
+      goals: goalsForAlarms(goalsNow(), store.get(NEXT_KEY), store.get("actuals"), day, today) }));
+    return goalsNow().map(goal => ({ ...goal, slots: days.flatMap(d => d.goals.find(g => g.id === goal.id)?.slots.filter(s => s.day === d.weekday) || []) }));
+  }
+
   // { status, suggestions }, as aimsToday gives them, with the rest added.
   function all(date = new Date()) {
     const today = keyOf(date);
-    const { status, suggestions } = aimsToday({ goals: goalsNow(), chosen: store.get(PRIORITY_KEY), today, timedOn: timedOn(today) });
+    const { status, suggestions } = aimsToday({ goals: goalsNow(), chosen: store.get(PRIORITY_KEY), today, timedOn: timedOn(today),
+      weeks: [weekOf(mondayOf(today), today), weekOf(nextMondayOf(today), today)] });
     // What the daily check-in would say: days to finish by that are near, goals at risk or stalled, and the like.
     for (const { goal, kind, text } of goalCheckins(goalsNow(), tasksNow(), today, routineOf(store.get("routine")))) {
       if (goal.due && goal.due < today && (kind === "due" || kind === "risk")) continue; // already asked to defer it
+      if (kind === "plan" && suggestions.some(s => s.aim === "habits" && s.goalId === goal.id)) continue; // already asked for
       suggestions.push({ key: `check:${goal.id}:${kind}`, title: text, to: "goals", goalId: goal.id });
     }
     // What can wait (later) goes last.

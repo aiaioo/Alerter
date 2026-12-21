@@ -13,7 +13,7 @@
     box.replaceChildren(
       element("h2", { textContent: "Suggested for today" }),
       goalsNow().some(g => !g.met)
-        ? element("p", { className: "muted", textContent: [status.day, status.dates, status.priority].join(" · ") })
+        ? element("p", { className: "muted", textContent: [status.day, status.dates, status.priority, status.habits].filter(Boolean).join(" · ") })
         : element("p", {}, element("a", { href: "/goals/", textContent: "Make your first goal" }), " to get suggestions."),
       ...(moved ? [element("p", { role: "status", textContent: moved })] : []),
       suggestions.length ? element("ul", { className: "items" }, ...suggestions.map(s => shepherdSuggestions.row(s, text => { moved = text; })))
