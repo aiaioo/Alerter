@@ -89,11 +89,23 @@ def check_form():
             abort(400, "This form has expired. Go back, reload the page and try again.")
 
 
+# A script or style is asked for by the time it was last changed, so that the browser can keep it
+# and not ask about each one again on every page; a changed file has a new address.
+@app.url_defaults
+def stamp_static(endpoint, values):
+    if endpoint == "static":
+        path = Path(app.static_folder) / values.get("filename", "")
+        if path.is_file():
+            values["v"] = int(path.stat().st_mtime)
+
+
 @app.after_request
 def no_store(response):
     # Pages carry the user's data, which must not be left in a cache.
     if request.endpoint != "static":
         response.headers["Cache-Control"] = "no-store"
+    elif request.args.get("v") and response.status_code in (200, 304):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     # A reset link must not be passed on to other sites.
     # Nor a personal invitation link, to the meeting's video site or any other.
     if request.endpoint == "auth.reset_password" or (request.endpoint or "").startswith("invites."):

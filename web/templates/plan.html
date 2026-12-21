@@ -208,16 +208,28 @@
 <script src="{{ url_for('static', filename='plan.js') }}"></script>
 <script src="{{ url_for('static', filename='progresslog.js') }}"></script>
 <script>mountProgress($("plan-progress"));</script>
-<script src="{{ url_for('static', filename='occasions.js') }}"></script>
-<script src="{{ url_for('static', filename='resourcecard.js') }}"></script>
-<script src="{{ url_for('static', filename='usage-core.js') }}"></script>
-<script src="{{ url_for('static', filename='usage.js') }}"></script>
-<script src="{{ url_for('static', filename='queue.js') }}"></script>
 <script src="{{ url_for('static', filename='allocate-core.js') }}"></script>
 <script src="{{ url_for('static', filename='goaltab.js') }}"></script>
 <script src="{{ url_for('static', filename='allocate.js') }}"></script>
-<script src="{{ url_for('static', filename='phrases.js') }}"></script>
-<script src="{{ url_for('static', filename='app.js') }}"></script>
 <script src="{{ url_for('static', filename='goalnudge.js') }}"></script>
 <script src="{{ url_for('static', filename='modes.js') }}"></script>
+{# The scripts of the tabs below the calendar are fetched once it has been drawn, so that it doesn't wait for them. #}
+<script>
+(() => {
+  const scripts = [{% for name in ["occasions", "resourcecard", "usage-core", "usage", "queue", "phrases", "app"] %}
+    "{{ url_for('static', filename=name ~ '.js') }}",{% endfor %}
+  ];
+  // Their forms can't be used until the scripts that handle them are here.
+  const panels = ["tab-commemorations", "tab-content", "tab-shields"].map($);
+  for (const panel of panels) panel.inert = true;
+  requestAnimationFrame(() => setTimeout(() => {
+    for (const src of scripts) {
+      // Not "async", so that they run in this order.
+      const script = element("script", { src, async: false });
+      if (src === scripts.at(-1)) script.onload = () => { for (const panel of panels) panel.inert = false; };
+      document.body.append(script);
+    }
+  }));
+})();
+</script>
 {% endblock %}
