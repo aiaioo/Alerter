@@ -18,7 +18,7 @@
   </div>
   <nav>
     <div class="menu">
-    {% for endpoint, label in [("index", "Home"), ("plan", "Goal Plan"), ("shepherd", "Shepherds")] %}
+    {% for endpoint, label in [("index", "Home"), ("plan", "Planners"), ("shepherd", "Shepherds")] %}
     <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
     </div>
