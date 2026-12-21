@@ -13,20 +13,12 @@
 {% endif %}
 <div class="areas">
   <a class="card tile" draggable="false" href="{{ url_for('plan') }}">
-    <h2>Goal Plan</h2>
+    <h2>Planners</h2>
     <p class="muted">A schedule of tasks mapped onto a field of goals.</p>
   </a>
   <a class="card tile" draggable="false" href="{{ url_for('shepherd') }}">
     <h2>Shepherds</h2>
     <p class="muted">A system of reminders and interventions for advancing goals.</p>
-  </a>
-  <a class="card tile" draggable="false" href="{{ url_for('plan') ~ '#shields' }}">
-    <h2>Shields</h2>
-    <p class="muted">Content and browsing restrictions to shield you from distractions.</p>
-  </a>
-  <a class="card tile" draggable="false" href="{{ url_for('plan') ~ '#content' }}">
-    <h2>Content</h2>
-    <p class="muted">Videos and articles you saved to watch or read later.</p>
   </a>
 </div>
 </div>
