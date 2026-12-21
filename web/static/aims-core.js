@@ -22,7 +22,7 @@ function withDue(goal, due, today) {
 }
 
 // { goals, chosen (the "priorities" document), today, timedOn: day -> Set of the ids of goals with hours that day }
-// gives { status: { day, dates, priority }, suggestions: [{ key, aim, title, goalId?, to }] }.
+// gives { status: { day, dates, priority }, suggestions: [{ key, aim, title, goalId?, to, later? }] }.
 // "title" is what the task is called if it is added to the list; "to" is where it is done ("plan", "goals", "priorities").
 function aimsToday({ goals, chosen, today, timedOn }) {
   const open = goals.filter(g => !g.met);
@@ -42,8 +42,10 @@ function aimsToday({ goals, chosen, today, timedOn }) {
 
   const empty = Array.from({ length: AIM_DAYS }, (_, i) => addDays(today, i)).filter(day => !timedOn(day).size);
   if (empty.length && open.length) {
-    const goal = priorities[0] || dated[0] || open[0];
-    suggest("day", `day:${empty[0]}`, `Set aside time for ${goal.name} ${named(empty[0])}`, "plan", goal.id);
+    const day = named(empty[0]).replace(/^on /, "");
+    suggest("day", `day:${empty[0]}`, `${day[0].toUpperCase()}${day.slice(1)} has no time for any goal`, "plan");
+    // One further off than tomorrow can wait: it goes below the other suggestions.
+    if (empty[0] > addDays(today, 1)) suggestions.at(-1).later = true;
   }
   if (open.length < DATED_GOALS) {
     const more = DATED_GOALS - open.length;
@@ -57,10 +59,9 @@ function aimsToday({ goals, chosen, today, timedOn }) {
   if (ids.length < needed) {
     suggest("priority", `priority:${mondayOf(today)}`, `Choose ${needed} priority ${needed === 1 ? "goal" : "goals"} for this week`, "priorities");
   }
-  // A priority with no time today, unless the day is empty and already asks for it.
+  // A priority with no time today.
   const timed = timedOn(today);
   for (const goal of priorities.filter(g => !timed.has(g.id))) {
-    if (suggestions.some(s => s.key === `day:${today}` && s.goalId === goal.id)) continue;
     suggest("priority", `work:${goal.id}:${today}`, `Give time to your priority ${goal.name} today`, "plan", goal.id);
   }
   return {

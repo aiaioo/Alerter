@@ -47,7 +47,8 @@ const shepherdSuggestions = (() => {
       if (goal.due && goal.due < today && (kind === "due" || kind === "risk")) continue; // already asked to defer it
       suggestions.push({ key: `check:${goal.id}:${kind}`, title: text, to: "goals", goalId: goal.id });
     }
-    return { status, suggestions: [...overdue(date), ...suggestions] };
+    // What can wait (later) goes last.
+    return { status, suggestions: [...overdue(date), ...suggestions].sort((a, b) => Boolean(a.later) - Boolean(b.later)) };
   }
 
   function addTask(s) {
