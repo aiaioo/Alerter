@@ -1,5 +1,6 @@
 // The Goal Shepherd's aims, and what it suggests today so that they are met (the Shepherds page, aims.js):
-//   day       no day of the week ahead is left without time for a goal
+//   day       no day of the week ahead is left without time for a goal; an empty day is named without naming
+//             a goal, and one later than tomorrow goes below the other suggestions
 //   dates     at least DATED_GOALS goals have a day to finish by
 //   priority  PRIORITIES of those goals are chosen as each week's priorities, and get time
 //   late      a goal not completed by its end date is put off, by a week or a month

@@ -32,7 +32,8 @@ browsing history and alerts you to these patterns:
   to get there on time.
 
 - **Shepherds page** — opens with what the Goal Shepherd suggests for the day
-  (`web/static/aims-core.js`): time for a goal on empty days, end dates for six
+  ([its aims](GOAL_SHEPHERD.md), in `web/static/aims-core.js`): time for a goal on each of the next seven days (an empty day later than tomorrow
+  is listed last), end dates for six
   goals, three priorities each week (chosen on the Plan page), and a week's or a month's deferral of a
   goal past its end date, in one click. A suggestion can be added to the task
   list. Its daily check-in is shown there, and said aloud only if asked for. The
