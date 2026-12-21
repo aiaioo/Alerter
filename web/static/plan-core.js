@@ -72,15 +72,14 @@ function occurrences(task, key) {
 const dayPlan = (tasks, key) => tasks.flatMap(t => occurrences(t, key))
   .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
 
-// Events to tell of days ahead: on the day that is 7, 4 or 2 days before one, if it was put on the
-// calendar more than that many days before its day (one with no "added" was, long since). Not those
-// repeating by the day or the week, nor birthdays and such, nor what is done, nor what "wanted" refuses.
-const DAYS_AHEAD = [2, 4, 7];
+// Events coming up, to tell of: those from tomorrow to DAYS_AHEAD days off, the soonest first. Not those repeating by
+// the day or the week, nor birthdays and such, nor what is done, nor what "wanted" refuses.
+const DAYS_AHEAD = 7;
 const SELDOM = ["once", "monthly", "nthweekday", "quarterly", "yearly"];
 function upcomingWarnings(tasks, today, wanted = () => true) {
   const events = tasks.filter(t => SELDOM.includes(t.repeat) && !kindOf(t));
-  return DAYS_AHEAD.flatMap(days => dayPlan(events, addDays(today, days))
-    .filter(o => !o.done && wanted(o) && (!o.place.added || addDays(keyOf(new Date(o.place.added)), days) < o.date))
+  return Array.from({ length: DAYS_AHEAD }, (_, i) => i + 1).flatMap(days => dayPlan(events, addDays(today, days))
+    .filter(o => !o.done && wanted(o))
     .map(o => ({ ...o, days })));
 }
 

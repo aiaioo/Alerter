@@ -390,15 +390,14 @@ assert.equal(p.importEvents([], { "a@2026-12-09": gev("Dentist", "2026-12-09") }
   assert.deepEqual([kept.tasks.length, kept.removed], [2, 0]);
 }
 
-// Warnings days ahead: 2, 4 and 7 days before, if scheduled further ahead than that.
+// Events coming up: all from tomorrow to seven days off, the soonest first, however lately they were scheduled.
 {
-  const at = (title, date, added, more = {}) => ({ title, repeat: "once", length: 30, done: false, ...more,
-    places: [{ id: title, date, time: "09:00", length: 30, moved: {}, done: {}, ...(added && { added: new Date(`${added}T12:00`).getTime() }) }] });
+  const at = (title, date, more = {}) => ({ title, repeat: "once", length: 30, done: false, ...more,
+    places: [{ id: title, date, time: "09:00", length: 30, moved: {}, done: {}, added: new Date("2026-12-14T12:00").getTime() }] });
   const soon = tasks => p.upcomingWarnings(tasks, "2026-12-14").map(o => [o.task.title, o.days]);
-  assert.deepEqual(soon([at("a", "2026-12-16"), at("b", "2026-12-18", "2026-12-01"), at("c", "2026-12-21", "2026-12-13")]), [["a", 2], ["b", 4], ["c", 7]]);
-  assert.deepEqual(soon([at("two", "2026-12-16", "2026-12-14"), at("four", "2026-12-18", "2026-12-14"), at("other", "2026-12-17")]), []);
-  assert.deepEqual(soon([at("done", "2026-12-16", null, { done: true }), at("Sam's birthday", "2026-12-16"), at("daily", "2026-12-16", null, { repeat: "daily" }),
-    at("weekly", "2026-12-16", null, { repeat: "weekly" })]), []);
+  assert.deepEqual(soon([at("c", "2026-12-21"), at("a", "2026-12-15"), at("b", "2026-12-17")]), [["a", 1], ["b", 3], ["c", 7]]);
+  assert.deepEqual(soon([at("today", "2026-12-14"), at("later", "2026-12-22"), at("done", "2026-12-16", { done: true }), at("Sam's birthday", "2026-12-16"),
+    at("daily", "2026-12-16", { repeat: "daily" }), at("weekly", "2026-12-16", { repeat: "weekly" })]), []);
 }
 
 // A timed event's type: a task unless it has people or a link (meeting) or a place (event); a set type wins.

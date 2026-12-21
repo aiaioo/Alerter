@@ -90,7 +90,7 @@ function drawUpcoming(now) {
   $("s-upcoming").replaceChildren(...soon.map(o => element("li", { className: "occasion-card" },
     element("span", { className: "glyph", ariaHidden: "true", textContent: "⏳" }),
     element("strong", { textContent: (o.task.title || "An event").split("\n")[0] }),
-    element("span", { textContent: `In ${o.days} days · ${dateOf(o.date).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}${o.time ? `, ${o.time}` : ""}` }))));
+    element("span", { textContent: `${o.days === 1 ? "Tomorrow" : `In ${o.days} days`} · ${dateOf(o.date).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}${o.time ? `, ${o.time}` : ""}` }))));
 }
 
 function drawList(id, list) {
