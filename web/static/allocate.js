@@ -1,4 +1,4 @@
-// Allocate time, a mode of the Plan page: the calendar shows this week and next week of the goals calendar, and
+// Make time for goals, a mode of the Plan page: the calendar shows this week and next week of the goals calendar, and
 // sweeping over it paints a goal's hours roughly, three hours at a time, as on the Goals page. The rules of painting, of carrying
 // this week over, and of the weeks, are in allocate-core.js and weeks-core.js. Runs after plan.js, whose
 // `store`, `element`, `button`, `render`, `follow` and the rest it uses, and after goaltab.js, which tells which goals are at risk.
@@ -99,7 +99,7 @@ function roughTools() {
   const where = roughWeekShown ? `The coming week starts empty${carry ? ": to repeat this week's hours, click “Carry over this week's goals”" : ""}.`
     : "This is the present week: choose Next week for the coming one.";
   const help = paintable.length
-    ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how} ${where} These are the hours you intend: Adjust time is for what you did.`)
+    ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how} ${where} These are the hours you intend: Adjust time for goals is for what you did.`)
     : element("p", { className: "muted" }, element("strong", { textContent: ask }), ` You have no priority goals for ${roughWeekShown ? "next" : "this"} week to paint. `,
       button("Choose them in Prioritize goals", choose));
   // The brush and the eraser, and below them the goals, are just above the calendar's heading, beside the goal's capsule.

@@ -135,20 +135,22 @@ browsing history and alerts you to these patterns:
   name from the Account page (else your email address). Server code is `web/invites.py`; reminders are sent by
   `flask --app app send-reminders`, which `deploy.py` runs every quarter hour. Emails need `POSTMARK_TOKEN`; without it they are logged.
 
-  *Brainstorm goals* and *Prioritize goals.* The first two modes on the Plan page. In the first you create goals; its capsules open each goal's page, and the tabs below are hidden. In the
+  *Create goals* and *Prioritize goals.* The first two modes on the Plan page. In the first you create goals; its capsules open each goal's page, and the tabs below are hidden. In the
   second you drag goals' capsules into and out of the priority area for this week or next week (this week first); they are
   kept by the week in the `priorities` document and are not carried over unless copied, with "Copy to next week" or
   "Copy to prev week" (`modes.js`).
 
-  *Allocate time.* On the Plan page, this mode (left of "Adjust time") asks you to paint at least 3 goals
+  *Make time for goals.* On the Plan page, this mode (left of "Adjust time for goals") asks you to paint at least 3 goals
   into the coming week, and lists only the week's priority goals to paint with. It shows this week and next week (this week first) of the goals calendar and paints a goal's hours
   roughly, three hours at a time. If next week has no hours by Saturday, "Carry over this week's goals" appears, to copy this week's
   to it (rules in `allocate-core.js`, tested by `node test_allocate.js`). Below the calendar are tabs: Goals (cards, as on the Goals page, which keeps each goal's
   details), Events, Meetings, Content, Progress, Commemorations and Shields.
 
-  *Actual weeks.* On the Plan page, "Adjust time" paints the goals you
+  *Actual weeks.* On the Plan page, "Adjust time for goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
-  eraser), with Undo for the last stroke. An inactive goal is listed too, and
+  eraser), with Undo for the last stroke. The priority goals of the week in view
+  are shown; the rest are under "Other goals", which has to be opened to paint
+  with them. An inactive goal is listed too, and
   becomes active once it is painted with. The Goals page keeps the intended
   hours. Each week (Sunday to Saturday) starts as a copy of its intended
   calendar and is kept in the `actuals` document with that week's wake and bed

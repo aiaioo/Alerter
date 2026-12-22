@@ -41,8 +41,15 @@ function slotLength(task) {
   return task.hours > 0 ? NEW_LENGTH : task.places.filter(p => p.time).at(-1)?.length ?? NEW_LENGTH;
 }
 let tasks = load();
-let view = store.get("prefs")?.view || "day";
-if (!VIEWS[view]) view = "day";
+// A narrow screen starts on the Day view and a wide one on the Week view. A view chosen since is remembered for that width alone,
+// so that one chosen on a computer is not carried to a phone.
+const widthName = () => narrow.matches ? "narrow" : "wide";
+const defaultView = () => narrow.matches ? "day" : "week";
+function savedView() {
+  const saved = store.get("prefs")?.views?.[widthName()];
+  return VIEWS[saved] ? saved : defaultView();
+}
+let view = savedView();
 let cursor = todayKey();
 let from = 0; // Where a part-day view starts, in minutes.
 let following = true; // Whether "Three hours" moves along with the clock.
@@ -433,6 +440,7 @@ let adding = true; // Whether tasks are being added to the calendar. The usual m
 let planning = null; // "brainstorm" (making goals) or "prioritize" (choosing the week's), shown in place of the calendar (modes.js).
 let allocating = false; // Whether the calendar shows this week and next week of the goals calendar, to paint roughly (allocate.js).
 let brush = null; // The goal painted with.
+let othersOpen = false; // Whether the section of goals that are not priorities is open, in Adjust time for goals.
 let tool = "goal"; // "goal" paints the brush, "restore" is the eraser (back to what was intended), "nothing" marks time as not spent on a goal.
 let draftActuals = null; // The actuals as a stroke of paint leaves them, before it is saved.
 const actualsNow = () => draftActuals || store.get(ACTUAL_KEY) || {};
@@ -595,18 +603,18 @@ function renderActualBar() {
   bar.hidden = false;
   // Five modes, one always selected: making goals, choosing the week's priorities, roughly painting the goals calendar, painting
   // actual hours, or adding tasks to the calendar.
-  const early = [["Brainstorm goals", "brainstorm", "Create goals"], ["Prioritize goals", "prioritize", "Choose the goals that matter most this week"]]
+  const early = [["Create goals", "brainstorm", "Create goals"], ["Prioritize goals", "prioritize", "Choose the goals that matter most this week"]]
     .map(([name, mode, title]) => {
       const b = button(name, () => setMode(mode), { className: planning === mode ? "primary" : "", title });
       b.setAttribute("aria-pressed", planning === mode);
       return b;
     });
-  const rough = button("Allocate time", () => setMode("allocate"), { className: allocating ? "primary" : "",
+  const rough = button("Make time for goals", () => setMode("allocate"), { className: allocating ? "primary" : "",
     title: "Paint at least 3 goals into the calendar for the coming week" });
   rough.setAttribute("aria-pressed", allocating);
-  // The month has no hours to paint, so painting from there opens the Week view first.
-  const paint = button("Adjust time", () => { if (view === "month") openView("week"); setMode("paint"); },
-    { className: painting ? "primary" : "", title: view === "month" ? "Opens the Week view, where what you did is painted" : "" });
+  // The month has no hours to paint, so painting from there opens the Week view (on a narrow screen, the Day view) first.
+  const paint = button("Adjust time for goals", () => { if (view === "month") openView(defaultView()); setMode("paint"); },
+    { className: painting ? "primary" : "", title: view === "month" ? `Opens the ${VIEWS[defaultView()]} view, where what you did is painted` : "" });
   paint.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
   const parts = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Mode" }, ...early, rough, paint, add)];
@@ -614,9 +622,12 @@ function renderActualBar() {
   else if (painting) {
     // Every goal not completed can be painted with; painting with an inactive one makes it active.
     const paintable = inGoalOrder(allGoals().filter(g => !g.met));
-    if (!brush || !paintable.some(g => g.id === brush)) brush = (paintable.find(g => !g.inactive) ?? paintable[0])?.id ?? null;
+    // The priorities of the week in view are at hand; a section has to be opened to paint with any other goal.
+    const ids = prioritiesOf(store.get(PRIORITY_KEY), mondayOf(cursor));
+    const chosen = paintable.filter(g => ids.includes(g.id)), others = paintable.filter(g => !ids.includes(g.id));
+    if (!(othersOpen ? paintable : chosen).some(g => g.id === brush)) brush = (chosen.find(g => !g.inactive) ?? chosen[0])?.id ?? null;
     const risks = goalRisks();
-    const swatches = paintable.map(g => {
+    const swatch = g => {
       const risky = risks.get(g.id)?.status === "risk";
       const b = button(risky ? `⚠ ${g.name}` : g.name, () => { brush = g.id; tool = "goal"; render(); }, { className: `swatch${g.inactive ? " inactive" : ""}${risky ? " risky" : ""}`,
         title: g.inactive ? `Paint with ${g.name} (not active: painting makes it active)` : `Paint with ${g.name}` });
@@ -626,7 +637,14 @@ function renderActualBar() {
       if (viewableToday(g)) b.title += " (its content is viewable today)";
       b.setAttribute("aria-pressed", tool === "goal" && g.id === brush);
       return b;
-    });
+    };
+    const rest = others.length ? [element("details", { className: "other-goals", open: othersOpen },
+      element("summary", { textContent: `Other goals (${others.length})` }), element("div", {}, ...others.map(swatch)))] : [];
+    // Closing the section puts down a goal painted with from it.
+    if (rest.length) rest[0].ontoggle = () => {
+      othersOpen = rest[0].open;
+      if (!othersOpen && others.some(g => g.id === brush)) render();
+    };
     const eraser = button("Eraser", () => { tool = "restore"; render(); }, { className: "tool", title: "Put back what the Goals page intended" });
     eraser.setAttribute("aria-pressed", tool === "restore");
     const nothing = button("Empty space", () => { tool = "nothing"; render(); }, { className: "tool", title: "No goal: time not spent on a goal" });
@@ -647,8 +665,8 @@ function renderActualBar() {
       }
     }
     // The empty div ends the line of tools, so that the goals start on the next one.
-    parts.push(eraser, nothing, undo, element("div", { className: "break" }), ...swatches,
-      element("p", { className: "muted", textContent: "Select a goal and sweep over the calendar to paint what you actually did, half an hour at a time. The eraser puts back what the Goals page intended; Empty space marks time spent on no goal. A dashed goal is inactive, and painting with it makes it active. Each week is kept with its wake and bed times, apart from the intended one on the Goals page." }), ...tabs);
+    parts.push(eraser, nothing, undo, element("div", { className: "break" }), ...chosen.map(swatch), ...rest,
+      element("p", { className: "muted", textContent: "Select a goal and sweep over the calendar to paint what you actually did, half an hour at a time." }), ...tabs);
   }
   bar.replaceChildren(...parts);
 }
@@ -895,7 +913,10 @@ const weekStart = key => addDays(key, -((weekdayOf(key) + 6) % 7)); // Monday.
 
 function show(nextView, key = cursor) {
   cursor = key;
-  if (view !== nextView) store.set("prefs", { ...store.get("prefs"), view: nextView });
+  if (view !== nextView) {
+    const prefs = store.get("prefs");
+    store.set("prefs", { ...prefs, views: { ...prefs?.views, [widthName()]: nextView } });
+  }
   view = nextView;
   render();
 }
@@ -1002,8 +1023,8 @@ function setMode(mode) {
   painting = mode === "paint";
   adding = mode === "add";
   planning = mode === "brainstorm" || mode === "prioritize" ? mode : null;
-  // Time is allocated by the week, so it starts on the Week view; the Half day and Day views can be chosen from there.
-  if (starting && view !== "week") show("week");
+  // Allocating starts on the screen's default view; the other views it has can be chosen from there.
+  if (starting && view !== defaultView()) show(defaultView());
   // An event waiting for a place, or a place waiting for an event, is for the calendar of hours, not the rough one.
   if (allocating || planning) picked = selected = null;
   if (allocating || planning) showTab("goals");
@@ -1395,7 +1416,13 @@ addEventListener("store", event => { if (event.detail === "tasks") { tasks = loa
 setInterval(() => { if (!picked && !resizing) render(); }, 60000);
 if (SPANS[view]) from = windowFor(SPANS[view], minutesNow());
 
-narrow.addEventListener("change", render);
+// A screen that becomes narrow or wide, as when a tablet is turned, takes up that width's view.
+narrow.addEventListener("change", () => {
+  view = savedView();
+  if ((allocating && !["half", "day", "week"].includes(view)) || (painting && view === "month")) view = defaultView();
+  if (SPANS[view]) from = windowFor(SPANS[view], minutesNow());
+  render();
+});
 render();
 importCalendar();
 // "Show" on the Events page links here to turn the calendar to that event.

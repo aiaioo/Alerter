@@ -398,6 +398,9 @@ button.paint-glow { border: 3px solid #22c55e; font-weight: 700; animation: pain
 .actual-bar .swatch::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .swatch.viewable { outline: 2px solid #2e9e5b; outline-offset: 3px; font-weight: 600; }
 .swatch.inactive { border-style: dashed; }
+.actual-bar .other-goals { flex-basis: 100%; }
+.other-goals summary { cursor: pointer; }
+.other-goals > div { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 4px 4px; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--c, var(--accent)); font-weight: 600; }
 .block.other { opacity: .45; cursor: pointer; touch-action: auto; }
 .block span, .block small { display: block; overflow-wrap: anywhere; }
@@ -966,7 +969,7 @@ button.goal-capsule:hover { background: var(--accent); color: var(--on-accent); 
 .mode-switch button + button { margin-left: -1px; }
 
 
-/* Brainstorm goals and Prioritize goals, in place of the calendar: goals as capsules. */
+/* Create goals and Prioritize goals, in place of the calendar: goals as capsules. */
 .calendar.planning > .toolbar, .calendar.planning #range, .calendar.planning #grid { display: none; }
 .capsules { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .capsule { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border: 1px solid var(--c); border-radius: 999px; background: var(--card); color: var(--ink); }
@@ -997,7 +1000,7 @@ button.capsule.dragging { position: relative; z-index: 5; cursor: grabbing; poin
 .new-panel #new-goal, .new-panel #new-todo { max-width: none; }
 .new-panel > form.account { margin-top: 0; }
 
-/* Allocate time: this week and next week of the goals calendar, in cells of three hours. */
+/* Make time for goals: this week and next week of the goals calendar, in cells of three hours. */
 .calendar.allocating .toolbar .actions { display: none; }
 #grid > .mode-switch { margin-bottom: 8px; }
 /* The bar takes its own line, so that the brush and eraser share the next with the goal's capsule. */

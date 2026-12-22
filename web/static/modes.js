@@ -1,9 +1,9 @@
-// Brainstorm goals and Prioritize goals, the first two modes of the Plan page, shown in place of the calendar: in the one, goals are
+// Create goals and Prioritize goals, the first two modes of the Plan page, shown in place of the calendar: in the one, goals are
 // made (with the New goal form of the Goals tab, brought up here); in the other, their capsules are dragged into and out of the
 // week's priority area. The priorities are kept as in weeks-core.js. Runs after plan.js, whose `store`, `element`, `button`,
 // `allGoals`, `planning` and `render` it uses.
 
-let priorityWeek = 0; // The week whose priorities are on show: 0 is this week, 1 is next week, as in Allocate time.
+let priorityWeek = 0; // The week whose priorities are on show: 0 is this week, 1 is next week, as in Make time for goals.
 
 const capsuleOf = (tag, goal) => {
   const node = element(tag, { className: "capsule", textContent: goal.name });
@@ -81,7 +81,7 @@ function priorityBoard() {
     element("h3", { textContent: `Priorities (${chosen.length})` }),
     priorities,
     element("h3", { textContent: "Other goals" }),
-    zone("Other goals", "others", rest, open.length ? "Every goal is a priority." : "No goals yet. Make some with Brainstorm goals."),
+    zone("Other goals", "others", rest, open.length ? "Every goal is a priority." : "No goals yet. Make some with Create goals."),
   ];
 }
 

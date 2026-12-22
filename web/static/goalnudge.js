@@ -94,7 +94,7 @@
   function plan(goal) {
     dialog.close();
     cursor = todayKey(); roughBrush = goal.id; roughErasing = false; roughWeekShown = 0;
-    openView("week");
+    openView(defaultView());
     setMode("allocate");
     prioritize(mondayOf(todayKey()), goal.id, true);
     document.querySelector(".calendar").scrollIntoView();
@@ -104,6 +104,7 @@
   function allocate(goal) {
     dialog.close();
     cursor = todayKey(); brush = goal.id; tool = "goal";
+    othersOpen = !prioritiesOf(store.get(PRIORITY_KEY), mondayOf(cursor)).includes(goal.id);
     openView("day");
     setMode("paint");
     const scroller = $g("grid").querySelector(".scroll");

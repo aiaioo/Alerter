@@ -259,7 +259,7 @@
     $g("goal-name").value = "";
     $g("goal-search").value = ""; // so that the new goal's card is seen
     keep(before, [...before, goal]);
-    // Only priority goals are given time in Allocate time, so choosing it as one comes first.
+    // Only priority goals are given time in Make time for goals, so choosing it as one comes first.
     $g("goal-made").replaceChildren(`Made “${name}”. It is not active until it has hours. `, button("Prioritize it", () => setMode("prioritize")));
   };
 
