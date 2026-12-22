@@ -199,8 +199,8 @@ small { color: var(--muted); font-size: 0.8125rem; }
 /* Where the hours can be scrolled, a dotted grip runs down their column, its edges bevelled so that it stands out from the
    surface. It moves with the hours, and is dragged up for a later time of day (scrollgrip.js). */
 .scroll.scrollable .hours { position: relative; cursor: grab; user-select: none; -webkit-user-select: none; }
-.scroll.scrollable .hours::before { content: ""; position: absolute; box-sizing: border-box; top: 2px; bottom: 2px; right: 4px; width: 16px;
-  padding: 0 2px; border-radius: 8px; background: radial-gradient(circle, var(--grip-dot, #4a6fb5) 1.5px, transparent 2px) 0 0 / 6px 8px repeat content-box, var(--grip, #c4dcfa);
+.scroll.scrollable .hours::before { content: ""; position: absolute; box-sizing: border-box; top: 2px; bottom: 2px; right: 3px; width: 24px;
+  padding: 0 3px; border-radius: 12px; background: radial-gradient(circle, var(--grip-dot, #4a6fb5) 1.5px, transparent 2px) 0 0 / 6px 8px repeat content-box, var(--grip, #c4dcfa);
   box-shadow: inset 2px 2px 3px rgba(255, 255, 255, .9), inset -2px -2px 4px rgba(0, 0, 0, .28), 0 0 0 1px rgba(0, 0, 0, .12), 1px 2px 4px rgba(0, 0, 0, .3); }
 :root[data-theme="dark"] .scroll.scrollable .hours::before { --grip: #2b456e; --grip-dot: #a8c6f4;
   box-shadow: inset 2px 2px 3px rgba(255, 255, 255, .22), inset -2px -2px 4px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .1), 1px 2px 4px rgba(0, 0, 0, .6); }
