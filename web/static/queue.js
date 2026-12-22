@@ -15,23 +15,23 @@ const DRAG_TYPE = "application/x-goalshepherd-resource";
 // As the blocker sees it: a page is not restricted today if it is a resource of a goal that is active and has hours
 // planned today.
 const today = () => new Date().getDay();
-const allowedToday = url => (store.get("goals") || []).some(goal => goal.videos?.includes(url) && viewableToday(goal));
 
 // The goal whose content alone is shown, picked by clicking its capsule; one at a time.
 let selected = new URLSearchParams(location.search).get("goal");
 const select = id => { selected = selected === id ? null : id; showDrops(); show(); };
 
-function card({ url, title, added, image, done }) {
+// times: the time spent on each address (timeSpent()); goals: all of them, in the standard order.
+function card({ url, title, added, image, done }, times, goals) {
   const date = new Date(added).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const link = element("a", { className: "name", href: url, textContent: title, target: "_blank", rel: "noopener noreferrer" });
-  const time = timeSpent()[url];
+  const time = times[url];
   const meta = element("span", { className: "muted", textContent: `${new URL(url).hostname.replace(/^www\./, "")} · ${date}${time ? ` · ${spent(time)} spent` : ""}` });
   const item = element("li", { className: done ? "item done" : "item" });
   const word = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com)$/.test(new URL(url).hostname) ? "watched" : "read";
   if (done) meta.textContent += ` · ✓\u00a0${word[0].toUpperCase()}${word.slice(1)}`;
-  const show = () => {
+  const show = (all = inGoalOrder(store.get("goals"))) => {
     // The goals this page is already a resource of.
-    const inGoals = inGoalOrder(store.get("goals")).filter(goal => goal.videos?.includes(url));
+    const inGoals = all.filter(goal => goal.videos?.includes(url));
     // Takes the page off the resources of these goals.
     const unlink = ids => store.set("goals", (store.get("goals") || []).map(g => ids.includes(g.id) ? { ...g, videos: g.videos?.filter(v => v !== url) } : g));
     // Asks on the card before anything is deleted; "from" is the button pressed. One question at a time.
@@ -65,15 +65,16 @@ function card({ url, title, added, image, done }) {
       tag.style.setProperty("--goal", goal.colour || "var(--accent)");
       return tag;
     });
-    item.classList.toggle("viewable", allowedToday(url));
-    const free = allowedToday(url) ? [element("span", { className: "free-tag", textContent: "Viewable today",
+    const allowed = inGoals.some(goal => viewableToday(goal));
+    item.classList.toggle("viewable", allowed);
+    const free = allowed ? [element("span", { className: "free-tag", textContent: "Viewable today",
       title: "A resource of a goal that is active today, so the blocker lets it through" })] : [];
     item.replaceChildren(thumbnail(url, image, title), link, ...free, ...(tags.length ? [element("div", { className: "goal-tags" }, ...tags)] : []),
       element("div", { className: "row" }, element("span", { className: "details" }, meta), remove));
     // The picture and links would otherwise start drags of their own.
     item.querySelectorAll("a, img").forEach(node => { node.draggable = false; });
   };
-  show();
+  show(goals);
   item.draggable = true;
   item.ondragstart = event => {
     // Neither a link nor text, so that the browser doesn't offer to open it (in a split view, say).
@@ -134,35 +135,48 @@ function show() {
     $("filter-goal").style.setProperty("--goal", goal.colour || "var(--accent)");
   }
   const list = items().filter(item => /^https?:\/\//.test(item.url) && (!goal || goal.videos?.includes(item.url))).sort((a, b) => b.added - a.added);
-  $("queue").replaceChildren(...list.map(card));
+  const times = timeSpent(), goals = inGoalOrder(store.get("goals"));
+  $("queue").replaceChildren(...list.map(item => card(item, times, goals)));
   $("empty").hidden = list.length > 0;
 }
 $("filter-clear").onclick = () => select(selected);
 show();
 addEventListener("store", event => { if (event.detail === "queue" || event.detail === "content-time") show(); });
 
+// Draws the list once for all that changes within a second, such as the server's answers about one address after another.
+let due = null;
+const redrawSoon = () => due ||= setTimeout(() => { due = null; show(); }, 1000);
+
 // Every web resource of a goal is Content too, including those added before this was so.
 const goalLinks = () => (store.get("goals") || []).flatMap(goal => goal.videos || []);
 showDrops();
-saveToContent(goalLinks(), show);
+saveToContent(goalLinks(), redrawSoon);
 addEventListener("store", event => {
   if (event.detail !== "goals") return;
   showDrops();
-  saveToContent(goalLinks(), show);
+  saveToContent(goalLinks(), redrawSoon);
   show();
 });
 
 // Saved without a picture (by the extension, say), and not a video whose picture follows from its address: ask the server,
 // which finds a playlist's first video, a page's hero image and so on.
-function fillPictures() {
+// Two addresses are asked about at a time, so that the page and the server are left free for other things.
+async function fillPictures() {
   const bare = items().filter(item => !item.image && /^https?:\/\//.test(item.url) && !thumbnail(item.url, "").querySelector("img"));
-  for (const { url } of bare) {
-    pageDetails(url).then(({ title, image }) => {
-      if (!image && !title) return;
-      store.set("queue", items().map(item => item.url !== url ? item : {
-        ...item, image: image || "", title: item.title === url && title ? title : item.title }));
-      show();
+  for (let i = 0; i < bare.length; i += 2) {
+    const found = new Map(await Promise.all(bare.slice(i, i + 2).map(async ({ url }) => [url, await pageDetails(url)])));
+    let changed = false;
+    const list = items().map(item => {
+      const { title, image } = found.get(item.url) || {};
+      const next = { image: image || item.image || "", title: item.title === item.url && title ? title : item.title };
+      if (next.image === (item.image || "") && next.title === item.title) return item;
+      changed = true;
+      return { ...item, ...next };
     });
+    // Nothing new to show: nothing is saved or drawn again.
+    if (!changed) continue;
+    store.set("queue", list);
+    redrawSoon();
   }
 }
 fillPictures();
