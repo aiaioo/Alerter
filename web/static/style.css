@@ -196,11 +196,13 @@ small { color: var(--muted); font-size: 0.8125rem; }
    The rows above have clear sides as wide, to keep the columns in line. */
 .scroll { --shade: #80848f; --lit: #d6d9e0; border: 5px solid; border-color: var(--shade) var(--lit) var(--lit) var(--shade);
   border-radius: 3px; }
-/* Where the hours can be scrolled, their column has grips on it, one every three hours so that one is always in reach. They move
-   with the hours, and are dragged up for a later time of day (scrollgrip.js). */
+/* Where the hours can be scrolled, a ribbed rubber band runs down their column to be gripped. It moves with the hours, and is
+   dragged up for a later time of day (scrollgrip.js). Its ribs are lit from above, and its sides fall away into shade. */
 .scroll.scrollable .hours { position: relative; cursor: grab; user-select: none; -webkit-user-select: none; }
-.scroll.scrollable .hours::before { content: ""; position: absolute; top: 0; bottom: 0; right: 3px; width: 14px; background: var(--muted);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='192'%3E%3Crect x='.5' y='72.5' width='13' height='47' rx='6.5' fill='none' stroke='black'/%3E%3Ccircle cx='4' cy='84' r='1.5'/%3E%3Ccircle cx='4' cy='92' r='1.5'/%3E%3Ccircle cx='4' cy='100' r='1.5'/%3E%3Ccircle cx='4' cy='108' r='1.5'/%3E%3Ccircle cx='10' cy='84' r='1.5'/%3E%3Ccircle cx='10' cy='92' r='1.5'/%3E%3Ccircle cx='10' cy='100' r='1.5'/%3E%3Ccircle cx='10' cy='108' r='1.5'/%3E%3C/svg%3E") repeat-y; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='192'%3E%3Crect x='.5' y='72.5' width='13' height='47' rx='6.5' fill='none' stroke='black'/%3E%3Ccircle cx='4' cy='84' r='1.5'/%3E%3Ccircle cx='4' cy='92' r='1.5'/%3E%3Ccircle cx='4' cy='100' r='1.5'/%3E%3Ccircle cx='4' cy='108' r='1.5'/%3E%3Ccircle cx='10' cy='84' r='1.5'/%3E%3Ccircle cx='10' cy='92' r='1.5'/%3E%3Ccircle cx='10' cy='100' r='1.5'/%3E%3Ccircle cx='10' cy='108' r='1.5'/%3E%3C/svg%3E") repeat-y; }
+.scroll.scrollable .hours::before { content: ""; position: absolute; top: 0; bottom: 0; right: 3px; width: 18px; border-radius: 9px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, .55), rgba(255, 255, 255, .12) 35%, rgba(255, 255, 255, .06) 60%, rgba(0, 0, 0, .6)),
+    repeating-linear-gradient(180deg, #6a6a70 0 1px, #4a4a50 1px 4px, #26262a 4px 6px, #38383d 6px 8px); }
 .gripping, .gripping * { cursor: grabbing !important; }
 .head, .anytime { border-left: 5px solid transparent; padding-right: 5px; }
 /* Their last column runs on over that space, so they end flat. */
