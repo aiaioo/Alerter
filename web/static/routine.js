@@ -221,6 +221,7 @@ function drawShepherdSwitches() {
     const { key, name } = box.dataset, on = routineOf(store.get("routine"))[key] !== false;
     box.replaceChildren(switchBox(name, on, value => {
       saveFields({ ...routineOf(store.get("routine")), [key]: value });
+      window.hushMusic?.(); // the page's own changes raise no "store" event
       drawShepherdSwitches();
     }, { small: false }), ...(on ? [] : [element("p", { className: "muted", textContent: `Off: the ${name} raises no alarms. Its settings are kept.` })]));
   }

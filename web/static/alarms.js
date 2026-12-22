@@ -41,6 +41,12 @@
   // Soft music, which plays for a while, and can be stopped.
   let stopMusic = null;
   window.stopMusic = () => { stopMusic?.(); stopMusic = null; };
+  // Music already playing stops when the Sleep Shepherd is switched off, or all alarms are, here or elsewhere.
+  window.hushMusic = () => {
+    const routine = routineOf(store.get("routine"));
+    if (!routine.enabled || routine.sleepShepherdOn === false) window.stopMusic();
+  };
+  addEventListener("store", event => { if (event.detail === "routine") window.hushMusic(); });
 
   // "style" is how it is said (SPEECH_STYLES in routine-core.js): gentle, for waking up.
   // "minutes" is how long soft music plays.
