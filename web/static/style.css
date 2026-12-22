@@ -205,6 +205,11 @@ small { color: var(--muted); font-size: 0.8125rem; }
 :root[data-theme="dark"] .scroll.scrollable .hours::before { --grip: #2b456e; --grip-dot: #a8c6f4;
   box-shadow: inset 2px 2px 3px rgba(255, 255, 255, .22), inset -2px -2px 4px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .1), 1px 2px 4px rgba(0, 0, 0, .6); }
 .gripping, .gripping * { cursor: grabbing !important; }
+/* In the calendar's place until it has been drawn: an hourglass, turned over now and then. */
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 40vh; color: var(--muted); }
+.loading span { font-size: 3rem; animation: turn-over 2s ease-in-out infinite; }
+@keyframes turn-over { 0%, 60% { transform: rotate(0); } 100% { transform: rotate(180deg); } }
+@media (prefers-reduced-motion: reduce) { .loading span { animation: none; } }
 .head, .anytime { border-left: 5px solid transparent; padding-right: 5px; }
 /* Their last column runs on over that space, so they end flat. */
 .head > .col:last-child { margin-right: -5px; padding-right: 11px; }
