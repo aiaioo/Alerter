@@ -814,18 +814,19 @@ function previewIn(column, from, to) {
   column.addEventListener("drop", hide);
 }
 
-// Beside a mouse or pen over the hours, while a goal is being painted with: a paintbrush and the goal's name.
+// The goal being painted with, if one is. roughBrush and roughErasing are allocate.js's, for Make time for goals.
+const paintingWith = () => allocating ? !roughErasing && roughBrush : painting && tool === "goal" && brush;
+
+// While one is, the pointer over the hours is a paintbrush (style.css), and the goal's name is beside a mouse or pen.
 const brushTag = element("div", { className: "brush-tag", hidden: true, ariaHidden: "true" });
-brushTag.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M20 3 10 13l1 1 1 1L22 5a1.4 1.4 0 0 0-2-2Z"/><path fill="var(--c)" d="M8.500 13.500c-3 0-3.500 2-3.800 3.800C4.500 18.800 3.500 20 2 20.500c3.500 1.500 9.500 1 9.500-4a3 3 0 0 0-3-3Z"/></svg><span></span>';
 document.body.append(brushTag);
 function moveBrushTag(event) {
-  // roughBrush and roughErasing are allocate.js's, for Make time for goals.
-  const id = allocating ? !roughErasing && roughBrush : painting && tool === "goal" && brush;
+  const id = paintingWith();
   const over = id && event.pointerType !== "touch" && document.elementFromPoint(event.clientX, event.clientY);
   const goal = over && over.closest("#grid .col.times") && !over.closest(".chip") && allGoals().find(g => g.id === id);
   brushTag.hidden = !goal;
   if (!goal) return;
-  brushTag.lastChild.textContent = goal.name;
+  brushTag.textContent = goal.name;
   brushTag.style.setProperty("--c", goal.colour);
   // Below and to the right of the pointer, or to its left where there is no room.
   const { clientX: x, clientY: y } = event, width = brushTag.offsetWidth;
@@ -977,6 +978,7 @@ function renderCalendar() {
   const line = document.querySelector(allocating ? ".calendar > .toolbar" : ".calendar > .bar-row");
   if ($("goal-capsule").parentElement !== line) line.append($("goal-capsule"));
   if (typeof renderPlanning === "function") renderPlanning();
+  $("grid").classList.toggle("with-brush", Boolean(!planning && paintingWith()));
   if (planning) return;
   if (allocating) return renderAllocate();
   const full = { weekday: "long", day: "numeric", month: "long" };

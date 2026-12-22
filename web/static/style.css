@@ -400,11 +400,10 @@ button.paint-glow { border: 3px solid #22c55e; font-weight: 700; animation: pain
 .swatch.inactive { border-style: dashed; }
 .actual-bar .other-goals { flex-basis: 100%; }
 .other-goals summary { cursor: pointer; }
-.brush-tag { position: fixed; z-index: 30; display: flex; align-items: center; gap: 6px; max-width: 220px; padding: 3px 10px 3px 6px; pointer-events: none;
+#grid.with-brush .col.times { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' stroke='%23fff' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath fill='%23b7791f' d='M26 2 14 16l3 3L30 6a2.8 2.8 0 0 0-4-4Z'/%3E%3Cpath fill='%23999' d='m14 15-3 3 4 4 3-3Z'/%3E%3Cpath fill='%23222' d='M11 18c-5 0-6 3-6 6 0 2-1 4-3 5 5 3 14 2 13-7Z'/%3E%3C/svg%3E") 2 29, crosshair; }
+.brush-tag { position: fixed; z-index: 30; max-width: 220px; padding: 3px 10px; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
   background: var(--card); color: var(--ink); border: 2px solid var(--c); border-radius: 999px; font-size: 0.85rem; white-space: nowrap; }
 .brush-tag[hidden] { display: none; }
-.brush-tag svg { flex: none; }
-.brush-tag span { overflow: hidden; text-overflow: ellipsis; }
 .other-goals > div { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 4px 4px; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--c, var(--accent)); font-weight: 600; }
 .block.other { opacity: .45; cursor: pointer; touch-action: auto; }
