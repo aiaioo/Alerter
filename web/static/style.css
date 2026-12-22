@@ -196,6 +196,12 @@ small { color: var(--muted); font-size: 0.8125rem; }
    The rows above have clear sides as wide, to keep the columns in line. */
 .scroll { --shade: #80848f; --lit: #d6d9e0; border: 5px solid; border-color: var(--shade) var(--lit) var(--lit) var(--shade);
   border-radius: 3px; }
+/* Where the hours can be scrolled, a grip stays halfway down their column, beside the labels (scrollgrip.js). */
+.scroll.scrollable .hours { cursor: grab; user-select: none; -webkit-user-select: none; }
+.scroll.scrollable .hours::before { content: ""; display: block; box-sizing: border-box; position: sticky; top: calc(50% - 24px); width: 14px; height: 48px;
+  margin: 0 3px -48px auto; padding: 8px 0; border: 1px solid var(--muted); border-radius: 7px;
+  background: radial-gradient(circle, var(--muted) 1.5px, transparent 2px) 0 0 / 6px 8px content-box, var(--card); }
+.gripping, .gripping * { cursor: grabbing !important; }
 .head, .anytime { border-left: 5px solid transparent; padding-right: 5px; }
 /* Their last column runs on over that space, so they end flat. */
 .head > .col:last-child { margin-right: -5px; padding-right: 11px; }
