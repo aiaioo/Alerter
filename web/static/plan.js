@@ -989,10 +989,7 @@ function renderCalendar() {
     node.toggleAttribute("aria-current", node.value === view);
   }
   $("brush-tools").hidden = !allocating;
-  // While painting, "Coordinate meeting" is on the line of the view buttons (before the arrows): below the bar's help text it
-  // would have a line to itself. The rest of the time it is beside the mode buttons, off the arrows' line.
-  const line = document.querySelector(painting ? ".calendar > .toolbar" : ".calendar > .bar-row");
-  if ($("coordinate").parentElement !== line) line.insertBefore($("coordinate"), line.querySelector(":scope > .actions"));
+  $("coordinate").hidden = Boolean(painting || allocating || planning); // only for adding tasks, not in the goal modes
   if (typeof renderPlanning === "function") renderPlanning();
   $("grid").classList.toggle("with-brush", Boolean(!planning && paintingWith()));
   queueMicrotask(showPaintingWith); // once the bar or the Make time tools have settled which goal it is

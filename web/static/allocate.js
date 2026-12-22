@@ -86,6 +86,9 @@ function roughTools() {
   });
   const eraser = button("Eraser", () => { roughErasing = true; render(); }, { className: "tool", title: "Clear painted time" });
   eraser.setAttribute("aria-pressed", roughErasing);
+  const undo = button("Undo", undoRough, { className: "tool", id: "rough-undo", title: "Take back the last stroke of paint", disabled: !roughStrokes().length });
+  if (flashed === undo.id) undo.classList.add("flash");
+  flashed = null;
   // With no priority goal to paint with, the brush leads to where they are chosen.
   // It is the priorities of the week on show that are wanted, not this week's as on entering the mode.
   const choose = () => { setMode("prioritize"); priorityWeek = roughWeekShown; render(); };
@@ -94,16 +97,15 @@ function roughTools() {
   brushTool.setAttribute("aria-pressed", !roughErasing);
   const ask = "Prioritize at least 3 goals by painting them into the calendar for the coming week.";
   const how = roughErasing ? "Sweep over the calendar to erase hours, three hours at a time."
-    : `Sweep over the calendar to paint “${paintable.find(g => g.id === roughBrush)?.name}”, three hours at a time. Choose another goal below the brush or on its card.`;
+    : `Sweep over the calendar to paint “${paintable.find(g => g.id === roughBrush)?.name}”, three hours at a time.`;
   const carry = roughWeekShown === 1 && carryDue(store.get(NEXT_KEY), todayKey());
-  const where = roughWeekShown ? `The coming week starts empty${carry ? ": to repeat this week's hours, click “Carry over this week's goals”" : ""}.`
-    : "This is the present week: choose Next week for the coming one.";
+  const where = roughWeekShown ? ` The coming week starts empty${carry ? ": to repeat this week's hours, click “Carry over this week's goals”" : ""}.` : "";
   const help = paintable.length
-    ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how} ${where} These are the hours you intend: Adjust time for goals is for what you did.`)
+    ? element("p", { className: "muted" }, element("strong", { textContent: ask }), ` ${how}${where}`)
     : element("p", { className: "muted" }, element("strong", { textContent: ask }), ` You have no priority goals for ${roughWeekShown ? "next" : "this"} week to paint. `,
       button("Choose them in Prioritize goals", choose));
   // The brush and the eraser, and below them the goals, are just above the calendar's heading, beside the goal's capsule.
-  $("brush-tools").replaceChildren(brushTool, eraser, ...(swatches.length ? [element("div", { className: "break" }), ...swatches] : []));
+  $("brush-tools").replaceChildren(brushTool, eraser, undo, ...(swatches.length ? [element("div", { className: "break" }), ...swatches] : []));
   return [...(carry ? [carryButton()] : []), ...(view === "week" ? [] : daySwitch()), help];
 }
 
@@ -208,11 +210,43 @@ function startRough(event) {
   });
 }
 
+// The strokes that can be taken back are saved, in the "rough-undo" document, newest last:
+// { strokes: [{ week, goals: [[id, { slots, inactive, met }]], next? }] }: the goals a stroke changed as they were before it, and
+// next week's calendar if it changed that. Only this week's strokes count, "next week" meaning another week after that.
+const ROUGH_UNDO_KEY = "rough-undo";
+const roughStrokes = () => (store.get(ROUGH_UNDO_KEY)?.strokes || []).filter(s => s.week === mondayOf(todayKey()));
+const hoursState = g => ({ slots: g.slots, inactive: g.inactive, met: g.met });
+
+// What a stroke that left "state" of "base" needs to be taken back, or null if it changed nothing.
+function roughStroke(base, state) {
+  const after = new Map(state.goals.map(g => [g.id, JSON.stringify(hoursState(g))]));
+  const goals = base.goals.filter(g => after.has(g.id) && after.get(g.id) !== JSON.stringify(hoursState(g))).map(g => [g.id, hoursState(g)]);
+  const nextChanged = JSON.stringify(state.next) !== JSON.stringify(base.next);
+  if (!goals.length && !nextChanged) return null;
+  return { week: mondayOf(todayKey()), goals, ...(nextChanged ? { next: base.next ?? null } : {}) };
+}
+
+// Takes the newest stroke back: the goals it changed get the hours and the state they had before it. The others stay as they are.
+function undoRough() {
+  const strokes = roughStrokes(), stroke = strokes.pop();
+  if (!stroke) return;
+  const was = new Map(stroke.goals);
+  const base = { goals: allGoals(), next: store.get(NEXT_KEY) };
+  const goals = base.goals.map(g => was.has(g.id) ? { ...g, ...was.get(g.id) } : g);
+  keepRough(base, { goals, next: "next" in stroke ? stroke.next : base.next }, true);
+  store.set(ROUGH_UNDO_KEY, { strokes });
+  flashed = "rough-undo";
+  forceGoalTab();
+  render();
+}
+
 // Saves what a stroke of paint did, as the Goals page saves its own changes: the goals and next week's calendar, the changes of the
 // goals' states, the history of the week's calendar, and a log of the days whose hours changed. The extension is told, since it
 // enforces any limits on a goal's hours.
-function keepRough(base, state) {
+function keepRough(base, state, undoing = false) {
   if (state === base) return;
+  const stroke = !undoing && roughStroke(base, state);
+  if (stroke) store.set(ROUGH_UNDO_KEY, { strokes: [...roughStrokes(), stroke].slice(-UNDO_STEPS) });
   const today = todayKey(), goals = state.goals.map(g => track(g, today));
   sendEvents(stateChanges(base.goals, goals));
   store.set(HISTORY_KEY, advance(store.get(HISTORY_KEY), goals, new Date()));

@@ -982,9 +982,6 @@ progress { width: 100%; }
 .bar-row > .actual-bar { flex: 1 1 auto; }
 /* "Coordinate meeting" keeps to the right of the line it is on. */
 .bar-row > #coordinate { margin: 8px 0 8px auto; }
-.toolbar > #coordinate { margin-left: auto; }
-/* A meeting is not coordinated from the modes that show something else in place of the calendar of hours. */
-.calendar.allocating #coordinate, .calendar.planning #coordinate { display: none; }
 
 .mode-switch { display: inline-flex; flex-wrap: wrap; gap: 0; row-gap: 4px; }
 .mode-switch button { border-radius: 0; }

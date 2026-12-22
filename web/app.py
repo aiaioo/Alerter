@@ -26,7 +26,7 @@ import terminal
 from db import close_db, db, one
 
 HERE = Path(__file__).parent
-KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions", "routine", "goal-history", "shifts", "actuals", "nextweek", "priorities", "goal-events", "goal-edits", "content-time", "content-weeks", "content-days"}
+KEYS = {"tasks", "goals", "prefs", "settings", "queue", "usage", "breaks", "gcal", "occasions", "routine", "goal-history", "shifts", "actuals", "nextweek", "priorities", "goal-events", "goal-edits", "rough-undo", "content-time", "content-weeks", "content-days"}
 
 
 def secret_key():
