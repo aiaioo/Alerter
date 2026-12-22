@@ -645,6 +645,10 @@ function renderActualBar() {
       othersOpen = rest[0].open;
       if (!othersOpen && others.some(g => g.id === brush)) render();
     };
+    // The brush takes up the goal again after the eraser or Empty space; with no goal chosen, it opens the others to choose from.
+    const finely = button("Paint goals finely", () => { tool = "goal"; if (!brush) othersOpen = true; render(); },
+      { className: "paint-glow", title: "Paint goals into the calendar, half an hour at a time" });
+    finely.setAttribute("aria-pressed", tool === "goal");
     const eraser = button("Eraser", () => { tool = "restore"; render(); }, { className: "tool", title: "Put back what the Goals page intended" });
     eraser.setAttribute("aria-pressed", tool === "restore");
     const nothing = button("Empty space", () => { tool = "nothing"; render(); }, { className: "tool", title: "No goal: time not spent on a goal" });
@@ -664,8 +668,8 @@ function renderActualBar() {
           lines.length ? element("ul", { className: "items" }, ...lines) : element("p", { className: "muted", textContent: "None recorded on this day." })));
       }
     }
-    // The empty div ends the line of tools, so that the goals start on the next one.
-    parts.push(eraser, nothing, undo, element("div", { className: "break" }), ...chosen.map(swatch), ...rest,
+    // The empty divs put the tools on a line under the modes, and the goals on the next one.
+    parts.push(element("div", { className: "break" }), finely, eraser, nothing, undo, element("div", { className: "break" }), ...chosen.map(swatch), ...rest,
       element("p", { className: "muted", textContent: "Select a goal and sweep over the calendar to paint what you actually did, half an hour at a time." }), ...tabs);
   }
   bar.replaceChildren(...parts);
