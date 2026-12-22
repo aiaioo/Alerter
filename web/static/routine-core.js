@@ -345,7 +345,9 @@ function goalRisk(goal, goals, tasks, key, routine, progress, cache = {}) {
   const estimate = goal.estimate;
   if (typeof estimate !== "number" || !(estimate > 0)) return { status: "unknown", reasons: [] };
   const p = progress || goalProgress(goal, tasks, key);
-  const todo = Math.max(0, Math.floor(estimate * 60 + 0.5) - p.minutes);
+  // How complete the user says it is counts over the time seen.
+  const spent = p.completion === null ? p.minutes : Math.floor(estimate * 60 * p.completion / 100 + 0.5);
+  const todo = Math.max(0, Math.floor(estimate * 60 + 0.5) - spent);
   const finish = addDays(due, -RISK_BUFFER_DAYS);
   const n = dayGap(key, finish) + 1;
   const result = { status: "ok", finish, todo, days: Math.max(0, n), planned: null, pace: null, free: null, reasons: [] };
@@ -360,8 +362,8 @@ function goalRisk(goal, goals, tasks, key, routine, progress, cache = {}) {
   if (planned < todo) reasons.push(`Only ${hours(planned)} are on your calendar before then, and ${hours(todo)} are still to do.`);
   let pace = null;
   if (p.age !== null && p.age >= 3) {
-    pace = Math.floor(p.minutes * n / p.age);
-    if (pace < todo) reasons.push(`At the pace you have worked so far (${hours(Math.floor(p.minutes / p.age))} a day), you would do ${hours(pace)} by then, and ${hours(todo)} are still to do.`);
+    pace = Math.floor(spent * n / p.age);
+    if (pace < todo) reasons.push(`At the pace you have worked so far (${hours(Math.floor(spent / p.age))} a day), you would do ${hours(pace)} by then, and ${hours(todo)} are still to do.`);
   }
   const mine = goal.id;
   const others = (goals || []).filter(g => g.id !== mine && !g.met && !g.inactive);
@@ -378,14 +380,32 @@ function goalRisk(goal, goals, tasks, key, routine, progress, cache = {}) {
   return { ...result, status: reasons.length ? "risk" : "ok", planned, pace, free, reasons };
 }
 
-// What can be seen of the work for a goal by day "key": its one-time tasks and events (total, done), the minutes logged, the
+// The minutes of the tasks and events ticked off by day "key", as [day, minutes]: a task marks time on its goal by its length.
+function taskTimes(mine, key) {
+  const found = [];
+  const add = (day, length) => { if (isDayText(day) && day <= key && wholeOf(length)) found.push([day, wholeOf(length)]); };
+  for (const t of mine) {
+    const places = t.places || [];
+    if ((t.repeat || "once") === "once") { if (t.done) for (const p of places) add(t.doneOn, p.length); }
+    else for (const p of places) for (const orig of Object.keys(p.done || {})) add(orig, p.moved?.[orig]?.length ?? p.length);
+  }
+  return found;
+}
+
+// How complete the user has said the goal is (dragged on its slider), in percent, as of day "key"; null if not said.
+const completionOf = (goal, key) => typeof goal.completion === "number" && goal.completion >= 0 && goal.completion <= 100
+  && isDayText(goal.completionOn) && goal.completionOn <= key ? Math.round(goal.completion) : null;
+
+// What can be seen of the work for a goal by day "key": its one-time tasks and events (total, done), the minutes logged or ticked off, how complete it is said to be, the
 // days something was done (days), the last of them, the days since then, or since the goal became active if there is none
 // (idle), the goal's age in days (null if not known), and the tasks still to do, soonest first (pending).
 function goalProgress(goal, tasks, key) {
   const mine = (tasks || []).filter(t => t.goal === goal.id);
   const once = mine.filter(t => (t.repeat || "once") === "once");
   const worked = (Array.isArray(goal.worked) ? goal.worked : []).filter(w => w && typeof w === "object" && isDayText(w.day) && w.day <= key && wholeOf(w.minutes) > 0);
-  const days = new Set([...worked.map(w => w.day),
+  const ticked = taskTimes(mine, key);
+  const completion = completionOf(goal, key);
+  const days = new Set([...worked.map(w => w.day), ...(completion ? [goal.completionOn] : []),
     ...once.filter(t => t.done && isDayText(t.doneOn) && t.doneOn <= key).map(t => t.doneOn),
     ...mine.filter(t => (t.repeat || "once") !== "once").flatMap(t => (t.places || []).flatMap(p => Object.keys(p.done || {}))).filter(d => isDayText(d) && d <= key)]);
   const periods = Array.isArray(goal.activity) ? goal.activity : [];
@@ -398,13 +418,14 @@ function goalProgress(goal, tasks, key) {
   const pending = once.filter(t => !t.done).map((t, i) => ({ t, i }))
     .sort((a, b) => (isDayText(a.t.due) ? a.t.due : "9999-99-99").localeCompare(isDayText(b.t.due) ? b.t.due : "9999-99-99") || a.i - b.i).map(x => x.t);
   return { linked: mine.length, total: once.length, done: once.filter(t => t.done).length,
-    minutes: worked.reduce((sum, w) => sum + wholeOf(w.minutes), 0), days, last,
+    minutes: worked.reduce((sum, w) => sum + wholeOf(w.minutes), 0) + ticked.reduce((sum, [, minutes]) => sum + minutes, 0), completion, days, last,
     age: since ? Math.max(0, dayGap(since, key)) : null,
     idle: seen ? Math.max(0, dayGap(seen, key)) : null, slips: slips.length, paused,
     pending: pending.map(t => String(t.title || "A task").split("\n")[0].slice(0, 60)) };
 }
 
 function progressText(p, goal) {
+  if (p.completion !== null) return `${p.completion}% complete.`;
   if (p.total) return `${p.done} of ${p.total} task${p.total === 1 ? "" : "s"} done.`;
   if (p.minutes) {
     const hours = hoursText1(p.minutes);

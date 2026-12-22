@@ -322,44 +322,52 @@ function progressSummary(goal) {
   const bar = p.total ? { value: p.done, max: p.total } : estimateMinutes && p.minutes ? { value: Math.min(p.minutes, estimateMinutes), max: estimateMinutes } : null;
   // With no tasks and no time logged, the line already says that nothing is recorded.
   const last = p.last ? `Last progress ${agoText(dayGap(p.last, todayKey()))}.` : p.total || p.minutes ? "Nothing done for it yet." : "";
-  return { p, bar, text: `${progressText(p, goal)} ${p.total && p.minutes ? `${hoursText1(p.minutes)} h logged. ` : ""}${last}`.trim() };
+  // A goal that is complete says how long it took: its hours on the Adjust time calendar.
+  const complete = goal.met || p.completion === 100, now = new Date();
+  const logged = complete ? `${hoursText1(calendarMinutes(goal, store.get(HISTORY_KEY), goals, store.get(ACTUAL_KEY),
+    (p.completion === 100 ? goal.completionOn : goal.metOn) || todayKey(), todayKey(), now.getHours() * 60 + now.getMinutes()))} h spent. `
+    : p.total && p.minutes ? `${hoursText1(p.minutes)} h logged. ` : "";
+  return { p, bar, text: `${progressText(p, goal)} ${logged}${last}`.trim() };
 }
 
-// How far along a goal is, a bar and in words, and a way to log time spent on it.
+// The slider on which the user says how complete a goal is.
+function completionSlider(goal, p) {
+  const value = p.completion ?? 0;
+  const slider = element("input", { type: "range", min: 0, max: 100, step: 5, value, ariaLabel: `Completion of ${goal.name}` });
+  const said = element("output", { textContent: p.completion === null ? "not set" : `${value}%` });
+  slider.oninput = () => { said.textContent = `${slider.value}%`; };
+  slider.onchange = () => { slider.blur(); change(goal.id, g => ({ ...g, completion: Number(slider.value), completionOn: todayKey() })); };
+  return element("label", { className: "completion" }, "Completion ", slider, said);
+}
+
+// How far along a goal is, in words, and the slider to say how complete it is.
 function progressPanel(goal) {
-  const { bar, text } = progressSummary(goal);
+  const { p, bar, text } = progressSummary(goal);
   const parts = [element("p", { className: "muted", textContent: text })];
   const content = withContent(goal).worked?.length - (goal.worked?.length || 0);
   if (content > 0) parts.push(element("p", { className: "muted", textContent: `Includes time on its web resources, on ${content} day${content === 1 ? "" : "s"}.` }));
-  if (bar) parts.push(element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` }));
-  if (goal.met) return parts;
-  const minutes = element("input", { type: "number", min: 5, max: 1440, step: 5, value: 30, required: true, ariaLabel: "Add minutes worked now" });
-  // Time is logged under today's date.
-  const form = element("form", { className: "slot-form" }, element("label", {}, "Add minutes worked now ", minutes),
-    element("button", { className: "primary", textContent: "Log time" }));
-  form.onsubmit = event => {
-    event.preventDefault();
-    const now = new Date();
-    // With the time it was logged, as the end of the work, to show when in the day it was done.
-    const entry = { day: todayKey(), minutes: Math.round(Number(minutes.value)), at: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` };
-    if (!(entry.minutes > 0)) return;
-    change(goal.id, g => ({ ...g, worked: [...(g.worked || []), entry].sort((a, b) => a.day.localeCompare(b.day)).slice(-500) }));
-  };
-  // The time logged so far, a line for each day with what was done at which time: the minutes logged by hand (with the time they were
-  // logged, as the end of the work) and the time on web resources and in terminals, which the app measures.
+  if (goal.met) return bar ? [...parts, element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` })] : parts;
+  parts.push(completionSlider(goal, p));
+  // The time so far, a line for each day: the tasks ticked off, the minutes once logged by hand, and the time on web resources and
+  // in terminals, which the app measures.
   const sum = list => { const by = new Map(); for (const w of list || []) by.set(w.day, (by.get(w.day) || 0) + w.minutes); return by; };
-  const logged = sum(goal.worked), all = sum(withContent(goal).worked);
+  const logged = sum(goal.worked), all = sum(withContent(goal).worked), ticked = new Map();
+  for (const [day, minutes] of taskTimes(allTasks().filter(t => t.goal === goal.id), todayKey())) {
+    ticked.set(day, (ticked.get(day) || 0) + minutes);
+    all.set(day, (all.get(day) || 0) + minutes);
+  }
   const days = [...all.keys()].sort().reverse().slice(0, 14).map(d => {
-    const by = logged.get(d) || 0, rest = all.get(d) - by;
+    const done = ticked.get(d) || 0, rest = all.get(d) - (logged.get(d) || 0) - done;
     const when = new Date(`${d}T12:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     const entries = (goal.worked || []).filter(w => w.day === d).map(w => element("li", {},
       element("span", { textContent: `${w.at ? `${w.at}: ` : ""}${w.minutes} min` }),
       button("✕", () => change(goal.id, g => { const list = g.worked || []; const at = list.indexOf(list.find(x => x.day === w.day && x.minutes === w.minutes && x.at === w.at)); return { ...g, worked: list.filter((_, i) => i !== at) }; }),
         { title: "Remove", ariaLabel: `Remove ${w.minutes} minutes${w.at ? ` at ${w.at}` : ""} on ${d}` })));
+    if (done) entries.push(element("li", {}, element("span", { className: "muted", textContent: `${done} min of tasks done` })));
     if (rest > 0) entries.push(element("li", {}, element("span", { className: "muted", textContent: `${rest} min on web resources and in terminals` })));
     return element("li", { className: "day-log" }, element("strong", { textContent: `${when}: ${all.get(d)} min` }), element("ul", { className: "items hour-list" }, ...entries));
   });
-  return [...parts, form, ...(days.length ? [element("p", { className: "muted", textContent: "Time so far, by day" }), element("ul", { className: "items day-logs" }, ...days)] : [])];
+  return [...parts, ...(days.length ? [element("p", { className: "muted", textContent: "Time so far, by day" }), element("ul", { className: "items day-logs" }, ...days)] : [])];
 }
 
 // When a task or event is, in words.
@@ -515,7 +523,7 @@ function adviceBanner(goal) {
       ...(noHours || isRisky(goal) || ["stalled", "notime", "plan"].includes(advice.kind) ? [go(isRisky(goal) || advice.kind === "plan" ? "Put it on the calendar" : "Give it hours", "p-hours")] : []),
       ...(isRisky(goal) ? [go("Put it off", "p-putoff")] : []),
       ...(advice.kind === "empty" || (advice.kind === "due" && p.pending.length === 0) ? [go("List its tasks", "t-new")] : []),
-      ...(advice.kind !== "empty" ? [go("Log time", "p-log")] : [])))];
+      ...(advice.kind !== "empty" ? [go("Set completion", "p-log")] : [])))];
 }
 
 // The goal's initial on its colour, or a tick once it is met.
@@ -574,7 +582,7 @@ function showGoal(goal) {
   const hours = find("Hours each week"), progress = find("Progress"), putOff = [...$("d-panels").querySelectorAll("h3")].find(n => n.textContent === "Put off");
   if (hours) { hours.id = "p-hours"; hours.tabIndex = -1; }
   if (putOff) { putOff.id = "p-putoff"; putOff.tabIndex = -1; }
-  if (progress) progress.querySelector("input[type=number]")?.setAttribute("id", "p-log");
+  if (progress) progress.querySelector("input[type=range]")?.setAttribute("id", "p-log");
 }
 
 $("detail-form").onsubmit = event => {

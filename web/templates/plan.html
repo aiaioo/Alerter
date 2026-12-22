@@ -3,13 +3,13 @@
 {% block heading %}Goal Shepherd{% endblock %}
 {% block tagline %}A schedule of tasks mapped onto a field of goals.{% endblock %}
 {% block content %}
-<div class="planner">
+<div class="planner" data-goals="{{ url_for('goals') }}">
   {% if show_instruction %}<h2 id="instruction">Overlay your goals with the todos and tasks needed to accomplish them. Paint over the goals if you have to. <span class="second-line">Each todo can be inserted multiple times into the calendar till the task has been completed.</span></h2>{% endif %}
   <section class="card calendar">
     <div class="bar-row">
       <div id="actual-bar" class="actual-bar" hidden></div>
       <div id="brush-tools" class="actual-bar" hidden></div>
-      <div id="goal-capsule" class="goal-capsule-row" hidden></div>
+      <button type="button" id="coordinate">Coordinate meeting</button>
     </div>
     <div id="brainstorm-panel" hidden>
       <div id="brainstorm-form">
@@ -28,7 +28,7 @@
     <div class="toolbar">
       <div class="menu" id="views" role="group" aria-label="Calendar view"></div>
       <div class="actions">
-        <button type="button" id="coordinate">Coordinate meeting</button>
+        <span id="painting-with" class="painting-with" role="status" hidden></span>
         <button type="button" id="prev" aria-label="Earlier">‹</button>
         <button type="button" id="today">Today</button>
         <button type="button" id="next" aria-label="Later">›</button>
@@ -126,7 +126,6 @@
     </div>
     <div id="tab-progress" role="tabpanel" aria-labelledby="tab-button-progress" hidden>
       <div class="create-grid">
-        <div class="create-panel shepherd-progress" id="plan-progress"></div>
         <div class="create-panel">
           <h3 class="today-title">How far each goal has got</h3>
           <p class="muted" id="no-progress" hidden>No goals yet.</p>
@@ -142,10 +141,6 @@
     </div>
   </section>
 </div>
-<dialog id="goal-dialog" data-goals="{{ url_for('goals') }}">
-  <button type="button" id="goal-close" aria-label="Close">✕</button>
-  <div id="goal-body"></div>
-</dialog>
 <dialog id="quick">
   <form id="add">
     <h2 id="quick-when">New event</h2>
@@ -219,11 +214,9 @@
 <script src="{{ url_for('static', filename='timeline.js') }}"></script>
 <script src="{{ url_for('static', filename='plan.js') }}"></script>
 <script src="{{ url_for('static', filename='scrollgrip.js') }}"></script>
-<script src="{{ url_for('static', filename='progresslog.js') }}"></script>
 <script src="{{ url_for('static', filename='allocate-core.js') }}"></script>
 <script src="{{ url_for('static', filename='goaltab.js') }}"></script>
 <script src="{{ url_for('static', filename='allocate.js') }}"></script>
-<script src="{{ url_for('static', filename='goalnudge.js') }}"></script>
 <script src="{{ url_for('static', filename='modes.js') }}"></script>
 {# The tabs below the calendar are built, and their scripts fetched, only when they are needed: when they are scrolled to,
    a tab is chosen, or a link leads to one. What keeps count of the time spent on content is fetched once the calendar is on the screen. #}
@@ -250,7 +243,6 @@
     tabsBuilt = true;
     watch.disconnect();
     count();
-    mountProgress($("plan-progress"));
     renderLists();
     renderGoalTab();
     const added = scripts.map(fetchScript);

@@ -23,6 +23,16 @@ assert.deepEqual(a.intendedNow(history, goals, "2026-12-07", "2026-12-15")[0].sl
 assert.deepEqual(a.intendedFor(null, goals, week).map(g => g.id), ["a", "b"]); // no history yet
 
 const intended = a.intendedNow(null, goals, week, "2026-12-08");
+// The time spent on a goal is its hours on the actual calendar: intended where nothing is painted, painted where it is.
+{
+  const g = goal("a", [{ day: 1, start: 540, end: 720 }], { activity: [{ from: "2026-12-07" }] });
+  const spent = (actuals, until, today, now = 1440) => a.calendarMinutes(g, null, [g], actuals, until, today, now);
+  assert.equal(spent({}, "2026-12-20", "2026-12-20"), 360); // two Mondays of three hours
+  assert.equal(spent({ [week]: { slots: [["a", 1, 540, 600], ["a", 3, 0, 30]] } }, "2026-12-13", "2026-12-20"), 90);
+  assert.equal(spent({}, "2026-12-14", "2026-12-14", 600), 240); // today only up to now
+  assert.equal(a.calendarMinutes({ ...g, met: true }, null, [{ ...g, met: true }], {}, "2026-12-07", "2026-12-08", 0), 180);
+}
+
 // Until something is painted, the week is taken to have gone as intended.
 let now = a.actualOf({}, week, intended);
 assert.deepEqual(now.slots, [["a", 1, 540, 720], ["b", 2, 600, 660]]);

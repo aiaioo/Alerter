@@ -174,6 +174,24 @@ function hoursByGoal(slots) {
   return hours;
 }
 
+// The time spent on a goal, in minutes, as the Adjust time calendar has it (what was painted as done, and the intended hours
+// where nothing was painted over them), from the day the goal became active to the end of day "until", and not past
+// minute "now" of day "today".
+function calendarMinutes(goal, history, goals, actuals, until, today, now) {
+  const last = until < today ? until : today;
+  const first = goal.activity?.[0]?.from || [history?.weeks?.[0]?.week, ...Object.keys(actuals || {}), mondayOf(last)].filter(Boolean).sort()[0];
+  // A goal that is met stays on the weeks before it was.
+  const all = goals.map(g => g.id === goal.id ? { ...g, met: false, inactive: false } : g);
+  let minutes = 0;
+  for (let week = mondayOf(first); week <= last; week = addDays(week, 7)) {
+    for (const [id, day, start, end] of actualOf(actuals, week, intendedNow(history, all, week, today)).slots) {
+      const date = addDays(week, [1, 2, 3, 4, 5, 6, 0].indexOf(day));
+      if (id === goal.id && date >= first && date <= last) minutes += Math.max(0, (date === today ? Math.min(end, now) : end) - start);
+    }
+  }
+  return minutes;
+}
+
 // Minutes of overlap between [a, b) and [c, d).
 const overlap = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
 
@@ -288,4 +306,4 @@ function lifeText(day) {
   return `${say("Up", day.wake)}; ${say("To bed", day.sleep)}`;
 }
 
-if (typeof module !== "undefined") module.exports = { delayNext, goalEdit, sameDayEdits, RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, wakingCover, foresight, filledTime, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };
+if (typeof module !== "undefined") module.exports = { delayNext, goalEdit, sameDayEdits, RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, calendarMinutes, wakingCover, foresight, filledTime, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };

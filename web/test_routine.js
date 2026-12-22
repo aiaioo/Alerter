@@ -332,6 +332,22 @@ console.log("goal check-in tests passed");
 }
 console.log("content time tests passed");
 
+// ---- Tasks ticked off mark time; the completion slider ----
+{
+  const key = "2026-12-14";
+  const tasks = [
+    { id: "a", goal: "g", repeat: "once", done: true, doneOn: "2026-12-13", places: [{ length: 45 }] },
+    { id: "b", goal: "g", repeat: "once", done: false, places: [{ length: 500 }] },
+    { id: "c", goal: "g", repeat: "weekly", places: [{ length: 30, done: { "2026-12-07": true, "2026-12-08": true, "2026-12-21": true }, moved: { "2026-12-08": { length: 60 } } }] },
+  ];
+  assert.equal(r.goalProgress({ id: "g" }, tasks, key).minutes, 135);
+  const goal = { id: "g", name: "Thesis", completion: 40, completionOn: "2026-12-12" };
+  const p = r.goalProgress(goal, [], key);
+  assert.deepEqual([p.completion, p.last, p.idle], [40, "2026-12-12", 2]);
+  assert.equal(r.goalProgress({ ...goal, completionOn: "2026-12-15" }, [], key).completion, null);
+  assert.equal(r.goalRisk({ ...goal, due: "2026-12-30", estimate: 10, slots: [] }, [goal], [], key, r.routineOf({})).todo, 360);
+}
+
 // ---- The risk of a goal slipping its day to finish by (goalRisk) ----
 {
   const routine = r.routineOf({});

@@ -93,7 +93,7 @@ function renderPlanning() {
   // Each capsule, with a square, leads to the goal's own page.
   if (brainstorm) $("brainstorm-goals").replaceChildren(...inGoalOrder(allGoals().filter(g => !g.met)).map(g => {
     const link = capsuleOf("a", g);
-    link.href = `${$("goal-dialog").dataset.goals}#${encodeURIComponent(g.id)}`;
+    link.href = `${document.querySelector(".planner").dataset.goals}#${encodeURIComponent(g.id)}`;
     link.title = `Details of ${g.name}`;
     return element("li", {}, link);
   }));

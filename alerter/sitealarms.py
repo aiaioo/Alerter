@@ -307,7 +307,9 @@ def goal_risk(goal, goals, tasks, key, routine, progress=None, cache=None):
     if isinstance(estimate, bool) or not isinstance(estimate, (int, float)) or not estimate > 0:
         return {"status": "unknown", "reasons": []}
     p = progress or goal_progress(goal, tasks, key)
-    todo = max(0, math.floor(estimate * 60 + 0.5) - p["minutes"])
+    # How complete the user says it is counts over the time seen.
+    spent = p["minutes"] if p["completion"] is None else math.floor(estimate * 60 * p["completion"] / 100 + 0.5)
+    todo = max(0, math.floor(estimate * 60 + 0.5) - spent)
     finish = _add_days(due, -RISK_BUFFER_DAYS)
     n = _days_between(key, finish) + 1
     result = {"status": "ok", "finish": finish, "todo": todo, "days": max(0, n), "planned": None, "pace": None, "free": None, "reasons": []}
@@ -326,9 +328,9 @@ def goal_risk(goal, goals, tasks, key, routine, progress=None, cache=None):
         reasons.append(f"Only {hours(planned)} are on your calendar before then, and {hours(todo)} are still to do.")
     pace = None
     if p["age"] is not None and p["age"] >= 3:
-        pace = p["minutes"] * n // p["age"]
+        pace = spent * n // p["age"]
         if pace < todo:
-            reasons.append(f"At the pace you have worked so far ({hours(p['minutes'] // p['age'])} a day), you would do {hours(pace)} by then, and {hours(todo)} are still to do.")
+            reasons.append(f"At the pace you have worked so far ({hours(spent // p['age'])} a day), you would do {hours(pace)} by then, and {hours(todo)} are still to do.")
     mine = goal.get("id")
     others = [g for g in goals or [] if g.get("id") != mine and not g.get("met") and not g.get("inactive")]
     own = any(t.get("goal") == mine for t in tasks or [])
@@ -346,6 +348,36 @@ def goal_risk(goal, goals, tasks, key, routine, progress=None, cache=None):
     return {**result, "status": "risk" if reasons else "ok", "planned": planned, "pace": pace, "free": free, "reasons": reasons}
 
 
+def _task_times(mine, key):
+    """The minutes of the tasks and events ticked off by day "key", as (day, minutes): a task marks time on its goal by its length."""
+    found = []
+
+    def add(day, length):
+        if _is_day(day) and day <= key and _whole(length):
+            found.append((day, _whole(length)))
+
+    for t in mine:
+        places = t.get("places") or []
+        if t.get("repeat", "once") == "once":
+            if t.get("done"):
+                for p in places:
+                    add(t.get("doneOn"), p.get("length"))
+        else:
+            for p in places:
+                for orig in p.get("done") or {}:
+                    length = ((p.get("moved") or {}).get(orig) or {}).get("length")
+                    add(orig, p.get("length") if length is None else length)
+    return found
+
+
+def _completion_of(goal, key):
+    """How complete the user has said the goal is (dragged on its slider), in percent, as of day "key"; None if not said."""
+    value = goal.get("completion")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
+        return None
+    return math.floor(value + 0.5) if _is_day(goal.get("completionOn")) and goal["completionOn"] <= key else None
+
+
 def goal_progress(goal, tasks, key):
     """What can be seen of the work for a goal by day "key": its one-time tasks and events (total, done), the
     minutes logged, the days something was done (days), the last of them, the days since then, or since the goal
@@ -354,6 +386,10 @@ def goal_progress(goal, tasks, key):
     once = [t for t in mine if t.get("repeat", "once") == "once"]
     worked = [w for w in goal.get("worked") or [] if isinstance(w, dict) and _is_day(w.get("day")) and w["day"] <= key and _whole(w.get("minutes")) > 0]
     days = {w["day"] for w in worked}
+    ticked = _task_times(mine, key)
+    completion = _completion_of(goal, key)
+    if completion:
+        days.add(goal["completionOn"])
     days |= {t["doneOn"] for t in once if t.get("done") and _is_day(t.get("doneOn")) and t["doneOn"] <= key}
     days |= {d for t in mine if t.get("repeat", "once") != "once" for p in t.get("places") or [] for d in (p.get("done") or {}) if _is_day(d) and d <= key}
     periods = goal.get("activity") or []
@@ -365,7 +401,7 @@ def goal_progress(goal, tasks, key):
     paused = _is_day(goal.get("pausedUntil")) and key < goal["pausedUntil"]
     pending = sorted((t for t in once if not t.get("done")), key=lambda t: t.get("due") if _is_day(t.get("due")) else "9999-99-99")
     return {"linked": len(mine), "total": len(once), "done": sum(1 for t in once if t.get("done")),
-            "minutes": sum(_whole(w["minutes"]) for w in worked), "days": days, "last": last,
+            "minutes": sum(_whole(w["minutes"]) for w in worked) + sum(m for _, m in ticked), "completion": completion, "days": days, "last": last,
             "age": max(0, _days_between(since, key)) if since else None,
             "idle": max(0, _days_between(seen, key)) if seen else None, "slips": len(slips), "paused": bool(paused),
             "pending": [((t.get("title") or "A task").split("\n")[0])[:60] for t in pending]}
@@ -373,6 +409,8 @@ def goal_progress(goal, tasks, key):
 
 def _progress_text(p, goal):
     estimate = goal.get("estimate")
+    if p["completion"] is not None:
+        return f"{p['completion']}% complete."
     if p["total"]:
         return f"{p['done']} of {p['total']} task{'' if p['total'] == 1 else 's'} done."
     if p["minutes"]:

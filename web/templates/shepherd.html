@@ -23,7 +23,6 @@
   <ul class="steps today" id="s-today"></ul>
   <p class="night-note" id="s-night" role="status" hidden></p>
   <p class="muted" id="s-next"></p>
-  <div class="shepherd-progress" id="s-progress"></div>
   <p class="muted" id="s-lock" hidden></p>
   <div class="actions"><button type="button" id="s-heard" class="heard" hidden>I heard you</button>
     <button type="button" id="s-defer" class="defer" hidden></button></div>
@@ -77,6 +76,4 @@
 <script src="{{ url_for('static', filename='eventshepherd.js') }}"></script>
 <script src="{{ url_for('static', filename='shepherd.js') }}"></script>
 <script src="{{ url_for('static', filename='aims.js') }}"></script>
-<script src="{{ url_for('static', filename='progresslog.js') }}"></script>
-<script>mountProgress($("s-progress"), goalsToday);</script>
 {% endblock %}

@@ -8,7 +8,7 @@
   const NEEDS = { due: "Due soon", risk: "At risk", plan: "Not on calendar", empty: "Nothing listed", notime: "No hours", stalled: "No progress" };
   const STATES = [["inactive", "Inactive"], ["active", "Active"], ["completed", "Completed"]];
   const stateOf = goal => goal.met ? "completed" : goal.inactive ? "inactive" : "active";
-  const goalsPage = $g("goal-dialog").dataset.goals;
+  const goalsPage = document.querySelector(".planner").dataset.goals;
   const routineNow = () => routineOf(store.get("routine"));
   // The goal with the time on its web resources counted among the time worked.
   const withContent = goal => withContentTime([goal], store.get("content-days"))[0];
@@ -82,15 +82,31 @@
     const bar = p.total ? { value: p.done, max: p.total } : estimate && p.minutes ? { value: Math.min(p.minutes, estimate), max: estimate } : null;
     // With no tasks and no time logged, the line already says that nothing is recorded.
     const last = p.last ? `Last progress ${agoText(dayGap(p.last, todayKey()))}.` : p.total || p.minutes ? "Nothing done for it yet." : "";
-    return { p, bar, text: `${progressText(p, goal)} ${p.total && p.minutes ? `${hoursText1(p.minutes)} h logged. ` : ""}${last}`.trim() };
+    // A goal that is complete says how long it took: its hours on the Adjust time calendar.
+    const complete = goal.met || p.completion === 100, now = new Date();
+    const logged = complete ? `${hoursText1(calendarMinutes(goal, store.get(HISTORY_KEY), allGoals(), store.get(ACTUAL_KEY),
+      (p.completion === 100 ? goal.completionOn : goal.metOn) || todayKey(), todayKey(), now.getHours() * 60 + now.getMinutes()))} h spent. `
+      : p.total && p.minutes ? `${hoursText1(p.minutes)} h logged. ` : "";
+    return { p, bar, text: `${progressText(p, goal)} ${logged}${last}`.trim() };
   }
 
-  // A goal's progress: a line, and a bar; and how far the calendar is towards its target, if it has one.
-  function progressLine(goal) {
+  // The slider on which the user says how complete a goal is, as on the goal's page (goals.js).
+  function completionSlider(goal) {
+    const { p } = progressSummary(goal);
+    const value = p.completion ?? 0;
+    const slider = element("input", { type: "range", min: 0, max: 100, step: 5, value, ariaLabel: `Completion of ${goal.name}` });
+    const said = element("output", { textContent: p.completion === null ? "not set" : `${value}%` });
+    slider.oninput = () => { said.textContent = `${slider.value}%`; };
+    slider.onchange = () => { slider.blur(); change(goal.id, g => ({ ...g, completion: Number(slider.value), completionOn: todayKey() })); };
+    return element("label", { className: "completion" }, "Completion ", slider, said);
+  }
+
+  // A goal's progress: a line, and a bar (not where its slider is); and how far the calendar is towards its target, if it has one.
+  function progressLine(goal, slid = false) {
     const { bar, text } = progressSummary(goal);
     const target = targetProgress(goal);
     return element("div", { className: "card-progress" }, element("span", { className: "muted", textContent: text }),
-      ...(bar ? [element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` })] : []),
+      ...(slid ? [completionSlider(goal)] : bar ? [element("progress", { value: bar.value, max: bar.max, ariaLabel: `Progress on ${goal.name}` })] : []),
       ...(target ? [element("span", { className: "muted", textContent: target.text }),
         element("progress", { className: "target-bar", value: target.value, max: target.max, ariaLabel: `Calendar towards the target for ${goal.name}` })] : []));
   }
@@ -231,7 +247,7 @@
     const goals = inGoalOrder(allGoals());
     $g("no-progress").hidden = goals.length > 0;
     $g("progress-list").replaceChildren(...goals.map(goal => {
-      const item = element("li", { className: "item goal" }, element("strong", { textContent: goal.name }), progressLine(goal));
+      const item = element("li", { className: "item goal" }, element("strong", { textContent: goal.name }), progressLine(goal, !goal.met));
       item.style.setProperty("--c", goal.colour);
       return item;
     }));
