@@ -222,6 +222,16 @@ limit_req_status 429;
 client_max_body_size 2m;
 NGINX
 nginx -t -q || { rm -f "$limits"; echo "FAILED: nginx rejected the limits." >&2; exit 1; }
+# Scripts, styles and data are sent compressed; nginx by itself does this only for pages.
+compress=/etc/nginx/conf.d/minclutter-compress.conf
+cat > "$compress" <<'NGINX'
+gzip_types text/css text/javascript application/javascript application/json image/svg+xml;
+gzip_proxied any;
+gzip_vary on;
+gzip_comp_level 5;
+gzip_min_length 1024;
+NGINX
+nginx -t -q || { rm -f "$compress"; echo "FAILED: nginx rejected the compression settings." >&2; exit 1; }
 systemctl reload nginx
 
 systemctl daemon-reload

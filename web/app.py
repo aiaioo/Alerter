@@ -5,6 +5,8 @@ Set DATABASE_URL (default: the local "minclutter" database), then run
 `flask --app app init-db` once. In production also set SECRET_KEY and
 COOKIE_SECURE=1."""
 
+import functools
+import hashlib
 import os
 import re
 import secrets
@@ -89,14 +91,20 @@ def check_form():
             abort(400, "This form has expired. Go back, reload the page and try again.")
 
 
-# A script or style is asked for by the time it was last changed, so that the browser can keep it
-# and not ask about each one again on every page; a changed file has a new address.
+# A script or style is asked for by a fingerprint of what is in it, so that the browser can keep it
+# and not ask about each one again on every page; a changed file has a new address. (Not by its time:
+# a deploy gives every file a new one, and all of them would be fetched again.)
+@functools.lru_cache(maxsize=256)
+def fingerprint(path, changed):
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+
 @app.url_defaults
 def stamp_static(endpoint, values):
     if endpoint == "static":
         path = Path(app.static_folder) / values.get("filename", "")
         if path.is_file():
-            values["v"] = int(path.stat().st_mtime)
+            values["v"] = fingerprint(path, path.stat().st_mtime_ns)
 
 
 @app.after_request
