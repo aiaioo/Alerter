@@ -215,26 +215,28 @@
 <script src="{{ url_for('static', filename='goal-events.js') }}"></script>
 <script src="{{ url_for('static', filename='timeline.js') }}"></script>
 <script src="{{ url_for('static', filename='plan.js') }}"></script>
-<script src="{{ url_for('static', filename='progresslog.js') }}"></script>
-<script>mountProgress($("plan-progress"));</script>
+<script src="{{ url_for('static', filename='scrollgrip.js') }}"></script>
 <script src="{{ url_for('static', filename='allocate-core.js') }}"></script>
 <script src="{{ url_for('static', filename='goaltab.js') }}"></script>
 <script src="{{ url_for('static', filename='allocate.js') }}"></script>
 <script src="{{ url_for('static', filename='goalnudge.js') }}"></script>
 <script src="{{ url_for('static', filename='modes.js') }}"></script>
-{# The scripts of the tabs below the calendar are fetched once it has been drawn, so that it doesn't wait for them. #}
+{# The tabs below the calendar come last: their lists are drawn and their scripts fetched once the calendar is on the screen. #}
 <script>
 (() => {
-  const scripts = [{% for name in ["occasions", "resourcecard", "usage-core", "usage", "queue", "phrases", "app"] %}
+  const scripts = [{% for name in ["progresslog", "occasions", "resourcecard", "usage-core", "usage", "queue", "phrases", "app"] %}
     "{{ url_for('static', filename=name ~ '.js') }}",{% endfor %}
   ];
   // Their forms can't be used until the scripts that handle them are here.
   const panels = ["tab-commemorations", "tab-content", "tab-shields"].map($);
   for (const panel of panels) panel.inert = true;
   requestAnimationFrame(() => setTimeout(() => {
+    renderLists();
+    importCalendar();
     for (const src of scripts) {
       // Not "async", so that they run in this order.
       const script = element("script", { src, async: false });
+      if (src === scripts[0]) script.addEventListener("load", () => mountProgress($("plan-progress")));
       if (src === scripts.at(-1)) script.onload = () => { for (const panel of panels) panel.inert = false; };
       document.body.append(script);
     }

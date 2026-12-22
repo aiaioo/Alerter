@@ -1453,8 +1453,9 @@ narrow.addEventListener("change", () => {
   if (SPANS[view]) from = windowFor(SPANS[view], minutesNow());
   render();
 });
-render();
-importCalendar();
+// The calendar first. The lists in the tabs, and what is copied from Google Calendar, follow once it is on the screen (plan.html).
+renderPicked();
+renderCalendar();
 // "Show" on the Events page links here to turn the calendar to that event.
 if (location.hash.startsWith("#show=")) {
   const task = find(decodeURIComponent(location.hash.slice(6)));
