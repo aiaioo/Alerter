@@ -439,8 +439,8 @@ button.paint-glow { border: 3px solid #22c55e; font-weight: 700; animation: pain
 .hour-list button { padding: 0 8px; border: 0; color: var(--muted); }
 .hour-list button:hover { color: var(--danger); }
 .subgoal-list label { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
-#new-goal, #new-todo { margin-top: 8px; max-width: 28rem; }
-#new-goal input, #new-todo input, #add-url input { flex: 1; min-width: 0; }
+#new-goal, #brainstorm-new, #new-todo { margin-top: 8px; max-width: 28rem; }
+#new-goal input, #brainstorm-new input, #new-todo input, #add-url input { flex: 1; min-width: 0; }
 #add-url { margin: 0 0 12px; max-width: 32rem; }
 .goal details { cursor: auto; }
 .state-band { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -1001,7 +1001,7 @@ button.capsule.dragging { position: relative; z-index: 5; cursor: grabbing; poin
 #tab-goals #done-list .name { text-decoration: line-through; }
 #tab-goals button.close { padding: 0 8px; border: 0; color: var(--muted); }
 #tab-progress .items > .goal { display: flex; flex-direction: column; gap: 4px; }
-.new-panel #new-goal, .new-panel #new-todo { max-width: none; }
+.new-panel #new-goal, .new-panel #brainstorm-new, .new-panel #new-todo { max-width: none; }
 .new-panel > form.account { margin-top: 0; }
 
 /* Make time for goals: this week and next week of the goals calendar, in cells of three hours. */

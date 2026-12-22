@@ -165,15 +165,24 @@
     button("Delete", () => remove(goal), { className: "danger" }),
     button("Cancel", () => { doomed = null; forced = true; render(); }));
 
+  // Marks the cards that can be clicked to choose the goal to paint with, in Make time for goals, and the one chosen.
+  window.markBrushCards = () => {
+    const paintable = new Set(typeof allocating !== "undefined" && allocating ? roughPaintable().map(g => g.id) : []);
+    for (const item of document.querySelectorAll("#tab-goals li.goal")) {
+      const brush = paintable.has(item.dataset.id);
+      item.classList.toggle("pickable", brush);
+      item.classList.toggle("current", brush && item.dataset.id === roughBrush && !roughErasing);
+    }
+  };
+
   function card(goal) {
-    const brush = typeof allocating !== "undefined" && allocating && roughPaintable().some(g => g.id === goal.id);
     const risky = isRisky(goal);
-    const item = element("li", { className: `item goal${brush ? " pickable" : ""}${brush && goal.id === roughBrush && !roughErasing ? " current" : ""}${risky ? " at-risk" : ""}` });
+    const item = element("li", { className: `item goal${risky ? " at-risk" : ""}` });
     item.dataset.id = goal.id;
     item.style.setProperty("--c", goal.colour);
     // While allocating time, a click on the card chooses the goal to paint with.
     item.onclick = event => {
-      if (!brush || event.target.closest("a, button, details, select, input, .confirm")) return;
+      if (!item.classList.contains("pickable") || event.target.closest("a, button, details, select, input, .confirm")) return;
       roughBrush = goal.id;
       roughErasing = false;
       render();
@@ -246,21 +255,24 @@
     $g("idle-list").replaceChildren(...rest.filter(g => !worked.includes(g)).map(card));
     $g("done-list").replaceChildren(...goals.filter(g => g.met).map(card));
     search();
+    markBrushCards();
   };
 
   // A new goal is inactive until it is given hours (painting it, or the Goals page, makes it active).
-  $g("new-goal").onsubmit = event => {
+  // The Goals tab has a New goal form, and so does Create goals; below each is a line saying what was made.
+  for (const form of [$g("new-goal"), $g("brainstorm-new")]) form.onsubmit = event => {
     event.preventDefault();
-    const name = $g("goal-name").value.trim();
+    const input = form.querySelector("input");
+    const name = input.value.trim();
     if (!name) return;
     const before = allGoals();
     const colour = COLOURS.find(c => !before.some(g => !g.met && g.colour === c)) ?? COLOURS[before.length % COLOURS.length];
     const goal = { id: crypto.randomUUID(), name, colour, type: "Work", met: false, inactive: true, slots: [] };
-    $g("goal-name").value = "";
+    input.value = "";
     $g("goal-search").value = ""; // so that the new goal's card is seen
     keep(before, [...before, goal]);
     // Only priority goals are given time in Make time for goals, so choosing it as one comes first.
-    $g("goal-made").replaceChildren(`Made “${name}”. It is not active until it has hours. `, button("Prioritize it", () => setMode("prioritize")));
+    form.nextElementSibling.replaceChildren(`Made “${name}”. It is not active until it has hours. `, button("Prioritize it", () => setMode("prioritize")));
   };
 
   addEventListener("store", event => { if (event.detail === "content-time" || event.detail === "content-days") window.renderGoalTab(); });

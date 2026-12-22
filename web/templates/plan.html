@@ -12,7 +12,16 @@
       <div id="goal-capsule" class="goal-capsule-row" hidden></div>
     </div>
     <div id="brainstorm-panel" hidden>
-      <div id="brainstorm-form"></div>
+      <div id="brainstorm-form">
+        <div class="create-panel new-panel">
+          <h3>New goal</h3>
+          <form id="brainstorm-new" class="actions">
+            <input aria-label="New goal" placeholder="Your goal" maxlength="100" required pattern=".*\S.*">
+            <button class="primary">Create</button>
+          </form>
+          <p class="muted" role="status">A new goal is not active until it has hours. Make it a priority, then paint some with Make time for goals.</p>
+        </div>
+      </div>
       <ul class="capsules" id="brainstorm-goals" aria-label="Your goals"></ul>
     </div>
     <div id="prioritize-panel" hidden></div>

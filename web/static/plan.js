@@ -935,12 +935,17 @@ const weekStart = key => addDays(key, -((weekdayOf(key) + 6) % 7)); // Monday.
 
 function show(nextView, key = cursor) {
   cursor = key;
+  setView(nextView);
+  render();
+}
+
+// Takes up a view, and remembers it for the screen's width, without drawing it.
+function setView(nextView) {
   if (view !== nextView) {
     const prefs = store.get("prefs");
     store.set("prefs", { ...prefs, views: { ...prefs?.views, [widthName()]: nextView } });
   }
   view = nextView;
-  render();
 }
 
 // Opens a view; a part-day view of today starts at the present time.
@@ -1030,13 +1035,13 @@ function renderPicked() {
 
 // The button for the mode of adding tasks to the calendar: painting stops and the goals' palette folds away.
 function addTasksButton() {
-  // A mode, like painting: choosing it shows the Events tab but does not scroll to it.
   const b = button("Add tasks", () => setMode("add"), { className: adding ? "primary" : "" });
   b.setAttribute("aria-pressed", adding);
   return b;
 }
 
-// Turns to a mode ("brainstorm", "prioritize", "allocate", "paint" or "add"), and to the tab with what it works on: the goals to paint with, or the events to add.
+// Turns to a mode ("brainstorm", "prioritize", "allocate", "paint" or "add"). So that it is quick, only the calendar's part of the
+// page is drawn again: the tabs below stay as they are.
 function setMode(mode) {
   const starting = mode === "allocate" && !allocating;
   // A mode that shows one of two weeks is entered on this week.
@@ -1047,12 +1052,13 @@ function setMode(mode) {
   adding = mode === "add";
   planning = mode === "brainstorm" || mode === "prioritize" ? mode : null;
   // Allocating starts on the screen's default view; the other views it has can be chosen from there.
-  if (starting && view !== defaultView()) show(defaultView());
+  if (starting) setView(defaultView());
   // An event waiting for a place, or a place waiting for an event, is for the calendar of hours, not the rough one.
   if (allocating || planning) picked = selected = null;
-  if (allocating || planning) showTab("goals");
-  else if (adding) showTab("events");
-  else render();
+  renderPicked();
+  renderCalendar();
+  // In Make time for goals a goal's card can be clicked to paint with it.
+  if (typeof markBrushCards === "function") markBrushCards();
 }
 
 function render() {

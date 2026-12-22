@@ -1,5 +1,5 @@
 // Create goals and Prioritize goals, the first two modes of the Plan page, shown in place of the calendar: in the one, goals are
-// made (with the New goal form of the Goals tab, brought up here); in the other, their capsules are dragged into and out of the
+// made (with a New goal form like that of the Goals tab); in the other, their capsules are dragged into and out of the
 // week's priority area. The priorities are kept as in weeks-core.js. Runs after plan.js, whose `store`, `element`, `button`,
 // `allGoals`, `planning` and `render` it uses.
 
@@ -85,16 +85,11 @@ function priorityBoard() {
   ];
 }
 
-// Draws the panel of the mode that is on (renderCalendar in plan.js calls this). The New goal form is moved, not redrawn, so
-// that what is being typed in it stays.
+// Draws the panel of the mode that is on (renderCalendar in plan.js calls this).
 function renderPlanning() {
-  const form = $("goal-panel"), brainstorm = planning === "brainstorm";
-  if (brainstorm && form.parentElement.id !== "brainstorm-form") $("brainstorm-form").append(form);
-  else if (!brainstorm && form.parentElement.id === "brainstorm-form") $("tab-goals").prepend(form);
+  const brainstorm = planning === "brainstorm";
   $("brainstorm-panel").hidden = !brainstorm;
   $("prioritize-panel").hidden = planning !== "prioritize";
-  // The tabs below, with the goals' cards, are put away while goals are being made.
-  $("tabs-card").hidden = brainstorm;
   // Each capsule, with a square, leads to the goal's own page.
   if (brainstorm) $("brainstorm-goals").replaceChildren(...inGoalOrder(allGoals().filter(g => !g.met)).map(g => {
     const link = capsuleOf("a", g);
