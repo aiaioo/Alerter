@@ -1062,11 +1062,15 @@ function setMode(mode) {
   if (typeof markBrushCards === "function") markBrushCards();
 }
 
+// Nothing below the calendar is built until it is needed (plan.html says when); until then, asking for it is only noted.
+let tabsBuilt = false, tabsWanted = false;
+let buildTabs = () => { tabsWanted = true; };
+
 function render() {
-  renderLists();
+  if (tabsBuilt) renderLists();
   renderPicked();
   renderCalendar();
-  if (typeof renderGoalTab === "function") renderGoalTab();
+  if (tabsBuilt && typeof renderGoalTab === "function") renderGoalTab();
 }
 
 // ---- Tabs below the calendar ----
@@ -1078,6 +1082,7 @@ let tab = "events";
 function showTab(id) {
   if (!TABS[id]) return;
   tab = id;
+  buildTabs();
   const frame = $("meeting-frame");
   if (id === "meetings" && !frame.src) frame.src = frame.dataset.src;
   for (const node of $("tab-list").children) {
@@ -1453,7 +1458,7 @@ narrow.addEventListener("change", () => {
   if (SPANS[view]) from = windowFor(SPANS[view], minutesNow());
   render();
 });
-// The calendar first. The lists in the tabs, and what is copied from Google Calendar, follow once it is on the screen (plan.html).
+// Only the calendar. What is copied from Google Calendar follows once it is on the screen, and the tabs when needed (plan.html).
 renderPicked();
 renderCalendar();
 // "Show" on the Events page links here to turn the calendar to that event.

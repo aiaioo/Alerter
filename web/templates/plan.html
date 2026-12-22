@@ -216,30 +216,48 @@
 <script src="{{ url_for('static', filename='timeline.js') }}"></script>
 <script src="{{ url_for('static', filename='plan.js') }}"></script>
 <script src="{{ url_for('static', filename='scrollgrip.js') }}"></script>
+<script src="{{ url_for('static', filename='progresslog.js') }}"></script>
 <script src="{{ url_for('static', filename='allocate-core.js') }}"></script>
 <script src="{{ url_for('static', filename='goaltab.js') }}"></script>
 <script src="{{ url_for('static', filename='allocate.js') }}"></script>
 <script src="{{ url_for('static', filename='goalnudge.js') }}"></script>
 <script src="{{ url_for('static', filename='modes.js') }}"></script>
-{# The tabs below the calendar come last: their lists are drawn and their scripts fetched once the calendar is on the screen. #}
+{# The tabs below the calendar are built, and their scripts fetched, only when they are needed: when they are scrolled to,
+   a tab is chosen, or a link leads to one. What keeps count of the time spent on content is fetched once the calendar is on the screen. #}
 <script>
 (() => {
-  const scripts = [{% for name in ["progresslog", "occasions", "resourcecard", "usage-core", "usage", "queue", "phrases", "app"] %}
+  const behind = [{% for name in ["usage-core", "usage"] %}
     "{{ url_for('static', filename=name ~ '.js') }}",{% endfor %}
   ];
+  const scripts = [{% for name in ["occasions", "resourcecard", "queue", "phrases", "app"] %}
+    "{{ url_for('static', filename=name ~ '.js') }}",{% endfor %}
+  ];
+  // Not "async", so that they run in the order they are added in.
+  const fetchScript = src => document.body.appendChild(element("script", { src, async: false }));
+  let counting = false;
+  const count = () => { if (!counting) behind.forEach(fetchScript); counting = true; };
   // Their forms can't be used until the scripts that handle them are here.
   const panels = ["tab-commemorations", "tab-content", "tab-shields"].map($);
   for (const panel of panels) panel.inert = true;
-  requestAnimationFrame(() => setTimeout(() => {
+  const watch = new IntersectionObserver(seen => { if (seen.some(entry => entry.isIntersecting)) buildTabs(); },
+    // A sliver of them showing at the foot of the screen doesn't count.
+    { rootMargin: "0px 0px -80px 0px" });
+  buildTabs = () => {
+    if (tabsBuilt) return;
+    tabsBuilt = true;
+    watch.disconnect();
+    count();
+    mountProgress($("plan-progress"));
     renderLists();
+    renderGoalTab();
+    const added = scripts.map(fetchScript);
+    added.at(-1).onload = () => { for (const panel of panels) panel.inert = false; };
+  };
+  requestAnimationFrame(() => setTimeout(() => {
+    count();
     importCalendar();
-    for (const src of scripts) {
-      // Not "async", so that they run in this order.
-      const script = element("script", { src, async: false });
-      if (src === scripts[0]) script.addEventListener("load", () => mountProgress($("plan-progress")));
-      if (src === scripts.at(-1)) script.onload = () => { for (const panel of panels) panel.inert = false; };
-      document.body.append(script);
-    }
+    if (tabsWanted) buildTabs();
+    else watch.observe($("tabs-card"));
   }));
 })();
 </script>
