@@ -400,6 +400,11 @@ button.paint-glow { border: 3px solid #22c55e; font-weight: 700; animation: pain
 .swatch.inactive { border-style: dashed; }
 .actual-bar .other-goals { flex-basis: 100%; }
 .other-goals summary { cursor: pointer; }
+.brush-tag { position: fixed; z-index: 30; display: flex; align-items: center; gap: 6px; max-width: 220px; padding: 3px 10px 3px 6px; pointer-events: none;
+  background: var(--card); color: var(--ink); border: 2px solid var(--c); border-radius: 999px; font-size: 0.85rem; white-space: nowrap; }
+.brush-tag[hidden] { display: none; }
+.brush-tag svg { flex: none; }
+.brush-tag span { overflow: hidden; text-overflow: ellipsis; }
 .other-goals > div { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 4px 4px; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--c, var(--accent)); font-weight: 600; }
 .block.other { opacity: .45; cursor: pointer; touch-action: auto; }
