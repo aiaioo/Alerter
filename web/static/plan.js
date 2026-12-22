@@ -979,9 +979,10 @@ function renderCalendar() {
     node.toggleAttribute("aria-current", node.value === view);
   }
   $("brush-tools").hidden = !allocating;
-  // While allocating time, the goal's capsule is on the line of the view buttons, where there are no arrows.
-  const line = document.querySelector(allocating ? ".calendar > .toolbar" : ".calendar > .bar-row");
-  if ($("goal-capsule").parentElement !== line) line.append($("goal-capsule"));
+  // While painting, the goal's capsule is on the line of the view buttons (before the arrows, where there are any): below the
+  // bar's help text it would have a line to itself.
+  const line = document.querySelector(allocating || painting ? ".calendar > .toolbar" : ".calendar > .bar-row");
+  if ($("goal-capsule").parentElement !== line) line.insertBefore($("goal-capsule"), line.querySelector(":scope > .actions"));
   if (typeof renderPlanning === "function") renderPlanning();
   $("grid").classList.toggle("with-brush", Boolean(!planning && paintingWith()));
   if (planning) return;
