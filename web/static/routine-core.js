@@ -103,7 +103,7 @@ function morningState(routine, weekday, seconds) {
 
 // The stretch of a working day when only this site is allowed, or null.
 function lockWindow(routine, weekday) {
-  if (!routine.enabled || !routine.lockUntilReady) return null;
+  if (!routine.enabled || !routine.lockUntilReady || routine.wakerShepherdOn === false) return null;
   const { kind, wake, ready } = stageTimes(routine, weekday);
   return kind === "work" ? { from: wake, until: ready } : null;
 }
@@ -485,6 +485,12 @@ function goalCheckins(goals, tasks, key, routine) {
   return [...due, ...rest].slice(0, GOAL_NUDGE_MAX).map(({ goal, kind, text }) => ({ goal, kind, text }));
 }
 
+// Which Shepherd an alarm is of, by its id: the routine's key that says whether that Shepherd is on (unless false, it is).
+// The Waker's wake-up and steps, the Sleep Shepherd's bed time and its steps, the Task Shepherd's warnings of events, and
+// the Goal Shepherd's everything else.
+const shepherdOf = id => /^(wake(\+\d+)?$|stage\d)/.test(id) ? "wakerShepherdOn" : /^(sleepBefore\d|sleepAfter\d|bed(\+\d+)?$)/.test(id) ? "sleepShepherdOn"
+  : /^(event|evening) /.test(id) ? "taskShepherdOn" : "goalShepherdOn";
+
 // Every alarm for one day, in order: { id, at (minutes), text, sound }. Alarms
 // that fall inside a meeting are left out. "shift" is what was deferred that day (shiftOf): the
 // wake-up and its steps, or the bed time and its steps, come that much later and their ids end
@@ -611,7 +617,7 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
     for (const m of [...busy].sort((a, b) => a.start - b.start || a.end - b.end)) if (m.start <= notice && notice < m.end) notice = m.end;
     goalCheckins(goals, tasks, key, saved).forEach(({ goal, kind, text }, i) => add(`goal ${goal.id} ${kind}`, notice + GOAL_NUDGE_GAP * i, text, routine.goalCheckSound, false));
   }
-  return list.filter(a => !busy.some(m => a.at >= m.start && a.at < m.end)).sort((a, b) => a.at - b.at);
+  return list.filter(a => routine[shepherdOf(a.id)] !== false && !busy.some(m => a.at >= m.start && a.at < m.end)).sort((a, b) => a.at - b.at);
 }
 
 // The goals as their alarms should take them on a day: the hours the Plan page shows for it. That is

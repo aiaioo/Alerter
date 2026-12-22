@@ -490,6 +490,15 @@ YOUTUBE_VIDEO = re.compile(r"(?:https?://)?(?:(?:www|m|music)\.)?(?:youtu\.be/|y
                            re.IGNORECASE | re.ASCII)
 
 
+def _shepherd_of(id):
+    """Which Shepherd an alarm is of, by its id, as the routine's key that says whether it is on (as shepherdOf in routine-core.js)."""
+    if re.match(r"(wake(\+\d+)?$|stage\d)", id):
+        return "wakerShepherdOn"
+    if re.match(r"(sleepBefore\d|sleepAfter\d|bed(\+\d+)?$)", id):
+        return "sleepShepherdOn"
+    return "taskShepherdOn" if re.match(r"(event|evening) ", id) else "goalShepherdOn"
+
+
 def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
     """Every alarm of one day, in order, as dicts with id, at (minutes), text and
     sound. Nothing is left that falls inside a meeting. "shift" is how many minutes the
@@ -667,7 +676,7 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
                 notice = e
         for i, (goal, kind, text) in enumerate(goal_checkins(goals, tasks, key, base_routine)):
             add(f"goal {goal.get('id')} {kind}", notice + GOAL_NUDGE_GAP * i, text, routine["goalCheckSound"], False)
-    return sorted((a for a in alarms if not any(s <= a["at"] < e for s, e in busy)), key=lambda a: a["at"])
+    return sorted((a for a in alarms if routine.get(_shepherd_of(a["id"])) is not False and not any(s <= a["at"] < e for s, e in busy)), key=lambda a: a["at"])
 
 
 
@@ -771,7 +780,7 @@ def lock_window(routine, weekday):
     """The stretch of a working day when only the site is allowed, as {"from", "until"} in
     minutes, or None (as lockWindow in routine-core.js)."""
     routine = {**DEFAULTS, **(routine or {})}
-    if not routine["enabled"] or not routine.get("lockUntilReady") or weekday in routine["offDays"]:
+    if not routine["enabled"] or not routine.get("lockUntilReady") or routine.get("wakerShepherdOn") is False or weekday in routine["offDays"]:
         return None
     stages = routine.get("stages") if routine.get("stages") is not None else DEFAULT_STAGES
     wake = _minutes(routine["wake"])

@@ -32,7 +32,7 @@
   function check() {
     if (document.visibilityState !== "visible" || document.querySelector("dialog[open]")) return;
     const routine = routineOf(store.get("routine"));
-    if (routine.endOfDayOn === false) return;
+    if (routine.endOfDayOn === false || routine.goalShepherdOn === false) return;
     const now = new Date(), today = keyOf(now);
     const slot = popupSlot(routine, shiftOf(store.get("shifts"), today), today, now.getHours() * 60 + now.getMinutes());
     const prefs = store.get("prefs") || {};

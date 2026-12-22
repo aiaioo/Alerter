@@ -421,6 +421,12 @@ assert gs[0]["slots"][0]["day"] == 1
 sat_alarms = [a["id"] for a in alarms.instructions_for({"goals": [{**gs[0], "id": "a", "slots": [{"day": 0, "start": 540, "end": 600}]}], "nextweek": {"week": "2026-12-14", "slots": {}}}, "2026-12-13")["alarms"] if a["date"] == "2026-12-13"]
 assert any(i.startswith("a ") for i in sat_alarms)  # Sunday the 13th is in this week: its hours (Sunday 09:00) stay
 
+# A Shepherd that is switched off raises no alarms.
+every = [a["id"] for a in python_alarms({"enabled": True}, [g_work], [], "2026-12-14")]
+for key, starts in (("wakerShepherdOn", ("wake", "stage")), ("sleepShepherdOn", ("sleep", "bed")), ("goalShepherdOn", (g_work["id"] + " ",))):
+    assert [a["id"] for a in python_alarms({"enabled": True, key: False}, [g_work], [], "2026-12-14")] == [i for i in every if not i.startswith(starts)], key
+assert alarms.lock_window({"wakerShepherdOn": False}, 1) is None
+
 # Alarms follow hours painted on the Plan page (as goalsForAlarms in routine-core.js).
 _g = [{"id": "g", "name": "AI", "slots": [{"day": 4, "start": 255, "end": 300}, {"day": 5, "start": 255, "end": 300}]}]
 _a = {"2026-12-07": {"slots": [["g", 4, 360, 420], ["g", 5, 255, 300]]}}

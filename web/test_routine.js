@@ -332,6 +332,19 @@ console.log("goal check-in tests passed");
 }
 console.log("content time tests passed");
 
+// ---- A Shepherd that is switched off raises no alarms ----
+{
+  const goals = [{ id: "g", name: "Study", slots: [{ day: 1, start: 600, end: 660 }], activity: [{ from: "2026-12-01" }] }];
+  const tasks = [{ id: "t", title: "Call", repeat: "once", done: false, places: [{ id: "p", date: "2026-12-14", time: "15:00", length: 30, moved: {}, done: {} }] }];
+  const ids = off => r.alarmsFor("2026-12-14", r.routineOf(off), goals, tasks).map(a => a.id);
+  const all = ids({});
+  for (const [key, mine] of [["wakerShepherdOn", /^(wake|stage)/], ["sleepShepherdOn", /^(sleep|bed)/], ["taskShepherdOn", /^(event|evening) /], ["goalShepherdOn", /^g /]]) {
+    assert.ok(all.some(id => mine.test(id)), key);
+    assert.deepEqual(ids({ [key]: false }), all.filter(id => !mine.test(id)), key);
+  }
+  assert.equal(r.lockWindow(r.routineOf({ wakerShepherdOn: false }), 1), null);
+}
+
 // ---- Tasks ticked off mark time; the completion slider ----
 {
   const key = "2026-12-14";

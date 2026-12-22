@@ -51,7 +51,8 @@ let routine = routineOf(store.get("routine"));
 // The fields of the other Shepherds' cards (sleepshepherd.js, goalshepherd.js, eventshepherd.js).
 const OTHER_SHEPHERDS = ["bed", "bedSound", "bedRepeat", "bedName", "bedSay", "bedMinutes", "sleepBefore", "sleepAfter", "warnMinutes", "warnAgain", "warnSound", "warnRepeat",
   "eventEarlyMinutes", "eventWarnMinutes", "eventWarnAgain", "eventWarnSound", "eventWarnRepeat", "nightWarnMinutes",
-  "goalCheckOn", "goalLeaveOn", "goalStartOn", "wakeEventsOn", "endOfDayOn", "morningPopupAfter", "eveningPopupAt", "eveningNoticeAt", "eveningFrom", "goalCheckAt", "goalCheckSound", "goalDueDays", "goalStallDays", "goalStallDaysTimed", "goalStartMinutes"];
+  "goalCheckOn", "goalLeaveOn", "goalStartOn", "wakeEventsOn", "endOfDayOn", "morningPopupAfter", "eveningPopupAt", "eveningNoticeAt", "eveningFrom", "goalCheckAt", "goalCheckSound", "goalDueDays", "goalStallDays", "goalStallDaysTimed", "goalStartMinutes",
+  "goalShepherdOn", "taskShepherdOn", "wakerShepherdOn", "sleepShepherdOn"];
 // Which morning is being edited: a working day's, or a holiday's.
 let editing = "work";
 const morning = () => editing === "off" ? routine.off : routine;
@@ -213,3 +214,16 @@ addEventListener("store", event => {
   drawRoutine();
 });
 drawRoutine();
+
+// The switch at the top of each Shepherd's tab: off, that Shepherd raises no alarms. Its settings are kept.
+function drawShepherdSwitches() {
+  for (const box of document.querySelectorAll(".shepherd-on")) {
+    const { key, name } = box.dataset, on = routineOf(store.get("routine"))[key] !== false;
+    box.replaceChildren(switchBox(name, on, value => {
+      saveFields({ ...routineOf(store.get("routine")), [key]: value });
+      drawShepherdSwitches();
+    }, { small: false }), ...(on ? [] : [element("p", { className: "muted", textContent: `Off: the ${name} raises no alarms. Its settings are kept.` })]));
+  }
+}
+addEventListener("store", event => { if (event.detail === "routine") drawShepherdSwitches(); });
+drawShepherdSwitches();
