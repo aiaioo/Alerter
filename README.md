@@ -33,7 +33,8 @@ browsing history and alerts you to these patterns:
 
 - **Shepherds page** — opens with what the Goal Shepherd suggests for the day
   ([its aims](GOAL_SHEPHERD.md), in `web/static/aims-core.js`): goals in half the waking hours of five of the next
-  seven days (a short day later than tomorrow is listed last), seven active goals, end dates for six, two habit-forming goals
+  seven days (a short day later than tomorrow is listed last), seven active goals, three priorities each week (chosen on the
+  Plan page), end dates for six, two habit-forming goals
   among the week's priorities with one on the calendar, and a week's or a month's
   deferral of a
   goal past its end date, in one click. A suggestion can be added to the task
