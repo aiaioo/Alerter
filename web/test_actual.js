@@ -92,19 +92,11 @@ assert.equal(a.refreshLife(doc, {}, shifts)[week].life[1].wake.heard, "06:05"); 
 const fresh = a.refreshLife(doc, {}, shifts);
 assert.equal(a.refreshLife(fresh, {}, shifts), fresh);
 assert.deepEqual(a.refreshLife({}, {}, shifts), {});
-// The eraser puts back what was intended; "nothing" (null) leaves the time empty.
-{
-  let d = a.paintWeek({}, week, intended, [["b", 1, 540, 600], [null, 1, 600, 630], [null, 2, 600, 630]], names, null, 1);
-  assert.deepEqual(d[week].slots, [["b", 1, 540, 600], ["a", 1, 630, 720], ["b", 2, 630, 660]]);
-  d = a.paintWeek(d, week, intended, [[a.RESTORE, 1, 540, 570], [a.RESTORE, 1, 570, 600], [a.RESTORE, 1, 600, 630], [a.RESTORE, 2, 600, 630]], names, null, 2);
-  assert.deepEqual(d[week].slots, [["a", 1, 540, 720], ["b", 2, 600, 660]]); // as intended again
-  assert.deepEqual(a.paintWeek({}, week, intended, [[a.RESTORE, 4, 0, 30]], names), {}); // nothing was painted, so nothing changes
-}
-// Wake and bed times are measured, not painted: neither the eraser, nothing nor undo touches them.
+// Wake and bed times are measured, not painted: neither the eraser nor undo touches them.
 {
   let d = a.paintWeek({}, week, intended, [["b", 1, 0, 30]], names, life, 1);
   const before = JSON.stringify(d[week].life);
-  d = a.paintWeek(d, week, intended, [[a.RESTORE, 1, 0, 30], [null, 2, 600, 660]], names, null, 2);
+  d = a.paintWeek(d, week, intended, [[null, 1, 0, 30], [null, 2, 600, 660]], names, null, 2);
   assert.equal(JSON.stringify(d[week].life), before);
   d = a.undoWeek(a.undoWeek(d, week), week);
   assert.equal(JSON.stringify(d[week].life), before);

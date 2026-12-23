@@ -74,18 +74,6 @@ function delayNext(slots, day, now, by = 30, start = null) {
   return { goalId: next[0], start: next[2], changes: [[before ? before[0] : null, day, next[2], Math.min(next[2] + by, next[3])]] };
 }
 
-// A change that puts back what was intended, not a goal's own id.
-const RESTORE = "\u0000intended";
-
-// Slots with the stretch [start, end) of a day put back as the intended calendar has it.
-function restoreSlots(slots, intendedSlots, day, start, end) {
-  let out = paintSlots(slots, null, day, start, end);
-  for (const [id, d, s, e] of intendedSlots) {
-    if (d === day && s < end && e > start) out = paintSlots(out, id, day, Math.max(s, start), Math.min(e, end));
-  }
-  return out;
-}
-
 const sameSlots = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // The actuals document after one stroke of paint: "changes" is [[goalId or null, day, start, end]].
@@ -95,10 +83,7 @@ const sameSlots = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function paintWeek(actuals, week, intended, changes, names, life, at = Date.now()) {
   const now = actualOf(actuals, week, intended);
   let slots = now.slots;
-  const intendedSlots = intended.flatMap(g => g.slots.map(([day, start, end]) => [g.id, day, start, end]));
-  for (const [id, day, start, end] of changes) {
-    slots = id === RESTORE ? restoreSlots(slots, intendedSlots, day, start, end) : paintSlots(slots, id, day, start, end);
-  }
+  for (const [id, day, start, end] of changes) slots = paintSlots(slots, id, day, start, end);
   if (sameSlots(slots, now.slots)) return actuals || {};
   const goals = { ...now.goals, ...Object.fromEntries(Object.entries(names).filter(([id]) => slots.some(s => s[0] === id))) };
   const undo = [...(actuals?.[week]?.undo || []), { at, slots: now.slots }].slice(-UNDO_STEPS);
@@ -306,4 +291,4 @@ function lifeText(day) {
   return `${say("Up", day.wake)}; ${say("To bed", day.sleep)}`;
 }
 
-if (typeof module !== "undefined") module.exports = { delayNext, goalEdit, sameDayEdits, RESTORE, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, calendarMinutes, wakingCover, foresight, filledTime, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };
+if (typeof module !== "undefined") module.exports = { delayNext, goalEdit, sameDayEdits, ACTUAL_KEY, ACTUAL_CELL, intendedFor, intendedNow, actualOf, paintSlots, paintWeek, undoWeek, hoursByGoal, calendarMinutes, wakingCover, foresight, filledTime, lastPainted, lifeOf, refreshLife, mondayWeeks, lifeText };

@@ -680,7 +680,7 @@ footer { margin-top: 64px; text-align: center; }
 .actual-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .actual-bar p { flex-basis: 100%; margin: 0; font-size: 0.85rem; }
 .actual-bar .break { flex-basis: 100%; }
-/* The eraser, Empty space and Undo are tools, not goals: square-cornered and grey, with no colour stripe. */
+/* The eraser and Undo are tools, not goals: square-cornered and grey, with no colour stripe. */
 .actual-bar .tool, #modes .tool, .paint-tools .tool { border-radius: 6px; border-color: var(--muted); background: var(--inset); }
 /* One with nothing to do, such as Undo with nothing to take back, is faded. */
 .actual-bar .tool:disabled, .paint-tools .tool:disabled { opacity: .4; cursor: not-allowed; }

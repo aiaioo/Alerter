@@ -443,7 +443,7 @@ let planning = null; // "brainstorm" (making goals) or "prioritize" (choosing th
 let allocating = false; // Whether the calendar shows this week and next week of the goals calendar, to paint roughly (allocate.js).
 let brush = null; // The goal painted with.
 let othersOpen = false; // Whether the section of goals that are not priorities is open, in Adjust time for goals.
-let tool = "goal"; // "goal" paints the brush, "restore" is the eraser (back to what was intended), "nothing" marks time as not spent on a goal.
+let tool = "goal"; // "goal" paints the brush, "erase" is the eraser, which leaves time not spent on a goal.
 let draftActuals = null; // The actuals as a stroke of paint leaves them, before it is saved.
 const actualsNow = () => draftActuals || store.get(ACTUAL_KEY) || {};
 const allGoals = () => store.get("goals") || [];
@@ -488,7 +488,7 @@ function startPainting(event) {
     if (`${key} ${start}` === last) return;
     last = `${key} ${start}`;
     const week = mondayOf(key);
-    changes.set(week, [...(changes.get(week) || []), [tool === "restore" ? RESTORE : tool === "nothing" ? null : brush, weekdayOf(key), start, start + ACTUAL_CELL]]);
+    changes.set(week, [...(changes.get(week) || []), [tool === "erase" ? null : brush, weekdayOf(key), start, start + ACTUAL_CELL]]);
     draftActuals = painted(base, changes);
     renderCalendar();
   };
@@ -597,7 +597,7 @@ function tabLines(spans) {
 // The button just clicked (Undo), which flashes green when the bar is redrawn, to show that the click worked.
 let flashed = null;
 
-// The bar above the calendar: turning painting on, beside it the eraser, Empty space and Undo, and below them the goals to paint with.
+// The bar above the calendar: turning painting on, beside it the eraser and Undo, and below them the goals to paint with.
 function renderActualBar() {
   const bar = $("actual-bar");
   // The month has no hours to paint, so painting is off there, and adding tasks is on in its place.
@@ -647,14 +647,12 @@ function renderActualBar() {
       othersOpen = rest[0].open;
       if (!othersOpen && others.some(g => g.id === brush)) render();
     };
-    // The brush takes up the goal again after the eraser or Empty space; with no goal chosen, it opens the others to choose from.
+    // The brush takes up the goal again after the eraser; with no goal chosen, it opens the others to choose from.
     const finely = button("Paint goals finely", () => { tool = "goal"; if (!brush) othersOpen = true; render(); },
       { className: "paint-glow", title: "Paint goals into the calendar, half an hour at a time" });
     finely.setAttribute("aria-pressed", tool === "goal");
-    const eraser = button("Eraser", () => { tool = "restore"; render(); }, { className: "tool", title: "Put back what the Goals page intended" });
-    eraser.setAttribute("aria-pressed", tool === "restore");
-    const nothing = button("Empty space", () => { tool = "nothing"; render(); }, { className: "tool", title: "No goal: time not spent on a goal" });
-    nothing.setAttribute("aria-pressed", tool === "nothing");
+    const eraser = button("Eraser", () => { tool = "erase"; render(); }, { className: "tool", title: "No goal: time not spent on a goal" });
+    eraser.setAttribute("aria-pressed", tool === "erase");
     const undo = button("Undo", undoPainting, { title: "Take back the last stroke of paint", disabled: !lastPainted(store.get(ACTUAL_KEY) || {}, viewWeeks()) });
     undo.id = "actual-undo";
     undo.className = "tool";
@@ -671,7 +669,7 @@ function renderActualBar() {
       }
     }
     // The empty divs put the tools on a line under the modes, and the goals on the next one.
-    parts.push(element("div", { className: "break" }), finely, eraser, nothing, undo, element("div", { className: "break" }), ...chosen.map(swatch), ...rest,
+    parts.push(element("div", { className: "break" }), finely, eraser, undo, element("div", { className: "break" }), ...chosen.map(swatch), ...rest,
       element("p", { className: "muted", textContent: "Select a goal and sweep over the calendar to paint what you actually did, half an hour at a time." }), ...tabs);
   }
   bar.replaceChildren(...parts);
