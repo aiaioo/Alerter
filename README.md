@@ -155,6 +155,10 @@ browsing history and alerts you to these patterns:
   *The grip bar.* On a narrow screen, a dotted bar beside a calendar is dragged or swiped to scroll the page past it.
   It is on the right, unless the Account page's "Calendar grip bar" is set to the left.
 
+  *Moving a card by touch.* On a narrow screen, in "Add tasks", tapping a card on the hours puts a textured grip to its
+  left, which is dragged to move it (for a repeating event, that one occurrence). A second tap opens the card, and the
+  bars at its top and bottom change when it starts and ends.
+
   *Actual weeks.* On the Plan page, "Adjust time for goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
   eraser, which leaves the time empty), with Undo for the strokes made since you switched to the mode (the

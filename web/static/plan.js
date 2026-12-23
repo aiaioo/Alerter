@@ -97,6 +97,8 @@ function pickUp(id, move = null) {
 // remember the place for the next event chosen.
 // "goal" is the goal whose area was clicked, if any: the new event is for it.
 function choose(date, time, goal) {
+  // With a card held, a tap elsewhere only puts its grip away.
+  if (held) { held = null; return renderCalendar(); }
   if (picked) return place(date, time);
   slot = { date, time, goal };
   const name = allGoals().find(g => g.id === goal)?.name;
@@ -359,9 +361,76 @@ function renderLists() {
 
 // ---- Calendar ----
 
+// A finger can't drag a card as a mouse does, so on a narrow screen, while adding tasks, a first tap on a card on the hours
+// puts a textured grip to its left, which is dragged to move it. A second tap opens the card.
+let held = null; // The chipKey of the card with the grip.
+function tapCard(o) {
+  const key = chipKey(o);
+  if (!narrow.matches || !adding || view === "month" || !o.time || picked || held === key) return openEditor(o.task.id, o);
+  held = key;
+  renderCalendar();
+}
+
+// The grip beside a held card. It is dragged as far as the card is to go: across, to another day, and up or down.
+function grip(card, o) {
+  const node = element("div", { className: "card-grip", title: "Drag to move", ariaHidden: "true" });
+  node.style.top = card.style.top;
+  node.style.height = card.style.height;
+  node.style.left = `calc(${card.style.left} - 28px)`;
+  node.onpointerdown = down => {
+    if (down.button !== 0) return;
+    down.preventDefault();
+    node.setPointerCapture(down.pointerId);
+    resizing = true; // so that nothing redraws the calendar from under the finger
+    const home = node.parentElement, scroller = home.closest(".scroll");
+    const minutesAt = (column, y) => Number(column.dataset.from) + (y - column.getBoundingClientRect().top) / HOUR * 60;
+    const grab = minutesAt(home, down.clientY) - minutesOf(o.time);
+    // The finger is beside the card, so the day is the one the card's own left edge is carried over.
+    const beside = card.getBoundingClientRect().left + 4 - down.clientX;
+    const box = element("div", { className: "drop-preview", ariaHidden: "true" }, element("small"));
+    let at = down, spot = null, moved = false, frame = 0;
+    const show = () => {
+      const x = at.clientX + beside;
+      const column = [...$("grid").querySelectorAll(".col.times")].find(c => { const r = c.getBoundingClientRect(); return x >= r.left && x < r.right; });
+      if (!column) { spot = null; return box.remove(); }
+      const first = Number(column.dataset.from), last = first + column.offsetHeight / HOUR * 60;
+      const start = Math.max(first, Math.min(Math.floor(last / 15) * 15 - 15, Math.round((minutesAt(column, at.clientY) - grab) / 15) * 15));
+      spot = { date: column.dataset.key, time: timeOf(start) };
+      box.style.top = `${(start - first) / 60 * HOUR}px`;
+      box.style.height = `${Math.min(o.length, last - start) / 60 * HOUR - 1}px`;
+      box.firstChild.textContent = `${spot.time} · ${o.length} min`;
+      if (box.parentElement !== column) column.append(box);
+    };
+    // Held near the top or bottom of the hours, they scroll, so that every time can be reached.
+    const scroll = () => {
+      const r = scroller.getBoundingClientRect();
+      const by = at.clientY < Math.max(r.top, 0) + 40 ? -8 : at.clientY > Math.min(r.bottom, innerHeight) - 40 ? 8 : 0;
+      if (moved && by) { scroller.scrollTop += by; show(); }
+      frame = requestAnimationFrame(scroll);
+    };
+    frame = requestAnimationFrame(scroll);
+    node.onpointermove = move => {
+      at = move;
+      moved ||= Math.hypot(move.clientX - down.clientX, move.clientY - down.clientY) > 6;
+      if (moved) show();
+    };
+    node.onpointerup = node.onpointercancel = end => {
+      node.onpointermove = node.onpointerup = node.onpointercancel = null;
+      cancelAnimationFrame(frame);
+      box.remove();
+      resizing = false;
+      if (end.type === "pointercancel" || !moved || !spot || (spot.date === o.date && spot.time === o.time)) return;
+      held = null;
+      picked = { id: o.task.id, move: moveOf(o) };
+      place(spot.date, spot.time);
+    };
+  };
+  return node;
+}
+
 function chip(o) {
   const { task } = o;
-  const open = draggable(button("", () => openEditor(task.id, o), { className: "open" }),
+  const open = draggable(button("", () => tapCard(o), { className: "open" }),
     task.id, moveOf(o));
   open.append(element("span", { textContent: `${o.done ? "✓ " : ""}${task.repeat === "once" ? "" : "↻ "}${shortName(task)}` }));
   open.title = `${task.title}${o.time ? ` at ${o.time}, ${o.length} minutes` : ""}`;
@@ -391,7 +460,7 @@ function chip(o) {
   // Anywhere on the card is the card, never the time underneath it.
   node.onclick = event => {
     if (event.target !== node) return;
-    openEditor(task.id, o);
+    tapCard(o);
   };
   return node;
 }
@@ -419,7 +488,7 @@ function handle(node, o, edge, from) {
       if (result.start === start && result.length === o.length) {
         render();
         // A press on the bar without a drag is a click on the card.
-        return openEditor(o.task.id, o);
+        return tapCard(o);
       }
       const { task } = o;
       const time = timeOf(result.start);
@@ -959,6 +1028,7 @@ function timeGrid(keys, from, to) {
       if (start >= from) node.append(handle(node, o, "top", from));
       if (end <= to) node.append(handle(node, o, "bottom", from));
       column.append(node);
+      if (narrow.matches && adding && held === chipKey(o)) column.append(grip(node, o));
     }
     if (isToday && minutesNow() >= from && minutesNow() < to) {
       column.append(element("div", { className: "now", style: `top:${(minutesNow() - from) / 60 * HOUR}px` }));
@@ -1581,7 +1651,7 @@ $("e-delete").onclick = askThen("Delete this event and its scheduled times?", "D
   commit(tasks.filter(t => t.id !== task.id), `Deleted ${shortName(task)}`));
 addEventListener("keydown", event => {
   if (event.key !== "Escape" || $("editor").open) return;
-  if (picked || selected) { picked = selected = null; render(); }
+  if (picked || selected || held) { picked = selected = held = null; render(); }
 });
 // Another tab changed the plan.
 // Copies new events from Google Calendar pages the extension has seen.

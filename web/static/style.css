@@ -279,6 +279,11 @@ body.dragging-event .times .chip { pointer-events: none; }
 @container (max-width: 100px) and (min-height: 40px) {
   .times .chip .chip-done { position: absolute; right: 3px; bottom: 5px; }
 }
+/* Beside a card tapped on a narrow screen: a textured grip, dragged to move it (plan.js). */
+.card-grip { position: absolute; z-index: 4; box-sizing: border-box; width: 26px; min-height: 44px; border: 1px solid var(--muted); border-radius: 12px;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  background: radial-gradient(circle, var(--muted) 2px, transparent 2.5px) 0 0 / 8px 10px repeat content-box, var(--inset); padding: 4px 0;
+  box-shadow: inset 2px 2px 3px rgba(255, 255, 255, .35), inset -2px -2px 4px rgba(0, 0, 0, .3), 1px 2px 4px rgba(0, 0, 0, .3); }
 /* While placing, fade what is already there. */
 .placing .times .chip { opacity: .6; }
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 40rem; }
