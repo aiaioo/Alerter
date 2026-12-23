@@ -243,7 +243,7 @@
   // ---- Sent invitations ----
 
   // Puts an invitation's details, and those times, in the form.
-  function fill(meeting, slots, duration) {
+  function fill(meeting, slots, duration, keepPast = false) {
     for (const key of ["message", "mode", "url"]) $(key).value = meeting[key];
     setDuration(duration);
     $("remind-at").value = clock(meeting.remind_at);
@@ -251,11 +251,12 @@
     $("subject").value = meeting.subject || $("subject").defaultValue;
     $("mode").onchange();
     painted.clear();
-    for (const q of quartersOf(slots)) if (!taken.has(q) && q * QUARTER_MS >= Date.now()) painted.add(q);
+    for (const q of quartersOf(slots)) if (!taken.has(q) && (keepPast || q * QUARTER_MS >= Date.now())) painted.add(q);
     calendar.forget();
     problem("");
     showMode();
-    if (painted.size) calendar.show(dayKey(Math.min(...painted) * QUARTER_MS));
+    const ahead = [...painted].filter(q => q * QUARTER_MS >= Date.now()), shownFirst = ahead.length ? ahead : [...painted];
+    if (shownFirst.length) calendar.show(dayKey(Math.min(...shownFirst) * QUARTER_MS));
   }
 
   // Fills the form with an earlier invitation and the times a group proposed instead.
@@ -272,7 +273,7 @@
     editing = meeting;
     replaces = null;
     $("editing-who").textContent = `Invited: ${meeting.people.map(p => p.email).join(", ")}`;
-    fill(meeting, meeting.proposed, meeting.duration);
+    fill(meeting, meeting.proposed, meeting.duration, true);
     $("editing").scrollIntoView();
   }
 
@@ -332,14 +333,21 @@
   // What came of the reminders to one person.
   function reminderResponse(m, p, g) {
     if (!p.reminded.length) return "";
-    const sent = `Reminded ${p.reminded.map(dayTime).join(", ")}`;
     const before = time => p.reminded.filter(r => r <= time).length;
     const which = n => p.reminded.length > 1 ? `reminder ${n}` : "the reminder";
-    if (p.answered && before(p.answered)) return `${sent}: answered after ${which(before(p.answered))}`;
+    if (p.answered && before(p.answered)) return `Answered after ${which(before(p.answered))}`;
     const other = g.by && g.by !== p.email && m.people.find(o => o.email === g.by)?.answered;
-    if (other && before(other)) return `${sent}: ${g.by} answered for the group afterwards`;
-    if (p.seen > p.reminded.at(-1)) return `${sent}: opened their page since, no answer`;
-    return `${sent}: no response yet`;
+    if (other && before(other)) return `${g.by} answered for the group after a reminder`;
+    if (p.seen > p.reminded.at(-1)) return "Opened their page since the last reminder, no answer";
+    return "No response to the reminders yet";
+  }
+
+  // Every reminder that has gone to one person, with its date and time.
+  const sentAt = ms => new Date(ms).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  function remindersSent(p) {
+    if (!p.reminded.length) return p.in_charge ? [element("small", { className: "muted", textContent: "No reminders sent yet." })] : [];
+    return [element("div", { className: "reminders-sent" }, element("small", { textContent: `Reminders sent (${p.reminded.length}):` }),
+      element("ol", {}, ...p.reminded.map(ms => element("li", {}, element("small", { textContent: sentAt(ms) })))))];
   }
 
   function tally(m) {
@@ -363,7 +371,7 @@
       return element("li", { className: "status-person" }, element("strong", { textContent: p.email }),
         element("span", { className: `badge ${colour}`, textContent: label }),
         element("small", { className: "muted", textContent: [more, notes].filter(Boolean).join(" · ") }),
-        ...(p.ask === "can" ? [askButton(p.email)] : []));
+        ...remindersSent(p), ...(p.ask === "can" ? [askButton(p.email)] : []));
     })));
     if (g.answer !== "counter" || m.status !== "open") return block;
     const actions = element("div", { className: "actions" });
@@ -382,6 +390,7 @@
       cancelled: "Cancelled", replaced: "Replaced by a newer invitation" }[m.status];
     const node = element("section", { className: "card status-card" }, element("h3", { textContent: status }),
       element("p", { className: "muted", textContent: `${how}, ${lengthName(m.duration)}. Sent ${dayTime(m.created)}. First proposed: ${slotText(m.proposed[0])}. ${m.remind_most === 1 ? "One reminder" : "Two reminders"} a week, at ${clock(m.remind_at)}.` }),
+      element("h4", { textContent: "Times proposed to them" }), miniCalendar(m.proposed),
       element("p", { textContent: tally(m) }), ...m.groups.map(g => groupBlock(m, g)));
     node.dataset.id = m.id;
     if (m.editable) node.append(button("Edit proposal", () => edit(m)));
