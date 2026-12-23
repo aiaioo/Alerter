@@ -149,7 +149,8 @@ browsing history and alerts you to these patterns:
   into the coming week, and lists only the week's priority goals to paint with. It shows this week and next week (this week first) of the goals calendar and paints a goal's hours
   roughly, three hours at a time. If next week has no hours by Saturday, "Carry over this week's goals" appears, to copy this week's
   to it (rules in `allocate-core.js`, tested by `node test_allocate.js`). Below the calendar are tabs: Goals (cards, as on the Goals page, which keeps each goal's
-  details), Events, Meetings, Content, Progress, Commemorations and Shields.
+  details), Events, Meetings, Content, Progress, Commemorations and Shields. Turning from "Add tasks" to a goals mode changes
+  the Events tab over to Goals, and turning back changes it to Events; any other tab is left as it is.
 
   *The grip bar.* On a narrow screen, a dotted bar beside a calendar is dragged or swiped to scroll the page past it.
   It is on the right, unless the Account page's "Calendar grip bar" is set to the left.

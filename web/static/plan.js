@@ -629,7 +629,7 @@ let flashed = null;
 function renderActualBar() {
   const bar = $("actual-bar");
   // The month has no hours to paint, so painting is off there, and adding tasks is on in its place.
-  if (view === "month" && painting) { painting = false; adding = true; }
+  if (view === "month" && painting) { painting = false; adding = true; followMode(false); }
   bar.hidden = false;
   // Five modes, one always selected: making goals, choosing the week's priorities, roughly painting the goals calendar, painting
   // actual hours, or adding tasks to the calendar.
@@ -1101,6 +1101,7 @@ function addTasksButton() {
 // page is drawn again: the tabs below stay as they are.
 function setMode(mode) {
   const starting = mode === "allocate" && !allocating;
+  const wasAdding = adding;
   if (starting || (mode === "paint" && !painting)) modeSince = Date.now();
   // A mode that shows one of two weeks is entered on this week.
   if (starting) roughWeekShown = 0;
@@ -1115,6 +1116,7 @@ function setMode(mode) {
   if (allocating || planning) picked = selected = null;
   renderPicked();
   renderCalendar();
+  followMode(wasAdding);
   // In Make time for goals a goal's card can be clicked to paint with it.
   if (typeof markBrushCards === "function") markBrushCards();
 }
@@ -1142,13 +1144,26 @@ function showTab(id) {
   buildTabs();
   const frame = $("meeting-frame");
   if (id === "meetings" && !frame.src) frame.src = frame.dataset.src;
+  markTab();
+  render();
+}
+// Marks the chosen tab's button, and shows its panel alone.
+function markTab() {
   for (const node of $("tab-list").children) {
     const on = node.dataset.tab === tab;
     node.setAttribute("aria-selected", on);
     node.tabIndex = on ? 0 : -1;
     $(`tab-${node.dataset.tab}`).hidden = !on;
   }
-  render();
+}
+// Add tasks goes with the Events tab, and the other modes, which are about goals, with the Goals tab: turning from one kind
+// to the other changes these two over. Not through showTab, which would build the tabs early and draw everything again. The
+// goals' cards are drawn once the calendar is on the screen; the events' lists are kept drawn already.
+function followMode(wasAdding) {
+  if (adding === wasAdding || tab !== (adding ? "goals" : "events")) return;
+  tab = adding ? "events" : "goals";
+  markTab();
+  if (!adding && tabsBuilt) requestAnimationFrame(() => setTimeout(() => renderGoalTab()));
 }
 $("tab-list").append(...Object.entries(TABS).map(([id, text]) => {
   const node = button(text, () => showTab(id), { id: `tab-button-${id}`, role: "tab" });
@@ -1170,11 +1185,7 @@ $("tab-list").onkeydown = event => {
   showTab(ids[next]);
   $(`tab-button-${ids[next]}`).focus();
 };
-for (const node of $("tab-list").children) {
-  const on = node.dataset.tab === tab;
-  node.setAttribute("aria-selected", on);
-  node.tabIndex = on ? 0 : -1;
-}
+markTab();
 
 // ---- Editor ----
 
