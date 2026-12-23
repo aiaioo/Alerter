@@ -205,7 +205,9 @@ small { color: var(--muted); font-size: 0.8125rem; }
 .line > .col { flex: 1; min-width: 0; border-left: 1px solid var(--line); }
 .hours { flex: none; width: 4.5rem; color: var(--muted); font-size: 0.8125rem; }
 .hours span { display: block; }
-.scroll { max-height: 65vh; overflow-y: auto; scrollbar-gutter: stable; }
+/* --window-height is set in a page shown in a frame as tall as all it holds (the Plan page's Meetings tab), where vh would be
+   of the frame. */
+.scroll { max-height: calc(var(--window-height, 100vh) * .65); overflow-y: auto; scrollbar-gutter: stable; }
 /* The hours sit in a sunken well, like a Windows 3.1 window: shaded along the top
    and left, lit along the bottom and right, meeting at 45 degrees in the corners.
    The rows above have clear sides as wide, to keep the columns in line. */

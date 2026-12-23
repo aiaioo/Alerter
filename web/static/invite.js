@@ -152,8 +152,9 @@
       !long ? `paint at least ${lengthName(duration)} in one stretch on the calendar` : "",
       $("mode").value === "video" && url && (!url.startsWith("https://") || /\s/.test(url)) ? "make the video link start with https://, or leave it empty" : "",
     ].filter(Boolean);
-    $("send").disabled = sending || missing.length > 0;
-    $("missing").textContent = missing.length ? `To send: ${missing.join("; ")}.` : "";
+    $("send").disabled = $("send-top").disabled = sending || missing.length > 0;
+    $("missing").textContent = missing.length ? `To ${editing ? "save" : "send"}: ${missing.join("; ")}.` : "";
+    $("missing-top").textContent = editing ? $("missing").textContent : "";
   }
   // Typing and choosing, anywhere on the page.
   for (const type of ["input", "change"]) document.addEventListener(type, check);
@@ -207,12 +208,14 @@
     $("whom").hidden = Boolean(editing);
     $("replacing").hidden = !replaces;
     $("send").textContent = editing ? "Save changes" : "Send invitations";
+    $("send-top").textContent = "Save changes";
+    $("save-here").hidden = !editing;
     check();
   }
 
   $("stop-editing").onclick = () => { problem(""); clearForm(); };
 
-  $("send").onclick = async () => {
+  $("send").onclick = $("send-top").onclick = async () => {
     const edited = editing;
     let people = [];
     if (!edited) {
@@ -229,6 +232,7 @@
     check();
     $("done").textContent = "";
     $("send").textContent = edited ? "Saving…" : "Sending…";
+    if (edited) $("send-top").textContent = "Saving…";
     const sent = await post(edited ? `/api/invites/${edited.id}/edit` : "/api/invites",
       edited ? details() : { people, replaces, ...details() });
     sending = false;

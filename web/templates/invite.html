@@ -31,6 +31,12 @@
     <h2>Proposed times</h2>
     <p class="muted">Your timed events are shown as taken, without their details. The people invited see those taken times too.</p>
     {% set dotted = true %}{% include "_calendar.html" %}
+    {# While a sent invitation is edited: a second Save by the calendar, so that painting is not taken to save by itself. #}
+    <div id="save-here" hidden>
+      <p class="muted">Nothing is saved until you press Save changes. It saves the times and everything under “The meeting” below.</p>
+      <button type="button" class="primary" id="send-top" aria-describedby="missing-top">Save changes</button>
+      <p id="missing-top" class="muted" role="status"></p>
+    </div>
   </section>
   <section class="card">
     <h2>The meeting</h2>

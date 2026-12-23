@@ -1248,9 +1248,15 @@ $("tab-list").append(...Object.entries(TABS).map(([id, text]) => {
   return node;
 }));
 // The meeting page in its frame is as tall as it is.
+// The frame is as tall as what it holds, so its calendar is told the window's height, to be as tall as the one here.
+const tellMeetingHeight = () => $("meeting-frame").contentDocument?.documentElement?.style.setProperty("--window-height", `${innerHeight}px`);
+addEventListener("resize", tellMeetingHeight);
 $("meeting-frame").onload = () => {
   const doc = $("meeting-frame").contentDocument;
-  if (doc) new ResizeObserver(() => { $("meeting-frame").style.height = `${doc.documentElement.scrollHeight}px`; }).observe(doc.body);
+  if (!doc) return;
+  tellMeetingHeight();
+  // Its own height, not scrollHeight, which is never less than the frame's, so that the frame shrinks too.
+  new ResizeObserver(() => { $("meeting-frame").style.height = `${doc.documentElement.offsetHeight}px`; }).observe(doc.body);
 };
 // The arrow keys move along the tabs.
 $("tab-list").onkeydown = event => {
