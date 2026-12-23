@@ -284,7 +284,8 @@ body.dragging-event .times .chip { pointer-events: none; }
 button.number { border: 0; padding: 0 8px; margin-bottom: 2px; font-weight: 600; }
 dialog { width: min(28rem, calc(100% - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink); }
 dialog::backdrop { background: #0007; }
-#edit > label { display: grid; gap: 4px; margin-bottom: 12px; }
+/* The one column is no wider than the popup, however long a drop-down's options are. */
+#edit > label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 12px; }
 #edit fieldset#e-with { margin: 0 0 12px; padding: 0; border: 0; }
 #e-with legend { padding: 0; margin-bottom: 4px; }
 #e-people .person { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -830,8 +831,8 @@ a.task:hover span:first-child { color: var(--accent); }
 .hero-full { font-size: 0.8rem; }
 
 /* The border of a field on the Shepherds page flashes green as it is saved, or red if it couldn't be. */
-input.flash-saved, select.flash-saved, label.switch.flash-saved { animation: flash-field 1.5s ease-out; --flash: #22a559; }
-input.flash-failed, select.flash-failed, label.switch.flash-failed { animation: flash-field 1.5s ease-out; --flash: var(--danger); }
+input.flash-saved, select.flash-saved, textarea.flash-saved, label.switch.flash-saved, #e-with.flash-saved, #e-times.flash-saved { animation: flash-field 1.5s ease-out; --flash: #22a559; }
+input.flash-failed, select.flash-failed, textarea.flash-failed, label.switch.flash-failed, #e-with.flash-failed, #e-times.flash-failed { animation: flash-field 1.5s ease-out; --flash: var(--danger); }
 label.switch.flash-saved, label.switch.flash-failed { border-radius: 8px; }
 @keyframes flash-field { 0%, 40% { border-color: var(--flash); box-shadow: 0 0 0 3px var(--flash); } }
 

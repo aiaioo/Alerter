@@ -1,21 +1,18 @@
 // The Goal Shepherd's aims, and what it suggests today so that they are met (the Shepherds page, aims.js):
+//   goals     at least ACTIVE_GOALS goals are active (neither inactive nor completed)
 //   day       goals fill at least FILLED_SHARE of the waking hours of at least FILLED_DAYS days of the week ahead; a
 //             day short of that is named without naming a goal, and one later than tomorrow goes below the other
 //             suggestions
 //   dates     at least DATED_GOALS goals have a day to finish by
-//   priority  PRIORITIES of those goals are chosen as each week's priorities, and get time
 //   habits    at least HABIT_GOALS goals are active habit-forming (recurring) ones, which have a target such as three
 //             times a week or twice a month; HABIT_GOALS of them are among each week's priorities; and at least one of
 //             them is on the calendar this week and next
 //   late      a goal not completed by its end date is put off, by a week or a month
 // The priorities are those chosen on the Plan page (Prioritize goals).
 // Needs plan-core.js (addDays, addMonths), weeks-core.js (mondayOf, prioritiesOf) and routine-core.js (goalTarget).
-const DATED_GOALS = 6, PRIORITIES = 3, AIM_DAYS = 7;
+const ACTIVE_GOALS = 7, DATED_GOALS = 6, AIM_DAYS = 7;
+const DATES_ASKED = 3; // end dates are asked for this many goals at a time
 const FILLED_SHARE = 0.5, FILLED_DAYS = 5, HABIT_GOALS = 2;
-
-// The priorities chosen for the week of "today", as the ids of goals still open. "doc" is the "priorities" document.
-const prioritiesOn = (goals, doc, today) =>
-  prioritiesOf(doc, mondayOf(today)).filter(id => goals.some(g => g.id === id && !g.met)).slice(0, PRIORITIES);
 
 // One day's slots joined where they overlap, so that an hour given to two goals counts once; as wakingCover takes them.
 function joinedSlots(slots) {
@@ -43,14 +40,11 @@ const isHabit = goal => !goal.met && !goal.inactive && !!goalTarget(goal);
 // { goals, chosen (the "priorities" document), today, timedOn: day -> Set of the ids of goals with hours that day,
 //   filledOn: day -> the share (0 to 1) of that day's waking hours that goals fill, weeks: [this week's goals, next
 //   week's], each goal with that week's hours }
-// gives { status: { day, dates, priority, habits }, suggestions: [{ key, aim, title, goalId?, to, later? }] }.
+// gives { status: { goals, day, dates, habits }, suggestions: [{ key, aim, title, goalId?, to, later? }] }.
 // "title" is what the task is called if it is added to the list; "to" is where it is done ("plan", "goals", "priorities").
 function aimsToday({ goals, chosen, today, timedOn, filledOn, weeks }) {
   const open = goals.filter(g => !g.met);
   const dated = open.filter(g => g.due);
-  const ids = prioritiesOn(goals, chosen, today);
-  const priorities = open.filter(g => ids.includes(g.id));
-  const needed = Math.min(PRIORITIES, open.length);
   const suggestions = [];
   const suggest = (aim, key, title, to, goalId) => suggestions.push({ aim, key, title, to, ...(goalId ? { goalId } : {}) });
   const named = day => day === today ? "today" : day === addDays(today, 1) ? "tomorrow"
@@ -70,22 +64,15 @@ function aimsToday({ goals, chosen, today, timedOn, filledOn, weeks }) {
     // One further off than tomorrow can wait: it goes below the other suggestions.
     if (short[0] > addDays(today, 1)) suggestions.at(-1).later = true;
   }
-  if (open.length < DATED_GOALS) {
-    const more = DATED_GOALS - open.length;
-    suggest("dates", "new", `Add ${more} more ${more === 1 ? "goal" : "goals"}, to have ${DATED_GOALS} to work on`, "goals");
+  const active = open.filter(g => !g.inactive);
+  if (active.length < ACTIVE_GOALS) {
+    const more = ACTIVE_GOALS - active.length;
+    suggest("goals", "new", `Add ${more} more ${more === 1 ? "goal" : "goals"}, to have ${ACTIVE_GOALS} active`, "goals");
   }
   if (dated.length < DATED_GOALS) {
-    for (const goal of open.filter(g => !g.due).slice(0, Math.min(PRIORITIES, DATED_GOALS - dated.length))) {
+    for (const goal of open.filter(g => !g.due).slice(0, Math.min(DATES_ASKED, DATED_GOALS - dated.length))) {
       suggest("dates", `due:${goal.id}`, `Set an end date for ${goal.name}`, "goals", goal.id);
     }
-  }
-  if (ids.length < needed) {
-    suggest("priority", `priority:${mondayOf(today)}`, `Choose ${needed} priority ${needed === 1 ? "goal" : "goals"} for this week`, "priorities");
-  }
-  // A priority with no time today.
-  const timed = timedOn(today);
-  for (const goal of priorities.filter(g => !timed.has(g.id))) {
-    suggest("priority", `work:${goal.id}:${today}`, `Give time to your priority ${goal.name} today`, "plan", goal.id);
   }
   // Habit-forming goals: enough of them, enough among this week's priorities, and one on the calendar each week.
   const habits = goals.filter(isHabit);
@@ -108,13 +95,13 @@ function aimsToday({ goals, chosen, today, timedOn, filledOn, weeks }) {
   }
   return {
     status: {
+      goals: `${Math.min(active.length, ACTIVE_GOALS)} of ${ACTIVE_GOALS} active goals`,
       habits: `${Math.min(habits.length, HABIT_GOALS)} of ${HABIT_GOALS} habit-forming goals created, ${Math.min(prioritized.length, HABIT_GOALS)} of ${HABIT_GOALS} prioritized`,
       day: `${filled} of the next ${AIM_DAYS} days have goals in at least ${FILLED_SHARE * 100}% of their waking hours (the aim is ${FILLED_DAYS})`,
       dates: `${Math.min(dated.length, DATED_GOALS)} of ${DATED_GOALS} goals have an end date`,
-      priority: `${ids.length} of ${PRIORITIES} priorities chosen for this week`,
     },
     suggestions,
   };
 }
 
-if (typeof module !== "undefined") module.exports = { DATED_GOALS, PRIORITIES, FILLED_DAYS, prioritiesOn, joinedSlots, aimsToday, dueIn, withDue };
+if (typeof module !== "undefined") module.exports = { ACTIVE_GOALS, DATED_GOALS, FILLED_DAYS, joinedSlots, aimsToday, dueIn, withDue };

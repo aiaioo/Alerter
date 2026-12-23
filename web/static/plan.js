@@ -95,10 +95,12 @@ function pickUp(id, move = null) {
 
 // A click on an empty part of the calendar: put the picked thing there, or
 // remember the place for the next event chosen.
-function choose(date, time) {
+// "goal" is the goal whose area was clicked, if any: the new event is for it.
+function choose(date, time, goal) {
   if (picked) return place(date, time);
-  slot = { date, time };
-  $("quick-when").textContent = `New event, ${format(date, { weekday: "short", day: "numeric", month: "short" })}${time ? ` at ${time}` : ""}`;
+  slot = { date, time, goal };
+  const name = allGoals().find(g => g.id === goal)?.name;
+  $("quick-when").textContent = `New event, ${format(date, { weekday: "short", day: "numeric", month: "short" })}${time ? ` at ${time}` : ""}${name ? `, for ${name}` : ""}`;
   $("quick").showModal();
   $("title").focus();
 }
@@ -459,7 +461,7 @@ function actualHours(key) {
   if (!painting && !actualsNow()[week]) return [];
   const { slots, goals } = actualWeek(key);
   return slots.filter(([, day]) => day === weekdayOf(key)).map(([id, , start, end]) =>
-    ({ goal: { name: goals[id]?.name || "Goal", colour: goals[id]?.colour || "#888" }, s: { start, end }, actual: true }));
+    ({ goal: { id, name: goals[id]?.name || "Goal", colour: goals[id]?.colour || "#888" }, s: { start, end }, actual: true }));
 }
 
 // Whether a day's hours were painted over, so that they differ from the intended ones.
@@ -680,7 +682,8 @@ function showsDone(key) {
   return painting || !!(kept && (key <= todayKey() || paintedDay(key)));
 }
 
-function goalHours(key, from, to) {
+// The goals' areas on a day, between two times, each with the lane it takes beside those sharing its hours.
+function goalAreas(key, from, to) {
   // Painted hours are what was done: shown for today and days gone by in a painted week, for a later
   // day that was painted over, and wherever painting is on. Otherwise the hours the Goals page intends.
   const past = key < todayKey(), done = showsDone(key);
@@ -691,7 +694,21 @@ function goalHours(key, from, to) {
     .map(h => ({ ...h, time: timeOf(h.s.start), length: h.s.end - h.s.start }))
     .sort((a, b) => a.s.start - b.s.start || b.s.end - a.s.end);
   // A goal and its sub-goal may share hours, so those sit side by side.
-  return lanes(hours).map(({ o, lane, of }) => {
+  return lanes(hours);
+}
+
+// The goal whose area holds a time of day, which a task created there is for. Where goals share the time, "across" (0 to 1,
+// from the left of the day's column) says which was clicked; without it, the first.
+function goalAt(key, time, from = 0, to = 1440, across = 0) {
+  if (!time) return undefined;
+  const at = minutesOf(time);
+  const held = goalAreas(key, from, to).filter(({ o }) => o.s.start <= at && at < o.s.end);
+  const hit = held.find(({ lane, of }) => across < (lane + 1) / of) || held.at(-1);
+  return allGoals().some(g => g.id === hit?.o.goal.id) ? hit.o.goal.id : undefined;
+}
+
+function goalHours(key, from, to) {
+  return goalAreas(key, from, to).map(({ o, lane, of }) => {
     const { goal, s } = o;
     const top = Math.max(s.start, from), bottom = Math.min(s.end, to);
     const node = element("div", { className: `goal-hours${o.actual ? " actual" : ""}`, title: o.actual ? `${goal.name} (done)` : goal.name }, element("span", { textContent: goal.name }));
@@ -880,8 +897,9 @@ function timeGrid(keys, from, to) {
       const time = timeOf(m);
       // A click picks the quarter hour under the pointer (a press of Enter, with no pointer, the hour).
       const slot = button("", event => {
-        const down = (event.clientY - event.currentTarget.getBoundingClientRect().top) / HOUR;
-        choose(key, event.detail > 0 ? timeOf(m + Math.max(0, Math.min(3, Math.floor(down * 4))) * 15) : time);
+        const box = event.currentTarget.getBoundingClientRect(), down = (event.clientY - box.top) / HOUR;
+        const clicked = event.detail > 0 ? timeOf(m + Math.max(0, Math.min(3, Math.floor(down * 4))) * 15) : time;
+        choose(key, clicked, goalAt(key, clicked, from, to, event.detail > 0 ? (event.clientX - box.left) / box.width : 0));
       }, { className: "slot", style: `height:${HOUR}px` });
       slot.ariaLabel = `${format(key, { dateStyle: "full" })} at ${time}`;
       slot.title = time;
@@ -1152,10 +1170,13 @@ function placeName(repeat, place) {
   return `${weekly ? `${format(place.date, { weekday: "long" })}s` : REPEATS[repeat]}${time}, from ${day}`;
 }
 
-// The scheduled times, each of which can be marked for removal when saved.
+// An event's places, with those taken off since its details were opened, which can be kept after all.
+const allPlaces = task => [...task.places, ...editing.gone.filter(p => !task.places.some(q => q.id === p.id))];
+
+// The scheduled times, each of which can be taken off: at once, or for a new event when it is saved.
 function listTimes() {
   const { task, removing } = editing;
-  const places = [...task.places].sort((a, b) => `${a.date} ${a.time || ""}`.localeCompare(`${b.date} ${b.time || ""}`));
+  const places = allPlaces(task).sort((a, b) => `${a.date} ${a.time || ""}`.localeCompare(`${b.date} ${b.time || ""}`));
   $("e-times").hidden = !places.length;
   $("e-times").querySelector("summary").textContent = `Scheduled times (${places.length - removing.size})`;
   $("e-time-list").replaceChildren(...places.map(place => {
@@ -1163,6 +1184,7 @@ function listTimes() {
     const gone = removing.has(place.id);
     const toggle = button(gone ? "Keep" : "Remove", () => {
       removing[gone ? "delete" : "add"](place.id);
+      autosave($("e-times"));
       listTimes();
       $("e-time-list").querySelector(`[data-id="${place.id}"]`).focus();
     }, { ariaLabel: `${gone ? "Keep" : "Remove"} ${name}` });
@@ -1198,7 +1220,7 @@ function listPeople() {
     const name = person.name || person.email;
     return element("li", { className: "person" },
       element("span", {}, element("strong", { textContent: name }), person.name ? element("small", { className: "muted", textContent: ` ${person.email}` }) : ""),
-      button("Remove", () => ask(`Remove ${name} from this event?`, "Remove", () => { editing.people.splice(i, 1); listPeople(); $("e-p-name").focus(); }), { ariaLabel: `Remove ${name}` }));
+      button("Remove", () => ask(`Remove ${name} from this event?`, "Remove", () => { editing.people.splice(i, 1); listPeople(); autosave($("e-with")); $("e-p-name").focus(); }), { ariaLabel: `Remove ${name}` }));
   }));
 }
 
@@ -1238,8 +1260,9 @@ function showOrigin(task) {
 }
 
 function openEditor(id, occurrence = null, at = null) {
-  const task = at ? { id: newId(), title: "", repeat: "once", length: 30, due: null, dueTime: null, done: false, places: [] } : find(id);
-  editing = { task, occurrence, at, removing: new Set() };
+  // A new one made inside a goal's area on the calendar starts out for that goal.
+  const task = at ? { id: newId(), title: "", repeat: "once", length: 30, due: null, dueTime: null, done: false, places: [], goal: goalAt(at.date, at.time) } : find(id);
+  editing = { task, occurrence, at, removing: new Set(), gone: [], stale: false };
   $("e-times").open = false;
   listTimes();
   const repeats = task.repeat !== "once";
@@ -1278,20 +1301,33 @@ function openEditor(id, occurrence = null, at = null) {
   listPeople();
   showDetails(task.details);
   showOrigin(task);
-  // A repeat is ticked off one occurrence at a time, so only offer it for one.
-  $("e-done-line").hidden = Boolean(at) || (repeats && !occurrence);
   $("e-done").checked = occurrence ? occurrence.done : task.done;
   editing.done = $("e-done").checked;
   $("e-warning").hidden = true;
   $("e-confirm").hidden = true;
-  $("e-move-all").hidden = !occurrence || !repeats;
-  $("e-skip").hidden = !occurrence || !repeats;
-  $("e-remove").hidden = !occurrence;
-  $("e-clear").hidden = Boolean(occurrence) || !task.places.length;
+  showActions();
+  // An event there already is saved as it is changed; a new one when Save is pressed.
+  $("e-save").textContent = at ? "Save" : "Close";
+  for (const node of $("edit").querySelectorAll(".flash-saved, .flash-failed")) node.classList.remove("flash-saved", "flash-failed");
+  syncEditor();
+  editing.saved = formState();
+  $("editor").showModal();
+}
+
+function showActions() {
+  const { task, occurrence, at, stale } = editing;
+  const repeats = task.repeat !== "once";
+  // The occurrence clicked may have been taken off, or no longer be one once "How often" is changed.
+  const there = occurrence && task.places.some(p => p.id === occurrence.place.id);
+  const one = there && !stale;
+  // A repeat is ticked off one occurrence at a time, so only offer it for one.
+  $("e-done-line").hidden = Boolean(at) || (repeats && !one);
+  $("e-move-all").hidden = !one || !repeats;
+  $("e-skip").hidden = !one || !repeats;
+  $("e-remove").hidden = !there;
+  $("e-clear").hidden = Boolean(there) || !task.places.length;
   // A block on the calendar is only a link to the event: delete that from the list.
   $("e-delete").hidden = Boolean(at || occurrence);
-  syncEditor();
-  $("editor").showModal();
 }
 
 // Finishing by a date only makes sense for something done once.
@@ -1302,53 +1338,113 @@ function syncEditor() {
   $("e-finish").hidden = $("e-repeat").value !== "once";
 }
 
-function save(event) {
-  const title = $("e-title").value.trim();
+// The event as the details now say it, from "task" with "places". What cannot be taken as typed is left as it
+// was, and "problem" says why.
+function formEvent(task, places) {
+  let problem = "";
+  const title = $("e-title").value.trim() || task.title;
+  if (!$("e-title").value.trim()) problem = "Write what it is.";
   const repeat = $("e-repeat").value;
-  const due = repeat === "once" && $("e-due").value || null;
-  const dueTime = repeat === "once" && $("e-due-time").value || null;
+  let due = repeat === "once" && $("e-due").value || null;
+  let dueTime = repeat === "once" && $("e-due-time").value || null;
+  if (dueTime && !due) {
+    problem ||= "Pick the day to finish by, or clear the time.";
+    [due, dueTime] = [task.due, task.dueTime];
+  }
   const hours = repeat === "once" && Number($("e-hours").value) > 0 ? Number($("e-hours").value) : null;
   const days = repeat === "once" && Number($("e-days").value) > 0 ? Number($("e-days").value) : null;
-  const problem = !title ? "Write what it is." : dueTime && !due ? "Pick the day to finish by, or clear the time." : "";
-  if (problem) {
-    event.preventDefault();
-    $("e-warning").textContent = problem;
-    $("e-warning").hidden = false;
-    return;
-  }
-  const { task, occurrence, at } = editing;
   const length = Number($("e-length").value);
-  const link = $("e-link").value.trim();
+  let link = $("e-link").value.trim();
   if (link && !/^https:\/\//i.test(link)) {
-    event.preventDefault();
-    $("e-warning").textContent = "A meeting link must start with https://.";
-    $("e-warning").hidden = false;
-    return;
-  }
-  const personProblem = addPerson();
-  if (personProblem) {
-    event.preventDefault();
-    $("e-warning").textContent = personProblem;
-    $("e-warning").hidden = false;
-    return;
+    problem ||= "A meeting link must start with https://.";
+    link = task.link || "";
   }
   const travel = (Number($("e-travel-h").value) || 0) * 60 + (Number($("e-travel-m").value) || 0);
-  const meeting = { travel, where: $("e-where").value.trim(), how: $("e-how").value || meetingFields({ links: [link] }).how, link, people: editing.people };
+  const meeting = { travel, where: $("e-where").value.trim(), how: $("e-how").value || meetingFields({ links: [link] }).how, link, people: [...editing.people] };
   // The kind is kept as it was unless it has been changed.
   // A timed type is kept as "type"; moving off a birthday, anniversary or festival sets the kind to none.
   const chosen = $("e-kind").value, was = kindOf(task);
   const kind = OCCASIONS[chosen] ? (chosen === was ? {} : { kind: chosen }) : was ? { kind: "" } : {};
   const type = OCCASIONS[chosen] ? {} : { type: chosen };
-  let next = { ...task, ...meeting, ...kind, ...type, title, repeat, due, dueTime, hours, days, length, goal: $("e-goal").value || undefined, places: task.places.filter(p => !editing.removing.has(p.id)) };
+  let next = { ...task, ...meeting, ...kind, ...type, title, repeat, due, dueTime, hours, days, length, goal: $("e-goal").value || undefined, places };
   // A new pattern or length applies everywhere the event already is.
   if (repeat !== task.repeat) {
     next.done = false;
     next.places = next.places.map(p => ({ ...p, moved: {}, done: {} }));
   }
   if (length !== editing.length) next.places = next.places.map(p => ({ ...p, length, moved: {} }));
-  if ($("e-done").checked !== editing.done) next = withDone(next, occurrence?.place.id, occurrence?.orig, $("e-done").checked);
-  if (at) commit([...tasks, addPlace(next, at.date, at.time ?? null, newId)], `Added ${shortName(next)}`);
-  else replace(next, `Saved ${shortName(next)}`);
+  return { next, kind, length, problem };
+}
+
+function showWarning(problem) {
+  $("e-warning").textContent = problem;
+  $("e-warning").hidden = !problem;
+}
+
+// What is in the details, to tell whether anything has changed since it was last saved.
+const formState = () => JSON.stringify([...["title", "kind", "goal", "where", "travel-h", "travel-m", "how", "link", "due", "due-time", "hours", "days", "repeat", "length"]
+  .map(id => $(`e-${id}`).value), editing.people, [...editing.removing]]);
+
+// The border of what was changed flashes green once the server has it, red if it was not saved.
+function flashField(node, ok) {
+  if (!node) return;
+  node.classList.remove("flash-saved", "flash-failed");
+  void node.offsetWidth; // so that the flash starts over
+  node.classList.add(ok ? "flash-saved" : "flash-failed");
+}
+
+// Saves a change to an event that is there already, as soon as it is made. "field" is what was changed.
+// Returns the problem with what is typed, if any.
+function autosave(field) {
+  const task = !editing.at && find(editing.task.id);
+  if (!task) return "";
+  if (formState() === editing.saved) return "";
+  const all = allPlaces(task);
+  const { next, kind, length, problem } = formEvent(task, all.filter(p => !editing.removing.has(p.id)));
+  editing.gone = all.filter(p => editing.removing.has(p.id));
+  editing.length = length;
+  editing.saved = formState();
+  showWarning(problem);
+  // What was not taken as typed flashes red.
+  if (problem) flashField(field, false);
+  if (JSON.stringify(withTotal(next)) === JSON.stringify(task)) return problem;
+  const sent = replace(next, `Saved ${shortName(next)}`);
+  editing.task = find(task.id);
+  if (next.repeat !== task.repeat) {
+    editing.stale = true;
+    $("e-done").checked = editing.done = editing.task.done;
+  }
+  // A kind chosen here puts the event on the permanent list of birthdays and anniversaries.
+  if (kind.kind) updateOccasions(store, tasks);
+  if (next.how && $("e-how").value !== next.how) {
+    $("e-how").value = next.how;
+    editing.saved = formState();
+  }
+  showActions();
+  showOrigin(editing.task);
+  if (!problem) sent.then(() => flashField(field, !document.getElementById("store-warning")));
+  return problem;
+}
+
+// The Save button (Close, for an event there already) and Enter.
+function save(event) {
+  const personProblem = addPerson();
+  if (!editing.at) {
+    const problem = personProblem || autosave(null);
+    if (problem) {
+      event.preventDefault();
+      showWarning(problem);
+    }
+    return;
+  }
+  const { task, at } = editing;
+  const { next, kind, problem } = formEvent(task, task.places.filter(p => !editing.removing.has(p.id)));
+  if (problem || personProblem) {
+    event.preventDefault();
+    showWarning(problem || personProblem);
+    return;
+  }
+  commit([...tasks, addPlace(next, at.date, at.time ?? null, newId)], `Added ${shortName(next)}`);
   // A kind chosen here puts the event on the permanent list of birthdays and anniversaries.
   if (kind.kind) updateOccasions(store, tasks);
 }
@@ -1362,9 +1458,15 @@ function closeThen(action) {
 $("e-kind").onchange = syncEditor;
 $("e-p-add").onclick = () => {
   const problem = addPerson();
-  $("e-warning").textContent = problem;
-  $("e-warning").hidden = !problem;
+  showWarning(problem);
+  if (!problem) autosave($("e-with"));
 };
+// The new person's boxes are saved by "Add", and Done by its own switch.
+$("edit").addEventListener("change", event => {
+  if (!["e-done", "e-p-name", "e-p-email"].includes(event.target.id)) autosave(event.target);
+});
+// Closing with the cursor still in a box keeps what was typed there.
+$("editor").addEventListener("cancel", () => autosave(null));
 // Enter in the new person's boxes adds them, not saves the whole event.
 for (const box of [$("e-p-name"), $("e-p-email")]) box.onkeydown = event => { if (event.key === "Enter") { event.preventDefault(); $("e-p-add").click(); } };
 
@@ -1379,8 +1481,8 @@ $("add").onsubmit = event => {
   event.preventDefault();
   const title = $("title").value.trim();
   if (!title || !slot) return;
-  const { date, time } = slot;
-  const task = { id: newId(), title, repeat: "once", length: NEW_LENGTH, due: null, dueTime: null, done: false, places: [] };
+  const { date, time, goal } = slot;
+  const task = { id: newId(), title, repeat: "once", length: NEW_LENGTH, due: null, dueTime: null, done: false, places: [], ...(goal && { goal }) };
   slot = null;
   $("add").reset();
   $("quick").close();
@@ -1416,7 +1518,7 @@ $("undo").onclick = () => {
 };
 $("e-repeat").onchange = syncEditor;
 $("edit").onsubmit = save;
-$("e-close").onclick = () => $("editor").close();
+$("e-close").onclick = () => { autosave(null); $("editor").close(); };
 // Switching Done saves at once, and the capsule's border flashes green.
 $("e-done").onchange = () => {
   const { task, occurrence } = editing, value = $("e-done").checked;
