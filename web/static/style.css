@@ -284,6 +284,16 @@ body.dragging-event .times .chip { pointer-events: none; }
   cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   background: radial-gradient(circle, var(--muted) 2px, transparent 2.5px) 0 0 / 8px 10px repeat content-box, var(--inset); padding: 4px 0;
   box-shadow: inset 2px 2px 3px rgba(255, 255, 255, .35), inset -2px -2px 4px rgba(0, 0, 0, .3), 1px 2px 4px rgba(0, 0, 0, .3); }
+/* The held card's resize bars are big enough for a finger: they straddle its edges, so as to leave its words clear. */
+.times .chip.held { overflow: visible; z-index: 4; }
+.chip.held .handle { left: calc(50% - 40px); width: 80px; height: 22px; }
+.chip.held .handle.top { top: -12px; }
+.chip.held .handle.bottom { bottom: -12px; }
+.chip.held .handle::after { left: 50%; top: 5px; width: 44px; height: 10px; margin-left: -23px; border: 1px solid var(--accent); border-radius: 6px;
+  background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.times .chip.moving { box-shadow: 0 6px 16px rgba(0, 0, 0, .35); }
+.drag-time { position: absolute; right: 0; bottom: calc(100% + 12px); padding: 2px 8px; border-radius: 999px; background: var(--accent);
+  color: var(--on-accent); font-size: .85rem; font-weight: 600; line-height: 1.35; pointer-events: none; }
 /* While placing, fade what is already there. */
 .placing .times .chip { opacity: .6; }
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 40rem; }

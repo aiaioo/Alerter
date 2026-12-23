@@ -387,19 +387,22 @@ function grip(card, o) {
     const grab = minutesAt(home, down.clientY) - minutesOf(o.time);
     // The finger is beside the card, so the day is the one the card's own left edge is carried over.
     const beside = card.getBoundingClientRect().left + 4 - down.clientX;
-    const box = element("div", { className: "drop-preview", ariaHidden: "true" }, element("small"));
+    const when = element("div", { className: "drag-time", ariaHidden: "true" });
     let at = down, spot = null, moved = false, frame = 0;
     const show = () => {
       const x = at.clientX + beside;
       const column = [...$("grid").querySelectorAll(".col.times")].find(c => { const r = c.getBoundingClientRect(); return x >= r.left && x < r.right; });
-      if (!column) { spot = null; return box.remove(); }
+      if (!column) return;
       const first = Number(column.dataset.from), last = first + column.offsetHeight / HOUR * 60;
       const start = Math.max(first, Math.min(Math.floor(last / 15) * 15 - 15, Math.round((minutesAt(column, at.clientY) - grab) / 15) * 15));
       spot = { date: column.dataset.key, time: timeOf(start) };
-      box.style.top = `${(start - first) / 60 * HOUR}px`;
-      box.style.height = `${Math.min(o.length, last - start) / 60 * HOUR - 1}px`;
-      box.firstChild.textContent = `${spot.time} · ${o.length} min`;
-      if (box.parentElement !== column) column.append(box);
+      // The card and its grip go along, snapped to where they would land. They are only shifted, not taken out of their
+      // column, which would lose the finger's hold on the grip.
+      const shift = `translate(${column.offsetLeft - home.offsetLeft}px, ${(start - first) / 60 * HOUR - card.offsetTop}px)`;
+      card.style.transform = node.style.transform = shift;
+      card.classList.add("moving");
+      when.textContent = spot.time;
+      if (!when.isConnected) card.append(when);
     };
     // Held near the top or bottom of the hours, they scroll, so that every time can be reached.
     const scroll = () => {
@@ -417,9 +420,9 @@ function grip(card, o) {
     node.onpointerup = node.onpointercancel = end => {
       node.onpointermove = node.onpointerup = node.onpointercancel = null;
       cancelAnimationFrame(frame);
-      box.remove();
       resizing = false;
-      if (end.type === "pointercancel" || !moved || !spot || (spot.date === o.date && spot.time === o.time)) return;
+      // Not moved after all: the card goes back.
+      if (end.type === "pointercancel" || !moved || !spot || (spot.date === o.date && spot.time === o.time)) return renderCalendar();
       held = null;
       picked = { id: o.task.id, move: moveOf(o) };
       place(spot.date, spot.time);
@@ -1028,7 +1031,10 @@ function timeGrid(keys, from, to) {
       if (start >= from) node.append(handle(node, o, "top", from));
       if (end <= to) node.append(handle(node, o, "bottom", from));
       column.append(node);
-      if (narrow.matches && adding && held === chipKey(o)) column.append(grip(node, o));
+      if (narrow.matches && adding && held === chipKey(o)) {
+        node.classList.add("held"); // with bigger bars to resize it by
+        column.append(grip(node, o));
+      }
     }
     if (isToday && minutesNow() >= from && minutesNow() < to) {
       column.append(element("div", { className: "now", style: `top:${(minutesNow() - from) / 60 * HOUR}px` }));
