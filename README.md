@@ -37,7 +37,7 @@ browsing history and alerts you to these patterns:
   Plan page), end dates for six, two habit-forming goals
   among the week's priorities with one on the calendar, and a week's or a month's
   deferral of a
-  goal past its end date, in one click. "Ignore" drops a suggestion for the rest of the day. A suggestion can be added to the task
+  goal past its end date, in one click. "Ignore" drops a suggestion for the rest of the day. "On your task list" shows the task in the list on the Plan page. A suggestion can be added to the task
   list. The [Task Shepherd's aims](TASK_SHEPHERD.md) are suggested there too. Its daily check-in is shown there, and said aloud only if asked for. The
   Shepherds' alert settings are below, a tab each.
 - **Website alarms** — the alarms set on the website's Shepherds page (the Waker

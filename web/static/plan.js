@@ -221,6 +221,7 @@ function describe(task) {
 }
 
 let confirmingDone = null; // The event whose Done button is waiting to be confirmed.
+let sought = null; // The task a link asked to be shown in the list, till it has been.
 
 function row(task) {
   const done = task.repeat === "once" && task.done;
@@ -276,6 +277,7 @@ function row(task) {
   }
   actions.append(button("Details", () => openEditor(task.id), { className: "details-button", ariaLabel: `Details of ${shortName(task)}` }));
   const item = element("li", { className: done ? "done" : "" }, name, actions);
+  item.dataset.task = task.id;
   return done || narrow.matches ? item : draggable(item, task.id, null);
 }
 
@@ -309,14 +311,22 @@ function renderLists() {
   // The lists that fold away. Those marked true are open; after that, as left.
   renderLists.open ||= new Set();
   const nodes = [];
+  // The list with a sought task in it is drawn right through, and unfolded.
+  const seek = (title, id, list) => {
+    if (!sought || !list.some(t => t.id === sought)) return;
+    shownOf[id] = Infinity;
+    renderLists.open.add(title);
+  };
   const timeline = (title, id, list, mode) => {
     if (!list.length) return;
+    seek(title, id, list);
     const box = element("div", { id });
     nodes.push(element("h3", { textContent: `${title} (${list.length})` }), box);
     drawTimeline(box, timelineOf(list, mode, today), row, mode, today);
   };
   const folded = (title, id, list, mode) => {
     if (!list.length) return;
+    seek(title, id, list);
     const box = element("div", { id });
     const details = element("details", { open: renderLists.open.has(title) }, element("summary", { textContent: `${title} (${list.length})` }), box);
     details.ontoggle = () => renderLists.open[details.open ? "add" : "delete"](title);
@@ -334,6 +344,13 @@ function renderLists() {
   const occasions = tasks.length - plain.length;
   $("occasions").hidden = !occasions;
   $("occasions-count").textContent = occasions === 1 ? "1 birthday, anniversary or festival is kept" : `${occasions} birthdays, anniversaries and festivals are kept`;
+  const found = sought && [...$("lists").querySelectorAll("li[data-task]")].find(li => li.dataset.task === sought);
+  if (found) {
+    sought = null;
+    found.classList.add("flash-saved");
+    // Once the lists are laid out.
+    requestAnimationFrame(() => found.scrollIntoView({ block: "center" }));
+  }
 }
 
 // ---- Calendar ----
@@ -1615,6 +1632,13 @@ function openHash() {
     picked = { id, move: null };
     render();
     $("picked").scrollIntoView({ block: "nearest" });
+    return;
+  }
+  // "#task=" shows a task where it is in the list, which may not be built yet.
+  if (location.hash.startsWith("#task=")) {
+    sought = decodeURIComponent(location.hash.slice(6));
+    history.replaceState(null, "", location.pathname + location.search);
+    showTab("events");
     return;
   }
   if (location.hash !== "#create" && location.hash !== "#content") return;

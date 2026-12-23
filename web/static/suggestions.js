@@ -127,10 +127,13 @@ const shepherdSuggestions = (() => {
     const link = (to, goalId) => h("a", { href: LINKS[to][1](goalId), textContent: to === "goals" && !goalId ? "Open your goals" : LINKS[to][0] });
     const task = s.entry?.task, goalId = task ? goalsNow().find(g => g.id === task.goal)?.id : s.goalId;
     // An unfinished event or to-do, and a to-do that is waiting for a time, are on the list already.
-    const listed = Boolean(task || s.todo) || tasksNow().some(t => t.suggestion === s.key && !t.done);
+    const listed = task?.id ?? s.todo ?? tasksNow().find(t => t.suggestion === s.key && !t.done)?.id;
+    // Followed from a popup, which would otherwise stay over the page when that is the Plan page already.
+    const away = () => document.getElementById("suggestion-popup")?.close();
     const actions = [
       ...(task || s.todo ? [link("goals", goalId)] : LINKS[s.to] ? [link(s.to, goalId)] : []),
-      press(listed ? "On your task list ✓" : "Add to task list", () => addTask(s), { disabled: listed }),
+      listed ? h("a", { href: `/plan/#task=${encodeURIComponent(listed)}`, textContent: "On your task list ✓", onclick: away })
+        : press("Add to task list", () => addTask(s)),
       press("Ignore", () => ignore(s.key), { title: "Not again today", ariaLabel: `Ignore for today: ${s.title}` }),
     ];
     if (task) {
@@ -141,8 +144,7 @@ const shepherdSuggestions = (() => {
     }
     // One with no time yet: the Plan page opens with it picked up, to be put where it is clicked.
     if (s.todo) {
-      actions.push(h("a", { href: `/plan/#insert=${encodeURIComponent(s.todo)}`, textContent: "Put on calendar",
-        onclick: () => document.getElementById("suggestion-popup")?.close() }));
+      actions.push(h("a", { href: `/plan/#insert=${encodeURIComponent(s.todo)}`, textContent: "Put on calendar", onclick: away }));
     }
     // One click gives the goal an end date, or a later one.
     if (s.aim === "late" || s.key.startsWith("due:")) {
