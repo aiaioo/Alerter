@@ -462,13 +462,21 @@ function targetPanel(goal) {
   form.onsubmit = event => {
     event.preventDefault();
     const next = { amount: Number(amount.value), unit: unit.value, per: per.value };
-    amount.setCustomValidity(goalTarget({ type: goal.type, target: next }) ? "" : targetProblem(next.unit));
+    amount.setCustomValidity(goalTarget({ ...goal, target: next }) ? "" : targetProblem(next.unit));
     if (!amount.reportValidity()) return;
     change(goal.id, g => ({ ...g, target: next }));
   };
   const gap = t ? goalGap(goal) : null;
   const status = t ? element("p", { className: gap ? "late" : "muted", textContent: gap ?? "Your calendar has what you want." }) : element("p", { className: "muted", textContent: `No target. Say how often${units.includes("hours") ? ", or for how long," : ""} you want to work on it, and the Shepherd will ask you to put it on the calendar.` });
   return [status, form, ...(t ? [button("Clear target", () => change(goal.id, g => ({ ...g, target: undefined })))] : [])];
+}
+
+// The target's part of the goal's page. A habit-forming or keeping-in-touch goal always has the form; a goal of another type
+// has it once it is marked as recurrent.
+function targetSection(goal) {
+  if (isHabitType(goal) || goal.type === "Keeping-in-touch") return targetPanel(goal);
+  const recurrent = switchBox("Recurrent", goal.recurrent, on => change(goal.id, g => ({ ...g, recurrent: on })));
+  return [recurrent, ...(goal.recurrent ? targetPanel(goal) : [])];
 }
 
 // The risk of a goal slipping its day to finish by, and how it was worked out (goalRisk in routine-core.js), so that it can be checked.
@@ -576,7 +584,7 @@ function showGoal(goal) {
   $("d-type").replaceChildren(typeSelect(goal));
   $("d-panels").replaceChildren(
     ...(goal.met ? [] : LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))),
-    panel("Finish by", finishForm(goal), ...(!goal.met && takesTarget(goal) ? sub("Target", ...targetPanel(goal)) : [])),
+    panel("Finish by", finishForm(goal), ...(goal.met ? [] : sub("Target", ...targetSection(goal)))),
     panel("Risk of slipping the deadline", ...riskPanel(goal), ...sub("Put off", ...putOffPanel(goal))), panel("Progress", ...progressPanel(goal)), panel("Tasks and events", ...tasksPanel(goal)),
     panel("Travel", travelForm(goal)), panel("Hours each week", element("p", { className: "muted", textContent: "These are the hours on your goals calendar, the weekly template you paint on the Goals page. Hours changed only on the Plan page's calendar are not listed here." }), ...hoursPanel(goal)),
     ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal))]),

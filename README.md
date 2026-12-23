@@ -35,8 +35,8 @@ browsing history and alerts you to these patterns:
   ([its aims](GOAL_SHEPHERD.md), in `web/static/aims-core.js`): goals in half the waking hours of five of the next
   seven days (a short day later than tomorrow is listed last), seven active goals, three priorities each week (chosen on the
   Plan page), end dates for six, two habit-forming goals
-  (of that type, which takes a target such as 3 times a week; a Keeping-in-touch goal also takes one, in
-  times a week or a month, but does not count here)
+  (of that type, which takes a target such as 3 times a week; a Keeping-in-touch goal, or one marked
+  Recurrent on its page, also takes one, in times a week or a month, but does not count here)
   among the week's priorities with one on the calendar, and a week's or a month's
   deferral of a
   goal past its end date, in one click. "Ignore" drops a suggestion for the rest of the day. "On your task list" shows the task in the list on the Plan page. A suggestion can be added to the task

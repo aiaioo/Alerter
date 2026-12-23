@@ -138,7 +138,7 @@
         const next = { amount: Number(amount.value), unit: unit.value, per: per.value };
         const clearing = amount.value.trim() === "";
         if (clearing && !t) return;
-        amount.setCustomValidity(clearing || goalTarget({ type: goal.type, target: next }) ? "" : targetProblem(next.unit));
+        amount.setCustomValidity(clearing || goalTarget({ ...goal, target: next }) ? "" : targetProblem(next.unit));
         if (!amount.reportValidity()) return;
         change(goal.id, g => ({ ...g, target: clearing ? undefined : next })).then(() => flashField(goal.id, `[data-target="${name}"]`));
       };

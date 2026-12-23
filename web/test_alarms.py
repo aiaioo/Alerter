@@ -320,6 +320,8 @@ assert alarms.goal_target({**tgt("w", 3, "times", "week"), "type": "Work"}) is N
 assert alarms.goal_target({**tgt("h", 3, "times", "week"), "type": "Health"})
 touch = lambda unit, per: alarms.goal_target({**tgt("k", 2, unit, per), "type": "Keeping-in-touch"})
 assert touch("times", "week") and touch("times", "month") and not touch("times", "day") and not touch("hours", "week")
+assert alarms.goal_target({**tgt("r", 2, "times", "month"), "type": "Work", "recurrent": True})
+assert not alarms.goal_target({**tgt("r", 2, "hours", "week"), "type": "Work", "recurrent": True})
 assert said({**tgt("Study", 3, "times", "week"), "activity": active("2026-12-14")}) == {}
 assert said({**tgt("Study", 3, "times", "week"), "pausedUntil": "2026-12-20"}) == {}
 # The target comes before nothing listed or no hours, and after a day to finish by that is near.

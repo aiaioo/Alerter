@@ -302,6 +302,9 @@ const made = rr.alarmsFor("2026-12-14", rr.routineOf({ wakeMusic: "youtu.be/dQw4
   const touch = (unit, per) => r.goalTarget({ type: "Keeping-in-touch", target: { amount: 2, unit, per } });
   assert.ok(touch("times", "week") && touch("times", "month"));
   assert.deepEqual([touch("times", "day"), touch("hours", "week")], [null, null]);
+  // So does a goal of another type that is marked as recurrent.
+  assert.ok(r.goalTarget({ ...target, type: "Work", recurrent: true }));
+  assert.equal(r.goalTarget({ type: "Work", recurrent: true, target: { amount: 2, unit: "hours", per: "week" } }), null);
   assert.equal(r.goalTarget({ type: "Habit-forming", target: { amount: 1.5, unit: "times", per: "week" } }), null);
   assert.deepEqual(r.targetProgress(target), { value: 1, max: 3, text: "Target 3 times a week: 1 of 3 on the calendar" });
   assert.deepEqual(r.targetProgress({ ...target, target: { amount: 2.5, unit: "hours", per: "week" }, slots: [{ day: 1, start: 0, end: 90 }] }),

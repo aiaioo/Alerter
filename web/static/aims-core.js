@@ -10,7 +10,7 @@
 //             them is on the calendar this week and next
 //   late      a goal not completed by its end date is put off, by a week or a month
 // The priorities are those chosen on the Plan page (Prioritize goals).
-// Needs plan-core.js (addDays, addMonths), weeks-core.js (mondayOf, prioritiesOf) and routine-core.js (goalTarget, hoursText).
+// Needs plan-core.js (addDays, addMonths), weeks-core.js (mondayOf, prioritiesOf) and routine-core.js (isHabitType, goalTarget, hoursText).
 const ACTIVE_GOALS = 7, DATED_GOALS = 6, PRIORITIES = 3, AIM_DAYS = 7;
 const FILLED_SHARE = 0.5, FILLED_DAYS = 5, HABIT_GOALS = 2;
 
@@ -81,7 +81,7 @@ function withDue(goal, due, today) {
   return { ...goal, due, slips: [...(goal.slips || []), slip].slice(-50) };
 }
 
-const isHabit = goal => !goal.met && !goal.inactive && goal.type !== "Keeping-in-touch" && !!goalTarget(goal);
+const isHabit = goal => !goal.met && !goal.inactive && isHabitType(goal) && !!goalTarget(goal);
 
 // { goals, chosen (the "priorities" document), today, timedOn: day -> Set of the ids of goals with hours that day,
 //   filledOn: day -> the share (0 to 1) of that day's waking hours that goals fill, weeks: [this week's goals, next
