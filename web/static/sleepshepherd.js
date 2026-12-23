@@ -45,9 +45,38 @@ function eighthsStrip(draft) {
   return element("div", { className: "eighth-sleep", role: "img", ariaLabel: "The eighths of the day you sleep through, shaded" }, ...cells);
 }
 
+// A YouTube video to be played as soft music, in place of the tune, if a link is given.
+let stopLullaby = null;
+function lullabyLink(stage, mark) {
+  stopLullaby?.();
+  const input = element("input", { type: "url", value: stage.music || "", placeholder: "YouTube link (optional)", ariaLabel: `Lullaby for ${stage.name}: a YouTube link` });
+  const note = element("p", { className: "muted" });
+  const player = element("div", { className: "music-sample" });
+  const hear = button("Hear", () => {
+    if (stopLullaby) return stopLullaby();
+    const done = () => { stopLullaby = null; player.replaceChildren(); hear.textContent = "Hear"; };
+    const stop = playPrelude(`/player?v=${youtubeVideo(input.value)}`, done, player);
+    stopLullaby = () => { stop(); done(); };
+    hear.textContent = "Stop";
+  }, { ariaLabel: `Hear the lullaby for ${stage.name}` });
+  const show = () => {
+    const text = input.value.trim();
+    hear.disabled = !youtubeVideo(text);
+    note.textContent = !text ? "Without a link, a soft tune is played."
+      : youtubeVideo(text) ? "Played for the step's minutes (10 at most), in place of the tune. Press Hear to check that it can be played. With the browser extension, this needs version 2.1 of it."
+      : "That isn't a link to a YouTube video, so the soft tune will be played.";
+  };
+  const keep = () => { stage.music = input.value.trim() || undefined; mark(); };
+  // A link is saved as soon as it is whole, such as when pasted; anything else when the box is left.
+  input.oninput = () => { stopLullaby?.(); show(); if (!input.value.trim() || youtubeVideo(input.value)) keep(); };
+  input.onchange = () => { if ((input.value.trim() || undefined) !== stage.music) keep(); };
+  show();
+  return element("div", {}, element("div", { className: "routine-row" }, element("span", { textContent: "Lullaby" }), input, hear), note, player);
+}
+
 // One step of the sleep routine. Only the first step of getting ready asks for an answer; every
 // other step is quiet, so it has no repeat option.
-function sleepStage(list, i, { first, mark, redraw }) {
+function sleepStage(list, i, { first, music, mark, redraw }) {
   const stage = list[i];
   const name = element("input", { value: stage.name, required: true, ariaLabel: `Step ${i + 1} name` });
   name.onchange = () => { stage.name = name.value.trim() || stage.name; mark(); };
@@ -63,6 +92,7 @@ function sleepStage(list, i, { first, mark, redraw }) {
       soundSelect(`sound for ${stage.name}`, stage.sound, () => stage.say || stage.name, v => { stage.sound = v; redraw(); })),
     say,
   ];
+  if (music && stage.sound === "lullaby") parts.push(lullabyLink(stage, mark));
   if (first) {
     const after = element("input", { value: stage.afterHeard || "", placeholder: "What to say once heard (optional)", ariaLabel: "What to say once you have said you heard it" });
     after.onchange = () => { stage.afterHeard = after.value.trim() || undefined; mark(); };
@@ -104,7 +134,7 @@ const sleep = agentCard({
         element("div", { className: "stage-row" }, element("label", {}, "Takes ", bedMinutes, " min")),
         bedSay)),
       element("h3", { textContent: `3. In bed: ${times.then.length ? `from ${sleepClock(times.goToBed.end)} to ${sleepClock(times.end)}` : "no steps"}` }),
-      element("ul", { className: "items stages" }, ...draft.sleepAfter.map((_, i) => sleepStage(draft.sleepAfter, i, { first: false, mark, redraw }))),
+      element("ul", { className: "items stages" }, ...draft.sleepAfter.map((_, i) => sleepStage(draft.sleepAfter, i, { first: false, music: true, mark, redraw }))),
       addAfter,
       element("p", { className: "muted", textContent: "Only the first step asks you to say \"I heard you\", and repeats until you do. Every other step is said once: no popup, and nothing to answer." }),
     ];

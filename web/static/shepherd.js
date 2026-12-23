@@ -234,7 +234,7 @@ function draw() {
 
   // What sounds next today, from the routine and the goals' hours.
   const next = alarmsOn(keyOf(now)).find(a => a.at * 60 > seconds);
-  $("s-next").textContent = next ? `Next alarm: ${hhmm(next.at)}, ${next.text}` : "No more alarms today.";
+  $("s-next").textContent = next ? `Next alarm: ${hhmm(next.at)}, ${next.text || "Lullaby"}` : "No more alarms today.";
 
   // The night warning, from the evening (or when it is due, if that is earlier) until you wake: after midnight, last evening's.
   const tonight = alarmsOn(keyOf(now)).find(a => a.id.startsWith("night"));

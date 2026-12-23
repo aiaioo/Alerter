@@ -5,9 +5,14 @@
 
 // The kinds of goal, which only the website's Goals page needs to know (so that they can change
 // without the browser extension, which keeps no copy of this file, needing an update).
-const GOAL_TYPES = ["Work", "Health", "Study", "Research", "Personal", "Building", "Creating", "Filing", "Contributing", "Relaxing", "Socializing", "Exploring"];
-// Goals saved under these earlier names keep their type.
-const RENAMED = { Build: "Building", Help: "Contributing", Collaborating: "Contributing", "Social Cause": "Contributing", Relax: "Relaxing", Relaxation: "Relaxing", Exploration: "Exploring" };
+const GOAL_TYPES = ["Work", "Personal", "Habit-forming", "Study"];
+// Goals saved under the earlier types are shown as the nearest of these. What is saved is left as it is.
+const RENAMED = Object.fromEntries(Object.entries({
+  Work: ["Building", "Build", "Creating", "Filing", "Contributing", "Help", "Collaborating", "Social Cause"],
+  Study: ["Research", "Exploring", "Exploration"],
+  Personal: ["Relaxing", "Relax", "Relaxation", "Socializing"],
+  "Habit-forming": ["Health"],
+}).flatMap(([now, old]) => old.map(type => [type, now])));
 const typeOf = goal => GOAL_TYPES.includes(RENAMED[goal.type] || goal.type) ? RENAMED[goal.type] || goal.type : "Work";
 
 const STEP = 15;

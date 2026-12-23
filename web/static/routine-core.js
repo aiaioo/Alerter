@@ -523,7 +523,13 @@ function alarmsFor(key, routine, goals, tasks, shift, nextGoals = goals) {
   sleep.getReady.forEach((stage, i) => add(`sleepBefore${i}${bedTag}`, stage.start, stageText(stage), stage.sound, i === 0 && stage.repeat, undefined, i === 0 ? {
     defer: "sleep", ...(stage.afterHeard ? { afterHeard: stage.afterHeard } : {}) } : { quiet: true }));
   add(`bed${bedTag}`, sleep.goToBed.start, routine.bedSay || "Time to get into bed", routine.bedSound, false, undefined, { quiet: true });
-  sleep.then.forEach((stage, i) => add(`sleepAfter${i}${bedTag}`, stage.start, stageText(stage), stage.sound, false, undefined, { quiet: true, ...(stage.sound === "lullaby" ? { minutes: Number(stage.minutes) || 0 } : {}) }));
+  // Soft music may be a YouTube video instead of the tune: it is the alarm's "prelude", for the step's minutes (10 at
+  // most), with nothing said after it, so that any browser extension that plays preludes plays it too.
+  sleep.then.forEach((stage, i) => {
+    const lull = stage.sound === "lullaby", video = lull ? youtubeVideo(stage.music) : "", seconds = Math.min((Number(stage.minutes) || 0) * 60, 600);
+    add(`sleepAfter${i}${bedTag}`, stage.start, video ? "" : stageText(stage), video ? "voice" : stage.sound, false, undefined,
+      { quiet: true, ...(video ? { prelude: `/player?v=${video}&for=${seconds}` } : lull ? { minutes: Number(stage.minutes) || 0 } : {}) });
+  });
   const warn = Number(routine.warnMinutes) || 0, warnAgain = Number(routine.warnAgain) || 0;
   const began = wholeOf(routine.goalStartMinutes);
   for (const goal of goals.filter(g => !g.met && !g.inactive)) {

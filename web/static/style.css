@@ -600,12 +600,16 @@ footer { margin-top: 64px; text-align: center; }
 #alarm-banner p[hidden], #alarm-banner:not(:has(p:not([hidden]))) { display: none; }
 #alarm-banner iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
 .music-sample iframe { width: 100%; max-width: 20rem; aspect-ratio: 16 / 9; border: 0; }
+/* A lullaby from YouTube playing, at the foot of whichever page is open. */
+.lullaby-player { position: fixed; right: 12px; bottom: 12px; z-index: 15; display: grid; justify-items: end; gap: 6px; width: min(16rem, 70vw); padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 .routine-row input[type="url"] { flex: 1 1 14rem; min-width: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Switches: all on/off choices are sliders. The small ones sit in running text. */
 .switch.small { font-size: var(--text); font-weight: 400; }
 .routine-row + .switch, #routine > .switch, .travel-row { margin: 8px 0; }
+/* The wake routine's title, spaced as the switches below it are: their lines are 6px taller than its own. */
+#routine > h2 { margin: 11px 0; }
 .travel-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .travel-row .switch { flex: 1; }
 /* The space at the right of each row (the minutes of travel, or nothing) is the same, so that the switches line up. */

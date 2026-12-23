@@ -68,7 +68,9 @@ browsing history and alerts you to these patterns:
   charging on their chargers", which repeats until you say "I heard you", and
   then says "You don't have to respond to the rest."); going to bed ("pull the
   covers over you, and turn off the lights"); and what follows, by default 15
-  minutes of soft music (a slow, generated tune, which fades out). Only the
+  minutes of soft music (a slow, generated tune, which fades out). Instead of the tune,
+  the music step takes a YouTube link ("Lullaby"): the video plays for the step's minutes, 10 at most, fading in and
+  out, and again if it is shorter. The extension plays it from version 2.1. Only the
   first step asks for an answer. The rest are quiet, with no popup and no repeat
   option. The card shows the hours of sleep until your next wake-up (a working
   day's or a holiday's) and the eighths of the day, three hours each, that you
@@ -77,7 +79,7 @@ browsing history and alerts you to these patterns:
 
   *Music before the wake-up.* The wake routine takes a YouTube link ("Music
   first", one for working days and one for holidays). At wake-up time the song
-  plays once, and then the wake-up (with the first getting-ready step) sounds.
+  plays once, fading in and out gently, and then the wake-up (with the first getting-ready step) sounds.
   It sounds at once if the video can't be played (some don't allow it outside
   YouTube) or hasn't started within 20 seconds, and after 10 minutes at most.
   "I heard you" stops the song and the alarm. The song is played by a page of

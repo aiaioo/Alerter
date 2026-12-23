@@ -555,8 +555,14 @@ def alarms_for(key, routine, goals, tasks, shift=None, next_goals=None):
     add(f"bed{bed_tag}", bed, routine.get("bedSay") or BED_SAY, routine["bedSound"], False, None, {"quiet": True})
     at = bed + int(routine.get("bedMinutes") if routine.get("bedMinutes") is not None else 5)
     for i, st in enumerate(after):
-        add(f"sleepAfter{i}{bed_tag}", at, sleep_text(st), st.get("sound", "voice"), False, None,
-            {"quiet": True, **({"minutes": int(st.get("minutes") or 0)} if st.get("sound") == "lullaby" else {})})
+        # Soft music may be a YouTube video instead of the tune: it is the alarm's "prelude", for the step's minutes
+        # (10 at most), with nothing said after it (as in routine-core.js).
+        lull = st.get("sound") == "lullaby"
+        video = YOUTUBE_VIDEO.match(str(st.get("music") or "").strip()) if lull else None
+        extra = ({"prelude": f"/player?v={video[1]}&for={min(int(st.get('minutes') or 0) * 60, 600)}"} if video
+                 else {"minutes": int(st.get("minutes") or 0)} if lull else {})
+        add(f"sleepAfter{i}{bed_tag}", at, "" if video else sleep_text(st), "voice" if video else st.get("sound", "voice"), False, None,
+            {"quiet": True, **extra})
         at += int(st.get("minutes") or 0)
     warn, warn_again = int(routine["warnMinutes"] or 0), int(routine.get("warnAgain") or 0)
     began = _whole(routine.get("goalStartMinutes"))

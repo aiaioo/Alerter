@@ -40,7 +40,17 @@
   // "voiceName" is for trying one out; otherwise the routine's, else the best there is.
   // Soft music, which plays for a while, and can be stopped.
   let stopMusic = null;
-  window.stopMusic = () => { stopMusic?.(); stopMusic = null; };
+  let stopVideo = null; // A lullaby from YouTube, in a small box of its own with a button to stop it.
+  window.stopMusic = () => { stopMusic?.(); stopMusic = null; stopVideo?.(); stopVideo = null; };
+  function playLullabyVideo(url) {
+    window.stopMusic();
+    const box = Object.assign(document.createElement("div"), { className: "lullaby-player music-sample" });
+    const stop = Object.assign(document.createElement("button"), { type: "button", textContent: "Stop music", onclick: () => window.stopMusic() });
+    box.append(stop);
+    document.body.append(box);
+    const end = playPrelude(url, () => { box.remove(); stopVideo = null; }, box);
+    stopVideo = () => { end(); box.remove(); };
+  }
   // Music already playing stops when the Sleep Shepherd is switched off, or all alarms are, here or elsewhere.
   window.hushMusic = () => {
     const routine = routineOf(store.get("routine"));
@@ -314,6 +324,8 @@
       if (!claim(id)) continue;
       // Already heard on another device: nothing to sound.
       if ((await heardElsewhere()).includes(id)) continue;
+      // A lullaby plays where the user is, with no popup and nothing to sound after it.
+      if (alarm.prelude && alarm.quiet) { playLullabyVideo(alarm.prelude); continue; }
       const waking = /^(wake|stage\d+)(\+\d+)?$/.test(alarm.id);
       if (alarm.prelude || (waitingFor && waking)) { (waitingFor ||= []).push({ ...alarm, hid: id }); continue; }
       // A later step of waking up doesn't wait for a song still on: it ends it.
