@@ -5,7 +5,7 @@
 
 // The kinds of goal, which only the website's Goals page needs to know (so that they can change
 // without the browser extension, which keeps no copy of this file, needing an update).
-const GOAL_TYPES = ["Work", "Personal", "Habit-forming", "Study"];
+const GOAL_TYPES = ["Work", "Personal", "Keeping-in-touch", "Habit-forming", "Study"];
 // Goals saved under the earlier types are shown as the nearest of these. What is saved is left as it is.
 const RENAMED = Object.fromEntries(Object.entries({
   Work: ["Building", "Build", "Creating", "Filing", "Contributing", "Help", "Collaborating", "Social Cause"],

@@ -127,18 +127,18 @@
   // The goal's target, set on its card: saved as soon as a part is changed (an empty amount takes it away). The part changed has its
   // border flash green once the server has it, red if it couldn't be saved.
   function targetRow(goal) {
-    const t = goalTarget(goal);
+    const t = goalTarget(goal), { units, pers } = targetChoices(goal);
     const amount = element("input", { type: "number", min: 0.25, max: 744, step: 0.25, value: t?.amount ?? "", placeholder: "none", ariaLabel: `Target for ${goal.name}: how much` });
-    const unit = element("select", { ariaLabel: `Target for ${goal.name}: times or hours` }, new Option("times", "times", false, (t?.unit ?? "times") === "times"), new Option("hours", "hours", false, t?.unit === "hours"));
-    const per = element("select", { ariaLabel: `Target for ${goal.name}: a day, a week or a month` },
-      ...[["week", "a week"], ["day", "a day"], ["month", "a month"]].map(([v, text]) => new Option(text, v, false, (t?.per ?? "week") === v)));
+    const unit = element("select", { ariaLabel: `Target for ${goal.name}: times or hours` }, ...units.map(v => new Option(v, v, false, (t?.unit ?? "times") === v)));
+    const per = element("select", { ariaLabel: `Target for ${goal.name}: how often` },
+      ...pers.map(v => new Option(`a ${v}`, v, false, (t?.per ?? "week") === v)));
     for (const [name, node] of Object.entries({ amount, unit, per })) {
       node.dataset.target = name;
       node.onchange = () => {
         const next = { amount: Number(amount.value), unit: unit.value, per: per.value };
         const clearing = amount.value.trim() === "";
         if (clearing && !t) return;
-        amount.setCustomValidity(clearing || goalTarget({ type: "Habit-forming", target: next }) ? "" : targetProblem(next.unit));
+        amount.setCustomValidity(clearing || goalTarget({ type: goal.type, target: next }) ? "" : targetProblem(next.unit));
         if (!amount.reportValidity()) return;
         change(goal.id, g => ({ ...g, target: clearing ? undefined : next })).then(() => flashField(goal.id, `[data-target="${name}"]`));
       };

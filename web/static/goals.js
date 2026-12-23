@@ -453,21 +453,21 @@ function putOffPanel(goal) {
 // Shepherd asks for what is missing to be put on the calendar.
 const targetProblem = unit => unit === "times" ? "Times must be a whole number, at most 24 a day, 168 a week or 744 a month." : "At most 24 hours a day, 168 a week or 744 a month.";
 function targetPanel(goal) {
-  const t = goalTarget(goal);
+  const t = goalTarget(goal), { units, pers } = targetChoices(goal);
   const amount = element("input", { type: "number", min: 0.25, max: 744, step: 0.25, value: t?.amount ?? 3, required: true, ariaLabel: "How much" });
-  const unit = element("select", { ariaLabel: "Times or hours" }, new Option("times", "times", false, (t?.unit ?? "times") === "times"), new Option("hours", "hours", false, t?.unit === "hours"));
-  const per = element("select", { ariaLabel: "A day, a week or a month" }, new Option("a week", "week", false, (t?.per ?? "week") === "week"), new Option("a day", "day", false, t?.per === "day"), new Option("a month", "month", false, t?.per === "month"));
+  const unit = element("select", { ariaLabel: "Times or hours" }, ...units.map(v => new Option(v, v, false, (t?.unit ?? "times") === v)));
+  const per = element("select", { ariaLabel: "How often" }, ...pers.map(v => new Option(`a ${v}`, v, false, (t?.per ?? "week") === v)));
   const form = element("form", { className: "slot-form" }, element("label", {}, "I want to do it ", amount, unit, per),
     element("button", { className: "primary", textContent: "Save target" }));
   form.onsubmit = event => {
     event.preventDefault();
     const next = { amount: Number(amount.value), unit: unit.value, per: per.value };
-    amount.setCustomValidity(goalTarget({ type: "Habit-forming", target: next }) ? "" : targetProblem(next.unit));
+    amount.setCustomValidity(goalTarget({ type: goal.type, target: next }) ? "" : targetProblem(next.unit));
     if (!amount.reportValidity()) return;
     change(goal.id, g => ({ ...g, target: next }));
   };
   const gap = t ? goalGap(goal) : null;
-  const status = t ? element("p", { className: gap ? "late" : "muted", textContent: gap ?? "Your calendar has what you want." }) : element("p", { className: "muted", textContent: "No target. Say how often, or for how long, you want to work on it, and the Shepherd will ask you to put it on the calendar." });
+  const status = t ? element("p", { className: gap ? "late" : "muted", textContent: gap ?? "Your calendar has what you want." }) : element("p", { className: "muted", textContent: `No target. Say how often${units.includes("hours") ? ", or for how long," : ""} you want to work on it, and the Shepherd will ask you to put it on the calendar.` });
   return [status, form, ...(t ? [button("Clear target", () => change(goal.id, g => ({ ...g, target: undefined })))] : [])];
 }
 

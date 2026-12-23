@@ -210,11 +210,16 @@ TARGET_MAX = {"day": 24, "week": 168, "month": 744}
 def goal_target(goal):
     """What the user wants of a goal, from its "target": { amount, unit: "times" | "hours", per: "day" | "week" | "month" }, such
     as three times a week, three hours a day or two times a month; or None. The calendar is one week that repeats, so a month of it
-    is 52/12 weeks. Only a habit-forming goal has one ("Health" is what such goals were saved as before)."""
-    if goal.get("type") not in ("Habit-forming", "Health"):
+    is 52/12 weeks. Only a habit-forming goal ("Health" is what such goals were saved as before) and a keeping-in-touch one have one, the
+    latter only as times a week or a month."""
+    if goal.get("type") == "Keeping-in-touch":
+        units, pers = ("times",), ("week", "month")
+    elif goal.get("type") in ("Habit-forming", "Health"):
+        units, pers = ("times", "hours"), tuple(TARGET_MAX)
+    else:
         return None
     t = goal.get("target")
-    if not isinstance(t, dict) or t.get("unit") not in ("times", "hours") or t.get("per") not in TARGET_MAX:
+    if not isinstance(t, dict) or t.get("unit") not in units or t.get("per") not in pers:
         return None
     amount = t.get("amount")
     if isinstance(amount, bool) or not isinstance(amount, (int, float)) or not 0 < amount <= TARGET_MAX[t["per"]]:

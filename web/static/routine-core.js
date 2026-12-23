@@ -272,14 +272,16 @@ function withContentTime(goals, content) {
 
 // What the user wants of a goal, from its "target": { amount, unit: "times" | "hours", per: "day" | "week" | "month" }, such as three times
 // a week, three hours a day or two times a month; or null. The calendar is one week that repeats, so a month of it is 52/12 weeks.
-// Only a habit-forming goal has one ("Health" is what such goals were saved as before); what another goal has saved is left
-// there, and counts again if it is made habit-forming.
+// Only a habit-forming goal ("Health" is what such goals were saved as before) and a keeping-in-touch one have one, the latter
+// only as times a week or a month; what a goal has saved that its type does not take is left there, and counts again if the type does.
 const TARGET_MAX = { day: 24, week: 168, month: 744 };
-const takesTarget = goal => goal.type === "Habit-forming" || goal.type === "Health";
+// The units and periods a goal's type allows in its target, or null if it takes no target.
+const targetChoices = goal => goal.type === "Keeping-in-touch" ? { units: ["times"], pers: ["week", "month"] }
+  : goal.type === "Habit-forming" || goal.type === "Health" ? { units: ["times", "hours"], pers: ["week", "day", "month"] } : null;
+const takesTarget = goal => !!targetChoices(goal);
 function goalTarget(goal) {
-  if (!takesTarget(goal)) return null;
-  const t = goal.target;
-  if (!t || typeof t !== "object" || !["times", "hours"].includes(t.unit) || !Object.hasOwn(TARGET_MAX, t.per)) return null;
+  const allowed = targetChoices(goal), t = goal.target;
+  if (!allowed || !t || typeof t !== "object" || !allowed.units.includes(t.unit) || !allowed.pers.includes(t.per)) return null;
   if (typeof t.amount !== "number" || !(t.amount > 0 && t.amount <= TARGET_MAX[t.per])) return null;
   if (t.unit === "times" && !Number.isInteger(t.amount)) return null;
   return { amount: t.amount, unit: t.unit, per: t.per };
@@ -694,4 +696,4 @@ function routineLines(saved, weekday, record) {
   return lines;
 }
 
-if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, withContentTime, takesTarget, goalTarget, goalGap, targetProgress, goalRisk, goalProgress, goalCheckin, goalCheckins, popupSlot };
+if (typeof module !== "undefined") module.exports = { youtubeVideo, goalsForAlarms, DEFER_MINUTES, DEFER_KINDS, shiftOf, withShift, canDefer, laterBy, SOUNDS, DEFAULT_ROUTINE, routineOf, travelBands, routineBand, profileOn, stageTimes, morningState, lockWindow, stageText, spokenTime, timeMinutes, readyMinutes, sleepTimes, sleepMinutes, sleepEighths, hoursText, wakeText, isMeeting, farWarned, travelOf, alarmsFor, routineLines, meetingTimes, withContentTime, targetChoices, takesTarget, goalTarget, goalGap, targetProgress, goalRisk, goalProgress, goalCheckin, goalCheckins, popupSlot };

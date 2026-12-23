@@ -81,7 +81,7 @@ function withDue(goal, due, today) {
   return { ...goal, due, slips: [...(goal.slips || []), slip].slice(-50) };
 }
 
-const isHabit = goal => !goal.met && !goal.inactive && !!goalTarget(goal);
+const isHabit = goal => !goal.met && !goal.inactive && goal.type !== "Keeping-in-touch" && !!goalTarget(goal);
 
 // { goals, chosen (the "priorities" document), today, timedOn: day -> Set of the ids of goals with hours that day,
 //   filledOn: day -> the share (0 to 1) of that day's waking hours that goals fill, weeks: [this week's goals, next

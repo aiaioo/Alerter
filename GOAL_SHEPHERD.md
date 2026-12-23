@@ -16,7 +16,7 @@ goals at once count once, and travel does not count.
 
 With fewer than 3 open goals, the priorities asked for are as many as there are.
 
-A goal is **habit-forming** if it has a target on its page, such as 3 times a week, 2 hours a day or
+A goal is **habit-forming** if it is of that type and has a target on its page, such as 3 times a week, 2 hours a day or
 twice a month, and it is active (neither inactive nor completed). It is on the calendar in a week if it has any
 time there; this week and next are both checked.
 

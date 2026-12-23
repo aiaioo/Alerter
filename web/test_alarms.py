@@ -318,6 +318,8 @@ for bad in ({"amount": 0, "unit": "times", "per": "week"}, {"amount": 25, "unit"
     assert alarms.goal_target({"type": "Habit-forming", "target": bad}) is None and alarms.goal_gap({"type": "Habit-forming", "target": bad}) is None, bad
 assert alarms.goal_target({**tgt("w", 3, "times", "week"), "type": "Work"}) is None
 assert alarms.goal_target({**tgt("h", 3, "times", "week"), "type": "Health"})
+touch = lambda unit, per: alarms.goal_target({**tgt("k", 2, unit, per), "type": "Keeping-in-touch"})
+assert touch("times", "week") and touch("times", "month") and not touch("times", "day") and not touch("hours", "week")
 assert said({**tgt("Study", 3, "times", "week"), "activity": active("2026-12-14")}) == {}
 assert said({**tgt("Study", 3, "times", "week"), "pausedUntil": "2026-12-20"}) == {}
 # The target comes before nothing listed or no hours, and after a day to finish by that is near.
