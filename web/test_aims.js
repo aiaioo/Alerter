@@ -61,4 +61,13 @@ assert.deepEqual(asked(two, two, ["x", "y", "a", "b"]), []);
 assert.deepEqual(asked(unset), ["habit:this week", "habit:next week"]);
 assert.deepEqual(asked(two, unset), ["habit:next week"]);
 assert.equal(a.aimsToday({ goals: two, today, timedOn: all, filledOn: full }).status.habits, "2 of 2 habit-forming goals created, 0 of 2 prioritized");
+// The Task Shepherd: tasks cover half of the goals' time today, and of the priority goals' tomorrow.
+const block = (start, end) => ({ day: 3, start, end });
+assert.deepEqual(a.taskCover([block(600, 720), block(660, 780)], [{ start: 540, end: 630 }, { start: 600, end: 660 }]), { of: 180, covered: 60 });
+const side = (minutes, slots = [block(600, 720)]) => ({ slots, tasks: minutes ? [{ start: 600, end: 600 + minutes }] : [] });
+const covered = (now, next) => a.taskAims(today, { today: now, next });
+assert.deepEqual(covered(side(60), side(60)).suggestions, []);
+assert.deepEqual(covered(side(59), side(0)).suggestions.map(s => s.key), [`tasks:today:${today}`, "tasks:tomorrow:2026-12-17"]);
+assert.equal(covered(side(59), side(0, [])).status, "Tasks cover 49% of today's goal time");
+assert.deepEqual(covered(side(0, []), side(0, [])), { status: "", suggestions: [] });
 console.log("ok");

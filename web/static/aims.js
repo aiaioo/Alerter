@@ -1,4 +1,4 @@
-// The first section of the Shepherds page: the Goal Shepherd's suggestions for today (suggestions.js). Also the tabs of the Shepherds' settings, further down.
+// The first section of the Shepherds page: the Goal and Task Shepherds' suggestions for today (suggestions.js). Also the tabs of the Shepherds' settings, further down.
 (() => {
   const box = $("aims");
   const goalsNow = () => store.get("goals") || [];
@@ -13,7 +13,7 @@
     box.replaceChildren(
       element("h2", { textContent: "Suggested for today" }),
       goalsNow().some(g => !g.met)
-        ? element("p", { className: "muted", textContent: [status.goals, status.priority, status.dates, status.day, status.habits].filter(Boolean).join(" · ") })
+        ? element("p", { className: "muted", textContent: [status.goals, status.priority, status.dates, status.day, status.habits, status.tasks].filter(Boolean).join(" · ") })
         : element("p", {}, element("a", { href: "/goals/", textContent: "Make your first goal" }), " to get suggestions."),
       ...(moved ? [element("p", { role: "status", textContent: moved })] : []),
       suggestions.length ? element("ul", { className: "items" }, ...suggestions.map(s => shepherdSuggestions.row(s, text => { moved = text; })))

@@ -32,14 +32,16 @@
   function check() {
     if (document.visibilityState !== "visible" || document.querySelector("dialog[open]")) return;
     const routine = routineOf(store.get("routine"));
-    if (routine.endOfDayOn === false || routine.goalShepherdOn === false) return;
+    if (routine.endOfDayOn === false || (routine.goalShepherdOn === false && routine.taskShepherdOn === false)) return;
     const now = new Date(), today = keyOf(now);
     const slot = popupSlot(routine, shiftOf(store.get("shifts"), today), today, now.getHours() * 60 + now.getMinutes());
     const prefs = store.get("prefs") || {};
     if (!slot || prefs.suggestionPopup === slot) return;
     // Marked as it is shown, so that it comes once, whichever link is followed from it.
     store.set("prefs", { ...prefs, suggestionPopup: slot });
-    const top = shepherdSuggestions.all(now).suggestions.slice(0, TOP).map(s => s.key);
+    // A Shepherd that is off pops nothing up.
+    const top = shepherdSuggestions.all(now).suggestions.filter(s => routine[s.aim === "tasks" ? "taskShepherdOn" : "goalShepherdOn"] !== false)
+      .slice(0, TOP).map(s => s.key);
     if (top.length) show(top);
   }
   check();

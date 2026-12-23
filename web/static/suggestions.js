@@ -1,7 +1,7 @@
 // What the Goal Shepherd suggests today, and the row that shows each suggestion, for the Shepherds page (aims.js) and
 // the popups (suggestionpopup.js). First come events and to-dos of the last week that are over and not marked done, then
 // what aims-core.js suggests for the goals, then what the daily check-in would say. Needs plan-core.js, weeks-core.js,
-// routine-core.js, actual-core.js, timeline-core.js and aims-core.js.
+// routine-core.js, actual-core.js, timeline-core.js and aims-core.js. The Task Shepherd's own come after what is unfinished.
 const shepherdSuggestions = (() => {
   const h = (tag, props = {}, ...kids) => { const node = Object.assign(document.createElement(tag), props); node.append(...kids); return node; };
   const press = (textContent, onclick, props = {}) => h("button", { type: "button", textContent, onclick, ...props });
@@ -47,6 +47,16 @@ const shepherdSuggestions = (() => {
     return wakingCover(joinedSlots(goalsOn(day, today).flatMap(g => g.slots)), life) ?? 0;
   };
 
+  // What the Task Shepherd's aims say: how much of the goals' time today, and of the priority goals' time tomorrow, has
+  // tasks on the calendar. Done tasks count, as they were planned for that time.
+  function taskShepherd(today) {
+    const tomorrow = addDays(today, 1);
+    const picked = prioritiesOf(store.get(PRIORITY_KEY), mondayOf(tomorrow));
+    const on = (day, wanted) => ({ slots: goalsOn(day, today).filter(wanted).flatMap(g => g.slots),
+      tasks: dayPlan(tasksNow(), day).filter(o => o.time).map(o => ({ start: minutesOf(o.time), end: minutesOf(o.time) + (o.length || 60) })) });
+    return taskAims(today, { today: on(today, () => true), next: on(tomorrow, g => picked.includes(g.id)) });
+  }
+
   // The goals with the hours they have in a week, those adjusted on the Plan page included.
   function weekOf(monday, today) {
     const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map(day => ({ weekday: weekdayOf(day),
@@ -65,8 +75,9 @@ const shepherdSuggestions = (() => {
       if (kind === "plan" && suggestions.some(s => s.aim === "habits" && s.goalId === goal.id)) continue; // already asked for
       suggestions.push({ key: `check:${goal.id}:${kind}`, title: text, to: "goals", goalId: goal.id });
     }
+    const taskSide = routineOf(store.get("routine")).taskShepherdOn === false ? { status: "", suggestions: [] } : taskShepherd(today);
     // What can wait (later) goes last.
-    return { status, suggestions: [...overdue(date), ...suggestions].sort((a, b) => Boolean(a.later) - Boolean(b.later)) };
+    return { status: { ...status, tasks: taskSide.status }, suggestions: [...overdue(date), ...taskSide.suggestions, ...suggestions].sort((a, b) => Boolean(a.later) - Boolean(b.later)) };
   }
 
   function addTask(s) {

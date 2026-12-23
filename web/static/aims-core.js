@@ -10,7 +10,7 @@
 //             them is on the calendar this week and next
 //   late      a goal not completed by its end date is put off, by a week or a month
 // The priorities are those chosen on the Plan page (Prioritize goals).
-// Needs plan-core.js (addDays, addMonths), weeks-core.js (mondayOf, prioritiesOf) and routine-core.js (goalTarget).
+// Needs plan-core.js (addDays, addMonths), weeks-core.js (mondayOf, prioritiesOf) and routine-core.js (goalTarget, hoursText).
 const ACTIVE_GOALS = 7, DATED_GOALS = 6, PRIORITIES = 3, AIM_DAYS = 7;
 const FILLED_SHARE = 0.5, FILLED_DAYS = 5, HABIT_GOALS = 2;
 
@@ -27,6 +27,37 @@ function joinedSlots(slots) {
     else joined.push(["", day, start, end]);
   }
   return joined;
+}
+
+// The Task Shepherd's aims: tasks on the calendar cover at least TASK_SHARE of the goals' time today, and of the priority
+// goals' time the next day. Time given to two goals, or taken by two tasks, counts once.
+const TASK_SHARE = 0.5;
+
+// { of, covered }: the minutes of a day's goal slots, and how many of them its tasks' { start, end } overlap.
+function taskCover(slots, tasks) {
+  const busy = joinedSlots(tasks.map(t => ({ ...t, day: 0 })));
+  let of = 0, covered = 0;
+  for (const [, , start, end] of joinedSlots(slots)) {
+    of += end - start;
+    for (const [, , from, to] of busy) covered += Math.max(0, Math.min(end, to) - Math.max(start, from));
+  }
+  return { of, covered };
+}
+
+// today and next are each { slots, tasks } as taskCover takes them: all the goals' slots today, and the priority goals'
+// the next day. Gives { status, suggestions } as aimsToday does. A day with no such goal time has nothing to cover.
+function taskAims(day, { today, next }) {
+  const parts = [], suggestions = [];
+  for (const [name, date, { slots, tasks }, whose] of [["today", day, today, "goal"], ["tomorrow", addDays(day, 1), next, "priority goal"]]) {
+    const { of, covered } = taskCover(slots, tasks);
+    if (!of) continue;
+    // Rounded down, so that just short of the aim does not read as met.
+    parts.push(`${Math.floor(covered / of * 100)}% of ${name}'s ${whose} time`);
+    if (covered >= of * TASK_SHARE) continue;
+    suggestions.push({ aim: "tasks", key: `tasks:${name}:${date}`, to: "plan",
+      title: `Put tasks on the calendar ${name}: they cover ${hoursText(covered)} of ${hoursText(of)} of ${whose} time, and the aim is at least ${TASK_SHARE * 100}%` });
+  }
+  return { status: parts.length ? `Tasks cover ${parts.join(" and ")}` : "", suggestions };
 }
 
 // The end date a week or a month from today.
@@ -120,4 +151,4 @@ function aimsToday({ goals, chosen, today, timedOn, filledOn, weeks }) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { ACTIVE_GOALS, DATED_GOALS, PRIORITIES, FILLED_DAYS, prioritiesOn, joinedSlots, aimsToday, dueIn, withDue };
+if (typeof module !== "undefined") module.exports = { ACTIVE_GOALS, DATED_GOALS, PRIORITIES, FILLED_DAYS, prioritiesOn, joinedSlots, taskCover, taskAims, aimsToday, dueIn, withDue };
