@@ -148,6 +148,9 @@ browsing history and alerts you to these patterns:
   to it (rules in `allocate-core.js`, tested by `node test_allocate.js`). Below the calendar are tabs: Goals (cards, as on the Goals page, which keeps each goal's
   details), Events, Meetings, Content, Progress, Commemorations and Shields.
 
+  *The grip bar.* On a narrow screen, a dotted bar beside a calendar is dragged or swiped to scroll the page past it.
+  It is on the right, unless the Account page's "Calendar grip bar" is set to the left.
+
   *Actual weeks.* On the Plan page, "Adjust time for goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
   eraser, which leaves the time empty), with Undo for the strokes made since you switched to the mode (the

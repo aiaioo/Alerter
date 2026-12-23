@@ -228,6 +228,13 @@ assert b"saves-2026-12" not in ann.get("/plan/").data and b"saves-2026-12" in an
 assert 'action="/signin"' not in ann.get("/home/").get_data(as_text=True)
 for path in ("/home/", "/plan/", "/goals/", "/metrics/", "/account/"):
     assert ann.get(path).status_code == 200, path
+# The calendar's grip bar is on the right unless the account says left.
+assert "data-grip-side" not in ann.get("/plan/").get_data(as_text=True)
+assert 'value="right" checked' in ann.get("/account/").get_data(as_text=True)
+prefs = ann.get("/api/data").json.get("prefs", {"value": {}, "version": 0})
+assert ann.put("/api/data/prefs", json={"value": {**prefs["value"], "gripSide": "left"}, "version": prefs["version"]}).status_code == 200
+assert '<html lang="en" data-grip-side="left">' in ann.get("/plan/").get_data(as_text=True)
+assert 'value="left" checked' in ann.get("/account/").get_data(as_text=True)
 assert ann.get("/shields/").location == "/plan/#shields"
 assert b'id="tab-shields"' in ann.get("/plan/").data
 assert ann.get("/queue/").status_code == 404  # the saved content is a tab of the Plan page

@@ -187,16 +187,17 @@ small { color: var(--muted); font-size: 0.8125rem; }
 .picked { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; padding: 8px 14px;
   border: 2px dashed var(--accent); border-radius: 12px; font-weight: 600; }
 #grid { margin-top: 12px; overflow-x: auto; }
-/* On a narrow screen the calendar takes the swipes made on it, so a dotted strip to its left is left for scrolling the page past it
-   (a finger does that by itself; a mouse or pen is followed in scrollgrip.js). */
+/* On a narrow screen the calendar takes the swipes made on it, so a dotted strip beside it is left for scrolling the page past it, on the
+   right unless the account says left (a finger does that by itself; a mouse or pen is followed in scrollgrip.js). */
 .calendar-row { display: flex; gap: 6px; }
 .calendar-row > #grid { flex: 1; min-width: 0; }
 .page-grip { display: none; }
 @media (max-width: 820px) {
-  .page-grip { display: block; flex: none; box-sizing: border-box; width: 24px; margin: 12px 0 0 -10px; border: 1px solid var(--muted); border-radius: 12px;
+  .page-grip { display: block; flex: none; box-sizing: border-box; width: 24px; order: 1; margin: 12px -10px 0 0; border: 1px solid var(--muted); border-radius: 12px;
     cursor: grab; user-select: none; -webkit-user-select: none;
     background: radial-gradient(circle, var(--muted) 2px, transparent 2.5px) 0 0 / 11px 16px repeat content-box, var(--inset);
     box-shadow: inset 2px 2px 3px rgba(255, 255, 255, .35), inset -2px -2px 4px rgba(0, 0, 0, .3); }
+  :root[data-grip-side="left"] .page-grip { order: 0; margin: 12px 0 0 -10px; }
 }
 .timegrid.days-7 { min-width: 44rem; }
 .line { display: flex; }
@@ -521,6 +522,9 @@ button.paint-glow { border: 3px solid #22c55e; font-weight: 700; animation: pain
 .privacy h2 { margin: 36px 0 8px; }
 footer { margin-top: 64px; text-align: center; }
 .terms li { margin-bottom: 12px; max-width: 42rem; }
+#calendar-grip fieldset { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+#calendar-grip legend { padding: 0; margin-bottom: 4px; }
+#calendar-grip label { display: flex; align-items: center; gap: 8px; }
 .account img { max-width: 100%; height: auto; border-radius: 8px; }
 .home .account { max-width: none; }
 .home .account + p, .home .account ~ p { margin: 0 0 12px; }

@@ -135,7 +135,8 @@ def page(template, saves=None, instruction=None, **context):
         "UPDATE users SET instruction_views = instruction_views || jsonb_build_object(%s::text, "
         "COALESCE((instruction_views->>%s)::int, 0) + 1) WHERE id = %s RETURNING (instruction_views->>%s)::int",
         instruction, instruction, user, instruction)[0] <= INSTRUCTION_VIEWS
-    return render_template(template, user=user, docs=docs, show_instruction=show_instruction, theme=docs.get("prefs", {}).get("value", {}).get("theme"), **context)
+    return render_template(template, user=user, docs=docs, show_instruction=show_instruction, theme=docs.get("prefs", {}).get("value", {}).get("theme"),
+                           grip_side=docs.get("prefs", {}).get("value", {}).get("gripSide"), **context)
 
 
 # Opening the app goes to the Plan page; Home has its own address.

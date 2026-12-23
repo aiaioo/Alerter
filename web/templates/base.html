@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"{% if theme in ("light", "dark") %} data-saved-theme="{{ theme }}"{% endif %}>
+<html lang="en"{% if theme in ("light", "dark") %} data-saved-theme="{{ theme }}"{% endif %}{% if grip_side == "left" %} data-grip-side="left"{% endif %}>
 <head>
 {% if user %}<meta name="minclutter-user" content="{{ user }}">{% endif %}
 <meta charset="utf-8">

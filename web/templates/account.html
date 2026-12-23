@@ -13,6 +13,15 @@
   <button>Save</button>
   {% if named %}<p role="status">Saved.</p>{% endif %}
 </form>
+<section class="card account" id="calendar-grip">
+  <h2>Calendar grip bar</h2>
+  <p class="muted">On a narrow screen, a dotted bar beside the calendar is dragged or swiped to scroll past it.</p>
+  <fieldset>
+    <legend>Show the bar</legend>
+    <label><input type="radio" name="grip-side" value="left"{% if docs.get("prefs", {}).get("value", {}).get("gripSide") == "left" %} checked{% endif %}> Left of the calendar</label>
+    <label><input type="radio" name="grip-side" value="right"{% if docs.get("prefs", {}).get("value", {}).get("gripSide") != "left" %} checked{% endif %}> Right of the calendar</label>
+  </fieldset>
+</section>
 {% if changed %}<p role="status">Your password has been changed. Other browsers have been signed out.</p>{% endif %}
 {% if is_admin %}
 <section class="card account">
@@ -126,6 +135,10 @@
     if (gcalSwitch.disabled) document.getElementById("gcal-note").textContent =
       "This needs the Goal Shepherd extension, version 1.9 or later, in this browser. Install or update it, then reload this page.";
   }, 3000);
+
+  // Which side of the calendar the grip bar is on, kept with the account's other preferences.
+  for (const radio of document.querySelectorAll('input[name="grip-side"]'))
+    radio.onchange = () => store.set("prefs", { ...store.get("prefs"), gripSide: radio.value });
 
   // Copies the terminal command. Where the browser won't allow it, the command is selected to copy by hand.
   document.getElementById("copy-command")?.addEventListener("click", async () => {
