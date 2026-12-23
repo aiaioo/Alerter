@@ -901,9 +901,10 @@ button.add-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #f97316; }
 .meet-block.offered { background: color-mix(in srgb, #22a559 28%, transparent); border: 1px solid #22a559; }
 .meet-block.painted { background: var(--accent); color: var(--on-accent); font-weight: 600; z-index: 2; }
 .invite .share { display: grid; gap: 6px; margin: 12px 0; overflow-wrap: anywhere; }
-.invite summary { cursor: pointer; margin-bottom: 8px; }
 .status-group { margin: 12px 0; }
 .reminders-sent { flex-basis: 100%; }
+.proposal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 12px 0 6px; }
+.proposal-head h4 { margin: 0; }
 .reminders-sent ol { margin: 2px 0 0; padding-left: 1.5em; }
 /* The times proposed, on a sent invitation's card: small, and nothing in it can be changed. */
 .proposal-calendar { max-width: 22rem; max-height: 18rem; overflow-y: auto; font-size: 0.6875rem; line-height: 14px; }
@@ -913,6 +914,9 @@ button.add-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #f97316; }
 .proposal-times { position: relative; height: calc(var(--hours) * 14px); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line);
   background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 14px); }
 .proposal-day:last-child .proposal-times { border-right: 1px solid var(--line); }
+.legend i.key-proposed { background: color-mix(in srgb, #22a559 45%, transparent); }
+.legend i.key-confirmed { background: var(--accent); }
+.proposal-times i.confirmed { z-index: 1; border-color: var(--accent); background: var(--accent); }
 .proposal-times i { position: absolute; left: 1px; right: 1px; border: 1px solid #22a559; border-radius: 3px; background: color-mix(in srgb, #22a559 45%, transparent); }
 .status-person { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .status-person strong { flex: 1 1 12rem; min-width: 0; }

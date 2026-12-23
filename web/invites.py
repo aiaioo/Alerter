@@ -12,6 +12,9 @@ them again.
 Until someone answers, the sender may change everything but who is invited. Nobody is emailed
 about a change: each person's page, and any later reminder, shows the invitation as it now is.
 
+The sender is emailed a copy of each invitation sent. Its link shows the invitation as those
+invited see it, but answers for nobody: opening it counts only as the sender's own view.
+
 The people invited are in confirmation groups. Any one of a group answers for all of it, and the
 latest answer counts. When every group has picked proposed times, the meeting is at the earliest
 time, long enough, that all of them picked. A group may instead propose other times, which the
@@ -196,6 +199,16 @@ def allow_token(user_id, email):
     return f"{base64.urlsafe_b64encode(said.encode()).decode()}.{base64.urlsafe_b64encode(digest[:18]).decode()}"
 
 
+def copy_token(meeting_id):
+    """For the link in the sender's own copy of an invitation."""
+    digest = hmac.new(current_app.config["SECRET_KEY"].encode(), f"copy:{meeting_id}".encode(), hashlib.sha256).digest()
+    return f"{meeting_id}.{base64.urlsafe_b64encode(digest[:18]).decode()}"
+
+
+def copy_link(meeting, **query):
+    return meeting["base_url"] + url_for("invites.own_copy", token=copy_token(meeting["id"]), **query)
+
+
 def link(meeting, person, endpoint="invites.meet", **query):
     return meeting["base_url"] + url_for(endpoint, token=token_for(person["id"]), **query)
 
@@ -207,9 +220,9 @@ def button_html(href, text, colour="#3f5bd9"):
             f'background:{colour};color:#ffffff;font-weight:bold;text-decoration:none">{escape(text)}</a>')
 
 
-def calendar_html(meeting, person):
+def calendar_html(meeting, href, press="press a time to pick it"):
     """The weeks with proposed times, as a table (pictures are often not shown). A green time
-    links to the person's page with it picked."""
+    links to href(pick=that time), a page with it picked."""
     zone = ZoneInfo(meeting["timezone"])
     proposed, busy, duration = meeting["proposed"], meeting["busy"], meeting["duration"]
     days = {}  # date -> minutes of the day that have something proposed
@@ -235,7 +248,7 @@ def calendar_html(meeting, person):
                 pick = next((s for s in (t, t + QUARTER) if any(a <= s and s + duration <= b for a, b in proposed)), None)
                 if pick is not None:
                     at = datetime.fromtimestamp(pick * 60, zone)
-                    cells.append(f'<td style="{cell}background:#bfe8cd"><a href="{escape(link(meeting, person, pick=pick))}" '
+                    cells.append(f'<td style="{cell}background:#bfe8cd"><a href="{escape(href(pick=pick))}" '
                                  f'style="display:block;color:#0b5a2a">{at:%H:%M}</a></td>')
                 elif any(a < t + 30 and t < b for a, b in proposed):
                     cells.append(f'<td style="{cell}background:#e2f4e8">&nbsp;</td>')
@@ -247,7 +260,7 @@ def calendar_html(meeting, person):
         tables.append(f'<table cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px;margin:0 0 16px;table-layout:fixed">'
                       f'<tr><th style="{cell}"></th>{head}</tr>{"".join(body)}</table>')
     more = "<p>Later times are listed below and shown on your page.</p>" if len(weeks) > EMAIL_WEEKS else ""
-    return (f'<p style="font-size:13px"><b>Green:</b> proposed (press a time to pick it). '
+    return (f'<p style="font-size:13px"><b>Green:</b> proposed ({press}). '
             f'<b>Grey:</b> not available.</p>{"".join(tables)}{more}')
 
 
@@ -308,11 +321,33 @@ def send_invitation(meeting, person, people, subject_prefix="", wait=False):
     mail_person(meeting, person, subject_prefix + (meeting["subject"] or default_subject(meeting["user_id"])),
                 f"{meeting['sender']} is checking when you're free ({MODES[meeting['mode']]}).{group}",
                 extra_text=f"\n{in_zone}\n\nProposed times:\n{listed}\n\nNone of these? Propose others, or decline, on your page.",
-                extra_html=f'<p style="font-size:15px"><b>{escape(in_zone)}</b></p>' + calendar_html(meeting, person)
+                extra_html=f'<p style="font-size:15px"><b>{escape(in_zone)}</b></p>' + calendar_html(meeting, lambda **query: link(meeting, person, **query))
                 + f'<p><b>Proposed times</b><br>{"<br>".join(escape(span(s, meeting["timezone"])) for s in meeting["proposed"])}</p>'
                 + (f'<p style="white-space:pre-wrap">{escape(group.strip())}</p>' if group else "")
                 + f'<p>{button_html(link(meeting, person), "Propose other times")}{button_html(decline, "Decline", "#b3261e")}</p>',
                 wait=wait)
+
+
+def send_copy(meeting, people):
+    """The sender's own copy of an invitation just sent."""
+    mine = copy_link(meeting)
+    subject = meeting["subject"] or default_subject(meeting["user_id"])
+    invited = ", ".join(p["email"] for p in people)
+    opening = f"A copy of the invitation you sent to {invited}."
+    zone = zone_name(meeting["timezone"], meeting["proposed"][0][0])
+    in_zone = f"Times are in your time zone, {zone}."
+    note = "The link below is your own. Opening it counts only as you viewing the invitation, not anyone you invited."
+    message = meeting["message"].strip()
+    listed = [span(s, meeting["timezone"]) for s in meeting["proposed"]]
+    text = "\n".join([opening, "", *details(meeting), *(["", message] if message else []), "", in_zone, "",
+                      "Proposed times:", *(f"  {s}" for s in listed), "", note, f"View your copy: {mine}", ""])
+    html = (f'<div style="font-family:Arial,sans-serif;color:#1d1d1f;max-width:660px"><p>{escape(opening)}</p>'
+            f'<p>{"<br>".join(escape(line) for line in details(meeting))}</p>'
+            + (f'<p style="white-space:pre-wrap;border-left:4px solid #3f5bd9;padding-left:12px">{escape(message)}</p>' if message else "")
+            + f'<p style="font-size:15px"><b>{escape(in_zone)}</b></p>' + calendar_html(meeting, lambda **query: mine, "press one to view your copy")
+            + f'<p><b>Proposed times</b><br>{"<br>".join(escape(s) for s in listed)}</p>'
+            + f'<p>{escape(note)}</p><p>{button_html(mine, "View your copy")}</p></div>')
+    mailer.send_email(meeting["sender"], f"Your copy: {subject}", text, html=html)
 
 
 def mail_sender(meeting, subject, body, reply_to=None):
@@ -568,6 +603,7 @@ def create():
     meeting, everyone = meeting_by(meeting_id), invitees_of(meeting_id)
     for person in everyone:
         send_invitation(meeting, person, everyone)
+    send_copy(meeting, everyone)
     return jsonify(id=meeting_id)
 
 
@@ -640,7 +676,7 @@ def mine():
             "duration": m["duration"], "subject": m["subject"], "message": m["message"], "proposed": m["proposed"],
             "clash": m["status"] == "open" and all(a and a["answer"] == "yes" for a in answers.values())
                      and first_start(common, shortest) is None,
-            "created": ms(m["created_at"]), "remind_at": m["remind_at"], "remind_most": m["remind_most"],
+            "created": ms(m["created_at"]), "copy_viewed": ms(m["sender_viewed_at"]), "remind_at": m["remind_at"], "remind_most": m["remind_most"],
             "people": [{"email": p["email"], "group": p["grp"], "in_charge": p["in_charge"],
                         "stopped": opted_out(p["email"], user.id), "ask": may_ask(p["email"], user.id), "link": link(m, p), "viewed": ms(p["viewed_at"]),
                         "answer": p["answer"], "answered": ms(p["answered_at"]), "slots": p["slots"],
@@ -779,7 +815,8 @@ def meet_page(token, problem="", saved=False, status=200):
     data = {"zone": meeting["timezone"], "duration": meeting["duration"], "proposed": proposed, "busy": merge(meeting["busy"] + taken), "open": state == "open",
             "answer": answer and {"answer": answer["answer"], "slots": answer["slots"], "duration": length_of(answer, meeting)},
             "pick": request.args.get("pick", type=int), "start": meeting["start_at"]}
-    return render_template("meet.html", meeting=meeting, person=person, group=group, answer=answer, state=state, data=data,
+    data["seen"] = url_for("invites.seen", token=token)
+    return render_template("meet.html", copy=False, meeting=meeting, person=person, group=group, answer=answer, state=state, data=data,
                            mode=MODES[meeting["mode"]], length=lasting(meeting["duration"]), problem=problem, saved=saved, gone=gone,
                            sender_zone=zone_name(meeting["timezone"], meeting["start_at"] or meeting["proposed"][0][0]),
                            stop=url_for("invites.stop", token=token),
@@ -803,6 +840,41 @@ def seen(token):
     if not user or user.id != meeting["user_id"]:
         db().execute("UPDATE meeting_invitees SET viewed_at = coalesce(viewed_at, now()), seen_at = now() WHERE id = %s",
                      (person["id"],))
+    return jsonify(ok=True)
+
+
+def copied(token):
+    """The meeting whose sender's copy a link is for. 404 for a link that was not made here."""
+    number = token.split(".")[0]
+    if not (number.isascii() and number.isdigit() and len(number) < 16) or not hmac.compare_digest(token.encode(), copy_token(int(number)).encode()):
+        abort(404)
+    meeting = meeting_by(int(number))
+    if not meeting:
+        abort(404)
+    return meeting
+
+
+@bp.route("/meet/copy/<token>")
+def own_copy(token):
+    """The invitation as those invited see it, only to be looked at."""
+    meeting = copied(token)
+    proposed = future(meeting["proposed"])
+    state = meeting["status"] if meeting["status"] != "open" or proposed else "over"
+    taken = taken_by_meetings(meeting, [[now_minutes(), meeting["proposed"][-1][1] + 7 * 24 * 60]]) if state == "open" else []
+    data = {"zone": meeting["timezone"], "duration": meeting["duration"], "proposed": subtract(proposed, taken),
+            "busy": merge(meeting["busy"] + taken), "open": False, "answer": None, "pick": None, "start": meeting["start_at"],
+            "seen": url_for("invites.copy_seen", token=token)}
+    return render_template("meet.html", copy=True, meeting=meeting, person=None, group=[], answer=None, state=state, data=data,
+                           mode=MODES[meeting["mode"]], length=lasting(meeting["duration"]), problem="", saved=False, gone=False,
+                           sender_zone=zone_name(meeting["timezone"], meeting["start_at"] or meeting["proposed"][0][0]), flash=None)
+
+
+@bp.route("/api/meet/copy/<token>/seen", methods=["POST"])
+def copy_seen(token):
+    """Sent by the script of the sender's copy, as seen() is by an invited person's page."""
+    meeting = copied(token)
+    json_body()
+    db().execute("UPDATE meetings SET sender_viewed_at = coalesce(sender_viewed_at, now()) WHERE id = %s", (meeting["id"],))
     return jsonify(ok=True)
 
 

@@ -199,3 +199,6 @@ ALTER TABLE meetings ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 
 -- How many times the user has opened each page that carries a line of instruction ({"goals": 3,
 -- "plan": 1}), so that the line can go after the first few.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS instruction_views JSONB NOT NULL DEFAULT '{}';
+
+-- When the sender first opened their own copy of the invitation.
+ALTER TABLE meetings ADD COLUMN IF NOT EXISTS sender_viewed_at TIMESTAMPTZ;

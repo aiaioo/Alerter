@@ -279,8 +279,6 @@
 
   // ---- Share links ----
 
-  const shown = new Set(); // Invitations whose links are unfolded, kept over redraws.
-
   // A button that copies, and says so. Where copying is refused, the text is shown selected instead.
   function copyButton(label, text, box) {
     return button(label, async event => {
@@ -307,11 +305,9 @@
       return element("li", { className: "share" }, element("strong", { textContent: `Link for ${p.email}` }), box,
         element("div", { className: "actions" }, copyButton("Copy link", p.link, box), copyButton("Copy text to share", text, box)));
     });
-    const details = element("details", { open: shown.has(m.id) }, element("summary", { textContent: "Share links" }),
+    return element("div", {}, element("h4", { textContent: "Share links" }),
       element("p", { className: "muted", textContent: "Send each link only to its own person, in a private message: whoever opens it can answer as them." }),
       element("ul", { className: "items" }, ...rows));
-    details.ontoggle = () => shown[details.open ? "add" : "delete"](m.id);
-    return details;
   }
 
   // ---- Status cards ----
@@ -388,12 +384,16 @@
     const how = { video: "Video call", "in-person": "In person", phone: "Phone call" }[m.mode];
     const status = m.expired ? "Expired" : { open: m.clash ? "No time suits everyone" : "Waiting for answers", confirmed: m.start && `Confirmed: ${slotText([m.start, m.start + m.duration])}`,
       cancelled: "Cancelled", replaced: "Replaced by a newer invitation" }[m.status];
+    const confirmed = m.status === "confirmed" && m.start ? [m.start, m.start + m.duration] : null;
     const node = element("section", { className: "card status-card" }, element("h3", { textContent: status }),
       element("p", { className: "muted", textContent: `${how}, ${lengthName(m.duration)}. Sent ${dayTime(m.created)}. First proposed: ${slotText(m.proposed[0])}. ${m.remind_most === 1 ? "One reminder" : "Two reminders"} a week, at ${clock(m.remind_at)}.` }),
-      element("h4", { textContent: "Times proposed to them" }), miniCalendar(m.proposed),
-      element("p", { textContent: tally(m) }), ...m.groups.map(g => groupBlock(m, g)));
+      element("div", { className: "proposal-head" }, element("h4", { textContent: confirmed ? "Times proposed to them and time confirmed" : "Times proposed to them" }),
+        ...(m.editable ? [button("Edit proposal", () => edit(m))] : [])), miniCalendar(m.proposed, confirmed),
+      ...(confirmed ? [element("p", { className: "legend muted" },
+        element("span", {}, element("i", { className: "key-proposed" }), "Proposed"), element("span", {}, element("i", { className: "key-confirmed" }), "Confirmed"))] : []),
+      element("p", { textContent: tally(m) }),
+      ...(m.copy_viewed ? [element("p", { className: "muted", textContent: `You viewed your emailed copy on ${dayTime(m.copy_viewed)}.` })] : []), ...m.groups.map(g => groupBlock(m, g)));
     node.dataset.id = m.id;
-    if (m.editable) node.append(button("Edit proposal", () => edit(m)));
     if (m.finished) node.append(button("Remove", async () => {
       if (confirm("Remove this card from your list? Nobody is emailed, and your Plan page is not changed.") && await post(`/api/invites/${m.id}/remove`, {})) list();
     }));

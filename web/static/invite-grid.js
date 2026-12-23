@@ -44,25 +44,30 @@ function slotsOf(set) {
 const slotText = ([a, b]) => `${new Date(a * 60000).toLocaleDateString(undefined, { timeZone: shownZone, weekday: "short", day: "numeric", month: "short", year: "numeric" })}, ${clockOf(a / 15)} to ${clockOf(b / 15)}`;
 
 // A small calendar of slots, only to be looked at: a week to a table, Monday first, with just
-// the hours that have something in them.
-function miniCalendar(slots) {
+// the hours that have something in them. confirmed, if given, is the [start, end] settled on, drawn
+// over them; it need not be among them, as when other times were accepted.
+function miniCalendar(slots, confirmed) {
   const make = (tag, className, textContent = "") => Object.assign(document.createElement(tag), { className, textContent });
   const format = (key, o) => dateOf(key).toLocaleDateString(undefined, o);
   const mondayOf = key => addDays(key, -((weekdayOf(key) + 6) % 7));
   // Each day's stretches, as quarters of the day; one that runs past midnight is on both days.
-  const days = new Map();
-  for (const q of quartersOf(slots)) {
-    const p = partsOf(q * QUARTER_MS), key = dayKey(q * QUARTER_MS), i = p.hour * 4 + p.minute / 15;
-    const runs = days.get(key) ?? days.set(key, []).get(key);
-    if (runs.at(-1)?.end === i) runs.at(-1).end++;
-    else runs.push({ start: i, end: i + 1 });
-  }
-  const all = [...days.values()].flat();
+  const byDay = list => {
+    const days = new Map();
+    for (const q of [...quartersOf(list)].sort((a, b) => a - b)) {
+      const p = partsOf(q * QUARTER_MS), key = dayKey(q * QUARTER_MS), i = p.hour * 4 + p.minute / 15;
+      const runs = days.get(key) ?? days.set(key, []).get(key);
+      if (runs.at(-1)?.end === i) runs.at(-1).end++;
+      else runs.push({ start: i, end: i + 1 });
+    }
+    return days;
+  };
+  const proposed = byDay(slots), settled = byDay(confirmed ? [confirmed] : []);
+  const all = [...proposed.values(), ...settled.values()].flat();
   const first = Math.floor(Math.min(...all.map(r => r.start)) / 4) * 4, last = Math.ceil(Math.max(...all.map(r => r.end)) / 4) * 4;
   const node = make("div", "proposal-calendar");
   node.setAttribute("role", "img");
-  node.setAttribute("aria-label", `Proposed times: ${slots.map(slotText).join("; ")}`);
-  for (const monday of [...new Set([...days.keys()].sort().map(mondayOf))]) {
+  node.setAttribute("aria-label", `Proposed times: ${slots.map(slotText).join("; ")}${confirmed ? `. Confirmed: ${slotText(confirmed)}` : ""}`);
+  for (const monday of [...new Set([...proposed.keys(), ...settled.keys()].sort().map(mondayOf))]) {
     const week = make("div", "proposal-week");
     week.style.setProperty("--hours", (last - first) / 4);
     const hours = make("div", "proposal-hours");
@@ -73,11 +78,12 @@ function miniCalendar(slots) {
       const key = addDays(monday, n);
       const column = make("div", "proposal-day");
       const body = make("div", "proposal-times");
-      for (const { start, end } of days.get(key) ?? []) {
-        const block = make("i", "");
+      const runs = [[proposed, "", ""], [settled, "confirmed", "Confirmed: "]].flatMap(([days, kind, said]) => (days.get(key) ?? []).map(r => ({ ...r, kind, said })));
+      for (const { start, end, kind, said } of runs) {
+        const block = make("i", kind);
         block.style.top = `${(start - first) / (last - first) * 100}%`;
         block.style.height = `${(end - start) / (last - first) * 100}%`;
-        block.title = `${format(key, { weekday: "short", day: "numeric", month: "short" })}, ${timeOf(start * 15)} to ${timeOf(end * 15)}`;
+        block.title = `${said}${format(key, { weekday: "short", day: "numeric", month: "short" })}, ${timeOf(start * 15)} to ${timeOf(end * 15)}`;
         body.append(block);
       }
       column.append(make("b", "", format(key, { weekday: "narrow" }) + " " + format(key, { day: "numeric" })), body);

@@ -45,6 +45,10 @@ assert "https" in ann.post("/api/invites", json={**meeting, "url": "javascript:a
 assert "stretch" in ann.post("/api/invites", json={**meeting, "duration": 120}).json["error"]
 made = ann.post("/api/invites", json=meeting)
 assert made.status_code == 200, made.json
+copy = sent.pop()  # The sender's own.
+assert copy["to"] == "ann@host.example" and copy["subject"] == "Your copy: ann@host.example checking when you're free"
+own = re.search(r"/meet/copy/[\w.=-]+", copy["text"])[0]
+assert not re.search(r"/meet/\d", copy["text"] + copy["html"]) and "<table" in copy["html"]  # no invitee's link
 assert [m["to"] for m in sent] == ["bo@x.example", "cy@x.example", "di@y.example"]
 assert all(m["reply_to"] == "ann@host.example" for m in sent)
 assert sent[0]["subject"] == "ann@host.example checking when you're free"
@@ -64,6 +68,13 @@ assert views() == [False, False, False]
 assert guest.post(f"/api{links['bo']}/seen", json={}).status_code == 200
 assert guest.post("/api/meet/1.wrong/seen", json={}).status_code == 404
 assert views() == [True, False, False]
+# The sender's copy shows the invitation, and opening it counts only as the sender's view.
+shown = guest.get(own)
+assert shown.status_code == 200 and "Your copy" in shown.get_data(as_text=True) and 'id="answer"' not in shown.get_data(as_text=True)
+assert shown.headers["Referrer-Policy"] == "no-referrer" and guest.get(own[:-2] + "zz").status_code == 404
+assert ann.get("/api/invites").json["meetings"][0]["copy_viewed"] is None
+assert guest.post(f"/api{own}/seen", json={}).status_code == 200
+assert ann.get("/api/invites").json["meetings"][0]["copy_viewed"] and views() == [True, False, False]
 page = guest.get(links["bo"])
 assert page.status_code == 200 and "bo@x.example" in page.get_data(as_text=True) and page.headers["Referrer-Policy"] == "no-referrer"
 assert guest.get(links["bo"][:-2] + "zz").status_code == 404
@@ -292,7 +303,7 @@ zoneinfo.reset_tzpath()
 both = {**two, "slots": [[at(21), at(23)]], "people": [{"email": "jo@x.example", "group": 1, "in_charge": True}, {"email": "ka@x.example", "group": 2, "in_charge": True}]}
 sent.clear()
 assert ann.post("/api/invites", json=both).status_code == 200
-links["jo"], links["ka"] = (re.search(r"/meet/[\w.=-]+", m["text"])[0] for m in sent)
+links["jo"], links["ka"] = (re.search(r"/meet/[\w.=-]+", m["text"])[0] for m in sent if not m["subject"].startswith("Your copy"))
 assert answer("jo", "yes", [[at(21), at(21, 15)]]).status_code == 400  # shorter than asked, and no length given
 assert answer("jo", "yes", [[at(21), at(21, 15)]], 20).status_code == 400  # not quarters
 sent.clear()

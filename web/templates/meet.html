@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Meeting invitation{% endblock %}
 {% block heading %}Meeting invitation{% endblock %}
-{% block tagline %}From {{ meeting.sender }}, for {{ person.email }}.{% endblock %}
+{% block tagline %}{% if copy %}Your copy of the invitation you sent.{% else %}From {{ meeting.sender }}, for {{ person.email }}.{% endif %}{% endblock %}
 {% block content %}
 <div class="planner invite">
+  {% if copy %}<p class="muted">This is only for looking at: it answers for nobody. The answers are on the card for this invitation, on the meeting page.</p>{% endif %}
   <section class="card{% if flash %} sent-flash flash-{{ flash }}{% endif %}">
     {% if problem %}<p class="alert" role="alert">{{ problem }}</p>{% endif %}
     {% if state == "confirmed" %}<h2 id="confirmed" data-start="{{ meeting.start_at }}">The meeting is confirmed.</h2>
@@ -20,7 +21,7 @@
     {% if answer %}<p>{{ "You" if answer.id == person.id else answer.email }} {{ {"yes": "picked times", "no": "declined", "counter": "proposed other times"}[answer.answer] }}.{% if state == "open" %} You can change the answer.{% endif %}</p>{% endif %}
   </section>
   <section class="card calendar">
-    {% if state == "open" %}
+    {% if state == "open" and not copy %}
     <p><label class="inline"><input type="radio" name="kind" value="yes" checked> Pick from the proposed times</label>
       &nbsp; <label class="inline"><input type="radio" name="kind" value="counter"> None work: propose other times</label></p>
     <p class="muted">Paint every time that suits you. The meeting takes the earliest one that suits everyone.</p>
@@ -29,7 +30,7 @@
     <p class="muted">{{ meeting.sender }} is in {{ sender_zone }}.</p>
     {% include "_calendar.html" %}
   </section>
-  {% if state == "open" %}
+  {% if state == "open" and not copy %}
   <section class="card">
     <p id="chosen" class="message"></p>
     <p id="short" class="alert" role="alert" hidden></p>
@@ -43,8 +44,10 @@
     </form>
   </section>
   {% endif %}
+  {% if not copy %}
   <p class="muted">{{ meeting.sender }} can see when you have opened this page, and your answer.</p>
   <p><a href="{{ stop }}">I do not wish to receive any further emails from this person.</a></p>
+  {% endif %}
 </div>
 {% endblock %}
 {% block scripts %}
