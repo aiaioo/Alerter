@@ -992,10 +992,12 @@ progress { width: 100%; }
 
 /* The goal capsule, on the right of the bar at the top of the calendar. */
 /* On the same line as the paint and add-tasks buttons when there is room. */
-.bar-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.bar-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; column-gap: 8px; }
 .bar-row > .actual-bar { flex: 1 1 auto; }
-/* "Coordinate meeting" keeps to the right of the line it is on. */
+/* "Coordinate meeting" keeps to the right of the line it is on. On a line of its own it has the same space above as below:
+   only its own margins, as there is no row gap, and the bar over it gives up its bottom margin. */
 .bar-row > #coordinate { margin: 8px 0 8px auto; }
+.bar-row:has(> #coordinate:not([hidden])) > .actual-bar { margin-bottom: 0; }
 
 .mode-switch { display: inline-flex; flex-wrap: wrap; gap: 0; row-gap: 4px; }
 .mode-switch button { border-radius: 0; }
