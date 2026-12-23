@@ -793,7 +793,12 @@ a.task:hover span:first-child { color: var(--accent); }
 .task-actions a { padding: 5px 12px; font-size: 0.8125rem; color: var(--muted); text-decoration: none; }
 .task-actions a:hover { color: var(--accent); }
 .todo li > .confirm { margin: 0; border-radius: 0; }
-.task-actions .pending-capsule { align-self: center; margin: 2px 6px; }
+.task-actions:has(> .pending-capsule) { flex-wrap: wrap; }
+/* "Confirm Done" takes a line of its own below the other buttons, so that a narrow card does not squeeze it to a dot. */
+.task-actions .pending-capsule { order: 1; flex: 1 0 calc(100% - 12px); margin: 6px; }
+.task-actions .pending-capsule button { padding: 8px 14px; font-size: 0.875rem; }
+.task-actions .pending-capsule .confirm-move { flex: 1; color: var(--card); }
+.task-actions .pending-capsule .cancel-move { flex: none; min-width: 3rem; color: var(--danger); }
 #people-lists > details { margin-top: 14px; }
 .row > select { max-width: 11rem; }
 .row > .when { flex: 1 1 100%; }
