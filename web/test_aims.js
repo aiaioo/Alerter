@@ -70,4 +70,12 @@ assert.deepEqual(covered(side(60), side(60)).suggestions, []);
 assert.deepEqual(covered(side(59), side(0)).suggestions.map(s => s.key), [`tasks:today:${today}`, "tasks:tomorrow:2026-12-17"]);
 assert.equal(covered(side(59), side(0, [])).status, "Tasks cover 49% of today's goal time");
 assert.deepEqual(covered(side(0, []), side(0, [])), { status: "", suggestions: [] });
+// Three of the to-dos with no time are put to the user each week: the same through the week, and one gone makes room.
+const todos = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, title: `T${i}` }));
+const put = (day, list = todos) => a.todoAims(day, list).map(s => s.todo);
+assert.equal(put(today).length, 3);
+assert.deepEqual(put("2026-12-20"), put("2026-12-14"));
+assert.deepEqual(put(today, todos.filter(t => t.id !== put(today)[0])).slice(0, 2), put(today).slice(1));
+assert.equal(new Set(Array.from({ length: 30 }, (_, i) => put(`2027-${String(1 + Math.floor(i / 4)).padStart(2, "0")}-${String(1 + i % 4 * 7).padStart(2, "0")}`)).flat()).size, 8);
+assert.deepEqual([put(today, todos.slice(0, 2)).length, put(today, [])], [2, []]);
 console.log("ok");

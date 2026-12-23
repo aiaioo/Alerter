@@ -1605,6 +1605,18 @@ function openHash() {
     history.replaceState(null, "", location.pathname + location.search);
     return openMeetings();
   }
+  // "#insert=" (from a Shepherd's suggestion) picks up a to-do, so that the next click on the calendar places it.
+  if (location.hash.startsWith("#insert=")) {
+    const id = decodeURIComponent(location.hash.slice(8));
+    history.replaceState(null, "", location.pathname + location.search);
+    if (!find(id)) return;
+    painting = allocating = false;
+    planning = selected = null;
+    picked = { id, move: null };
+    render();
+    $("picked").scrollIntoView({ block: "nearest" });
+    return;
+  }
   if (location.hash !== "#create" && location.hash !== "#content") return;
   const create = location.hash === "#create";
   history.replaceState(null, "", location.pathname + location.search);

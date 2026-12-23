@@ -37,7 +37,7 @@ browsing history and alerts you to these patterns:
   Plan page), end dates for six, two habit-forming goals
   among the week's priorities with one on the calendar, and a week's or a month's
   deferral of a
-  goal past its end date, in one click. A suggestion can be added to the task
+  goal past its end date, in one click. "Ignore" drops a suggestion for the rest of the day. A suggestion can be added to the task
   list. The [Task Shepherd's aims](TASK_SHEPHERD.md) are suggested there too. Its daily check-in is shown there, and said aloud only if asked for. The
   Shepherds' alert settings are below, a tab each.
 - **Website alarms** — the alarms set on the website's Shepherds page (the Waker
@@ -130,8 +130,8 @@ browsing history and alerts you to these patterns:
   times, propose others, decline, or ask for no more emails. People are in confirmation groups: any one answers for the group,
   and the person in charge alone gets reminders, at a time of day the sender chooses (6:00 in the sender's time zone if none), two a week by default, or one, the first no later than a quarter of the way through the period proposed; the status card shows what each led to. Anyone can stop a sender's emails; the sender is told and may ask once to be allowed again. Until someone answers (or declines), the sender can edit everything but who is invited; nobody is emailed about a change, which their links and any later reminder show. "Edit proposal" paints the old times on the calendar, past ones too, to be erased with the Eraser or added to (times that have passed or been taken are not saved). Whoever answers may choose another length. The meeting is confirmed at the earliest time every group picked, at the shortest length any chose,
   skipping times that any meeting on your calendar has since taken,
-  and is then put on your Plan page (cancelling it on `/invite/` takes it off). Each sent invitation has a card with a small, view-only calendar of the times proposed (and, once confirmed, the time confirmed), the date and time of every reminder sent, and who has opened their page,
-  picked a time, proposed others or declined. Under it, "Share links" gives each person's own link, to copy alone or in a message to send them. Senders
+  and is then put on your Plan page (cancelling it on `/invite/` takes it off). The calendar you propose on shades, with scattered dots, the times of invitations still awaiting a time, darker where several overlap; a time that a meeting takes is dropped from the other invitations (and comes back if that meeting is cancelled). Each sent invitation has a card with a small, view-only calendar of the times proposed (and, once confirmed, the time confirmed), the date and time of every reminder sent, and who has opened their page,
+  picked a time, proposed others or declined. Under each person on it is their own link to the meeting, to copy alone or in a message to send them. Senders
   confirm their own address once, and can invite at most 200 people a day. Email clients run no scripts, so painting happens
   on the web page; the email's calendar is a table whose times are links. A card for a cancelled, replaced, past or expired invitation can be removed from the list. The email's title is "<first name> checking when you're free" unless changed, with the
   name from the Account page (else your email address). Server code is `web/invites.py`; reminders are sent by

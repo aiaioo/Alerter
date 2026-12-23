@@ -324,6 +324,19 @@ for action, slots in (("counter", [[at(28), at(29)]]), ("no", None), ("yes", [[a
     assert "sent-flash" not in guest.get(links["lu"]).get_data(as_text=True)
     assert f"sent-flash flash-{action}" in answer("lu", action, slots).get_data(as_text=True)
 
+# A time confirmed for one meeting stops being on offer in the others that proposed it.
+overlapping = {**two, "slots": [[at(31), at(33)]], "people": [{"email": "mo@x.example", "group": 1, "in_charge": True}]}
+assert ann.post("/api/invites", json=overlapping).status_code == 200
+sent.clear()
+assert ann.post("/api/invites", json=overlapping).status_code == 200
+links["mo"] = re.search(r"/meet/[\w.=-]+", sent[0]["text"])[0]
+others = lambda: ann.get("/api/invites").json["meetings"][1]
+assert others()["standing"] == [[at(31), at(33)]]
+assert answer("mo", "yes", [[at(31), at(32)]]).status_code == 200 and latest()["status"] == "confirmed"
+assert others()["standing"] == [[at(32), at(33)]] and others()["proposed"] == [[at(31), at(33)]]
+assert ann.post(f"/api/invites/{latest()['id']}/cancel", json={}).status_code == 200
+assert others()["standing"] == [[at(31), at(33)]]  # offered again
+
 assert "at most" in ann.post("/api/invites", json={**meeting, "people": [
     {"email": f"p{i}@z.example", "group": 1, "in_charge": i == 0} for i in range(199)]}).json["error"].lower()
 print("ok")

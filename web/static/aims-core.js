@@ -60,6 +60,17 @@ function taskAims(day, { today, next }) {
   return { status: parts.length ? `Tasks cover ${parts.join(" and ")}` : "", suggestions };
 }
 
+// The Task Shepherd's third aim: each week WAITING of the to-dos that have no time on the calendar are put to the user, to
+// give a time if they wish. Which ones is settled by the week and each to-do's id, so that they stay the same through the
+// week (one that gets a time makes room for another), and others have their turn in other weeks. todos are { id, title }.
+const WAITING = 3; // A to-do's goalId, if it has one, goes with it.
+function todoAims(day, todos) {
+  const week = mondayOf(day);
+  const rank = text => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  const picked = todos.map(t => ({ ...t, at: rank(`${week} ${t.id}`) })).sort((a, b) => a.at - b.at).slice(0, WAITING);
+  return picked.map(({ id, title, goalId }) => ({ ...(goalId ? { goalId } : {}), aim: "tasks", key: `todo:${id}:${week}`, to: "todo", todo: id, title: `Do you want to put “${title}” on the calendar?` }));
+}
+
 // The end date a week or a month from today.
 const dueIn = (today, span) => span === "week" ? addDays(today, 7) : addMonths(today, 1);
 
@@ -151,4 +162,4 @@ function aimsToday({ goals, chosen, today, timedOn, filledOn, weeks }) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { ACTIVE_GOALS, DATED_GOALS, PRIORITIES, FILLED_DAYS, prioritiesOn, joinedSlots, taskCover, taskAims, aimsToday, dueIn, withDue };
+if (typeof module !== "undefined") module.exports = { ACTIVE_GOALS, DATED_GOALS, PRIORITIES, FILLED_DAYS, prioritiesOn, joinedSlots, taskCover, taskAims, todoAims, aimsToday, dueIn, withDue };

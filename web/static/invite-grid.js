@@ -94,7 +94,19 @@ function miniCalendar(slots, confirmed) {
   return node;
 }
 
-// options: busy and offered (sets of quarters), painted (a set, changed by painting), canPaint(q),
+// A tile of dots scattered at random, the same every time for one seed. Each proposal has its
+// own, so that where several lie over one another the dots add up and the time looks darker.
+function dotTile(seed) {
+  let n = (seed * 2654435761) % 2147483647 || 1;
+  const random = () => (n = n * 48271 % 2147483647) / 2147483647;
+  // One dot to a cell of the tile, anywhere in it, so that they are random without bunching.
+  const dots = Array.from({ length: 36 }, (_, i) =>
+    `<circle cx="${(i % 6 * 10 + 2 + random() * 6).toFixed(1)}" cy="${(Math.floor(i / 6) * 10 + 2 + random() * 6).toFixed(1)}" r="1.7"/>`);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" fill="#168a47">${dots.join("")}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+// options: dotted (a list of { seed, set }, times to shade with dots, one layer to each), busy and offered (sets of quarters), painted (a set, changed by painting), canPaint(q),
 // onChange(), start (a day to show first), editable (false to show no painting tools), and brush (the quarters a
 // stroke of paint covers at least; the eraser always works a quarter at a time).
 function paintCalendar(options) {
@@ -109,7 +121,9 @@ function paintCalendar(options) {
 
   function blocks(column, key, paintedOnly) {
     const day = Array.from({ length: 96 }, (_, i) => quarterAt(key, i * 15));
+    let made = []; // The blocks of the last add.
     const add = (set, kind, label) => {
+      made = [];
       for (let i = 0; i < 96; i++) {
         if (!set.has(day[i])) continue;
         let end = i + 1;
@@ -118,12 +132,17 @@ function paintCalendar(options) {
         node.style.top = `${i / 4 * HOUR_PX}px`;
         node.style.height = `${(end - i) / 4 * HOUR_PX - 1}px`;
         column.append(node);
+        made.push(node);
         i = end - 1;
       }
     };
     if (!paintedOnly) {
       add(options.busy, "busy", () => "");
       add(options.offered, "offered", () => "");
+      for (const { seed, set } of options.dotted ?? []) {
+        add(set, "dotted", () => "");
+        for (const node of made) node.style.backgroundImage = dotTile(seed);
+      }
     }
     add(options.painted, "painted", (a, b) => `${clockOf(a)} to ${clockOf(b)}`);
   }

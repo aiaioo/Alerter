@@ -674,6 +674,8 @@ def mine():
         out.append({
             "id": m["id"], "status": m["status"], "editable": editable(m, people), "expired": expired(m, people), "finished": finished(m, people), "start": m["start_at"], "mode": m["mode"], "url": m["url"],
             "duration": m["duration"], "subject": m["subject"], "message": m["message"], "proposed": m["proposed"],
+            # What is still on offer: without the times other meetings have taken since.
+            "standing": free(m, m["proposed"]) if m["status"] == "open" else m["proposed"],
             "clash": m["status"] == "open" and all(a and a["answer"] == "yes" for a in answers.values())
                      and first_start(common, shortest) is None,
             "created": ms(m["created_at"]), "copy_viewed": ms(m["sender_viewed_at"]), "remind_at": m["remind_at"], "remind_most": m["remind_most"],

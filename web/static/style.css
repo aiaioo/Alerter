@@ -899,8 +899,10 @@ button.add-glow[aria-pressed="true"] { box-shadow: 0 0 0 2px #f97316; }
 .meet-block { position: absolute; left: 1px; right: 3px; box-sizing: border-box; overflow: hidden; padding: 0 4px; border-radius: 6px; font-size: 0.75rem; line-height: 14px; }
 .meet-block.busy { background: repeating-linear-gradient(45deg, #9a9aa3 0 6px, #b4b4bc 6px 12px); color: #1d1d1f; }
 .meet-block.offered { background: color-mix(in srgb, #22a559 28%, transparent); border: 1px solid #22a559; }
+.meet-block.dotted { background-color: color-mix(in srgb, #22a559 8%, transparent); }
+.legend i.key-dotted { background: radial-gradient(circle, #168a47 1.5px, transparent 2px) 0 0 / 5px 5px; }
 .meet-block.painted { background: var(--accent); color: var(--on-accent); font-weight: 600; z-index: 2; }
-.invite .share { display: grid; gap: 6px; margin: 12px 0; overflow-wrap: anywhere; }
+.invite .share { display: grid; flex-basis: 100%; gap: 6px; margin: 6px 0; overflow-wrap: anywhere; }
 .status-group { margin: 12px 0; }
 .reminders-sent { flex-basis: 100%; }
 .proposal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 12px 0 6px; }

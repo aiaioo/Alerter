@@ -14,7 +14,8 @@
 <h2 id="range"></h2>
 <p class="legend muted">
   <span><i style="background:#9a9aa3"></i>Not available</span>
-  <span><i style="background:color-mix(in srgb, #22a559 45%, transparent)"></i>Proposed</span>
+  {% if dotted %}<span><i class="key-dotted"></i>Already proposed, awaiting answers (darker: proposed more than once)</span>
+  {% else %}<span><i style="background:color-mix(in srgb, #22a559 45%, transparent)"></i>Proposed</span>{% endif %}
   {% if not copy %}<span><i style="background:var(--accent)"></i>Painted by you</span>{% endif %}
 </p>
 <div class="calendar-row">

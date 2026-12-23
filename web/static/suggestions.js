@@ -64,6 +64,15 @@ const shepherdSuggestions = (() => {
     return inGoalOrder(goalsNow()).map(goal => ({ ...goal, slots: days.flatMap(d => d.goals.find(g => g.id === goal.id)?.slots.filter(s => s.day === d.weekday) || []) }));
   }
 
+  // Ignores a suggestion for the rest of the day; it may come again the next. Kept with the account, so that it holds on
+  // every device. Only today's are kept.
+  function ignore(key) {
+    const today = keyOf(new Date()), prefs = store.get("prefs") || {};
+    const ignored = Object.fromEntries(Object.entries(prefs.ignored || {}).filter(([, day]) => day === today));
+    store.set("prefs", { ...prefs, ignored: { ...ignored, [key]: today } });
+    dispatchEvent(new CustomEvent("store", { detail: "prefs" }));
+  }
+
   // { status, suggestions }, as aimsToday gives them, with the rest added.
   function all(date = new Date()) {
     const today = keyOf(date);
@@ -76,8 +85,18 @@ const shepherdSuggestions = (() => {
       suggestions.push({ key: `check:${goal.id}:${kind}`, title: text, to: "goals", goalId: goal.id });
     }
     const taskSide = routineOf(store.get("routine")).taskShepherdOn === false ? { status: "", suggestions: [] } : taskShepherd(today);
+    const late = overdue(date);
+    if (routineOf(store.get("routine")).taskShepherdOn !== false) {
+      // Not those listed already as unfinished, nor one added from a suggestion that is still here to be seen.
+      const listed = new Set([...late.map(s => s.entry.task.id)]), here = new Set(suggestions.map(s => s.key));
+      const waiting = tasksNow().filter(t => isTodo(t) && !t.done && !listed.has(t.id) && !here.has(t.suggestion))
+        .map(t => ({ id: t.id, title: t.title.split("\n")[0], goalId: goalsNow().some(g => g.id === t.goal) ? t.goal : undefined }));
+      taskSide.suggestions.push(...todoAims(today, waiting));
+    }
     // What can wait (later) goes last.
-    return { status: { ...status, tasks: taskSide.status }, suggestions: [...overdue(date), ...taskSide.suggestions, ...suggestions].sort((a, b) => Boolean(a.later) - Boolean(b.later)) };
+    const found = [...late, ...taskSide.suggestions, ...suggestions].sort((a, b) => Boolean(a.later) - Boolean(b.later));
+    const ignored = store.get("prefs")?.ignored || {};
+    return { status: { ...status, tasks: taskSide.status }, suggestions: found.filter(s => ignored[s.key] !== today) };
   }
 
   function addTask(s) {
@@ -103,15 +122,28 @@ const shepherdSuggestions = (() => {
   function row(s, told = () => {}) {
     const item = (name, ...actions) => h("li", { className: "item" }, ...name, h("span", { className: "actions" }, ...actions));
     const name = h("span", { className: "name", textContent: s.title });
-    if (s.entry) {
-      const { task, place } = s.entry;
-      return item([name, h("small", { className: "muted", textContent: s.when })],
-        press("Done", () => change(task.id, t => withDone(t, place?.id, place?.date, true)), { className: "primary" }),
+    // Every suggestion has the same three on the left: a link to where it is dealt with, the task list and Ignore. What
+    // else can be done with it comes after them.
+    const link = (to, goalId) => h("a", { href: LINKS[to][1](goalId), textContent: to === "goals" && !goalId ? "Open your goals" : LINKS[to][0] });
+    const task = s.entry?.task, goalId = task ? goalsNow().find(g => g.id === task.goal)?.id : s.goalId;
+    // An unfinished event or to-do, and a to-do that is waiting for a time, are on the list already.
+    const listed = Boolean(task || s.todo) || tasksNow().some(t => t.suggestion === s.key && !t.done);
+    const actions = [
+      ...(task || s.todo ? [link("goals", goalId)] : LINKS[s.to] ? [link(s.to, goalId)] : []),
+      press(listed ? "On your task list ✓" : "Add to task list", () => addTask(s), { disabled: listed }),
+      press("Ignore", () => ignore(s.key), { title: "Not again today", ariaLabel: `Ignore for today: ${s.title}` }),
+    ];
+    if (task) {
+      const { place } = s.entry;
+      actions.push(press("Done", () => change(task.id, t => withDone(t, place?.id, place?.date, true)), { className: "primary" }),
         press(`Move to ${s.to === keyOf(new Date()) ? "today" : "tomorrow"}`, () => change(task.id, t => deferred(t, s.entry, s.to))));
+      return item([name, h("small", { className: "muted", textContent: s.when })], ...actions);
     }
-    const listed = tasksNow().some(t => t.suggestion === s.key && !t.done);
-    const actions = [];
-    if (LINKS[s.to]) actions.push(h("a", { href: LINKS[s.to][1](s.goalId), textContent: s.to === "goals" && !s.goalId ? "Open your goals" : LINKS[s.to][0] }));
+    // One with no time yet: the Plan page opens with it picked up, to be put where it is clicked.
+    if (s.todo) {
+      actions.push(h("a", { href: `/plan/#insert=${encodeURIComponent(s.todo)}`, textContent: "Put on calendar",
+        onclick: () => document.getElementById("suggestion-popup")?.close() }));
+    }
     // One click gives the goal an end date, or a later one.
     if (s.aim === "late" || s.key.startsWith("due:")) {
       for (const span of ["week", "month"]) {
@@ -119,7 +151,6 @@ const shepherdSuggestions = (() => {
         actions.push(press(text, () => setDue(s.goalId, span, told), { title: `End date: ${dueIn(keyOf(new Date()), span)}` }));
       }
     }
-    actions.push(press(listed ? "On your task list ✓" : "Add to task list", () => addTask(s), { disabled: listed }));
     return item([name], ...actions);
   }
 

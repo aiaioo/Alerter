@@ -25,7 +25,9 @@
   findTaken();
 
   const painted = new Set();
-  const calendar = paintCalendar({ busy: taken, offered: new Set(), painted, onChange: () => check(),
+  const dotted = []; // The times of proposals still out, a layer to each.
+  let proposals = []; // The sent invitations, as the server last gave them.
+  const calendar = paintCalendar({ busy: taken, offered: new Set(), painted, dotted, onChange: () => check(),
     canPaint: q => !taken.has(q) && q * QUARTER_MS >= Date.now() && q * QUARTER_MS < Date.now() + WEEKS_AHEAD * 7 * 86400000 });
   addEventListener("store", event => {
     if (event.detail !== "tasks") return;
@@ -189,7 +191,18 @@
     calendar.forget();
   }
 
+  // Shades the times of the proposals still awaiting a time: open ones that somebody hasn't
+  // declined. Not the one being edited or replaced, whose times are what is being painted.
+  function shadeProposed() {
+    const now = Date.now() / QUARTER_MS;
+    dotted.splice(0, Infinity, ...proposals
+      .filter(m => m.status === "open" && !m.expired && m.id !== editing?.id && m.id !== replaces && !m.groups.every(g => g.answer === "no"))
+      .map(m => ({ seed: m.id, set: new Set([...quartersOf(m.standing)].filter(q => q >= now)) })));
+    calendar.render();
+  }
+
   function showMode() {
+    shadeProposed();
     $("editing").hidden = !editing;
     $("whom").hidden = Boolean(editing);
     $("replacing").hidden = !replaces;
@@ -294,20 +307,17 @@
     });
   }
 
-  // Each person's own link, the same as in their email: whoever opens it answers as them.
-  function shareLinks(m) {
+  // A person's own link, the same as in their email: whoever opens it answers as them. None for a
+  // finished invitation, or for someone who has stopped these emails.
+  function shareLink(m, p) {
+    if (m.finished || p.stopped) return [];
     const how = { video: "video call", "in-person": "in person", phone: "phone call" }[m.mode];
-    const rows = m.people.filter(p => !p.stopped).map(p => {
-      const box = element("input", { type: "url", readOnly: true, value: p.link, ariaLabel: `Link for ${p.email}`, onfocus: e => e.target.select() });
-      const text = m.status === "confirmed"
-        ? `Our meeting (${how}) is confirmed for ${slotText([m.start, m.start + m.duration])}. Details: ${p.link}`
-        : `Are you free to meet (${how}, ${lengthName(m.duration)})? Pick a time here: ${p.link}`;
-      return element("li", { className: "share" }, element("strong", { textContent: `Link for ${p.email}` }), box,
-        element("div", { className: "actions" }, copyButton("Copy link", p.link, box), copyButton("Copy text to share", text, box)));
-    });
-    return element("div", {}, element("h4", { textContent: "Share links" }),
-      element("p", { className: "muted", textContent: "Send each link only to its own person, in a private message: whoever opens it can answer as them." }),
-      element("ul", { className: "items" }, ...rows));
+    const box = element("input", { type: "url", readOnly: true, value: p.link, ariaLabel: `Link for ${p.email}`, onfocus: e => e.target.select() });
+    const text = m.status === "confirmed"
+      ? `Our meeting (${how}) is confirmed for ${slotText([m.start, m.start + m.duration])}. Details: ${p.link}`
+      : `Are you free to meet (${how}, ${lengthName(m.duration)})? Pick a time here: ${p.link}`;
+    return [element("div", { className: "share" }, element("small", { textContent: "Their link to the meeting:" }), box,
+      element("div", { className: "actions" }, copyButton("Copy link", p.link, box), copyButton("Copy text to share", text, box)))];
   }
 
   // ---- Status cards ----
@@ -367,7 +377,7 @@
       return element("li", { className: "status-person" }, element("strong", { textContent: p.email }),
         element("span", { className: `badge ${colour}`, textContent: label }),
         element("small", { className: "muted", textContent: [more, notes].filter(Boolean).join(" · ") }),
-        ...remindersSent(p), ...(p.ask === "can" ? [askButton(p.email)] : []));
+        ...remindersSent(p), ...shareLink(m, p), ...(p.ask === "can" ? [askButton(p.email)] : []));
     })));
     if (g.answer !== "counter" || m.status !== "open") return block;
     const actions = element("div", { className: "actions" });
@@ -388,16 +398,19 @@
     const node = element("section", { className: "card status-card" }, element("h3", { textContent: status }),
       element("p", { className: "muted", textContent: `${how}, ${lengthName(m.duration)}. Sent ${dayTime(m.created)}. First proposed: ${slotText(m.proposed[0])}. ${m.remind_most === 1 ? "One reminder" : "Two reminders"} a week, at ${clock(m.remind_at)}.` }),
       element("div", { className: "proposal-head" }, element("h4", { textContent: confirmed ? "Times proposed to them and time confirmed" : "Times proposed to them" }),
-        ...(m.editable ? [button("Edit proposal", () => edit(m))] : [])), miniCalendar(m.proposed, confirmed),
+        ...(m.editable ? [button("Edit proposal", () => edit(m))] : [])), ...(m.standing.length ? [miniCalendar(m.standing, confirmed)] : []),
+      ...(String(m.standing) === String(m.proposed) ? [] : [element("p", { className: "muted",
+        textContent: m.standing.length ? "Times since taken by another meeting are left out." : "All the times proposed have since been taken by other meetings." })]),
       ...(confirmed ? [element("p", { className: "legend muted" },
         element("span", {}, element("i", { className: "key-proposed" }), "Proposed"), element("span", {}, element("i", { className: "key-confirmed" }), "Confirmed"))] : []),
       element("p", { textContent: tally(m) }),
-      ...(m.copy_viewed ? [element("p", { className: "muted", textContent: `You viewed your emailed copy on ${dayTime(m.copy_viewed)}.` })] : []), ...m.groups.map(g => groupBlock(m, g)));
+      ...(m.copy_viewed ? [element("p", { className: "muted", textContent: `You viewed your emailed copy on ${dayTime(m.copy_viewed)}.` })] : []), ...(m.finished ? [] : [element("p", { className: "muted", textContent: "Send each person’s link only to them, in a private message: whoever opens it can answer as them." })]),
+      ...m.groups.map(g => groupBlock(m, g)));
     node.dataset.id = m.id;
     if (m.finished) node.append(button("Remove", async () => {
       if (confirm("Remove this card from your list? Nobody is emailed, and your Plan page is not changed.") && await post(`/api/invites/${m.id}/remove`, {})) list();
     }));
-    else node.append(shareLinks(m), button("Cancel meeting", async () => {
+    else node.append(button("Cancel meeting", async () => {
       if (confirm("Cancel this meeting and email everyone invited?") && await post(`/api/invites/${m.id}/cancel`, {})) { list(); store.refresh(true); }
     }));
     return node;
@@ -412,6 +425,8 @@
     if (body === drawn) return;
     drawn = body;
     const { meetings } = JSON.parse(body);
+    proposals = meetings;
+    shadeProposed();
     $("none").hidden = meetings.length > 0;
     $("sent").replaceChildren(...meetings.map(card));
   }
