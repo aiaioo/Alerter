@@ -122,6 +122,12 @@ const shepherdSuggestions = (() => {
   function row(s, told = () => {}) {
     const item = (name, ...actions) => h("li", { className: "item" }, ...name, h("span", { className: "actions" }, ...actions));
     const name = h("span", { className: "name", textContent: s.title });
+    // Where an end date is asked for, the goal's name in the line is a link to it.
+    const named = s.key.startsWith("due:") && goalsNow().find(g => g.id === s.goalId)?.name;
+    if (named && s.title.endsWith(named)) {
+      name.replaceChildren(s.title.slice(0, -named.length), h("a", { href: LINKS.goals[1](s.goalId), textContent: named,
+        onclick: () => document.getElementById("suggestion-popup")?.close() }));
+    }
     // Every suggestion has the same three on the left: a link to where it is dealt with, the task list and Ignore. What
     // else can be done with it comes after them.
     const link = (to, goalId) => h("a", { href: LINKS[to][1](goalId), textContent: to === "goals" && !goalId ? "Open your goals" : LINKS[to][0] });

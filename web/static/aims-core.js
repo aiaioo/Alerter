@@ -120,7 +120,7 @@ function aimsToday({ goals, chosen, today, timedOn, filledOn, weeks }) {
   }
   if (dated.length < DATED_GOALS) {
     for (const goal of open.filter(g => !g.due).slice(0, Math.min(PRIORITIES, DATED_GOALS - dated.length))) {
-      suggest("dates", `due:${goal.id}`, `Set an end date for ${goal.name}`, "goals", goal.id);
+      suggest("dates", `due:${goal.id}`, `Set an end date for the goal ${goal.name}`, "goals", goal.id);
     }
   }
   if (ids.length < needed) {
