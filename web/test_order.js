@@ -8,7 +8,7 @@ const today = "2026-12-21";
 const goals = [
   { id: "rest" },
   { id: "done", met: true, due: "2026-12-22" },
-  { id: "repeats", target: { amount: 3, unit: "times", per: "week" } },
+  { id: "repeats", type: "Habit-forming", target: { amount: 3, unit: "times", per: "week" } },
   { id: "month", due: "2027-01-21" },
   { id: "fortnight", due: "2027-01-04" },
   { id: "week", due: "2026-12-28" },

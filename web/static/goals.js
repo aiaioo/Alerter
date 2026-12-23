@@ -226,7 +226,11 @@ function deleteGoal(goal) {
 function typeSelect(goal) {
   const select = element("select", { ariaLabel: `Type of ${goal.name}`, className: "type-select" },
     ...GOAL_TYPES.map(t => new Option(t, t, false, t === typeOf(goal))));
-  select.onchange = () => change(goal.id, g => ({ ...g, type: select.value }));
+  // Its border flashes green once the choice is saved, or red if it couldn't be.
+  select.onchange = () => change(goal.id, g => ({ ...g, type: select.value })).then(() => {
+    // The page was drawn afresh, so the choice is found again.
+    $("d-type").querySelector("select")?.classList.add(document.getElementById("store-warning") ? "flash-failed" : "flash-saved");
+  });
   // Pressing it must not pick or drag the card.
   select.onpointerdown = event => event.stopPropagation();
   return select;
@@ -458,7 +462,7 @@ function targetPanel(goal) {
   form.onsubmit = event => {
     event.preventDefault();
     const next = { amount: Number(amount.value), unit: unit.value, per: per.value };
-    amount.setCustomValidity(goalTarget({ target: next }) ? "" : targetProblem(next.unit));
+    amount.setCustomValidity(goalTarget({ type: "Habit-forming", target: next }) ? "" : targetProblem(next.unit));
     if (!amount.reportValidity()) return;
     change(goal.id, g => ({ ...g, target: next }));
   };
@@ -572,7 +576,7 @@ function showGoal(goal) {
   $("d-type").replaceChildren(typeSelect(goal));
   $("d-panels").replaceChildren(
     ...(goal.met ? [] : LINKS.map(kind => panel(kind.title, ...linksPanel(goal, kind)))),
-    panel("Finish by", finishForm(goal), ...(goal.met ? [] : sub("Target", ...targetPanel(goal)))),
+    panel("Finish by", finishForm(goal), ...(!goal.met && takesTarget(goal) ? sub("Target", ...targetPanel(goal)) : [])),
     panel("Risk of slipping the deadline", ...riskPanel(goal), ...sub("Put off", ...putOffPanel(goal))), panel("Progress", ...progressPanel(goal)), panel("Tasks and events", ...tasksPanel(goal)),
     panel("Travel", travelForm(goal)), panel("Hours each week", element("p", { className: "muted", textContent: "These are the hours on your goals calendar, the weekly template you paint on the Goals page. Hours changed only on the Plan page's calendar are not listed here." }), ...hoursPanel(goal)),
     ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal))]),

@@ -25,7 +25,7 @@ assert.deepEqual(a.joinedSlots([slot(600, 720), slot(540, 660), slot(800, 830)])
 
 // Seven goals, three of them habit-forming.
 const target = { amount: 1, unit: "times", per: "week" };
-const six = ["a", "b", "c", "d", "e", "f", "g"].map((id, i) => goal(id, { due: "2027-01-01", ...(i < 3 && { target }) }));
+const six = ["a", "b", "c", "d", "e", "f", "g"].map((id, i) => goal(id, { due: "2027-01-01", ...(i < 3 && { type: "Habit-forming", target }) }));
 const chosen = { weeks: { "2026-12-14": ["b", "c", "d"] } };
 assert.deepEqual(keys(six, { chosen, timedOn: () => new Set(["b", "c", "d"]), filledOn: full }), []);
 assert.deepEqual(keys(six, { chosen, timedOn: all, filledOn: full }), ["b", "c", "d"].map(id => `work:${id}:${today}`));
@@ -49,7 +49,7 @@ assert.deepEqual(a.withDue(late[0], "2026-12-23", today).slips, [{ on: today, du
 assert.deepEqual(a.withDue(goal("d"), "2026-12-23", today), goal("d", { due: "2026-12-23" }));
 // Habit-forming goals: two of them, both priorities, and one on the calendar this week and next.
 const slot1 = [{ day: 1, start: 600, end: 660 }];
-const habit = (id, slots = []) => goal(id, { target, slots });
+const habit = (id, slots = []) => goal(id, { type: "Habit-forming", target, slots });
 const asked = (now, next = now, picked = ["a", "b"]) => a.aimsToday({ goals: now, chosen: { weeks: { "2026-12-14": picked } }, today,
   timedOn: all, filledOn: full, weeks: [now, next] }).suggestions.filter(s => s.aim === "habits").map(s => s.key);
 const two = [habit("a", slot1), habit("b")], unset = [habit("a"), habit("b")];

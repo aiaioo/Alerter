@@ -138,19 +138,22 @@
         const next = { amount: Number(amount.value), unit: unit.value, per: per.value };
         const clearing = amount.value.trim() === "";
         if (clearing && !t) return;
-        amount.setCustomValidity(clearing || goalTarget({ target: next }) ? "" : targetProblem(next.unit));
+        amount.setCustomValidity(clearing || goalTarget({ type: "Habit-forming", target: next }) ? "" : targetProblem(next.unit));
         if (!amount.reportValidity()) return;
-        change(goal.id, g => ({ ...g, target: clearing ? undefined : next })).then(() => {
-          // The card was drawn afresh, so the part is found again.
-          const again = [...document.querySelectorAll("#tab-goals li.goal")].find(n => n.dataset.id === goal.id)?.querySelector(`[data-target="${name}"]`);
-          if (!again) return;
-          again.classList.remove("flash-saved", "flash-failed");
-          void again.offsetWidth; // so that the flash starts over
-          again.classList.add($g("store-warning") ? "flash-failed" : "flash-saved");
-        });
+        change(goal.id, g => ({ ...g, target: clearing ? undefined : next })).then(() => flashField(goal.id, `[data-target="${name}"]`));
       };
     }
     return element("div", { className: "card-target" }, element("span", { className: "muted", textContent: "Target" }), amount, unit, per);
+  }
+
+  // Flashes the border of a field of a goal's card: green once it is saved, red if it couldn't be.
+  function flashField(id, part) {
+    // The card was drawn afresh, so the field is found again.
+    const again = [...document.querySelectorAll("#tab-goals li.goal")].find(n => n.dataset.id === id)?.querySelector(part);
+    if (!again) return;
+    again.classList.remove("flash-saved", "flash-failed");
+    void again.offsetWidth; // so that the flash starts over
+    again.classList.add($g("store-warning") ? "flash-failed" : "flash-saved");
   }
 
   // Shows which state a goal is in; pressing another part switches to it.
@@ -165,7 +168,7 @@
   // Chooses what kind of goal it is.
   function typeSelect(goal) {
     const select = element("select", { ariaLabel: `Type of ${goal.name}`, className: "type-select" }, ...GOAL_TYPES.map(t => new Option(t, t, false, t === typeOf(goal))));
-    select.onchange = () => change(goal.id, g => ({ ...g, type: select.value }));
+    select.onchange = () => change(goal.id, g => ({ ...g, type: select.value })).then(() => flashField(goal.id, ".type-select"));
     return select;
   }
 
@@ -213,7 +216,7 @@
       goal.met ? element("span", { className: "muted", textContent: typeOf(goal) }) : typeSelect(goal),
       ...(finishText(goal, new Date()) ? [finishLine(goal)] : []),
       ...(isLate(goal, new Date()) ? [element("span", { className: "actions" }, ...deferButtons(goal))] : []),
-      ...(goal.met ? [] : [targetRow(goal)]),
+      ...(!goal.met && takesTarget(goal) ? [targetRow(goal)] : []),
       progressLine(goal),
       ...(risky ? [element("span", { className: "risk-badge", textContent: "⚠ At risk", title: risks.get(goal.id).reasons.join(" ") })] : []),
       ...(advice && advice.kind !== "risk" ? [element("span", { className: "late needs", textContent: NEEDS[advice.kind], title: advice.text })] : []),

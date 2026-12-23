@@ -130,7 +130,7 @@ linked = [
 ]
 g_slip = {**g_due, "id": "u", "name": "Tax", "slips": [{"on": "2026-12-08", "due": "2026-12-16", "was": "2026-12-10"}, {"on": "2026-12-12", "due": "2026-12-17", "was": "2026-12-16"}]}
 g_rest = {**g_due, "id": "r", "name": "Rest", "pausedUntil": "2026-12-16", "slips": [{"on": "2026-12-13", "due": "2026-12-20"}]}
-tgt = lambda id, amount, unit, per, *slots: {"id": id, "name": id.upper(), "slots": [{"day": d, "start": a, "end": b} for d, a, b in slots], "activity": active("2026-12-01"),
+tgt = lambda id, amount, unit, per, *slots: {"id": id, "name": id.upper(), "type": "Habit-forming", "slots": [{"day": d, "start": a, "end": b} for d, a, b in slots], "activity": active("2026-12-01"),
                                               "worked": [{"day": "2026-12-13", "minutes": 30}], "target": {"amount": amount, "unit": unit, "per": per}}
 g_targets = [tgt("tw", 3, "times", "week", (2, 0, 60)), tgt("hw", 2.5, "hours", "week", (1, 0, 60)), tgt("hd", 3, "hours", "day", (1, 0, 180), (2, 0, 120)),
              tgt("td", 2, "times", "day", (1, 0, 60), (1, 100, 160)), tgt("full", 1, "times", "week", (3, 0, 60)), tgt("odd", 1.5, "times", "week"),
@@ -315,7 +315,9 @@ assert said(tgt("Read", 9, "hours", "month", (1, 0, 120)))["goal Read plan"].sta
 # A target that is not one is ignored; a goal made today waits a day; a goal resting is left alone.
 for bad in ({"amount": 0, "unit": "times", "per": "week"}, {"amount": 25, "unit": "hours", "per": "day"}, {"amount": 1.5, "unit": "times", "per": "week"}, {"amount": True, "unit": "times", "per": "week"},
             {"amount": 2, "unit": "weeks", "per": "week"}, {"amount": 2, "unit": "times", "per": "year"}, {"amount": 745, "unit": "hours", "per": "month"}, "three", None):
-    assert alarms.goal_target({"target": bad}) is None and alarms.goal_gap({"target": bad}) is None, bad
+    assert alarms.goal_target({"type": "Habit-forming", "target": bad}) is None and alarms.goal_gap({"type": "Habit-forming", "target": bad}) is None, bad
+assert alarms.goal_target({**tgt("w", 3, "times", "week"), "type": "Work"}) is None
+assert alarms.goal_target({**tgt("h", 3, "times", "week"), "type": "Health"})
 assert said({**tgt("Study", 3, "times", "week"), "activity": active("2026-12-14")}) == {}
 assert said({**tgt("Study", 3, "times", "week"), "pausedUntil": "2026-12-20"}) == {}
 # The target comes before nothing listed or no hours, and after a day to finish by that is near.

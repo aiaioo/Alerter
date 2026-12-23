@@ -173,6 +173,7 @@ li > .remove { position: absolute; top: 4px; right: 4px; width: 1.75rem; height:
 li > .remove:hover, li > .remove:focus-visible { background: var(--inset); color: var(--ink); }
 li > a.task:has(+ .remove) { padding-right: 2.25rem; }
 button.task { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; padding: 8px 12px; overflow-wrap: anywhere; }
+div.task { padding: 8px 12px; overflow-wrap: anywhere; cursor: pointer; }
 .task span, .task small { display: block; }
 small { color: var(--muted); font-size: 0.8125rem; }
 .task-actions { display: flex; justify-content: space-between; border-top: 1px solid var(--line); background: var(--inset); }

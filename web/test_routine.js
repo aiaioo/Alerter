@@ -292,10 +292,13 @@ const made = rr.alarmsFor("2026-12-14", rr.routineOf({ wakeMusic: "youtu.be/dQw4
   assert.equal(r.goalCheckin({ ...goal, due: "2026-12-16" }, tasks, key, r.routineOf({}))?.text, "Thesis is due in 2 days. 1 of 4 tasks done. Set aside time for it now.");
   assert.equal(r.routineOf({}).goalCheckAt, "10:00");
   // A target: three times a week.
-  const target = { id: "s", name: "Study", slots: [{ day: 2, start: 0, end: 60 }], activity: [{ from: "2026-12-01" }], target: { amount: 3, unit: "times", per: "week" } };
+  const target = { id: "s", name: "Study", type: "Habit-forming", slots: [{ day: 2, start: 0, end: 60 }], activity: [{ from: "2026-12-01" }], target: { amount: 3, unit: "times", per: "week" } };
   assert.deepEqual([r.goalCheckin(target, [], key, r.routineOf({})).kind, r.goalGap(target)], ["plan", "Study: you want 3 times a week, but your calendar has 1 time this week. Please put the rest on the calendar."]);
   assert.equal(r.goalGap({ ...target, slots: [1, 2, 3].map(day => ({ day, start: 0, end: 60 })) }), null);
-  assert.equal(r.goalTarget({ target: { amount: 1.5, unit: "times", per: "week" } }), null);
+  // Only a habit-forming goal has a target, and one saved under "Health" is such a goal.
+  for (const type of ["Work", "Study", "Personal", undefined]) assert.equal(r.goalTarget({ ...target, type }), null);
+  assert.ok(r.goalTarget({ ...target, type: "Health" }));
+  assert.equal(r.goalTarget({ type: "Habit-forming", target: { amount: 1.5, unit: "times", per: "week" } }), null);
   assert.deepEqual(r.targetProgress(target), { value: 1, max: 3, text: "Target 3 times a week: 1 of 3 on the calendar" });
   assert.deepEqual(r.targetProgress({ ...target, target: { amount: 2.5, unit: "hours", per: "week" }, slots: [{ day: 1, start: 0, end: 90 }] }),
     { value: 90, max: 150, text: "Target 2.5 hours a week: 1.5 of 2.5 h on the calendar" });
@@ -309,7 +312,7 @@ const made = rr.alarmsFor("2026-12-14", rr.routineOf({ wakeMusic: "youtu.be/dQw4
   assert.equal(r.goalGap(monthly(5, "times", { day: 1, start: 0, end: 60 })), "Study: you want 5 times a month, but your calendar has 4 times a month. Please put the rest on the calendar.");
   assert.equal(r.goalGap(monthly(9, "hours", { day: 1, start: 0, end: 120 })).startsWith("Study: you want 9 hours a month, but your calendar has 8.7 hours a month."), true);
   assert.deepEqual(r.targetProgress(monthly(8, "times", { day: 1, start: 0, end: 60 })), { value: 4, max: 8, text: "Target 8 times a month: 4 of 8 on the calendar" });
-  assert.equal(r.goalTarget({ target: { amount: 745, unit: "hours", per: "month" } }), null);
+  assert.equal(r.goalTarget({ type: "Habit-forming", target: { amount: 745, unit: "hours", per: "month" } }), null);
   // A goal with a day to finish by is asked after in 2 days, one without in 5.
   const slow = { id: "w", name: "Slow", slots: [{ day: 1, start: 0, end: 60 }], activity: [{ from: "2026-11-01" }], worked: [{ day: "2026-12-10", minutes: 30 }] };
   assert.equal(r.goalCheckin(slow, [], "2026-12-12", r.routineOf({})), null);

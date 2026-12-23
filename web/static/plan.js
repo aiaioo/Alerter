@@ -226,8 +226,12 @@ let sought = null; // The task a link asked to be shown in the list, till it has
 function row(task) {
   const done = task.repeat === "once" && task.done;
   // With a place selected, choosing the event fills it; otherwise it opens.
-  const name = button("", () => selected && !done ? pickUp(task.id) : openEditor(task.id), { className: "task" });
-  name.append(element("span", { textContent: `${task.repeat === "once" ? "" : "↻ "}${task.title}` }),
+  const choose = () => selected && !done ? pickUp(task.id) : openEditor(task.id);
+  // One that names a goal as a link can't be a button, which may not hold a link; the buttons below it do what it does.
+  const linked = shepherdSuggestions.titleParts(task.suggestion, task.title);
+  const name = linked ? element("div", { className: "task", onclick: event => { if (!event.target.closest("a")) choose(); } })
+    : button("", choose, { className: "task" });
+  name.append(element("span", {}, task.repeat === "once" ? "" : "↻ ", ...(linked || [task.title])),
     element("small", { textContent: describe(task), className: isOverdue(task, todayKey(), minutesNow()) ? "late" : "" }));
   const actions = element("div", { className: "task-actions" });
   if (!done) {

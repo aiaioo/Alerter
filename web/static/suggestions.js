@@ -118,16 +118,23 @@ const shepherdSuggestions = (() => {
   const LINKS = { plan: ["Open the plan", () => "/plan/"], goals: ["Open the goal", id => id ? `/goals/#${encodeURIComponent(id)}` : "/goals/"],
     priorities: ["Prioritize goals", () => "/plan/#prioritize"] };
 
+  // A line asking for a goal's end date, with the goal's name as a link to it: the parts to show in its place, for a
+  // suggestion or a task made from one. Null for any other line, or once the line no longer ends with the goal's name.
+  function titleParts(key, title, goalId) {
+    const named = key?.startsWith("due:") && goalsNow().find(g => g.id === key.slice(4))?.name;
+    if (!named || !title.endsWith(named)) return null;
+    // Tasks added earlier were worded without "the goal".
+    const before = title === `Set an end date for ${named}` ? "Set an end date for the goal " : title.slice(0, -named.length);
+    return [before, h("a", { href: LINKS.goals[1](key.slice(4)), textContent: named,
+      onclick: () => document.getElementById("suggestion-popup")?.close() })];
+  }
+
   // "told" is given a line to show when a goal's end date is changed.
   function row(s, told = () => {}) {
     const item = (name, ...actions) => h("li", { className: "item" }, ...name, h("span", { className: "actions" }, ...actions));
     const name = h("span", { className: "name", textContent: s.title });
-    // Where an end date is asked for, the goal's name in the line is a link to it.
-    const named = s.key.startsWith("due:") && goalsNow().find(g => g.id === s.goalId)?.name;
-    if (named && s.title.endsWith(named)) {
-      name.replaceChildren(s.title.slice(0, -named.length), h("a", { href: LINKS.goals[1](s.goalId), textContent: named,
-        onclick: () => document.getElementById("suggestion-popup")?.close() }));
-    }
+    const linked = titleParts(s.key, s.title, s.goalId);
+    if (linked) name.replaceChildren(...linked);
     // Every suggestion has the same three on the left: a link to where it is dealt with, the task list and Ignore. What
     // else can be done with it comes after them.
     const link = (to, goalId) => h("a", { href: LINKS[to][1](goalId), textContent: to === "goals" && !goalId ? "Open your goals" : LINKS[to][0] });
@@ -162,5 +169,5 @@ const shepherdSuggestions = (() => {
     return item([name], ...actions);
   }
 
-  return { all, row };
+  return { all, row, titleParts };
 })();
