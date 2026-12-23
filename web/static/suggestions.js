@@ -32,10 +32,19 @@ const shepherdSuggestions = (() => {
     }).sort((a, b) => b.at.localeCompare(a.at));
   }
 
-  const timedOn = today => day => {
+  // The goals with hours on a day, each with that day's slots only.
+  function goalsOn(day, today) {
     const weekday = weekdayOf(day);
-    return new Set(goalsForAlarms(goalsNow(), store.get(NEXT_KEY), store.get("actuals"), day, today)
-      .filter(g => !g.met && !g.inactive && g.slots.some(s => s.day === weekday && s.end > s.start)).map(g => g.id));
+    return goalsForAlarms(goalsNow(), store.get(NEXT_KEY), store.get("actuals"), day, today).filter(g => !g.met && !g.inactive)
+      .map(g => ({ id: g.id, slots: g.slots.filter(s => s.day === weekday && s.end > s.start) })).filter(g => g.slots.length);
+  }
+
+  const timedOn = today => day => new Set(goalsOn(day, today).map(g => g.id));
+
+  // The share of a day's waking hours, from waking to bed time, that goals fill.
+  const filledOn = today => day => {
+    const life = lifeOf(store.get("routine"), store.get("shifts"), mondayOf(day)).filter(d => d.date === day);
+    return wakingCover(joinedSlots(goalsOn(day, today).flatMap(g => g.slots)), life) ?? 0;
   };
 
   // The goals with the hours they have in a week, those adjusted on the Plan page included.
@@ -48,7 +57,7 @@ const shepherdSuggestions = (() => {
   // { status, suggestions }, as aimsToday gives them, with the rest added.
   function all(date = new Date()) {
     const today = keyOf(date);
-    const { status, suggestions } = aimsToday({ goals: inGoalOrder(goalsNow()), chosen: store.get(PRIORITY_KEY), today, timedOn: timedOn(today),
+    const { status, suggestions } = aimsToday({ goals: inGoalOrder(goalsNow()), chosen: store.get(PRIORITY_KEY), today, timedOn: timedOn(today), filledOn: filledOn(today),
       weeks: [weekOf(mondayOf(today), today), weekOf(nextMondayOf(today), today)] });
     // What the daily check-in would say: days to finish by that are near, goals at risk or stalled, and the like.
     for (const { goal, kind, text } of goalCheckins(goalsNow(), tasksNow(), today, routineOf(store.get("routine")))) {
