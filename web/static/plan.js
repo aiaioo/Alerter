@@ -444,6 +444,7 @@ let allocating = false; // Whether the calendar shows this week and next week of
 let brush = null; // The goal painted with.
 let othersOpen = false; // Whether the section of goals that are not priorities is open, in Adjust time for goals.
 let tool = "goal"; // "goal" paints the brush, "erase" is the eraser, which leaves time not spent on a goal.
+let modeSince = 0; // When Make time or Adjust time for goals was last switched to: Undo goes back no further.
 let draftActuals = null; // The actuals as a stroke of paint leaves them, before it is saved.
 const actualsNow = () => draftActuals || store.get(ACTUAL_KEY) || {};
 const allGoals = () => store.get("goals") || [];
@@ -537,11 +538,17 @@ function activate(ids) {
   store.set("goals", goals).then(() => window.postMessage({ from: "minclutter-page", type: "goals" }, location.origin));
 }
 
-// Takes back the newest stroke of paint on the weeks in view.
-function undoPainting() {
+// The week in view with the newest stroke of paint, if that was made since the mode was switched to; else null.
+function undoableWeek() {
   const actuals = store.get(ACTUAL_KEY) || {};
   const week = lastPainted(actuals, viewWeeks());
-  if (week) store.set(ACTUAL_KEY, undoWeek(actuals, week));
+  return week && actuals[week].undo.at(-1).at >= modeSince ? week : null;
+}
+
+// Takes that stroke back.
+function undoPainting() {
+  const week = undoableWeek();
+  if (week) store.set(ACTUAL_KEY, undoWeek(store.get(ACTUAL_KEY), week));
   flashed = "actual-undo";
   render();
 }
@@ -653,7 +660,7 @@ function renderActualBar() {
     finely.setAttribute("aria-pressed", tool === "goal");
     const eraser = button("Eraser", () => { tool = "erase"; render(); }, { className: "tool", title: "No goal: time not spent on a goal" });
     eraser.setAttribute("aria-pressed", tool === "erase");
-    const undo = button("Undo", undoPainting, { title: "Take back the last stroke of paint", disabled: !lastPainted(store.get(ACTUAL_KEY) || {}, viewWeeks()) });
+    const undo = button("Undo", undoPainting, { title: "Take back the last stroke of paint", disabled: !undoableWeek() });
     undo.id = "actual-undo";
     undo.className = "tool";
     if (undo.id === flashed) undo.classList.add("flash");
@@ -1073,6 +1080,7 @@ function addTasksButton() {
 // page is drawn again: the tabs below stay as they are.
 function setMode(mode) {
   const starting = mode === "allocate" && !allocating;
+  if (starting || (mode === "paint" && !painting)) modeSince = Date.now();
   // A mode that shows one of two weeks is entered on this week.
   if (starting) roughWeekShown = 0;
   if (mode === "prioritize" && planning !== "prioritize") priorityWeek = 0;

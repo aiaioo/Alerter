@@ -150,7 +150,8 @@ browsing history and alerts you to these patterns:
 
   *Actual weeks.* On the Plan page, "Adjust time for goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
-  eraser, which leaves the time empty), with Undo for the last stroke. The priority goals of the week in view
+  eraser, which leaves the time empty), with Undo for the strokes made since you switched to the mode (the
+  same in "Make time for goals"). The priority goals of the week in view
   are shown; the rest are under "Other goals", which has to be opened to paint
   with them. An inactive goal is listed too, and
   becomes active once it is painted with. The Goals page keeps the intended

@@ -211,10 +211,11 @@ function startRough(event) {
 }
 
 // The strokes that can be taken back are saved, in the "rough-undo" document, newest last:
-// { strokes: [{ week, goals: [[id, { slots, inactive, met }]], next? }] }: the goals a stroke changed as they were before it, and
-// next week's calendar if it changed that. Only this week's strokes count, "next week" meaning another week after that.
+// { strokes: [{ week, at, goals: [[id, { slots, inactive, met }]], next? }] }: the goals a stroke changed as they were before it, and
+// next week's calendar if it changed that. Only this week's strokes count, "next week" meaning another week after that,
+// and only those made since the mode was switched to (modeSince, plan.js).
 const ROUGH_UNDO_KEY = "rough-undo";
-const roughStrokes = () => (store.get(ROUGH_UNDO_KEY)?.strokes || []).filter(s => s.week === mondayOf(todayKey()));
+const roughStrokes = () => (store.get(ROUGH_UNDO_KEY)?.strokes || []).filter(s => s.week === mondayOf(todayKey()) && s.at >= modeSince);
 const hoursState = g => ({ slots: g.slots, inactive: g.inactive, met: g.met });
 
 // What a stroke that left "state" of "base" needs to be taken back, or null if it changed nothing.
@@ -223,7 +224,7 @@ function roughStroke(base, state) {
   const goals = base.goals.filter(g => after.has(g.id) && after.get(g.id) !== JSON.stringify(hoursState(g))).map(g => [g.id, hoursState(g)]);
   const nextChanged = JSON.stringify(state.next) !== JSON.stringify(base.next);
   if (!goals.length && !nextChanged) return null;
-  return { week: mondayOf(todayKey()), goals, ...(nextChanged ? { next: base.next ?? null } : {}) };
+  return { week: mondayOf(todayKey()), at: Date.now(), goals, ...(nextChanged ? { next: base.next ?? null } : {}) };
 }
 
 // Takes the newest stroke back: the goals it changed get the hours and the state they had before it. The others stay as they are.
