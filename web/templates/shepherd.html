@@ -32,12 +32,13 @@
 </div>
 
 <section class="card" id="shepherd-alerts">
-<h2>Alerts</h2>
-<div class="tabs" id="shepherd-tabs" role="tablist" aria-label="Alerts of each Shepherd">
+<h2>Alerts and shields</h2>
+<div class="tabs" id="shepherd-tabs" role="tablist" aria-label="Alerts of each Shepherd, and shields">
   <button type="button" role="tab" id="tab-goal-shepherd" aria-controls="goal-shepherd">Goal Shepherd</button>
   <button type="button" role="tab" id="tab-event-shepherd" aria-controls="event-shepherd">Task Shepherd</button>
   <button type="button" role="tab" id="tab-waker-settings" aria-controls="waker-settings">Waker Shepherd</button>
   <button type="button" role="tab" id="tab-sleep-shepherd" aria-controls="sleep-shepherd">Sleep Shepherd</button>
+  <button type="button" role="tab" id="tab-shields" aria-controls="shields">Shields</button>
 </div>
 <div id="goal-shepherd" role="tabpanel" aria-labelledby="tab-goal-shepherd">
 <div class="shepherd-on" data-key="goalShepherdOn" data-name="Goal Shepherd"></div>
@@ -78,6 +79,10 @@
 <p class="muted">Reminds you to go to bed, so that you get your sleep.</p>
 <section id="sleep"></section>
 </div>
+
+<div id="shields" role="tabpanel" aria-labelledby="tab-shields">
+{% include "_shields.html" %}
+</div>
 </section>
 {% endblock %}
 {% block scripts %}
@@ -89,4 +94,6 @@
 <script src="{{ url_for('static', filename='eventshepherd.js') }}"></script>
 <script src="{{ url_for('static', filename='shepherd.js') }}"></script>
 <script src="{{ url_for('static', filename='aims.js') }}"></script>
+<script src="{{ url_for('static', filename='phrases.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 {% endblock %}

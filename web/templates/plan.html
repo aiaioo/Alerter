@@ -42,7 +42,7 @@
     </div>
   </section>
   <section class="card" id="tabs-card">
-    <div class="tabs" id="tab-list" role="tablist" aria-label="Goals, events, commemorations, content, progress, shields and meetings"></div>
+    <div class="tabs" id="tab-list" role="tablist" aria-label="Goals, events, commemorations, content, progress and meetings"></div>
     <div id="tab-goals" role="tabpanel" aria-labelledby="tab-button-goals" hidden>
         <div class="create-panel new-panel" id="goal-panel">
           <h3>New goal</h3>
@@ -133,9 +133,6 @@
         </div>
       </div>
     </div>
-    <div id="tab-shields" role="tabpanel" aria-labelledby="tab-button-shields" hidden>
-      {% include "_shields.html" %}
-    </div>
     <div id="tab-meetings" role="tabpanel" aria-labelledby="tab-button-meetings" hidden>
       <iframe id="meeting-frame" title="Coordinate meeting" data-src="{{ url_for('invite', embed=1) }}"></iframe>
     </div>
@@ -225,7 +222,7 @@
   const behind = [{% for name in ["usage-core", "usage"] %}
     "{{ url_for('static', filename=name ~ '.js') }}",{% endfor %}
   ];
-  const scripts = [{% for name in ["occasions", "resourcecard", "queue", "phrases", "app"] %}
+  const scripts = [{% for name in ["occasions", "resourcecard", "queue"] %}
     "{{ url_for('static', filename=name ~ '.js') }}",{% endfor %}
   ];
   // Not "async", so that they run in the order they are added in.
@@ -233,7 +230,7 @@
   let counting = false;
   const count = () => { if (!counting) behind.forEach(fetchScript); counting = true; };
   // Their forms can't be used until the scripts that handle them are here.
-  const panels = ["tab-commemorations", "tab-content", "tab-shields"].map($);
+  const panels = ["tab-commemorations", "tab-content"].map($);
   for (const panel of panels) panel.inert = true;
   const watch = new IntersectionObserver(seen => { if (seen.some(entry => entry.isIntersecting)) buildTabs(); },
     // A sliver of them showing at the foot of the screen doesn't count.

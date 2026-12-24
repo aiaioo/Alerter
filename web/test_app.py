@@ -235,8 +235,8 @@ prefs = ann.get("/api/data").json.get("prefs", {"value": {}, "version": 0})
 assert ann.put("/api/data/prefs", json={"value": {**prefs["value"], "gripSide": "left"}, "version": prefs["version"]}).status_code == 200
 assert '<html lang="en" data-grip-side="left">' in ann.get("/plan/").get_data(as_text=True)
 assert 'value="left" checked' in ann.get("/account/").get_data(as_text=True)
-assert ann.get("/shields/").location == "/plan/#shields"
-assert b'id="tab-shields"' in ann.get("/plan/").data
+assert ann.get("/shields/").location == "/shepherds/#shields"
+assert b'id="tab-shields"' in ann.get("/shepherds/").data
 assert ann.get("/queue/").status_code == 404  # the saved content is a tab of the Plan page
 
 result = app.test_cli_runner().invoke(args=["set-password", "ann@example.com"], input="another one\nanother one\n")

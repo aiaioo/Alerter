@@ -41,7 +41,7 @@ browsing history and alerts you to these patterns:
   deferral of a
   goal past its end date, in one click. "Ignore" drops a suggestion for the rest of the day. "On your task list" shows the task in the list on the Plan page. A suggestion can be added to the task
   list. The [Task Shepherd's aims](TASK_SHEPHERD.md) are suggested there too. Its daily check-in is shown there, and said aloud only if asked for. The
-  Shepherds' alert settings are below, a tab each.
+  Shepherds' alert settings are below, a tab each, followed by a Shields tab.
 - **Website alarms** — the alarms set on the website's Shepherds page (the Waker
   Shepherd's wake time, getting-ready stages, and travel before goal hours, the
   Sleep Shepherd's bed time, the Goal Shepherd's warnings before goals, and the
@@ -150,7 +150,7 @@ browsing history and alerts you to these patterns:
   into the coming week, and lists only the week's priority goals to paint with. It shows this week and next week (this week first) of the goals calendar and paints a goal's hours
   roughly, three hours at a time. If next week has no hours by Saturday, "Carry over this week's goals" appears, to copy this week's
   to it (rules in `allocate-core.js`, tested by `node test_allocate.js`). Below the calendar are tabs: Goals (cards, as on the Goals page, which keeps each goal's
-  details), Events, Meetings, Content, Progress, Commemorations and Shields. Turning from "Add tasks" to a goals mode changes
+  details), Events, Meetings, Content, Progress and Commemorations. Turning from "Add tasks" to a goals mode changes
   the Events tab over to Goals, and turning back changes it to Events; any other tab is left as it is.
 
   *The grip bar.* On a narrow screen, a dotted bar beside a calendar is dragged or swiped to scroll the page past it.

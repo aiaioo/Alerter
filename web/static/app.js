@@ -1,4 +1,4 @@
-// Shields: the groups in the Plan page's Shields tab, and a goal's own limits on its page.
+// Shields: the groups in the Shepherds page's Shields tab, and a goal's own limits on its page.
 (() => {
 const $ = id => document.getElementById(id);
 // Where the state of the extension is said: in the Shields tab, or on a goal's page.
@@ -336,7 +336,7 @@ function showGoal() {
   const card = groupCard({ topics: [], sites: [], ...goalLimits[goal.id] }, GOAL_KINDS);
   card.goal_ = goal.id;
   card.querySelector(".group-head").append(element("h2", { textContent: "Shields" }),
-    element("p", { className: "muted", textContent: "These limits apply during this goal's hours, on top of the groups in the Plan page's Shields tab. With any topic or listed site, YouTube Shorts and autoplay, and videos on Facebook, Instagram and X, are barred then too. Topics are shared: editing one changes it in every group and goal that uses it." }),
+    element("p", { className: "muted", textContent: "These limits apply during this goal's hours, on top of the groups in the Shepherds page's Shields tab. With any topic or listed site, YouTube Shorts and autoplay, and videos on Facebook, Instagram and X, are barred then too. Topics are shared: editing one changes it in every group and goal that uses it." }),
     ...(goal.inactive || !goal.slots.length ? [element("p", { className: "late",
       textContent: `${goal.inactive ? "This goal is inactive" : "This goal has no hours yet"}, so these limits don't apply.` })] : []));
   card.querySelector(".hours-part").remove();

@@ -1210,7 +1210,7 @@ function render() {
 
 // ---- Tabs below the calendar ----
 
-const TABS = { goals: "Goals", events: "Events", meetings: "Meetings", content: "Content", progress: "Progress", commemorations: "Commemorations", shields: "Shields" };
+const TABS = { goals: "Goals", events: "Events", meetings: "Meetings", content: "Content", progress: "Progress", commemorations: "Commemorations" };
 let tab = "events";
 
 // Shows a tab. The tabs of the goals and their progress are drawn when they are shown.
@@ -1709,12 +1709,6 @@ function openMeetings() {
 $("coordinate").onclick = openMeetings;
 // A link to "#meetings" opens the Meetings tab, one to "#create" lands on the form for a new goal, and one to "#content" on the saved content (with "?goal=" for one goal's).
 function openHash() {
-  if (location.hash === "#shields") {
-    history.replaceState(null, "", location.pathname + location.search);
-    showTab("shields");
-    $("tabs-card").scrollIntoView();
-    return;
-  }
   if (location.hash === "#meetings") {
     history.replaceState(null, "", location.pathname + location.search);
     return openMeetings();

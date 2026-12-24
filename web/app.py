@@ -167,12 +167,12 @@ def old_shepherd():
     return redirect(url_for("shepherd"), 301)
 
 
-# The shields are a tab of the Plan page; the extension and old links still open this address.
+# The shields are a tab of the Shepherds page; the extension and old links still open this address.
 @app.route("/shields/")
 def limits():
     if not current_user_id():
         return redirect(url_for("auth.signin", next=request.path))
-    return redirect(url_for("plan", _anchor="shields"))
+    return redirect(url_for("shepherd", _anchor="shields"))
 
 
 # Where the page was; an extension not yet reloaded still links here.

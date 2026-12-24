@@ -1,4 +1,4 @@
-// The first section of the Shepherds page: the Goal and Task Shepherds' suggestions for today (suggestions.js). Also the tabs of the Shepherds' settings, further down.
+// The first section of the Shepherds page: the Goal and Task Shepherds' suggestions for today (suggestions.js). Also the tabs of the Shepherds' settings and the shields, further down.
 (() => {
   const box = $("aims");
   const goalsNow = () => store.get("goals") || [];
@@ -24,7 +24,7 @@
   setInterval(draw, 60000);
   draw();
 
-  // The tabs, one for each Shepherd; the arrow keys move along them.
+  // The tabs, one for each Shepherd and one for the shields; the arrow keys move along them.
   const tabs = [...$("shepherd-tabs").children];
   const show = chosenTab => {
     for (const tab of tabs) {
@@ -43,4 +43,13 @@
     next.focus();
   };
   show(tabs[0]);
+  // A link to "#shields" opens the Shields tab.
+  const openHash = () => {
+    if (location.hash !== "#shields") return;
+    history.replaceState(null, "", location.pathname + location.search);
+    show($("tab-shields"));
+    $("shepherd-alerts").scrollIntoView();
+  };
+  openHash();
+  addEventListener("hashchange", openHash);
 })();
