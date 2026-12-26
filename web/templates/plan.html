@@ -134,6 +134,7 @@
         </div>
       </div>
     </div>
+    <div id="tab-timesheet" role="tabpanel" aria-labelledby="tab-button-timesheet" hidden></div>
     <div id="tab-meetings" role="tabpanel" aria-labelledby="tab-button-meetings" hidden>
       <iframe id="meeting-frame" title="Coordinate meeting" data-src="{{ url_for('invite', embed=1) }}"></iframe>
     </div>
@@ -200,6 +201,23 @@
       <button type="button" id="e-move-all">Move all repeats</button>
       <button type="button" id="e-skip">Skip this one</button>
       <button type="button" id="e-delete">Delete</button>
+      <button type="button" id="e-timesheet" hidden>Add to timesheet</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="ts-editor">
+  <form id="ts-edit" novalidate>
+    <h2>Timesheet entry</h2>
+    <label>Goal <select id="ts-goal"></select></label>
+    <label>Day <input id="ts-date" type="date"></label>
+    <label>Start <select id="ts-start"></select></label>
+    <label>End <select id="ts-end"></select></label>
+    <label>Note <input id="ts-note" type="text" maxlength="300"></label>
+    <p id="ts-warning" class="warnings" role="alert" hidden></p>
+    <div class="actions">
+      <button class="primary">Save</button>
+      <button type="button" id="ts-delete">Delete</button>
+      <button type="button" id="ts-cancel">Cancel</button>
     </div>
   </form>
 </dialog>
@@ -210,6 +228,8 @@
 <script src="{{ url_for('static', filename='history-core.js') }}"></script>
 <script src="{{ url_for('static', filename='goal-events.js') }}"></script>
 <script src="{{ url_for('static', filename='timeline.js') }}"></script>
+<script src="{{ url_for('static', filename='timesheet-core.js') }}"></script>
+<script src="{{ url_for('static', filename='timesheet.js') }}"></script>
 <script src="{{ url_for('static', filename='plan.js') }}"></script>
 <script src="{{ url_for('static', filename='scrollgrip.js') }}"></script>
 <script src="{{ url_for('static', filename='allocate-core.js') }}"></script>

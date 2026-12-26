@@ -425,7 +425,7 @@ assert.equal(p.eventTypeOf({ type: "task", where: "Cafe" }), "task");
 // (which once turned the calendar's events into goal capsules).
 {
   const fs = require("node:fs");
-  const names = ["plan.js", "modes.js"].flatMap(file => [...fs.readFileSync(`${__dirname}/static/${file}`, "utf8")
+  const names = ["plan.js", "modes.js", "timesheet.js", "timesheet-core.js"].flatMap(file => [...fs.readFileSync(`${__dirname}/static/${file}`, "utf8")
     .matchAll(/^(?:async )?(?:function\*? |const |let |var )([$\w]+)/gm)].map(m => m[1]));
   require("node:assert").deepEqual(names.filter((name, i) => names.indexOf(name) !== i), []);
 }

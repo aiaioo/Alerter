@@ -730,10 +730,10 @@ let flashed = null;
 function renderActualBar() {
   const bar = $("actual-bar");
   // The month has no hours to paint, so painting is off there, and adding tasks is on in its place.
-  if (view === "month" && painting) { painting = false; adding = true; followMode(false); }
+  if (view === "month" && (painting || timing)) { painting = timing = false; adding = true; followMode(false); }
   bar.hidden = false;
-  // Five modes, one always selected: making goals, choosing the week's priorities, roughly painting the goals calendar, painting
-  // actual hours, or adding tasks to the calendar.
+  // Six modes, one always selected: making goals, choosing the week's priorities, roughly painting the goals calendar, painting
+  // actual hours, adding tasks to the calendar, or entering timesheets (timesheet.js).
   const early = [["Create goals", "brainstorm", "Create goals"], ["Prioritize goals", "prioritize", "Choose the goals that matter most this week"]]
     .map(([name, mode, title]) => {
       const b = button(name, () => setMode(mode), { className: planning === mode ? "primary" : "", title });
@@ -748,8 +748,12 @@ function renderActualBar() {
     { className: painting ? "paints primary" : "paints", title: view === "month" ? `Opens the ${VIEWS[defaultView()]} view, where what you did is painted` : "" });
   paint.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
-  const parts = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Mode" }, ...early, rough, paint, add)];
+  const sheet = button("Timesheet", () => { if (view === "month") openView(defaultView()); setMode("timesheet"); },
+    { className: timing ? "paints primary" : "paints", title: "Enter the time you actually spent on goals that keep a timesheet" });
+  sheet.setAttribute("aria-pressed", timing);
+  const parts = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Mode" }, ...early, rough, paint, add, sheet)];
   if (allocating) parts.push(...roughTools());
+  else if (timing) parts.push(...timesheetTools());
   else if (painting) {
     // Every goal not completed can be painted with; painting with an inactive one makes it active.
     const paintable = inGoalOrder(allGoals().filter(g => !g.met));
@@ -1006,7 +1010,7 @@ function previewIn(column, from, to) {
   const box = element("div", { className: "drop-preview", ariaHidden: "true" }, element("small"));
   const hide = () => box.remove();
   const show = event => {
-    if (painting || resizing || event.target.closest?.(".handle")) return hide();
+    if (painting || timing || resizing || event.target.closest?.(".handle")) return hide();
     const down = (event.clientY - column.getBoundingClientRect().top) / HOUR * 60;
     const start = Math.max(from, Math.min(to - 15, landing(from + Math.max(0, down))));
     const length = Math.min(placingLength(), to - start);
@@ -1024,7 +1028,7 @@ function previewIn(column, from, to) {
 }
 
 // The goal being painted with, if one is. roughBrush and roughErasing are allocate.js's, for Make time for goals.
-const paintingWith = () => allocating ? !roughErasing && roughBrush : painting && tool === "goal" && brush;
+const paintingWith = () => allocating ? !roughErasing && roughBrush : timing ? !tsErasing && tsGoal : painting && tool === "goal" && brush;
 
 // That goal is named above the calendar, by the Today button, with the brush.
 function showPaintingWith() {
@@ -1042,7 +1046,7 @@ document.body.append(brushTag);
 function moveBrushTag(event) {
   const id = paintingWith();
   const over = id && event.pointerType !== "touch" && document.elementFromPoint(event.clientX, event.clientY);
-  const goal = over && over.closest("#grid .col.times") && !over.closest(".chip") && allGoals().find(g => g.id === id);
+  const goal = over && over.closest("#grid .col.times") && !over.closest(".chip, .ts-entry") && allGoals().find(g => g.id === id);
   brushTag.hidden = !goal;
   if (!goal) return;
   brushTag.textContent = goal.name;
@@ -1073,6 +1077,7 @@ function timeGrid(keys, from, to) {
 
     const top = dropTarget(element("div", { className: "col" + isToday }), key, null);
     top.append(...plan.filter(o => !o.time).map(chip));
+    if (timing) for (const node of top.children) node.inert = true;
     top.append(button("", () => choose(key, null), { className: `slot${isSelected(key, null) ? " selected" : ""}`,
       ariaLabel: `Any time on ${format(key, { dateStyle: "full" })}` }));
     anytime.append(top);
@@ -1081,12 +1086,15 @@ function timeGrid(keys, from, to) {
     column.dataset.key = key;
     column.dataset.from = from;
     if (painting) column.onpointerdown = startPainting;
+    if (timing) column.onpointerdown = startTimesheetStroke;
     for (let m = from; m < to; m += 60) {
       const time = timeOf(m);
       // A click picks the quarter hour under the pointer (a press of Enter, with no pointer, the hour).
       const slot = button("", event => {
         const box = event.currentTarget.getBoundingClientRect(), down = (event.clientY - box.top) / HOUR;
         const clicked = event.detail > 0 ? timeOf(m + Math.max(0, Math.min(3, Math.floor(down * 4))) * 15) : time;
+        // In Timesheet mode the pointer paints; a press of Enter opens a new entry from that hour.
+        if (timing) return void (event.detail || openEntry({ date: key, start: m, end: m + 60 }));
         choose(key, clicked, goalAt(key, clicked, from, to, event.detail > 0 ? (event.clientX - box.left) / box.width : 0));
       }, { className: "slot", style: `height:${HOUR}px` });
       slot.ariaLabel = `${format(key, { dateStyle: "full" })} at ${time}`;
@@ -1120,11 +1128,16 @@ function timeGrid(keys, from, to) {
       // A clipped edge isn't the real one, so it has no bar.
       if (start >= from) node.append(handle(node, o, "top", from));
       if (end <= to) node.append(handle(node, o, "bottom", from));
+      if (timing) node.inert = true;
       column.append(node);
       if (narrow.matches && adding && held === chipKey(o)) {
         node.classList.add("held"); // with bigger bars to resize it by
         column.append(grip(node, o));
       }
+    }
+    if (timing) {
+      for (const line of column.querySelectorAll(".life-line")) line.inert = true;
+      column.append(...timesheetBlocks(key, from, to));
     }
     if (isToday && minutesNow() >= from && minutesNow() < to) {
       column.append(element("div", { className: "now", style: `top:${(minutesNow() - from) / 60 * HOUR}px` }));
@@ -1132,7 +1145,7 @@ function timeGrid(keys, from, to) {
     body.append(column);
   }
   const scroller = element("div", { className: "scroll" }, body);
-  return element("div", { className: `timegrid days-${keys.length}${painting ? " actual-paint" : ""}` }, head, anytime, scroller);
+  return element("div", { className: `timegrid days-${keys.length}${painting ? " actual-paint" : ""}${timing ? " timesheet-paint" : ""}` }, head, anytime, scroller);
 }
 
 function monthGrid() {
@@ -1200,11 +1213,11 @@ function renderCalendar() {
   document.querySelector(".calendar").classList.toggle("planning", Boolean(planning));
   // Allocating has the longer views only, and so does painting what was done, which has no month.
   for (const node of $("views").children) {
-    node.hidden = (allocating && !["half", "day", "week"].includes(node.value)) || (painting && node.value === "month");
+    node.hidden = (allocating && !["half", "day", "week"].includes(node.value)) || ((painting || timing) && node.value === "month");
     node.toggleAttribute("aria-current", node.value === view);
   }
   $("brush-tools").hidden = !allocating;
-  $("coordinate").hidden = Boolean(painting || allocating || planning); // only for adding tasks, not in the goal modes
+  $("coordinate").hidden = Boolean(painting || timing || allocating || planning); // only for adding tasks, not in the goal modes
   if (typeof renderPlanning === "function") renderPlanning();
   $("grid").classList.toggle("with-brush", Boolean(!planning && paintingWith()));
   queueMicrotask(showPaintingWith); // once the bar or the Make time tools have settled which goal it is
@@ -1252,7 +1265,7 @@ function renderPicked() {
     const when = `${format(date, { weekday: "short", day: "numeric", month: "short" })}${time ? ` at ${time}` : ""}`;
     $("picked").replaceChildren(element("span", { textContent: `${when} selected. Choose an event.` }),
       element("span", { className: "actions" },
-        button("Choose", () => { adding = true; painting = allocating = false; planning = null; showTab("events"); $("tabs-card").scrollIntoView(); }, { className: "narrow-only primary" }),
+        button("Choose", () => { adding = true; painting = allocating = timing = false; planning = null; showTab("events"); $("tabs-card").scrollIntoView(); }, { className: "narrow-only primary" }),
         button("New", () => openNew(date, time ?? null)),
         button("Cancel", () => { selected = null; render(); })));
   }
@@ -1276,12 +1289,14 @@ function setMode(mode) {
   if (mode === "prioritize" && planning !== "prioritize") priorityWeek = 0;
   allocating = mode === "allocate";
   painting = mode === "paint";
+  if (mode === "timesheet" && !timing) { tsUndone = []; tsNotice = ""; }
+  timing = mode === "timesheet";
   adding = mode === "add";
   planning = mode === "brainstorm" || mode === "prioritize" ? mode : null;
   // Allocating starts on the screen's default view; the other views it has can be chosen from there.
   if (starting) setView(defaultView());
   // An event waiting for a place, or a place waiting for an event, is for the calendar of hours, not the rough one.
-  if (allocating || planning) picked = selected = null;
+  if (allocating || planning || timing) picked = selected = null;
   renderPicked();
   renderCalendar();
   followMode(wasAdding);
@@ -1298,11 +1313,12 @@ function render() {
   renderPicked();
   renderCalendar();
   if (tabsBuilt && typeof renderGoalTab === "function") renderGoalTab();
+  if (tab === "timesheet") renderTimesheetTab();
 }
 
 // ---- Tabs below the calendar ----
 
-const TABS = { goals: "Goals", events: "Events", meetings: "Meetings", content: "Content", progress: "Progress", commemorations: "Commemorations" };
+const TABS = { goals: "Goals", events: "Events", meetings: "Meetings", timesheet: "Timesheet", content: "Content", progress: "Progress", commemorations: "Commemorations" };
 let tab = "events";
 
 // Shows a tab. The tabs of the goals and their progress are drawn when they are shown.
@@ -1324,14 +1340,17 @@ function markTab() {
     $(`tab-${node.dataset.tab}`).hidden = !on;
   }
 }
-// Add tasks goes with the Events tab, and the other modes, which are about goals, with the Goals tab: turning from one kind
-// to the other changes these two over. Not through showTab, which would build the tabs early and draw everything again. The
-// goals' cards are drawn once the calendar is on the screen; the events' lists are kept drawn already.
+// Add tasks goes with the Events tab, the Timesheet mode with its tab, and the other modes, which are about goals, with the
+// Goals tab: turning from one kind to another changes these over. Not through showTab, which would build the tabs early and
+// draw everything again. The goals' cards are drawn once the calendar is on the screen; the events' lists are kept drawn already.
 function followMode(wasAdding) {
-  if (adding === wasAdding || tab !== (adding ? "goals" : "events")) return;
-  tab = adding ? "events" : "goals";
+  const kind = timing ? "timesheet" : adding ? "events" : "goals";
+  const from = wasAdding ? "events" : tab === "timesheet" ? "timesheet" : "goals";
+  if (tab !== from || tab === kind) return;
+  tab = kind;
   markTab();
-  if (!adding && tabsBuilt) requestAnimationFrame(() => setTimeout(() => renderGoalTab()));
+  if (kind === "timesheet") renderTimesheetTab();
+  if (kind === "goals" && tabsBuilt) requestAnimationFrame(() => setTimeout(() => renderGoalTab()));
 }
 $("tab-list").append(...Object.entries(TABS).map(([id, text]) => {
   const node = button(text, () => showTab(id), { id: `tab-button-${id}`, role: "tab" });
@@ -1540,6 +1559,12 @@ function showActions() {
   $("e-clear").hidden = Boolean(there) || !task.places.length;
   // A block on the calendar is only a link to the event: delete that from the list.
   $("e-delete").hidden = Boolean(at || occurrence);
+  offerTimesheet();
+}
+
+// "Add to timesheet" shows for an event already saved, whose goal keeps one.
+function offerTimesheet() {
+  $("e-timesheet").hidden = Boolean(editing.at) || !tsGoals().some(g => g.id === $("e-goal").value);
 }
 
 // Finishing by a date only makes sense for something done once.
@@ -1730,6 +1755,18 @@ $("undo").onclick = () => {
 };
 $("e-repeat").onchange = syncEditor;
 $("edit").onsubmit = save;
+$("e-goal").addEventListener("change", offerTimesheet);
+$("e-timesheet").onclick = () => {
+  const { task, occurrence } = editing;
+  const title = $("e-title").value.trim().split("\n")[0] || shortName(task), goal = $("e-goal").value;
+  autosave(null);
+  $("editor").close();
+  // Its time on the calendar, to the quarter hour; with none, the times are picked.
+  const start = occurrence?.time ? Math.floor(minutesOf(occurrence.time) / TIMESHEET_STEP) * TIMESHEET_STEP : null;
+  const end = start === null ? null : Math.min(1440, Math.ceil((minutesOf(occurrence.time) + occurrence.length) / TIMESHEET_STEP) * TIMESHEET_STEP);
+  openEntry({ goal, date: occurrence?.date ?? todayKey(), start, end, note: title });
+};
+setUpEntryForm();
 $("e-close").onclick = () => { autosave(null); $("editor").close(); };
 // Switching Done saves at once, and the capsule's border flashes green.
 $("e-done").onchange = () => {
@@ -1771,7 +1808,7 @@ function importCalendar() {
     .filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) || "Updated events from Google Calendar");
 }
 addEventListener("store", event => { if (event.detail === "gcal") importCalendar(); });
-addEventListener("store", event => { if (event.detail === "goals" || event.detail === "routine" || event.detail === "shifts" || event.detail === "actuals" || event.detail === "goal-history" || event.detail === NEXT_KEY || event.detail === PRIORITY_KEY) render(); });
+addEventListener("store", event => { if (event.detail === "goals" || event.detail === "routine" || event.detail === "shifts" || event.detail === "actuals" || event.detail === TIMESHEET_KEY || event.detail === "goal-history" || event.detail === NEXT_KEY || event.detail === PRIORITY_KEY) render(); });
 addEventListener("store", event => { if (event.detail === "tasks") { tasks = load(); previous = null; $("status").hidden = true; render(); } });
 // Move the "now" line along, but never in the middle of a drag.
 setInterval(() => { if (!picked && !resizing) render(); }, 60000);
@@ -1780,7 +1817,7 @@ if (SPANS[view]) from = windowFor(SPANS[view], minutesNow());
 // A screen that becomes narrow or wide, as when a tablet is turned, takes up that width's view.
 narrow.addEventListener("change", () => {
   view = savedView();
-  if ((allocating && !["half", "day", "week"].includes(view)) || (painting && view === "month")) view = defaultView();
+  if ((allocating && !["half", "day", "week"].includes(view)) || ((painting || timing) && view === "month")) view = defaultView();
   if (SPANS[view]) from = windowFor(SPANS[view], minutesNow());
   render();
 });
@@ -1810,7 +1847,7 @@ function openHash() {
     const id = decodeURIComponent(location.hash.slice(8));
     history.replaceState(null, "", location.pathname + location.search);
     if (!find(id)) return;
-    painting = allocating = false;
+    painting = allocating = timing = false;
     planning = selected = null;
     picked = { id, move: null };
     render();

@@ -1111,3 +1111,21 @@ button.capsule.dragging { position: relative; z-index: 5; cursor: grabbing; poin
 /* The Meetings tab holds the meeting page, which sizes the frame to itself. */
 #meeting-frame { display: block; width: 100%; min-height: 600px; border: 0; }
 .new-panel { margin-bottom: 24px; }
+
+/* Timesheet mode (timesheet.js): the plan and the tasks are faded and only seen; entries take the right two thirds of a day,
+   leaving the start of each task's words to be read. */
+.timesheet-paint .col.times { touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.timesheet-paint .goal-hours, .timesheet-paint .travel-hours { opacity: .35; }
+.timesheet-paint .chip { opacity: .6; pointer-events: none; }
+.timesheet-paint .chip :is(.handle, .chip-done) { display: none; }
+.ts-entry { position: absolute; z-index: 5; left: 33%; right: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start;
+  overflow: hidden; min-height: 0; margin: 0; padding: 0 4px; border: 1px solid var(--c); border-left-width: 4px; border-radius: 6px;
+  background: color-mix(in srgb, var(--c) 45%, var(--card)); color: var(--ink); font-size: 0.75rem; line-height: 1.25; text-align: left; white-space: nowrap; cursor: pointer; }
+.ts-entry span { font-weight: 600; }
+.ts-how { flex-basis: 100%; margin: 0; }
+.ts-controls { flex-wrap: wrap; margin-bottom: 8px; }
+.ts-scroll { overflow-x: auto; margin-bottom: 8px; }
+.ts-table { width: 100%; border-collapse: collapse; }
+.ts-table th, .ts-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.ts-table tfoot td { font-weight: 700; }
+#ts-edit { display: flex; flex-direction: column; gap: 10px; }

@@ -588,7 +588,9 @@ function showGoal(goal) {
     panel("Risk of slipping the deadline", ...riskPanel(goal), ...sub("Put off", ...putOffPanel(goal))), panel("Progress", ...progressPanel(goal)), panel("Tasks and events", ...tasksPanel(goal)),
     panel("Travel", travelForm(goal)), panel("Hours each week", element("p", { className: "muted", textContent: "These are the hours on your goals calendar, the weekly template you paint on the Goals page. Hours changed only on the Plan page's calendar are not listed here." }), ...hoursPanel(goal)),
     ...(goal.met ? [] : [panel("Sub-goals", subgoalsPanel(goal))]),
-    panel("Days active", ...activityPanel(goal)));
+    panel("Days active", ...activityPanel(goal)),
+    panel("Timesheet", element("p", { className: "muted", textContent: "Record the time you actually spend on this goal, in the Plan page's Timesheet mode. Switching it off keeps what is entered." }),
+      switchBox("Keep a timesheet", goal.timesheet, on => change(goal.id, g => ({ ...g, timesheet: on })))));
   // Where the banner's buttons lead.
   const find = title => [...$("d-panels").children].find(n => n.querySelector("h2")?.textContent === title);
   const hours = find("Hours each week"), progress = find("Progress"), putOff = [...$("d-panels").querySelectorAll("h3")].find(n => n.textContent === "Put off");
