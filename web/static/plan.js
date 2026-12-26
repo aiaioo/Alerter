@@ -579,9 +579,9 @@ const actualWeek = (key, actuals = actualsNow()) => actualOf(actuals, mondayOf(k
 
 // The hours of a day that were done, as goalHours draws them: only where something was painted
 // (or the day is shown for painting), since the intended hours of a day gone by are not what was done.
-function actualHours(key) {
+function actualHours(key, sheet = false) {
   const week = mondayOf(key);
-  if (!painting && !actualsNow()[week]) return [];
+  if (!painting && !sheet && !actualsNow()[week]) return [];
   const { slots, goals } = actualWeek(key);
   return slots.filter(([, day]) => day === weekdayOf(key)).map(([id, , start, end]) =>
     ({ goal: { id, name: goals[id]?.name || "Goal", colour: goals[id]?.colour || "#888" }, s: { start, end }, actual: true }));
@@ -748,8 +748,10 @@ function renderActualBar() {
     { className: painting ? "paints primary" : "paints", title: view === "month" ? `Opens the ${VIEWS[defaultView()]} view, where what you did is painted` : "" });
   paint.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
+  tsOpen = timesheetHere();
   const sheet = button("Timesheet", () => { if (view === "month") openView(defaultView()); setMode("timesheet"); },
-    { className: timing ? "paints primary" : "paints", title: "Enter the time you actually spent on goals that keep a timesheet" });
+    { className: timing ? "paints primary" : "paints", disabled: !tsOpen && !timing,
+      title: tsOpen ? "Enter the time you actually spent on goals that keep a timesheet" : "No goal with a timesheet has hours or entries in this view" });
   sheet.setAttribute("aria-pressed", timing);
   const parts = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Mode" }, ...early, rough, paint, add, sheet)];
   if (allocating) parts.push(...roughTools());
@@ -813,13 +815,15 @@ function showsDone(key) {
   return painting || !!(kept && (key <= todayKey() || paintedDay(key)));
 }
 
-// The goals' areas on a day, between two times, each with the lane it takes beside those sharing its hours.
-function goalAreas(key, from, to) {
+// The goals' areas on a day, between two times, each with the lane it takes beside those sharing its hours. "sheet" is for
+// Timesheet mode, which also shows the hours of days gone by that were never painted: what was planned for them.
+function goalAreas(key, from, to, sheet = timing) {
   // Painted hours are what was done: shown for today and days gone by in a painted week, for a later
   // day that was painted over, and wherever painting is on. Otherwise the hours the Goals page intends.
   const past = key < todayKey(), done = showsDone(key);
-  if (past && !done) return [];
-  const hours = (done ? actualHours(key) : activeGoals(key).flatMap(goal => goal.slots
+  if (past && !done && !sheet) return [];
+  const planned = past && !done;
+  const hours = (done || planned ? actualHours(key, sheet).map(h => planned ? { ...h, actual: false } : h) : activeGoals(key).flatMap(goal => goal.slots
     .filter(s => s.day === weekdayOf(key)).map(s => ({ goal, s }))))
     .filter(h => h.s.start < to && h.s.end > from)
     .map(h => ({ ...h, time: timeOf(h.s.start), length: h.s.end - h.s.start }))
@@ -1031,7 +1035,7 @@ function previewIn(column, from, to) {
 }
 
 // The goal being painted with, if one is. roughBrush and roughErasing are allocate.js's, for Make time for goals.
-const paintingWith = () => allocating ? !roughErasing && roughBrush : timing ? !tsErasing && tsGoal : painting && tool === "goal" && brush;
+const paintingWith = () => allocating ? !roughErasing && roughBrush : timing ? tsOpen && !tsErasing && tsGoal : painting && tool === "goal" && brush;
 
 // That goal is named above the calendar, by the Today button, with the brush.
 function showPaintingWith() {
@@ -1097,7 +1101,7 @@ function timeGrid(keys, from, to) {
         const box = event.currentTarget.getBoundingClientRect(), down = (event.clientY - box.top) / HOUR;
         const clicked = event.detail > 0 ? timeOf(m + Math.max(0, Math.min(3, Math.floor(down * 4))) * 15) : time;
         // In Timesheet mode the pointer paints; a press of Enter opens a new entry from that hour.
-        if (timing) return void (event.detail || openEntry({ date: key, start: m, end: m + 60 }));
+        if (timing) return void (event.detail || !tsOpen || openEntry({ date: key, start: m, end: m + 60 }));
         choose(key, clicked, goalAt(key, clicked, from, to, event.detail > 0 ? (event.clientX - box.left) / box.width : 0));
       }, { className: "slot", style: `height:${HOUR}px` });
       slot.ariaLabel = `${format(key, { dateStyle: "full" })} at ${time}`;

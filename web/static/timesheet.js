@@ -8,6 +8,7 @@ let tsErasing = false;
 let tsDraft = null; // The entries as a stroke leaves them, before they are saved.
 let tsUndone = []; // What can be taken back, newest last: [{ removed, added }], since the mode was switched to.
 let tsNotice = ""; // Why the last stroke entered nothing.
+let tsOpen = false; // Whether the view has anything for a timesheet; settled each time the modes are drawn.
 
 const tsEntries = () => tsDraft || store.get(TIMESHEET_KEY)?.entries || [];
 const tsNow = () => ({ date: todayKey(), minute: minutesNow() });
@@ -38,6 +39,16 @@ function tsUndo() {
   render();
 }
 
+// Whether what is on show (from the month, what the mode would open) has hours of a goal that keeps a timesheet, or an entry.
+function timesheetHere() {
+  const shown = view === "month" ? defaultView() : view;
+  const keys = shown === "week" ? [0, 1, 2, 3, 4, 5, 6].map(i => addDays(weekStart(cursor), i)) : [cursor];
+  const first = SPANS[shown] && view !== "month" ? from : 0, last = SPANS[shown] && view !== "month" ? from + SPANS[shown] : 1440;
+  const ids = new Set(tsGoals().map(g => g.id));
+  return keys.some(key => tsEntries().some(e => e.date === key && e.start < last && e.end > first)
+    || (ids.size > 0 && goalAreas(key, first, last, true).some(({ o }) => ids.has(o.goal.id))));
+}
+
 // The brush, eraser and Undo, and the goals to paint with, under the modes.
 function timesheetTools() {
   const goals = tsGoals();
@@ -45,9 +56,9 @@ function timesheetTools() {
   if (!goals.length) {
     return [element("p", { className: "muted ts-how", textContent: "No goal keeps a timesheet yet. Open a goal's page and switch on “Keep a timesheet”." })];
   }
-  const brushTool = button("Paint timesheet", () => { tsErasing = false; render(); }, { className: "paint-glow paints", title: "Enter the time you spent, a quarter hour at a time" });
+  const brushTool = button("Paint timesheet", () => { tsErasing = false; render(); }, { className: "paint-glow paints", disabled: !tsOpen, title: "Enter the time you spent, a quarter hour at a time" });
   brushTool.setAttribute("aria-pressed", !tsErasing);
-  const eraser = button("Eraser", () => { tsErasing = true; render(); }, { className: "tool erases", title: "Take time off the timesheet" });
+  const eraser = button("Eraser", () => { tsErasing = true; render(); }, { className: "tool erases", disabled: !tsOpen, title: "Take time off the timesheet" });
   eraser.setAttribute("aria-pressed", tsErasing);
   const undo = button("Undo", tsUndo, { className: "tool undoes", title: "Take back the last change", disabled: !tsUndone.length });
   const swatches = goals.map(g => {
@@ -56,31 +67,43 @@ function timesheetTools() {
     b.setAttribute("aria-pressed", !tsErasing && g.id === tsGoal);
     return b;
   });
-  const how = tsNotice || (tsErasing ? "Sweep over the calendar to take time off the timesheet."
-    : "Sweep over the time you actually spent. Tap an entry to add a note or change it.");
+  const how = !tsOpen ? "No goal with a timesheet has hours or entries in this view. Turn to one that does, or use “Add entry” in the Timesheet tab below."
+    : tsNotice || (tsErasing ? "Sweep over the calendar to take time off the timesheet."
+    : "Sweep over the time you actually spent. Tap a bracket to see its note, or change it.");
   return [element("div", { className: "break" }), brushTool, eraser, undo, element("div", { className: "break" }), ...swatches,
     element("p", { className: "muted ts-how", role: "status", textContent: how })];
 }
 
-// A day's entries, as blocks between two times of day.
+// A day's entries, each a square bracket down the right of the day with its times, so that what is under it can be seen.
 function timesheetBlocks(key, from, to) {
   return tsEntries().filter(e => e.date === key && e.start < to && e.end > from).map(entry => {
     const top = Math.max(entry.start, from), bottom = Math.min(entry.end, to);
-    const name = tsName(entry), when = `${clockText(entry.start)}–${clockText(entry.end)}`;
-    const node = button("", event => { event.stopPropagation(); if (!tsErasing) openEntry(entry); },
-      { className: "ts-entry", title: `${name}, ${when}${entry.note ? `: ${entry.note}` : ""}` });
-    node.append(element("span", { textContent: name }), element("small", { textContent: entry.note ? `${when} ${entry.note}` : when }));
+    const name = tsName(entry), start = clockText(entry.start), end = clockText(entry.end);
+    const node = button("", event => { event.stopPropagation(); if (!tsErasing) viewEntry(entry); },
+      { className: "ts-entry", title: `${name}, ${start}–${end}`, ariaLabel: `${name}, ${start} to ${end}` });
+    // A short one has no room for a time at each end.
+    node.append(...(entry.end - entry.start < 45 ? [`${start}–${end}`] : [start, end]).map(text => element("span", { textContent: text })));
     node.style.cssText = `top:${(top - from) / 60 * HOUR}px;height:${(bottom - top) / 60 * HOUR - 1}px`;
     node.style.setProperty("--c", tsColour(entry.goal));
-    // A sweep that starts on an entry is for the eraser; with the brush it is a tap, to open it.
+    // A sweep that starts on an entry is for the eraser; with the brush it is a tap, to see it.
     node.onpointerdown = event => { if (!tsErasing) event.stopPropagation(); };
     return node;
   });
 }
 
+// What was done in an entry's time, with a way on to changing it.
+function viewEntry(entry) {
+  $("ts-view-goal").textContent = tsName(entry);
+  $("ts-view-when").textContent = `${format(entry.date, { weekday: "short", day: "numeric", month: "short" })}, ${clockText(entry.start)}–${clockText(entry.end)} (${entryHours([entry]).toFixed(2)} hours)`;
+  $("ts-view-note").textContent = entry.note || "No note yet.";
+  $("ts-view-note").classList.toggle("muted", !entry.note);
+  $("ts-view-edit").onclick = () => { $("ts-view").close(); openEntry(entry); };
+  $("ts-view").showModal();
+}
+
 // A stroke: the quarter hours swept over are entered or taken off, shown as it goes and saved when the pointer is let go.
 function startTimesheetStroke(event) {
-  if (event.button !== 0 || (!tsErasing && !tsGoal)) return;
+  if (event.button !== 0 || !tsOpen || (!tsErasing && !tsGoal)) return;
   event.preventDefault();
   const goal = allGoals().find(g => g.id === tsGoal);
   const base = tsEntries();

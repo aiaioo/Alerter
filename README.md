@@ -163,10 +163,12 @@ browsing history and alerts you to these patterns:
   *Timesheets.* A goal with "Keep a timesheet" switched on (on its card or its page) can have time entered for it. An entry is a day, a
   start and an end in quarter hours, and an optional note; it is only there because it was put there (nothing comes from the
   plan, tasks or "Adjust time for goals"), it is never ahead of now, and no two share any time. The "Timesheet" mode paints
-  them over the calendar, with the tasks faded behind; a task's details have "Add to timesheet"; and the Timesheet tab lists
+  them over the calendar, each entry a square bracket with its times down the right of its day (tap it for the note),
+  with the tasks faded behind; a task's details have "Add to timesheet"; and the Timesheet tab lists
   one goal's entries for a week or month, with totals and a CSV download. Rules in `timesheet-core.js`, tested by
   `node test_timesheet.js`; kept in the `timesheet` document. On the calendar, the hours of a goal that keeps one have a
-  clock before its name.
+  clock before its name. The mode is disabled in a view
+  with neither such hours (planned or done, past days included) nor any entry.
 
   *The grip bar.* On a narrow screen, a dotted bar beside a calendar is dragged or swiped to scroll the page past it.
   It is on the right, unless the Account page's "Calendar grip bar" is set to the left.
