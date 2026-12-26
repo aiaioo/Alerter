@@ -842,7 +842,9 @@ function goalHours(key, from, to) {
   return goalAreas(key, from, to).map(({ o, lane, of }) => {
     const { goal, s } = o;
     const top = Math.max(s.start, from), bottom = Math.min(s.end, to);
-    const node = element("div", { className: `goal-hours${o.actual ? " actual" : ""}`, title: o.actual ? `${goal.name} (done)` : goal.name }, element("span", { textContent: goal.name }));
+    const keeps = allGoals().find(g => g.id === goal.id)?.timesheet; // marked with a clock (style.css)
+    const node = element("div", { className: `goal-hours${o.actual ? " actual" : ""}${keeps ? " keeps-time" : ""}`,
+      title: `${goal.name}${o.actual ? " (done)" : ""}${keeps ? ", keeps a timesheet" : ""}` }, element("span", { textContent: goal.name }));
     node.style.cssText = `top:${(top - from) / 60 * HOUR}px;height:${(bottom - top) / 60 * HOUR - 1}px`;
     node.style.setProperty("--c", goal.colour);
     if (of > 1) Object.assign(node.style, { left: `${lane / of * 100}%`, right: "auto", width: `${100 / of}%` });
@@ -851,8 +853,8 @@ function goalHours(key, from, to) {
 }
 
 // A card on the hours of a goal it is not for is pointed out above the calendar, one at a time, while adding tasks: the task
-// can take that goal, or the hours that day can be painted with the task's goal (or cleared, if it has none), as in Adjust
-// time for goals. Once dismissed it stays so, kept with the account, unless the card or either goal changes.
+// can take that goal or, if it has one of its own, the hours that day can be painted with it, as in Adjust time for
+// goals. Once dismissed it stays so, kept with the account, unless the card or either goal changes.
 function goalMisfits() {
   const size = SPANS[view], goals = allGoals(), found = [];
   const kin = (a, b) => a === b || related(goals, a, b);
@@ -881,17 +883,18 @@ function renderGoalFit() {
   const repeats = task.repeat !== "once";
   const more = found.length > 1 ? ` (${found.length - 1} more)` : "";
   bar.replaceChildren(
-    element("span", { textContent: `“${shortName(task)}” on ${format(key, { weekday: "short", day: "numeric", month: "short" })} at ${o.time} ` +
-      `is ${mine ? `for ${mine.name}` : "for no goal"}, but sits on time for ${under.name}.${more}` }),
+    element("span", { textContent: `The task “${shortName(task)}” on ${format(key, { weekday: "short", day: "numeric", month: "short" })} at ${o.time} ` +
+      `${mine ? `is associated with the goal “${mine.name}”` : "is not associated with any goals"}, but is over the goal “${under.name}.”${more}` }),
     element("span", { className: "actions" },
-      button(`Make it for ${under.name}`, () => replace({ ...task, goal: under.id }, `${shortName(task)} is now for ${under.name}`),
-        { title: repeats ? "Changes every repeat of it" : "Changes the task's goal" }),
-      button(mine ? `Give the time to ${mine.name}` : `Clear ${under.name} from that time`, () => repaint(key, start, end, mine?.id ?? null),
-        { title: "Changes the calendar for this day only, to the half hour" }),
+      button(`Associate goal “${under.name}”`, () => replace({ ...task, goal: under.id }, `${shortName(task)} is now for ${under.name}`),
+        { title: repeats ? "For every repeat of the task" : "" }),
+      // A task with no goal is only ever asked to take one: the goal underneath is not to be cleared for it.
+      ...(mine ? [button(`Change the underlying goal to “${mine.name}”`, () => repaint(key, start, end, mine.id),
+        { title: "Changes the calendar for this day only, to the half hour" })] : []),
       button("✕", () => dismissMisfit(id), { ariaLabel: "Dismiss this suggestion", title: "Dismiss" })));
 }
 
-// Gives the half hours a card touches to a goal (null: to none), as a stroke of paint would.
+// Gives the half hours a card touches to a goal, as a stroke of paint would.
 function repaint(key, start, end, goalId) {
   const change = [goalId, weekdayOf(key), Math.floor(start / ACTUAL_CELL) * ACTUAL_CELL, Math.ceil(end / ACTUAL_CELL) * ACTUAL_CELL];
   const base = store.get(ACTUAL_KEY) || {};

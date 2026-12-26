@@ -158,14 +158,15 @@ browsing history and alerts you to these patterns:
 
   *Tasks on another goal's time.* In "Add tasks", a timed card that sits mostly on the hours of a goal it is not for (a
   goal and its sub-goal count as one) is pointed out above the calendar, one at a time: the task can be made for that
-  goal, or that day's half hours painted with the task's goal (cleared, if it has none), or the suggestion dismissed.
+  goal, or that day's half hours painted with the task's goal (not offered for a task with none), or the suggestion dismissed.
 
-  *Timesheets.* A goal with "Keep a timesheet" switched on (on its page) can have time entered for it. An entry is a day, a
+  *Timesheets.* A goal with "Keep a timesheet" switched on (on its card or its page) can have time entered for it. An entry is a day, a
   start and an end in quarter hours, and an optional note; it is only there because it was put there (nothing comes from the
   plan, tasks or "Adjust time for goals"), it is never ahead of now, and no two share any time. The "Timesheet" mode paints
   them over the calendar, with the tasks faded behind; a task's details have "Add to timesheet"; and the Timesheet tab lists
   one goal's entries for a week or month, with totals and a CSV download. Rules in `timesheet-core.js`, tested by
-  `node test_timesheet.js`; kept in the `timesheet` document.
+  `node test_timesheet.js`; kept in the `timesheet` document. On the calendar, the hours of a goal that keeps one have a
+  clock before its name.
 
   *The grip bar.* On a narrow screen, a dotted bar beside a calendar is dragged or swiped to scroll the page past it.
   It is on the right, unless the Account page's "Calendar grip bar" is set to the left.

@@ -1129,3 +1129,8 @@ button.capsule.dragging { position: relative; z-index: 5; cursor: grabbing; poin
 .ts-table th, .ts-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .ts-table tfoot td { font-weight: 700; }
 #ts-edit { display: flex; flex-direction: column; gap: 10px; }
+/* A goal that keeps a timesheet has a clock before its name, on its hours and on its brush in Timesheet mode. */
+.keeps-time > span::before { content: ""; display: inline-block; width: 1.1em; height: 1.1em; margin-right: 3px; vertical-align: -.2em; background: currentColor;
+  --clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+  -webkit-mask: var(--clock) center / contain no-repeat; mask: var(--clock) center / contain no-repeat; }
+.timesheet-paint .goal-hours.keeps-time { opacity: 1; }

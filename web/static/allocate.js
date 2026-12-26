@@ -122,7 +122,8 @@ function roughBlock({ item: { goal, slot }, lane, of }, from, to) {
   const top = Math.max(slot.start, from), bottom = Math.min(slot.end, to);
   if (bottom <= top) return null;
   const times = `${timeOf(slot.start)} to ${timeOf(slot.end)}`;
-  const node = element("div", { className: "rough-block", title: `${goal.name}, ${times}` }, element("span", { textContent: goal.name }));
+  const node = element("div", { className: `rough-block${goal.timesheet ? " keeps-time" : ""}`, title: `${goal.name}, ${times}${goal.timesheet ? ", keeps a timesheet" : ""}` },
+    element("span", { textContent: goal.name }));
   node.style.setProperty("--c", goal.colour);
   node.style.top = `${(top - from) / 60 * ROUGH_HOUR}px`;
   node.style.height = `${(bottom - top) / 60 * ROUGH_HOUR - 1}px`;

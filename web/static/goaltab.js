@@ -156,6 +156,13 @@
     again.classList.add($g("store-warning") ? "flash-failed" : "flash-saved");
   }
 
+  // Whether time spent on the goal can be entered on a timesheet (timesheet.js), as on the goal's page.
+  function timesheetSwitch(goal) {
+    const box = element("input", { type: "checkbox", role: "switch", checked: Boolean(goal.timesheet), ariaLabel: `Keep a timesheet for ${goal.name}` });
+    box.onchange = () => change(goal.id, g => ({ ...g, timesheet: box.checked })).then(() => flashField(goal.id, ".card-timesheet"));
+    return element("label", { className: "switch small card-timesheet" }, "Keep a timesheet", box);
+  }
+
   // Shows which state a goal is in; pressing another part switches to it.
   const stateBand = goal => element("div", { className: "state-band", role: "group", ariaLabel: `State of ${goal.name}` },
     ...STATES.map(([state, label]) => {
@@ -201,7 +208,7 @@
     item.style.setProperty("--c", goal.colour);
     // While allocating time, a click on the card chooses the goal to paint with.
     item.onclick = event => {
-      if (!item.classList.contains("pickable") || event.target.closest("a, button, details, select, input, .confirm")) return;
+      if (!item.classList.contains("pickable") || event.target.closest("a, button, details, select, input, label, .confirm")) return;
       roughBrush = goal.id;
       roughErasing = false;
       render();
@@ -218,6 +225,7 @@
       ...(isLate(goal, new Date()) ? [element("span", { className: "actions" }, ...deferButtons(goal))] : []),
       ...(!goal.met && takesTarget(goal) ? [targetRow(goal)] : []),
       progressLine(goal),
+      timesheetSwitch(goal),
       ...(risky ? [element("span", { className: "risk-badge", textContent: "⚠ At risk", title: risks.get(goal.id).reasons.join(" ") })] : []),
       ...(advice && advice.kind !== "risk" ? [element("span", { className: "late needs", textContent: NEEDS[advice.kind], title: advice.text })] : []),
       ...(resting ? [element("span", { className: "muted needs", textContent: `Resting until ${dayText(goal.pausedUntil)}` })] : []),
