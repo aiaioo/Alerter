@@ -286,6 +286,9 @@ body.dragging-event .times .chip { pointer-events: none; }
   cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   background: radial-gradient(circle, var(--muted) 2px, transparent 2.5px) 0 0 / 8px 10px repeat content-box, var(--inset); padding: 4px 0;
   box-shadow: inset 2px 2px 3px rgba(255, 255, 255, .35), inset -2px -2px 4px rgba(0, 0, 0, .3), 1px 2px 4px rgba(0, 0, 0, .3); }
+/* A card that takes a long press as a tap: the press doesn't pick out its words or bring up the phone's menu. */
+.chip.pressable { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.chip.pressable .open { user-select: none; -webkit-user-select: none; }
 /* The held card's resize bars are big enough for a finger: they straddle its edges, so as to leave its words clear. */
 .times .chip.held { overflow: visible; z-index: 4; }
 .chip.held .handle { left: calc(50% - 40px); width: 80px; height: 22px; }
@@ -447,7 +450,7 @@ button.paint-glow { border: 3px solid #22c55e; font-weight: 700; animation: pain
 .swatch.inactive { border-style: dashed; }
 .actual-bar .other-goals { flex-basis: 100%; }
 .other-goals summary { cursor: pointer; }
-#grid.with-brush .col.times { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' stroke='%23fff' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath fill='%23b7791f' d='M18 10 25 3a2.8 2.8 0 0 1 4 4l-7 7Z'/%3E%3Cpath fill='%23999' d='m16 8 8 8-3 3-8-8Z'/%3E%3Cpath fill='%23222' d='M13 11C7 13 5 17 5 22c0 3-1 6-3 8 6 2 13 1 17-4 3-3 3-5 2-7Z'/%3E%3C/svg%3E") 2 29, crosshair; }
+#grid.with-brush .col.times { cursor: var(--brush) 2 29, crosshair; }
 .painting-with { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 14rem; padding: 4px 12px; border: 2px solid var(--c); border-radius: 999px; font-weight: 600; }
 .painting-with::before { content: ""; flex: none; width: 22px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' stroke='%23fff' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath fill='%23b7791f' d='M18 10 25 3a2.8 2.8 0 0 1 4 4l-7 7Z'/%3E%3Cpath fill='%23999' d='m16 8 8 8-3 3-8-8Z'/%3E%3Cpath fill='%23222' d='M13 11C7 13 5 17 5 22c0 3-1 6-3 8 6 2 13 1 17-4 3-3 3-5 2-7Z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .painting-with > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1043,6 +1046,10 @@ progress { width: 100%; }
 .mode-switch button:first-child { border-radius: 6px 0 0 6px; }
 .mode-switch button:last-child { border-radius: 0 6px 6px 0; }
 .mode-switch button + button { margin-left: -1px; }
+/* The paintbrush: the pointer while painting, and the mark on the buttons of the modes that paint. */
+:root { --brush: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' stroke='%23fff' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath fill='%23b7791f' d='M18 10 25 3a2.8 2.8 0 0 1 4 4l-7 7Z'/%3E%3Cpath fill='%23999' d='m16 8 8 8-3 3-8-8Z'/%3E%3Cpath fill='%23222' d='M13 11C7 13 5 17 5 22c0 3-1 6-3 8 6 2 13 1 17-4 3-3 3-5 2-7Z'/%3E%3C/svg%3E"); }
+.mode-switch button.paints::before { content: ""; display: inline-block; width: 1.15em; height: 1.15em; margin-right: 5px;
+  vertical-align: -.2em; background: var(--brush) center / contain no-repeat; }
 
 
 /* Create goals and Prioritize goals, in place of the calendar: goals as capsules. */

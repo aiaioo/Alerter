@@ -371,6 +371,34 @@ function tapCard(o) {
   renderCalendar();
 }
 
+// A finger held on a card and lifted sends no click, and on a card that can be dragged it starts a drag instead. So on a
+// narrow screen, while adding tasks, a card on a touch screen is not draggable, and a long press on it is taken as a tap.
+const LONG_PRESS = 500; // ms; a shorter press is left to send its click
+function longPress(node, o) {
+  if (!narrow.matches || !adding || view === "month" || !matchMedia("(pointer: coarse)").matches) return;
+  node.querySelector(".open").draggable = false;
+  node.classList.add("pressable");
+  node.oncontextmenu = event => event.preventDefault();
+  let from = null;
+  node.ontouchstart = event => {
+    const [finger] = event.touches;
+    // The Done switch and the bars that resize the card have their own doings.
+    from = event.touches.length > 1 || event.target.closest(".switch, .handle, .pending-capsule")
+      ? null : { x: finger.clientX, y: finger.clientY, at: event.timeStamp };
+  };
+  node.ontouchmove = event => {
+    const [finger] = event.touches;
+    if (from && Math.hypot(finger.clientX - from.x, finger.clientY - from.y) > 10) from = null;
+  };
+  node.ontouchcancel = () => { from = null; };
+  node.ontouchend = event => {
+    if (!from || event.timeStamp - from.at < LONG_PRESS) return;
+    from = null;
+    event.preventDefault(); // so that no click follows
+    tapCard(o);
+  };
+}
+
 // The grip beside a held card. It is dragged as far as the card is to go: across, to another day, and up or down.
 function grip(card, o) {
   const node = element("div", { className: "card-grip", title: "Drag to move", ariaHidden: "true" });
@@ -465,6 +493,7 @@ function chip(o) {
     if (event.target !== node) return;
     tapCard(o);
   };
+  longPress(node, o);
   return node;
 }
 
@@ -711,12 +740,12 @@ function renderActualBar() {
       b.setAttribute("aria-pressed", planning === mode);
       return b;
     });
-  const rough = button("Make time for goals", () => setMode("allocate"), { className: allocating ? "primary" : "",
+  const rough = button("Make time for goals", () => setMode("allocate"), { className: allocating ? "paints primary" : "paints",
     title: "Paint at least 3 goals into the calendar for the coming week" });
   rough.setAttribute("aria-pressed", allocating);
   // The month has no hours to paint, so painting from there opens the Week view (on a narrow screen, the Day view) first.
   const paint = button("Adjust time for goals", () => { if (view === "month") openView(defaultView()); setMode("paint"); },
-    { className: painting ? "primary" : "", title: view === "month" ? `Opens the ${VIEWS[defaultView()]} view, where what you did is painted` : "" });
+    { className: painting ? "paints primary" : "paints", title: view === "month" ? `Opens the ${VIEWS[defaultView()]} view, where what you did is painted` : "" });
   paint.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
   const parts = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Mode" }, ...early, rough, paint, add)];

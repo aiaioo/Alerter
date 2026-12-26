@@ -153,12 +153,16 @@ browsing history and alerts you to these patterns:
   details), Events, Meetings, Content, Progress and Commemorations. Turning from "Add tasks" to a goals mode changes
   the Events tab over to Goals, and turning back changes it to Events; any other tab is left as it is.
 
+  The two modes that paint on the calendar, "Make time for goals" and "Adjust time for goals", have a paintbrush on
+  their buttons.
+
   *The grip bar.* On a narrow screen, a dotted bar beside a calendar is dragged or swiped to scroll the page past it.
   It is on the right, unless the Account page's "Calendar grip bar" is set to the left.
 
   *Moving a card by touch.* On a narrow screen, in "Add tasks", tapping a card on the hours puts a textured grip to its
   left, which is dragged to move it (for a repeating event, that one occurrence). While it shows, bigger bars at the card's top and
-  bottom change when it starts and ends. A second tap opens the card.
+  bottom change when it starts and ends. A second tap opens the card. On a touch screen, holding a card and lifting
+  the finger counts as a tap, so there a held card is not dragged.
 
   *Actual weeks.* On the Plan page, "Adjust time for goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
