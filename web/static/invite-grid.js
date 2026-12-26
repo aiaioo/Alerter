@@ -157,7 +157,8 @@ function paintCalendar(options) {
   function render() {
     $("tool-paint").setAttribute("aria-pressed", !erasing);
     // As the Plan page's paint button: filled while painting, else glowing.
-    $("tool-paint").className = erasing ? "paint-glow" : "primary";
+    $("tool-paint").classList.toggle("paint-glow", erasing);
+    $("tool-paint").classList.toggle("primary", !erasing);
     $("tool-erase").setAttribute("aria-pressed", erasing);
     $("tool-undo").disabled = !before.length;
     for (const node of $("views").children) node.toggleAttribute("aria-current", node.value === view);

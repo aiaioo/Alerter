@@ -84,15 +84,15 @@ function roughTools() {
     b.setAttribute("aria-pressed", !roughErasing && g.id === roughBrush);
     return b;
   });
-  const eraser = button("Eraser", () => { roughErasing = true; render(); }, { className: "tool", title: "Clear painted time" });
+  const eraser = button("Eraser", () => { roughErasing = true; render(); }, { className: "tool erases", title: "Clear painted time" });
   eraser.setAttribute("aria-pressed", roughErasing);
-  const undo = button("Undo", undoRough, { className: "tool", id: "rough-undo", title: "Take back the last stroke of paint", disabled: !roughStrokes().length });
+  const undo = button("Undo", undoRough, { className: "tool undoes", id: "rough-undo", title: "Take back the last stroke of paint", disabled: !roughStrokes().length });
   if (flashed === undo.id) undo.classList.add("flash");
   flashed = null;
   // With no priority goal to paint with, the brush leads to where they are chosen.
   // It is the priorities of the week on show that are wanted, not this week's as on entering the mode.
   const choose = () => { setMode("prioritize"); priorityWeek = roughWeekShown; render(); };
-  const brushTool = button("Paint goals roughly", () => { if (!paintable.length) return choose(); roughErasing = false; render(); }, { className: "paint-glow",
+  const brushTool = button("Paint goals roughly", () => { if (!paintable.length) return choose(); roughErasing = false; render(); }, { className: "paint-glow paints",
     title: paintable.length ? "Paint goals into the calendar, three hours at a time" : "Choose priority goals to paint with first" });
   brushTool.setAttribute("aria-pressed", !roughErasing);
   const ask = "Prioritize at least 3 goals by painting them into the calendar for the coming week.";

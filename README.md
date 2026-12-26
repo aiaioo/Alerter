@@ -156,6 +156,10 @@ browsing history and alerts you to these patterns:
   The two modes that paint on the calendar, "Make time for goals" and "Adjust time for goals", have a paintbrush on
   their buttons.
 
+  *Tasks on another goal's time.* In "Add tasks", a timed card that sits mostly on the hours of a goal it is not for (a
+  goal and its sub-goal count as one) is pointed out above the calendar, one at a time: the task can be made for that
+  goal, or that day's half hours painted with the task's goal (cleared, if it has none), or the suggestion dismissed.
+
   *The grip bar.* On a narrow screen, a dotted bar beside a calendar is dragged or swiped to scroll the page past it.
   It is on the right, unless the Account page's "Calendar grip bar" is set to the left.
 

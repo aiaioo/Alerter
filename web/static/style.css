@@ -187,6 +187,8 @@ small { color: var(--muted); font-size: 0.8125rem; }
 .menu button[aria-current] { background: var(--accent); color: var(--on-accent); }
 .picked { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; padding: 8px 14px;
   border: 2px dashed var(--accent); border-radius: 12px; font-weight: 600; }
+.goal-fit { flex-wrap: wrap; }
+.goal-fit .actions { flex-wrap: wrap; }
 #grid { margin-top: 12px; overflow-x: auto; }
 /* On a narrow screen the calendar takes the swipes made on it, so a dotted strip beside it is left for scrolling the page past it, on the
    right unless the account says left (a finger does that by itself; a mouse or pen is followed in scrollgrip.js). */
@@ -1046,10 +1048,16 @@ progress { width: 100%; }
 .mode-switch button:first-child { border-radius: 6px 0 0 6px; }
 .mode-switch button:last-child { border-radius: 0 6px 6px 0; }
 .mode-switch button + button { margin-left: -1px; }
-/* The paintbrush: the pointer while painting, and the mark on the buttons of the modes that paint. */
-:root { --brush: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' stroke='%23fff' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath fill='%23b7791f' d='M18 10 25 3a2.8 2.8 0 0 1 4 4l-7 7Z'/%3E%3Cpath fill='%23999' d='m16 8 8 8-3 3-8-8Z'/%3E%3Cpath fill='%23222' d='M13 11C7 13 5 17 5 22c0 3-1 6-3 8 6 2 13 1 17-4 3-3 3-5 2-7Z'/%3E%3C/svg%3E"); }
-.mode-switch button.paints::before { content: ""; display: inline-block; width: 1.15em; height: 1.15em; margin-right: 5px;
+/* The paintbrush: the pointer while painting, and the mark on the buttons of the modes that paint and of their brush. Beside
+   the brush, the eraser and Undo have marks of their own. */
+:root { --brush: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' stroke='%23fff' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath fill='%23b7791f' d='M18 10 25 3a2.8 2.8 0 0 1 4 4l-7 7Z'/%3E%3Cpath fill='%23999' d='m16 8 8 8-3 3-8-8Z'/%3E%3Cpath fill='%23222' d='M13 11C7 13 5 17 5 22c0 3-1 6-3 8 6 2 13 1 17-4 3-3 3-5 2-7Z'/%3E%3C/svg%3E");
+  --eraser: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' stroke='%23555' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath fill='%23f28ba8' d='M3 20 17 6l10 10-10 10H9Z'/%3E%3Cpath fill='%23fff' d='m3 20 6-6 10 10-2 2H9Z'/%3E%3Cpath fill='none' d='M9 29h20'/%3E%3C/svg%3E");
+  --undo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14 4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 0 1 0 11H11'/%3E%3C/svg%3E"); }
+button.paints::before, button.erases::before, button.undoes::before { content: ""; display: inline-block; width: 1.15em; height: 1.15em; margin-right: 5px;
   vertical-align: -.2em; background: var(--brush) center / contain no-repeat; }
+button.erases::before { background-image: var(--eraser); }
+/* Undo's arrow takes the colour of the words. */
+button.undoes::before { background: currentColor; -webkit-mask: var(--undo) center / contain no-repeat; mask: var(--undo) center / contain no-repeat; }
 
 
 /* Create goals and Prioritize goals, in place of the calendar: goals as capsules. */

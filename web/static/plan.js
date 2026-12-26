@@ -778,13 +778,13 @@ function renderActualBar() {
     };
     // The brush takes up the goal again after the eraser; with no goal chosen, it opens the others to choose from.
     const finely = button("Paint goals finely", () => { tool = "goal"; if (!brush) othersOpen = true; render(); },
-      { className: "paint-glow", title: "Paint goals into the calendar, half an hour at a time" });
+      { className: "paint-glow paints", title: "Paint goals into the calendar, half an hour at a time" });
     finely.setAttribute("aria-pressed", tool === "goal");
-    const eraser = button("Eraser", () => { tool = "erase"; render(); }, { className: "tool", title: "No goal: time not spent on a goal" });
+    const eraser = button("Eraser", () => { tool = "erase"; render(); }, { className: "tool erases", title: "No goal: time not spent on a goal" });
     eraser.setAttribute("aria-pressed", tool === "erase");
     const undo = button("Undo", undoPainting, { title: "Take back the last stroke of paint", disabled: !undoableWeek() });
     undo.id = "actual-undo";
-    undo.className = "tool";
+    undo.className = "tool undoes";
     if (undo.id === flashed) undo.classList.add("flash");
     flashed = null;
     // On a single day, the tabs that were open, if the browser extension has them.
@@ -844,6 +844,67 @@ function goalHours(key, from, to) {
     if (of > 1) Object.assign(node.style, { left: `${lane / of * 100}%`, right: "auto", width: `${100 / of}%` });
     return node;
   });
+}
+
+// A card on the hours of a goal it is not for is pointed out above the calendar, one at a time, while adding tasks: the task
+// can take that goal, or the hours that day can be painted with the task's goal (or cleared, if it has none), as in Adjust
+// time for goals. Once dismissed it stays so, kept with the account, unless the card or either goal changes.
+function goalMisfits() {
+  const size = SPANS[view], goals = allGoals(), found = [];
+  const kin = (a, b) => a === b || related(goals, a, b);
+  for (const column of $("grid").querySelectorAll(".col.times")) {
+    const key = column.dataset.key, areas = goalAreas(key, 0, 1440).map(({ o }) => ({ id: o.goal.id, ...o.s }))
+      .filter(a => goals.some(g => g.id === a.id));
+    for (const o of dayPlan(shownTasks(), key)) {
+      if (!o.time || kindOf(o.task)) continue;
+      const start = minutesOf(o.time), end = Math.min(1440, start + o.length);
+      if (size && (start >= from + size || end <= from)) continue;
+      const mine = goals.find(g => g.id === o.task.goal);
+      const under = goals.find(g => g.id === goalUnder(mine?.id, areas, start, end, kin));
+      if (under) found.push({ o, key, start, end, mine, under, id: [o.task.id, key, o.time, o.length, mine?.id || "", under.id].join("|") });
+    }
+  }
+  const dismissed = store.get("prefs")?.goalFits || {};
+  return found.filter(f => !dismissed[f.id]).sort((a, b) => a.key.localeCompare(b.key) || a.start - b.start);
+}
+
+function renderGoalFit() {
+  const bar = $("goal-fit");
+  const found = adding && view !== "month" && !picked ? goalMisfits() : [];
+  bar.hidden = !found.length;
+  if (!found.length) return bar.replaceChildren();
+  const { o, key, start, end, mine, under, id } = found[0], { task } = o;
+  const repeats = task.repeat !== "once";
+  const more = found.length > 1 ? ` (${found.length - 1} more)` : "";
+  bar.replaceChildren(
+    element("span", { textContent: `“${shortName(task)}” on ${format(key, { weekday: "short", day: "numeric", month: "short" })} at ${o.time} ` +
+      `is ${mine ? `for ${mine.name}` : "for no goal"}, but sits on time for ${under.name}.${more}` }),
+    element("span", { className: "actions" },
+      button(`Make it for ${under.name}`, () => replace({ ...task, goal: under.id }, `${shortName(task)} is now for ${under.name}`),
+        { title: repeats ? "Changes every repeat of it" : "Changes the task's goal" }),
+      button(mine ? `Give the time to ${mine.name}` : `Clear ${under.name} from that time`, () => repaint(key, start, end, mine?.id ?? null),
+        { title: "Changes the calendar for this day only, to the half hour" }),
+      button("✕", () => dismissMisfit(id), { ariaLabel: "Dismiss this suggestion", title: "Dismiss" })));
+}
+
+// Gives the half hours a card touches to a goal (null: to none), as a stroke of paint would.
+function repaint(key, start, end, goalId) {
+  const change = [goalId, weekdayOf(key), Math.floor(start / ACTUAL_CELL) * ACTUAL_CELL, Math.ceil(end / ACTUAL_CELL) * ACTUAL_CELL];
+  const base = store.get(ACTUAL_KEY) || {};
+  const next = painted(base, new Map([[mondayOf(key), [change]]]));
+  if (next !== base) {
+    store.set(ACTUAL_KEY, next);
+    activate([goalId]);
+  }
+  render();
+}
+
+function dismissMisfit(id) {
+  const prefs = store.get("prefs") || {}, oldest = addDays(todayKey(), -30);
+  // Those of days long gone are not kept.
+  const kept = Object.fromEntries(Object.entries(prefs.goalFits || {}).filter(([, day]) => day >= oldest));
+  store.set("prefs", { ...prefs, goalFits: { ...kept, [id]: id.split("|")[1] } });
+  renderCalendar();
 }
 
 // The time a goal's hours need for travel before and after, hatched beside them.
@@ -1134,6 +1195,7 @@ function step(direction) {
 
 function renderCalendar() {
   renderActualBar();
+  $("goal-fit").hidden = true; // until the calendar is drawn, and only while adding tasks
   document.querySelector(".calendar").classList.toggle("allocating", allocating);
   document.querySelector(".calendar").classList.toggle("planning", Boolean(planning));
   // Allocating has the longer views only, and so does painting what was done, which has no month.
@@ -1175,6 +1237,7 @@ function renderCalendar() {
   const skip = view === "day" || view === "week" ? 7 : view === "half" && from === 0 ? 6 : 0;
   if (next) next.scrollTop = key === scrollKey ? scrolled : skip * HOUR;
   scrollKey = key;
+  renderGoalFit();
 }
 
 function renderPicked() {

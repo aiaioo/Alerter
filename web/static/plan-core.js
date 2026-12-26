@@ -178,6 +178,18 @@ function goalChoices(goals, task) {
   return [{ value: "", label: "No goal" }, ...list, ...gone];
 }
 
+// The goal whose hours a task sits on, when that is not the goal it is for: the one with the most of its time between "start"
+// and "end", if that is at least half of it and the task's own goal ("mine", if it has one) has less than half. "areas" are
+// the goals' hours that day, [{ id, start, end }]; "related" tells a goal and its sub-goals, which count as one. Else null.
+function goalUnder(mine, areas, start, end, related = (a, b) => a === b) {
+  const held = new Map();
+  for (const a of areas) held.set(a.id, (held.get(a.id) || 0) + Math.max(0, Math.min(a.end, end) - Math.max(a.start, start)));
+  const half = (end - start) / 2;
+  if (mine && [...held].some(([id, minutes]) => minutes >= half && related(mine, id))) return null;
+  const [most] = [...held].sort((a, b) => b[1] - a[1]);
+  return most && most[1] > 0 && most[1] >= half ? most[0] : null;
+}
+
 // Whether an event copied from Google is still at the day and time Google gave it. One that
 // has been moved here stops following Google's day and time, and is not deleted with it.
 function inSync(task) {
@@ -617,6 +629,6 @@ function nowAndNext(tasks, today, minutes) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { upcomingWarnings, keyOf, weekdayOf, minutesOf, timeOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, goalChoices, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, eventTypeOf, EVENT_TYPES, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
+  module.exports = { upcomingWarnings, keyOf, weekdayOf, minutesOf, timeOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, goalChoices, goalUnder, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, eventTypeOf, EVENT_TYPES, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
     resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }

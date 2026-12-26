@@ -407,6 +407,20 @@ assert.equal(p.eventTypeOf({ people: [{ email: "a@b.co" }] }), "meeting");
 assert.equal(p.eventTypeOf({ link: "https://zoom.us/j/1", where: "Cafe" }), "meeting");
 assert.equal(p.eventTypeOf({ type: "task", where: "Cafe" }), "task");
 
+// A card on another goal's hours: the goal with most of its time, if that is half of it or more.
+{
+  const areas = [{ id: "a", start: 540, end: 600 }, { id: "b", start: 600, end: 720 }];
+  assert.equal(p.goalUnder(undefined, areas, 540, 600), "a");
+  assert.equal(p.goalUnder("a", areas, 540, 600), null);
+  assert.equal(p.goalUnder("c", areas, 570, 660), "b");
+  assert.equal(p.goalUnder("a", areas, 570, 630), null); // half on its own goal
+  assert.equal(p.goalUnder("c", areas, 510, 570), "a");
+  assert.equal(p.goalUnder("c", areas, 450, 570), null); // mostly on no goal's time
+  assert.equal(p.goalUnder("c", [], 540, 600), null);
+  const family = (x, y) => x === y || (x === "sub" && y === "a");
+  assert.equal(p.goalUnder("sub", areas, 540, 600, family), null);
+}
+
 // The Plan page's scripts share one scope, where a second function of a name silently replaces the first
 // (which once turned the calendar's events into goal capsules).
 {
