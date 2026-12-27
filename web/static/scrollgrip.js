@@ -7,15 +7,25 @@
   if (!grid) return;
   const mark = () => {
     for (const node of grid.querySelectorAll(".scroll")) node.classList.toggle("scrollable", node.scrollHeight > node.clientHeight + 1);
-    // The grip for the days is as wide as what is seen of the calendar, not as all of it.
-    grid.classList.toggle("sideways", grid.scrollWidth > grid.clientWidth + 1);
-    grid.style.setProperty("--seen", `${grid.clientWidth}px`);
+    grid.classList.toggle("sideways", [...grid.querySelectorAll(".scroll")].some(node => node.scrollWidth > node.clientWidth + 1));
   };
   // The calendar is drawn afresh when it changes, and has no size while it is put away.
   new MutationObserver(mark).observe(grid, { childList: true, subtree: true });
   new ResizeObserver(mark).observe(grid);
   addEventListener("resize", mark);
   mark();
+
+  // The rows above the hours go sideways with them. A row that the browser scrolls by itself, to show what has the focus,
+  // passes that on to the hours.
+  grid.addEventListener("scroll", ({ target }) => {
+    const calendar = target.closest?.(".timegrid");
+    if (!calendar) return;
+    if (target.matches(".scroll")) calendar.style.setProperty("--across", `${target.scrollLeft}px`);
+    else if (target.scrollLeft) {
+      calendar.querySelector(".scroll").scrollLeft += target.scrollLeft;
+      target.scrollLeft = 0;
+    }
+  }, true);
 
   // Follows a mouse or pen that has taken hold of a grip: moved(how far down it has gone, and how far across) does the scrolling.
   function follow(down, moved) {
@@ -42,9 +52,11 @@
   });
 
   grid.addEventListener("pointerdown", down => {
-    if (!down.target.closest(".side-grip") || !taken(down)) return;
-    const left = grid.scrollLeft;
-    follow(down, (_, across) => { grid.scrollLeft = left - across; });
+    // A finger is followed here too, since the grip is outside what it would scroll.
+    const scroller = down.target.closest(".side-grip")?.closest(".timegrid").querySelector(".scroll");
+    if (!scroller || down.button !== 0) return;
+    const left = scroller.scrollLeft;
+    follow(down, (_, across) => { scroller.scrollLeft = left - across; });
   });
 
   // The strip beside the calendar, on a narrow screen, scrolls the page. The pointer is measured on the screen, which stays

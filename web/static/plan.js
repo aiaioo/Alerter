@@ -1248,7 +1248,7 @@ function renderCalendar() {
   }[view]();
 
   const scroller = $("grid").querySelector(".scroll");
-  const scrolled = scroller?.scrollTop;
+  const scrolled = scroller?.scrollTop, across = scroller?.scrollLeft;
   $("grid").replaceChildren(view === "month" ? monthGrid()
     : view === "week" ? timeGrid([0, 1, 2, 3, 4, 5, 6].map(i => addDays(monday, i)), 0, 1440)
     : view === "day" ? timeGrid([cursor], 0, 1440)
@@ -1259,6 +1259,7 @@ function renderCalendar() {
   // Skip the small hours.
   const skip = view === "day" || view === "week" ? 7 : view === "half" && from === 0 ? 6 : 0;
   if (next) next.scrollTop = key === scrollKey ? scrolled : skip * HOUR;
+  if (next && across) next.scrollLeft = across;
   scrollKey = key;
   renderGoalFit();
 }

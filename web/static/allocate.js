@@ -164,10 +164,11 @@ let roughScrolled = null; // The view whose hours are drawn.
 function drawRough() {
   // A view just opened starts at seven in the morning, or at the top of half a day; after that the hours stay where they were scrolled.
   const top = roughScrolled === view ? $("grid").querySelector(".scroll")?.scrollTop : (view === "half" ? 0 : 7 * ROUGH_HOUR);
+  const across = $("grid").querySelector(".scroll")?.scrollLeft;
   roughScrolled = view;
   // Which week is chosen just above its calendar.
   $("grid").replaceChildren(weekSwitch(), roughGrid());
-  $("grid").querySelector(".scroll").scrollTop = top ?? 0;
+  Object.assign($("grid").querySelector(".scroll"), { scrollTop: top ?? 0, scrollLeft: across ?? 0 });
 }
 
 // Draws the week in place of the calendar (renderCalendar in plan.js calls this in the mode).
