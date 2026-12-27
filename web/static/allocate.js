@@ -187,7 +187,7 @@ function renderAllocate() {
 function startRough(event) {
   if (event.button !== 0) return;
   const brush = roughErasing ? null : roughBrush;
-  if (!roughErasing && !brush) return;
+  if ((!roughErasing && !brush) || warnedOfPaint(event)) return;
   event.preventDefault();
   const base = { goals: allGoals(), next: store.get(NEXT_KEY) };
   let state = base, last = "";

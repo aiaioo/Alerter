@@ -595,10 +595,38 @@ function paintedDay(key) {
   return mine(actualWeek(key).slots) !== mine(intended);
 }
 
+// On a narrow screen a finger that means to scroll can paint instead. So the first touch where it would paint, after
+// switching to a painting mode, paints nothing: a dialog says what it would paint, and to scroll with the grips. True
+// if "event" is that touch.
+let touchWarned = false;
+function warnedOfPaint(event) {
+  if (touchWarned || event.pointerType !== "touch" || !narrow.matches) return false;
+  // Shown once the finger is lifted, and the click that would follow is stopped, so that the same tap presses nothing in
+  // the dialog or on the calendar.
+  const lifted = end => {
+    for (const type of ["touchend", "touchcancel"]) event.target.removeEventListener(type, lifted);
+    if (end.cancelable) end.preventDefault();
+    const goal = allGoals().find(g => g.id === paintingWith());
+    touchWarned = true;
+    $("paint-warning-title").textContent = goal ? "Touching here paints" : "Touching here erases";
+    $("paint-warning-what").textContent = goal
+      ? `Touching or sweeping over this part of the calendar will ${timing ? "enter time spent on" : "paint"}:`
+      : `Touching or sweeping over this part of the calendar will ${timing ? "take time off the timesheet" : "erase what is painted there"}.`;
+    $("paint-warning-goal").hidden = !goal;
+    if (goal) {
+      $("paint-warning-goal").firstElementChild.textContent = goal.name;
+      $("paint-warning-goal").style.setProperty("--c", goal.colour);
+    }
+    $("paint-warning").showModal();
+  };
+  for (const type of ["touchend", "touchcancel"]) event.target.addEventListener(type, lifted);
+  return true;
+}
+
 // A stroke of paint: sweeping over the columns of the calendar paints half hours with the brush,
 // or erases them; shown as it goes, and saved (as one step to undo) when the pointer is let go.
 function startPainting(event) {
-  if (event.button !== 0 || (tool === "goal" && !brush)) return;
+  if (event.button !== 0 || (tool === "goal" && !brush) || warnedOfPaint(event)) return;
   event.preventDefault();
   const base = store.get(ACTUAL_KEY) || {};
   const changes = new Map(); // week -> [[goalId or null, day, start, end]]
@@ -748,10 +776,10 @@ function renderActualBar() {
     { className: painting ? "paints primary" : "paints", title: view === "month" ? `Opens the ${VIEWS[defaultView()]} view, where what you did is painted` : "" });
   paint.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
-  tsOpen = timesheetHere();
+  tsOpen = timesheetUsable();
   const sheet = button("Timesheet", () => { if (view === "month") openView(defaultView()); setMode("timesheet"); },
     { className: timing ? "paints primary" : "paints", disabled: !tsOpen && !timing,
-      title: tsOpen ? "Enter the time you actually spent on goals that keep a timesheet" : "No goal with a timesheet has hours or entries in this view" });
+      title: tsOpen ? "Enter the time you actually spent on goals that keep a timesheet" : "No active goal keeps a timesheet, and this view has no timesheet hours or entries" });
   sheet.setAttribute("aria-pressed", timing);
   const parts = [element("div", { className: "mode-switch", role: "group", ariaLabel: "Mode" }, ...early, rough, paint, add, sheet)];
   if (allocating) parts.push(...roughTools());
@@ -1035,7 +1063,7 @@ function previewIn(column, from, to) {
 }
 
 // The goal being painted with, if one is. roughBrush and roughErasing are allocate.js's, for Make time for goals.
-const paintingWith = () => allocating ? !roughErasing && roughBrush : timing ? tsOpen && !tsErasing && tsGoal : painting && tool === "goal" && brush;
+const paintingWith = () => allocating ? !roughErasing && roughBrush : timing ? tsOpen && !tsErasing && !tsSelecting && tsGoal : painting && tool === "goal" && brush;
 
 // That goal is named above the calendar, by the Today button, with the brush.
 function showPaintingWith() {
@@ -1155,7 +1183,7 @@ function timeGrid(keys, from, to) {
     body.append(column);
   }
   const scroller = element("div", { className: "scroll" }, body);
-  return element("div", { className: `timegrid days-${keys.length}${painting ? " actual-paint" : ""}${timing ? " timesheet-paint" : ""}` }, head, anytime, sideGrip(), scroller);
+  return element("div", { className: `timegrid days-${keys.length}${painting ? " actual-paint" : ""}${timing ? ` timesheet-paint${tsSelecting ? " selecting" : ""}` : ""}` }, head, anytime, sideGrip(), scroller);
 }
 
 function monthGrid() {
@@ -1293,6 +1321,8 @@ function addTasksButton() {
 // page is drawn again: the tabs below stay as they are.
 function setMode(mode) {
   const starting = mode === "allocate" && !allocating;
+  // Switching to another painting mode, its first touch is warned of again (warnedOfPaint).
+  if (starting || (mode === "paint" && !painting) || (mode === "timesheet" && !timing)) touchWarned = false;
   const wasAdding = adding;
   if (starting || (mode === "paint" && !painting)) modeSince = Date.now();
   // A mode that shows one of two weeks is entered on this week.
@@ -1300,7 +1330,7 @@ function setMode(mode) {
   if (mode === "prioritize" && planning !== "prioritize") priorityWeek = 0;
   allocating = mode === "allocate";
   painting = mode === "paint";
-  if (mode === "timesheet" && !timing) { tsUndone = []; tsNotice = ""; }
+  if (mode === "timesheet" && !timing) { tsUndone = []; tsNotice = ""; tsSelecting = false; tsSelected = null; }
   timing = mode === "timesheet";
   adding = mode === "add";
   planning = mode === "brainstorm" || mode === "prioritize" ? mode : null;

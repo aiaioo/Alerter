@@ -232,6 +232,18 @@
     </div>
   </form>
 </dialog>
+<dialog id="paint-warning" aria-labelledby="paint-warning-title">
+  <form method="dialog">
+    <h2 id="paint-warning-title"></h2>
+    <p id="paint-warning-what"></p>
+    <p><span class="painting-with" id="paint-warning-goal"><span></span></span></p>
+    <p>To scroll, use the grips instead: the dotted bar beside the calendar moves the page, the hour labels move through the day, and where the days don't all fit, the dotted bar above the hours moves across them.</p>
+    <p class="muted">Nothing has been changed by this touch.</p>
+    <div class="actions">
+      <button class="primary">OK</button>
+    </div>
+  </form>
+</dialog>
 <div id="status" role="status" hidden><span id="message"></span> <button type="button" id="undo">Undo</button></div>
 {% endblock %}
 {% block scripts %}

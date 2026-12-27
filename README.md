@@ -163,15 +163,20 @@ browsing history and alerts you to these patterns:
   *Timesheets.* A goal with "Keep a timesheet" switched on (on its card or its page) can have time entered for it. An entry is a day, a
   start and an end in quarter hours, and an optional note; it is only there because it was put there (nothing comes from the
   plan, tasks or "Adjust time for goals"), it is never ahead of now, and no two share any time. The "Timesheet" mode paints
-  them over the calendar, each entry a square bracket with its times down the right of its day (tap it for the note),
+  them over the calendar, each entry a square bracket with its times down the right of its day (tap it for the note), with the goal's name on the bracket; "Select" picks an entry, which a tap on a goal then moves to that goal,
   with the tasks faded behind; a task's details have "Add to timesheet"; and the Timesheet tab lists
   one goal's entries for a week or month, with totals and a CSV download. Rules in `timesheet-core.js`, tested by
   `node test_timesheet.js`; kept in the `timesheet` document. On the calendar, the hours of a goal that keeps one have a
-  clock before its name. The mode is disabled in a view
-  with neither such hours (planned or done, past days included) nor any entry.
+  clock before its name. The mode is enabled while an active
+  goal keeps a timesheet. With none, it is disabled in a view with neither such hours (planned or done, past days
+  included) nor any entry.
 
   *The grip bar.* On a narrow screen, a dotted bar beside a calendar is dragged or swiped to scroll the page past it.
   It is on the right, unless the Account page's "Calendar grip bar" is set to the left.
+
+  *The first touch in a painting mode.* On a narrow screen, after switching to "Make time for goals", "Adjust time for
+  goals" or "Timesheet", the first touch where it would paint changes nothing. A dialog names what it would paint (or says
+  that it would erase), and says to scroll with the grips.
 
   *Moving a card by touch.* On a narrow screen, in "Add tasks", tapping a card on the hours puts a textured grip to its
   left, which is dragged to move it (for a repeating event, that one occurrence). While it shows, bigger bars at the card's top and

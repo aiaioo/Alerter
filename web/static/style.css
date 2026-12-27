@@ -1142,6 +1142,13 @@ button.capsule.dragging { position: relative; z-index: 5; cursor: grabbing; poin
   min-width: 46px; min-height: 0; margin: 0; padding: 0 3px; border: 2px solid var(--c); border-right-width: 4px; border-left: 0; border-radius: 0;
   background: transparent; color: var(--ink); font-size: 0.6875rem; font-weight: 700; line-height: 11px; white-space: nowrap; cursor: pointer; }
 .ts-entry span { padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--card) 85%, transparent); }
+.ts-entry .ts-name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.ts-entry.tall .ts-name { flex: 0 1 auto; max-width: none; min-height: 0; margin: auto 0; padding: 2px 0; writing-mode: vertical-rl; rotate: 180deg; }
+.ts-entry.flat { flex-direction: row; justify-content: flex-end; align-items: center; gap: 3px; }
+.ts-entry { max-width: calc(100% - 12px); }
+.ts-entry[aria-pressed="true"] { outline: 2px dashed var(--ink); outline-offset: 2px; }
+/* While selecting, nothing is painted, so a finger scrolls as usual. */
+.timesheet-paint.selecting .col.times { touch-action: auto; cursor: default; }
 #ts-view-note { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ts-how { flex-basis: 100%; margin: 0; }
 .ts-controls { flex-wrap: wrap; margin-bottom: 8px; }
