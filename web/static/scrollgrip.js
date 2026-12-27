@@ -7,7 +7,14 @@
   if (!grid) return;
   const mark = () => {
     for (const node of grid.querySelectorAll(".scroll")) node.classList.toggle("scrollable", node.scrollHeight > node.clientHeight + 1);
-    grid.classList.toggle("sideways", [...grid.querySelectorAll(".scroll")].some(node => node.scrollWidth > node.clientWidth + 1));
+    let sideways = false;
+    for (const node of grid.querySelectorAll(".scroll")) {
+      const more = node.scrollWidth - node.clientWidth, calendar = node.closest(".timegrid");
+      // The grip for the days is longer than what is seen of it by as far as they can be scrolled.
+      if (calendar) calendar.style.setProperty("--length", `${calendar.clientWidth + more}px`);
+      sideways ||= more > 1;
+    }
+    grid.classList.toggle("sideways", sideways);
   };
   // The calendar is drawn afresh when it changes, and has no size while it is put away.
   new MutationObserver(mark).observe(grid, { childList: true, subtree: true });
