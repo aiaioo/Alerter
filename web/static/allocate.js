@@ -150,7 +150,7 @@ function roughWeek(week, start, list, { days, from, to }) {
     column.onpointerdown = startRough;
     body.append(column);
   });
-  return element("div", { className: `timegrid days-${days.length}` }, head, element("div", { className: "scroll" }, body));
+  return element("div", { className: `timegrid days-${days.length}` }, head, sideGrip(), element("div", { className: "scroll" }, body));
 }
 
 function roughGrid() {

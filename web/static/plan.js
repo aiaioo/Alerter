@@ -1066,6 +1066,9 @@ function moveBrushTag(event) {
 document.addEventListener("pointermove", moveBrushTag);
 document.documentElement.addEventListener("pointerleave", () => { brushTag.hidden = true; });
 
+// Dragged to scroll the days sideways, where they don't all fit (scrollgrip.js).
+const sideGrip = () => element("div", { className: "side-grip", title: "Drag to see the other days", ariaHidden: "true" });
+
 function timeGrid(keys, from, to) {
   const today = todayKey();
   const head = element("div", { className: "line head" }, element("span", { className: "hours" }));
@@ -1152,7 +1155,7 @@ function timeGrid(keys, from, to) {
     body.append(column);
   }
   const scroller = element("div", { className: "scroll" }, body);
-  return element("div", { className: `timegrid days-${keys.length}${painting ? " actual-paint" : ""}${timing ? " timesheet-paint" : ""}` }, head, anytime, scroller);
+  return element("div", { className: `timegrid days-${keys.length}${painting ? " actual-paint" : ""}${timing ? " timesheet-paint" : ""}` }, head, anytime, sideGrip(), scroller);
 }
 
 function monthGrid() {
