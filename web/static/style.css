@@ -187,6 +187,14 @@ small { color: var(--muted); font-size: 0.8125rem; }
 .menu button[aria-current] { background: var(--accent); color: var(--on-accent); }
 .picked { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; padding: 8px 14px;
   border: 2px dashed var(--accent); border-radius: 12px; font-weight: 600; }
+.week-plan { margin-bottom: 14px; padding: 10px 14px; border: 2px solid var(--accent); border-radius: 12px; }
+.week-plan h3 { margin: 0; }
+.week-plan .steps-row { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0; padding: 0; list-style: none; color: var(--muted); }
+.week-plan .now-step { color: var(--accent); font-weight: 700; }
+.week-plan .week-next { margin: 0 0 8px; font-weight: 600; }
+.week-plan .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.week-plan .critical { margin: 0 0 8px; padding: 0; list-style: none; }
+.week-plan .critical li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 4px; }
 .goal-fit { flex-wrap: wrap; }
 .goal-fit .actions { flex-wrap: wrap; }
 #grid { margin-top: 12px; overflow-x: auto; }

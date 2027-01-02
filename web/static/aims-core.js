@@ -1,10 +1,10 @@
 // The Goal Shepherd's aims, and what it suggests today so that they are met (the Shepherds page, aims.js):
 //   goals     at least ACTIVE_GOALS goals are active (neither inactive nor completed)
+//   priority  PRIORITIES of those goals are chosen as each week's priorities, and get time
 //   day       goals fill at least FILLED_SHARE of the waking hours of at least FILLED_DAYS days of the week ahead; a
 //             day short of that is named without naming a goal, and one later than tomorrow goes below the other
 //             suggestions
 //   dates     at least DATED_GOALS goals have a day to finish by
-//   priority  PRIORITIES of those goals are chosen as each week's priorities, and get time
 //   habits    at least HABIT_GOALS goals are active habit-forming (recurring) ones, which have a target such as three
 //             times a week or twice a month; HABIT_GOALS of them are among each week's priorities; and at least one of
 //             them is on the calendar this week and next
@@ -88,6 +88,15 @@ const isHabit = goal => !goal.met && !goal.inactive && isHabitType(goal) && !!go
 //   week's], each goal with that week's hours }
 // gives { status: { goals, day, dates, priority, habits }, suggestions: [{ key, aim, title, goalId?, to, later? }] }.
 // "title" is what the task is called if it is added to the list; "to" is where it is done ("plan", "goals", "priorities").
+// The order suggestions are listed in: what is unfinished, then the aims in the order they have to be met, as each needs
+// the one before (goals, then priorities, then time for them, then tasks in that time), then what only improves on a plan,
+// and what can wait (later) last. Within a rank the order given is kept.
+const AIM_ORDER = ["goals", "priority", "day", "tasks", "late", "dates", "habits"];
+function inDependencyOrder(suggestions) {
+  const rank = s => s.later ? AIM_ORDER.length + 1 : s.entry ? -1 : s.aim ? AIM_ORDER.indexOf(s.aim) : AIM_ORDER.length;
+  return [...suggestions].sort((a, b) => rank(a) - rank(b));
+}
+
 function aimsToday({ goals, chosen, today, timedOn, filledOn, weeks }) {
   const open = goals.filter(g => !g.met);
   const dated = open.filter(g => g.due);
@@ -158,8 +167,8 @@ function aimsToday({ goals, chosen, today, timedOn, filledOn, weeks }) {
       dates: `${Math.min(dated.length, DATED_GOALS)} of ${DATED_GOALS} goals have an end date`,
       priority: `${ids.length} of ${PRIORITIES} priorities chosen for this week`,
     },
-    suggestions,
+    suggestions: inDependencyOrder(suggestions),
   };
 }
 
-if (typeof module !== "undefined") module.exports = { ACTIVE_GOALS, DATED_GOALS, PRIORITIES, FILLED_DAYS, prioritiesOn, joinedSlots, taskCover, taskAims, todoAims, aimsToday, dueIn, withDue };
+if (typeof module !== "undefined") module.exports = { ACTIVE_GOALS, DATED_GOALS, PRIORITIES, FILLED_DAYS, prioritiesOn, joinedSlots, taskCover, taskAims, todoAims, inDependencyOrder, aimsToday, dueIn, withDue };

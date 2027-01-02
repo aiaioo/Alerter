@@ -13,11 +13,12 @@ const keys = (goals, more) => a.aimsToday({ goals, today, timedOn: none, filledO
 
 assert.deepEqual(keys([]), ["new", "habits:new"]);
 // An empty day, too few goals, and goals with no end date.
-assert.deepEqual(keys([goal("a"), goal("b")]), [`day:${today}`, "new", "due:a", "due:b", "priority:2026-12-14", "habits:new"]);
+assert.deepEqual(keys([goal("a"), goal("b")]), ["new", "priority:2026-12-14", `day:${today}`, "due:a", "due:b", "habits:new"]);
 // The first day short of half its waking hours is the one asked for, while fewer than 5 days have that much.
-assert.equal(keys([goal("a")], { filledOn: day => day < "2026-12-18" ? 0.5 : 0.49 })[0], "day:2026-12-18");
+const dayOf = list => list.find(k => k.startsWith("day:"));
+assert.equal(dayOf(keys([goal("a")], { filledOn: day => day < "2026-12-18" ? 0.5 : 0.49 })), "day:2026-12-18");
 const days = n => ({ filledOn: day => day < `2026-12-${16 + n}` ? 0.5 : 0 });
-assert.equal(keys([goal("a")], days(4))[0], "day:2026-12-20");
+assert.equal(dayOf(keys([goal("a")], days(4))), "day:2026-12-20");
 assert.ok(!keys([goal("a")], days(5)).some(k => k.startsWith("day:")));
 // Overlapping hours count once.
 const slot = (start, end) => ({ day: 3, start, end });
@@ -30,10 +31,10 @@ const chosen = { weeks: { "2026-12-14": ["b", "c", "d"] } };
 assert.deepEqual(keys(six, { chosen, timedOn: () => new Set(["b", "c", "d"]), filledOn: full }), []);
 assert.deepEqual(keys(six, { chosen, timedOn: all, filledOn: full }), ["b", "c", "d"].map(id => `work:${id}:${today}`));
 // A short day names no goal, so each priority is still asked for.
-assert.deepEqual(keys(six, { chosen }), [`day:${today}`, ...["b", "c", "d"].map(id => `work:${id}:${today}`)]);
+assert.deepEqual(keys(six, { chosen }), [...["b", "c", "d"].map(id => `work:${id}:${today}`), `day:${today}`]);
 assert.deepEqual(keys([...six.slice(0, 6), { ...six[6], inactive: true }], { chosen, timedOn: () => new Set(["b", "c", "d"]), filledOn: full }), ["new"]);
 // A short day further off than tomorrow is marked as one that can wait.
-const emptyFrom = from => a.aimsToday({ goals: [goal("a")], today, timedOn: all, filledOn: day => day < from ? 0.5 : 0 }).suggestions[0];
+const emptyFrom = from => a.aimsToday({ goals: [goal("a")], today, timedOn: all, filledOn: day => day < from ? 0.5 : 0 }).suggestions.find(s => s.aim === "day");
 assert.deepEqual([emptyFrom(today).title, emptyFrom(today).later], ["Today has goals in less than 50% of its waking hours", undefined]);
 assert.equal(emptyFrom("2026-12-17").later, undefined);
 assert.deepEqual([emptyFrom("2026-12-19").title, emptyFrom("2026-12-19").later], ["Saturday 19 Dec has goals in less than 50% of its waking hours", true]);

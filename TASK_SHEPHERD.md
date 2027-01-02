@@ -1,7 +1,8 @@
 # The Task Shepherd's aims
 
 The rules are in [`web/static/aims-core.js`](web/static/aims-core.js). What they suggest is listed under
-*Suggested for today* on the Shepherds page, after unfinished events and to-dos, and pops up with the rest.
+*Suggested for today* on the Shepherds page, after the [Goal Shepherd's](GOAL_SHEPHERD.md) first aims (tasks go into the time
+given to goals), and pops up with the rest.
 
 | Aim | What it encourages | What it suggests |
 |---|---|---|

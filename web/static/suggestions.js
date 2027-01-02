@@ -1,7 +1,8 @@
 // What the Goal Shepherd suggests today, and the row that shows each suggestion, for the Shepherds page (aims.js) and
 // the popups (suggestionpopup.js). First come events and to-dos of the last week that are over and not marked done, then
 // what aims-core.js suggests for the goals, then what the daily check-in would say. Needs plan-core.js, weeks-core.js,
-// routine-core.js, actual-core.js, timeline-core.js and aims-core.js. The Task Shepherd's own come after what is unfinished.
+// routine-core.js, actual-core.js, timeline-core.js, aims-core.js and weekplan-core.js. The step of planning the week comes
+// before all of these, and the rest are in the order they depend on one another (inDependencyOrder in aims-core.js).
 const shepherdSuggestions = (() => {
   const h = (tag, props = {}, ...kids) => { const node = Object.assign(document.createElement(tag), props); node.append(...kids); return node; };
   const press = (textContent, onclick, props = {}) => h("button", { type: "button", textContent, onclick, ...props });
@@ -93,8 +94,19 @@ const shepherdSuggestions = (() => {
         .map(t => ({ id: t.id, title: t.title.split("\n")[0], goalId: goalsNow().some(g => g.id === t.goal) ? t.goal : undefined }));
       taskSide.suggestions.push(...todoAims(today, waiting));
     }
-    // What can wait (later) goes last.
-    const found = [...late, ...taskSide.suggestions, ...suggestions].sort((a, b) => Boolean(a.later) - Boolean(b.later));
+    // The step of planning the week comes first, and what it says is not said again below.
+    const monday = planningMonday(tasksNow(), today, date.getHours() * 60 + date.getMinutes());
+    const plan = weekPlan({ goals: goalsNow(), next: store.get(NEXT_KEY), actuals: store.get("actuals"), chosen: store.get(PRIORITY_KEY), tasks: tasksNow(), monday, today, atRisk: atRiskIds(today) });
+    const routine = routineOf(store.get("routine"));
+    const stepOn = plan.step && routine[plan.step === "tasks" ? "taskShepherdOn" : "goalShepherdOn"] !== false;
+    const first = stepOn ? [{ key: `week:${monday}:${plan.step}`, aim: plan.step === "tasks" ? "tasks" : "priority", to: "week",
+      title: stepText(plan, monday > today ? "next week" : "this week") }] : [];
+    const said = s => stepOn && monday <= today && ((plan.step === "priorities" && s.key.startsWith("priority:")) ||
+      (plan.step === "hours" && s.key.startsWith("work:") && plan.missing.some(g => g.id === s.goalId)));
+    // Time-critical goals that are not priorities of that week are put forward.
+    const urgent = routine.goalShepherdOn === false ? [] : plan.critical.slice(0, 3).map(g => ({ key: `critical:${monday}:${g.id}`, aim: "priority", to: "priorities",
+      goalId: g.id, week: monday, title: `Make ${g.name} a priority ${monday > today ? "next week" : "this week"}: it is ${criticalText(g, today, atRiskIds(today))}` }));
+    const found = [...first, ...inDependencyOrder([...late, ...urgent, ...taskSide.suggestions, ...suggestions.filter(s => !said(s))])];
     const ignored = store.get("prefs")?.ignored || {};
     return { status: { ...status, tasks: taskSide.status }, suggestions: found.filter(s => ignored[s.key] !== today) };
   }
@@ -116,7 +128,8 @@ const shepherdSuggestions = (() => {
   }
 
   const LINKS = { plan: ["Open the plan", () => "/plan/"], goals: ["Open the goal", id => id ? `/goals/#${encodeURIComponent(id)}` : "/goals/"],
-    priorities: ["Prioritize goals", () => "/plan/#prioritize"] };
+    priorities: ["Prioritize goals", () => "/plan/#prioritize"],
+    week: ["Do this now", () => "/plan/#plan-week"] };
 
   // A line asking for a goal's end date, with the goal's name as a link to it: the parts to show in its place, for a
   // suggestion or a task made from one. Null for any other line, or once the line no longer ends with the goal's name.
@@ -158,6 +171,13 @@ const shepherdSuggestions = (() => {
     // One with no time yet: the Plan page opens with it picked up, to be put where it is clicked.
     if (s.todo) {
       actions.push(h("a", { href: `/plan/#insert=${encodeURIComponent(s.todo)}`, textContent: "Put on calendar", onclick: away }));
+    }
+    // One click makes a time-critical goal a priority.
+    if (s.week) {
+      actions.push(press("Make it a priority", () => {
+        store.set(PRIORITY_KEY, withPriority(store.get(PRIORITY_KEY), s.week, s.goalId, true));
+        dispatchEvent(new CustomEvent("store", { detail: PRIORITY_KEY }));
+      }, { className: "primary" }));
     }
     // One click gives the goal an end date, or a later one.
     if (s.aim === "late" || s.key.startsWith("due:")) {

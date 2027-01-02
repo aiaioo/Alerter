@@ -50,6 +50,8 @@ function savedView() {
   return VIEWS[saved] ? saved : defaultView();
 }
 let view = savedView();
+// A link into the page says what to show; without one, the mode is chosen by how far the week is planned (weekplan.js).
+const openedWith = location.hash;
 let cursor = todayKey();
 let from = 0; // Where a part-day view starts, in minutes.
 let following = true; // Whether "Three hours" moves along with the clock.
@@ -894,7 +896,7 @@ function goalMisfits() {
     const key = column.dataset.key, areas = goalAreas(key, 0, 1440).map(({ o }) => ({ id: o.goal.id, ...o.s }))
       .filter(a => goals.some(g => g.id === a.id));
     for (const o of dayPlan(shownTasks(), key)) {
-      if (!o.time || kindOf(o.task)) continue;
+      if (!o.time || kindOf(o.task) || o.task.suggestion === PLAN_KEY) continue;
       const start = minutesOf(o.time), end = Math.min(1440, start + o.length);
       if (size && (start >= from + size || end <= from)) continue;
       const mine = goals.find(g => g.id === o.task.goal);
@@ -908,7 +910,9 @@ function goalMisfits() {
 
 function renderGoalFit() {
   const bar = $("goal-fit");
-  const found = adding && view !== "month" && !picked ? goalMisfits() : [];
+  // While the week has no priorities or no time for them, that is what is asked for above, and this waits.
+  const unplanned = typeof weekPlanNow === "function" && ["goals", "priorities", "hours"].includes(weekPlanNow().step);
+  const found = adding && view !== "month" && !picked && !unplanned ? goalMisfits() : [];
   bar.hidden = !found.length;
   if (!found.length) return bar.replaceChildren();
   const { o, key, start, end, mine, under, id } = found[0], { task } = o;
@@ -1259,6 +1263,7 @@ function renderCalendar() {
   if (typeof renderPlanning === "function") renderPlanning();
   $("grid").classList.toggle("with-brush", Boolean(!planning && paintingWith()));
   queueMicrotask(showPaintingWith); // once the bar or the Make time tools have settled which goal it is
+  if (typeof renderWeekPlan === "function") renderWeekPlan(); // above the calendar in every mode
   if (planning) return;
   if (allocating) return renderAllocate();
   const full = { weekday: "long", day: "numeric", month: "long" };

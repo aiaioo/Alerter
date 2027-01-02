@@ -27,13 +27,17 @@ function goalsInOrder(goals, { today, atRisk, priorities }) {
 
 // For the pages: the goals given, in the standard order as things stand in the account. It is only for
 // showing them; the order they are saved in is not changed.
-function inGoalOrder(goals) {
-  const today = keyOf(new Date());
+// The ids of the goals at risk of missing their end date, as things stand in the account.
+function atRiskIds(today = keyOf(new Date())) {
   const open = withContentTime((store.get("goals") || []).filter(g => !g.met), store.get("content-days"));
   const tasks = (store.get("tasks") || []).map(t => upgrade(t, () => crypto.randomUUID()));
   const routine = routineOf(store.get("routine")), cache = {};
-  const atRisk = new Set(open.filter(g => goalRisk(g, open, tasks, today, routine, undefined, cache)?.status === "risk").map(g => g.id));
-  return goalsInOrder(goals || [], { today, atRisk, priorities: prioritiesOf(store.get(PRIORITY_KEY), mondayOf(today)) });
+  return new Set(open.filter(g => goalRisk(g, open, tasks, today, routine, undefined, cache)?.status === "risk").map(g => g.id));
+}
+
+function inGoalOrder(goals) {
+  const today = keyOf(new Date());
+  return goalsInOrder(goals || [], { today, atRisk: atRiskIds(today), priorities: prioritiesOf(store.get(PRIORITY_KEY), mondayOf(today)) });
 }
 
 if (typeof module !== "undefined") module.exports = { goalsInOrder };

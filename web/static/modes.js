@@ -31,6 +31,12 @@ function draggableGoal(goal, week, chosen) {
   const node = capsuleOf("button", goal);
   node.type = "button";
   node.title = chosen ? "Drag out to take it off the priorities" : "Drag into the priority area";
+  // Time-critical goals are marked, so that they are not passed over.
+  const today = todayKey(), atRisk = atRiskIds(today);
+  if (criticalGoals([goal], today, atRisk).length) {
+    node.textContent = `⚠ ${goal.name}`;
+    node.title += `. It is ${criticalText(goal, today, atRisk)}`;
+  }
   // A click with no pointer is from the keyboard.
   node.onclick = event => { if (!event.detail) prioritize(week, goal.id, !chosen); };
   node.onpointerdown = down => {
