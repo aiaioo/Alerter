@@ -79,13 +79,14 @@ function draggableGoal(goal, week, chosen) {
   node.onpointerdown = down => {
     if (down.button !== 0) return;
     down.preventDefault();
-    node.classList.add("dragging");
     let at = down;
     dragged = false;
     const scrolled = scrollY; // The capsule goes with the page as it scrolls, so that is taken off.
     follow(move => {
       at = move;
       dragged ||= Math.hypot(move.clientX - down.clientX, move.clientY - down.clientY) > TAP_SLACK;
+      // Only a drag: a capsule being dragged lets the pointer through, so a click on it would never reach it.
+      node.classList.toggle("dragging", dragged);
       node.style.transform = `translate(${move.clientX - down.clientX}px, ${move.clientY - down.clientY + scrollY - scrolled}px)`;
     }, ok => {
       const zone = ok && dragged && document.elementFromPoint(at.clientX, at.clientY)?.closest(".drop-zone");
