@@ -1461,14 +1461,22 @@ function setMode(mode) {
 }
 
 // Nothing below the calendar is built until it is needed (plan.html says when); until then, asking for it is only noted.
+// Then only the tab showing is drawn, and each other one when it is turned to.
 let tabsBuilt = false, tabsWanted = false;
 let buildTabs = () => { tabsWanted = true; };
+let fetchPanel = () => {}; // Fetches the scripts of a tab that has its own (plan.html).
+
+function drawTab() {
+  if (tab === "events") renderLists();
+  else if ((tab === "goals" || tab === "progress") && typeof renderGoalTab === "function") renderGoalTab();
+  else fetchPanel(tab);
+}
 
 function render() {
-  if (tabsBuilt) renderLists();
+  if (tabsBuilt && tab === "events") renderLists();
   renderPicked();
   renderCalendar();
-  if (tabsBuilt && typeof renderGoalTab === "function") renderGoalTab();
+  if (tabsBuilt && tab !== "events") drawTab();
   if (tab === "timesheet") renderTimesheetTab();
 }
 
@@ -1498,7 +1506,7 @@ function markTab() {
 }
 // Add tasks goes with the Events tab, the Timesheet mode with its tab, and the other modes, which are about goals, with the
 // Goals tab: turning from one kind to another changes these over. Not through showTab, which would build the tabs early and
-// draw everything again. The goals' cards are drawn once the calendar is on the screen; the events' lists are kept drawn already.
+// draw everything again. The tab turned to is drawn once the calendar is on the screen.
 function followMode(wasAdding) {
   const kind = timing ? "timesheet" : adding ? "events" : "goals";
   const from = wasAdding ? "events" : tab === "timesheet" ? "timesheet" : "goals";
@@ -1506,7 +1514,7 @@ function followMode(wasAdding) {
   tab = kind;
   markTab();
   if (kind === "timesheet") renderTimesheetTab();
-  if (kind === "goals" && tabsBuilt) requestAnimationFrame(() => setTimeout(() => renderGoalTab()));
+  else if (tabsBuilt) requestAnimationFrame(() => setTimeout(drawTab));
 }
 $("tab-list").append(...Object.entries(TABS).map(([id, text]) => {
   const node = button(text, () => showTab(id), { id: `tab-button-${id}`, role: "tab" });

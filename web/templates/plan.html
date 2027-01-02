@@ -45,6 +45,7 @@
   </section>
   <section class="card" id="tabs-card">
     <div class="tabs" id="tab-list" role="tablist" aria-label="Goals, events, commemorations, content, progress and meetings"></div>
+    <p class="actions"><button type="button" id="display-tab" class="primary">Display tab</button></p>
     <div id="tab-goals" role="tabpanel" aria-labelledby="tab-button-goals" hidden>
         <div class="create-panel new-panel" id="goal-panel">
           <h3>New goal</h3>
@@ -272,41 +273,51 @@
 <script src="{{ url_for('static', filename='allocate.js') }}"></script>
 <script src="{{ url_for('static', filename='modes.js') }}"></script>
 <script src="{{ url_for('static', filename='weekplan.js') }}"></script>
-{# The tabs below the calendar are built, and their scripts fetched, only when they are needed: when they are scrolled to,
+{# The tabs below the calendar are drawn, and their scripts fetched, only when they are needed, one at a time: the one showing when they are scrolled to,
    a tab is chosen, or a link leads to one. What keeps count of the time spent on content is fetched once the calendar is on the screen. #}
 <script>
 (() => {
   const behind = [{% for name in ["usage-core", "usage"] %}
     "{{ url_for('static', filename=name ~ '.js') }}",{% endfor %}
   ];
-  const scripts = [{% for name in ["occasions", "resourcecard", "queue"] %}
-    "{{ url_for('static', filename=name ~ '.js') }}",{% endfor %}
-  ];
+  // The tabs with scripts of their own: fetched when first shown.
+  const scripts = {
+    commemorations: [{% for name in ["occasions"] %}"{{ url_for('static', filename=name ~ '.js') }}"{% endfor %}],
+    content: [{% for name in ["resourcecard", "queue"] %}
+      "{{ url_for('static', filename=name ~ '.js') }}",{% endfor %}
+    ],
+  };
   // Not "async", so that they run in the order they are added in.
   const fetchScript = src => document.body.appendChild(element("script", { src, async: false }));
   let counting = false;
   const count = () => { if (!counting) behind.forEach(fetchScript); counting = true; };
   // Their forms can't be used until the scripts that handle them are here.
-  const panels = ["tab-commemorations", "tab-content"].map($);
-  for (const panel of panels) panel.inert = true;
+  for (const name in scripts) $(`tab-${name}`).inert = true;
+  fetchPanel = name => {
+    if (!scripts[name]) return;
+    const added = scripts[name].map(fetchScript);
+    delete scripts[name];
+    added.at(-1).onload = () => { $(`tab-${name}`).inert = false; };
+  };
   const watch = new IntersectionObserver(seen => { if (seen.some(entry => entry.isIntersecting)) buildTabs(); },
     // A sliver of them showing at the foot of the screen doesn't count.
     { rootMargin: "0px 0px -80px 0px" });
+  // Should the tab showing not be drawn on being scrolled to, this draws it, as choosing a tab does.
+  $("display-tab").onclick = () => { showTab(tab); $("display-tab")?.parentElement.remove(); };
   buildTabs = () => {
     if (tabsBuilt) return;
     tabsBuilt = true;
     watch.disconnect();
     count();
-    renderLists();
-    renderGoalTab();
-    const added = scripts.map(fetchScript);
-    added.at(-1).onload = () => { for (const panel of panels) panel.inert = false; };
+    drawTab();
+    $("display-tab").parentElement.remove();
   };
   requestAnimationFrame(() => setTimeout(() => {
-    count();
-    importCalendar();
+    // The tabs are seen to first, so that a failure in what follows can't leave them unwatched.
     if (tabsWanted) buildTabs();
     else watch.observe($("tabs-card"));
+    count();
+    importCalendar();
   }));
 })();
 </script>
