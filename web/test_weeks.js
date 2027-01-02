@@ -58,4 +58,9 @@ assert.equal(w.weeksOfPriorities(undefined, today), 0);
 assert.equal(w.weeksOfPriorities({ weeks: { "2026-12-07": ["a"], "2026-12-14": ["b"] } }, today), 0);
 assert.equal(w.weeksOfPriorities({ weeks: { "2026-11-16": [], "2026-11-23": ["a"], "2026-11-30": ["b"] } }, today), 2);
 
+// Past priorities: those of any earlier week, each once, and none of the week itself or later.
+const history = { weeks: { "2026-11-23": ["a", "b"], "2026-12-07": ["b", "c"], "2026-12-14": ["d"], "2026-12-21": ["e"] } };
+assert.deepEqual(w.pastPriorities(history, "2026-12-14").sort(), ["a", "b", "c"]);
+assert.deepEqual(w.pastPriorities(undefined, "2026-12-14"), []);
+
 console.log("weeks tests passed");

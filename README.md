@@ -143,9 +143,12 @@ browsing history and alerts you to these patterns:
   `flask --app app send-reminders`, which `deploy.py` runs every quarter hour. Emails need `POSTMARK_TOKEN`; without it they are logged.
 
   *Create goals* and *Prioritize goals.* The first two modes on the Plan page. In the first you create goals; its capsules open each goal's page, and the tabs below stay as they are, as they do in every mode. In the
-  second you drag goals' capsules into and out of the priority area for this week or next week (this week first); they are
-  kept by the week in the `priorities` document and are not carried over unless copied, with "Copy to next week" or
-  "Copy to prev week" (`modes.js`). "‹" goes back a week at a time, as far as the first week that has priorities; weeks
+  second you drag goals' capsules into and out of the priority area for this week or next week (this week first). "Show
+  next week too" (or "Show this week too") shows both areas, and dragging from one to the other copies the goal; a click or
+  tap adds to the week chosen at the top. The priorities are
+  kept by the week in the `priorities` document and are not carried over unless copied, with "Copy all to next week" or
+  "Copy to prev week" (`modes.js`). A list in the priority area, "Add a past priority…", adds a goal that was a priority
+  in an earlier week than the one shown and is not yet completed. "‹" goes back a week at a time, as far as the first week that has priorities; weeks
   gone by are only for looking at.
 
   *Rough-schedule goals.* On the Plan page, this mode (left of "Fine-tune goals") asks you to paint at least 3 goals
@@ -158,6 +161,12 @@ browsing history and alerts you to these patterns:
 
   The two modes that paint on the calendar, "Rough-schedule goals" and "Fine-tune goals", have a paintbrush on
   their buttons.
+
+  *To next week.* In "Add tasks", while a task not yet done is dragged (or moved by its grip), a "Next week" strip stands at
+  the calendar's edge. Dropped there, it moves to the following week (or this one, if that is gone by): to the first day,
+  from Monday, with a free time starting within 2 hours of its own and between waking and bed, clear of other events,
+  getting ready and travel. With none, it stays. Of a repeating task only that occurrence moves. In the day view the strip
+  reads "Next day", and the same is done with the following day alone (or today).
 
   *Tasks on another goal's time.* In "Add tasks", a timed card that sits mostly on the hours of a goal it is not for (a
   goal and its sub-goal count as one) is pointed out above the calendar, one at a time: the task can be made for that

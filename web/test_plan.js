@@ -128,6 +128,16 @@ assert.deepEqual(p.stepWindow(360, 1080, 1), { start: 0, days: 1 });
 assert.deepEqual(p.stepWindow(180, 0, -1), { start: 1260, days: -1 });
 assert.deepEqual(p.stepWindow(180, 1200, 1), { start: 1260, days: 0 });
 
+// The first free time near another: the same time if it is free, else the nearest within two hours, else the next day.
+const days = ["2027-01-04", "2027-01-05"];
+const free = (busy, from = 420, to = 1320) => p.freeNear(days, "10:00", 60, date => ({ from, to, busy: busy[date] || [] }));
+assert.deepEqual(free({}), { date: "2027-01-04", time: "10:00" });
+assert.deepEqual(free({ "2027-01-04": [[600, 660]] }), { date: "2027-01-04", time: "09:00" });
+assert.deepEqual(free({ "2027-01-04": [[540, 630]] }), { date: "2027-01-04", time: "10:30" });
+assert.deepEqual(free({ "2027-01-04": [[420, 780]] }), { date: "2027-01-05", time: "10:00" }); // free only from 13:00
+assert.deepEqual(free({}, 690), { date: "2027-01-04", time: "11:30" }); // not before waking
+assert.equal(free({}, 420, 500), null); // nothing within two hours ends by bed time
+
 console.log("plan tests passed");
 
 {

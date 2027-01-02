@@ -282,6 +282,9 @@ button.slot { display: block; width: 100%; border: 0; border-radius: 0; padding:
 .anytime .slot:hover, .anytime .slot.over, .cell.over { background: var(--inset); }
 /* On the hours, the box under the pointer is drawn by the column (see previewIn): as big as the event, on a quarter hour. */
 /* What is dragged from the list: a small label, made off screen for the browser to take as the drag image. */
+.next-week-strip { position: fixed; z-index: 30; display: flex; align-items: center; justify-content: center; width: 44px; height: 200px; writing-mode: vertical-rl; border: 2px dashed var(--accent); border-radius: 12px; background: var(--card); color: var(--accent); font-weight: 600; box-shadow: 0 4px 12px rgb(0 0 0 / 0.2); }
+.next-week-strip[hidden] { display: none; }
+.next-week-strip.over { background: var(--accent); color: var(--card); }
 .drag-tag { position: fixed; top: -100px; left: 0; max-width: 12rem; padding: 4px 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: .85rem; font-weight: 600; }
 .drop-preview { position: absolute; left: 0; right: 3px; z-index: 3; pointer-events: none; box-sizing: border-box; padding: 1px 4px; overflow: hidden;
@@ -1099,7 +1102,9 @@ button.capsule.gliding { position: relative; z-index: 8; }
 button.capsule { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 button.capsule.dragging { position: relative; z-index: 5; cursor: grabbing; pointer-events: none; box-shadow: 0 4px 12px rgb(0 0 0 / 0.2); }
 .drop-zone { min-height: 64px; margin: 8px 0 16px; padding: 12px; border: 2px dashed var(--line); border-radius: 12px; }
-.drop-zone > .actions { justify-content: flex-end; margin-top: 8px; }
+.drop-zone > .capsules { align-items: center; }
+.drop-zone select { min-width: 0; max-width: 100%; }
+.drop-zone .copy { margin-left: auto; } /* at the end of whichever line it lands on */
 .drop-zone.priority { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 #brainstorm-form .new-panel { margin: 8px 0 16px; }
 

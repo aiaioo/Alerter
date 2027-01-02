@@ -600,6 +600,23 @@ function resize(start, length, edge, minutes) {
 }
 
 // One-time tasks whose every place has gone by without being ticked off.
+// The first free stretch of "length" minutes on "days", in turn, that starts within two hours of "time" (the nearest start on
+// a day first, by quarter hours): { date, time }, or null. "dayOf" gives a day's { from, to, busy: [[start, end]] }, in
+// minutes: nothing starts before "from" or ends after "to".
+const NEAR_MINUTES = 120;
+function freeNear(days, time, length, dayOf) {
+  const wanted = minutesOf(time);
+  for (const date of days) {
+    const { from, to, busy } = dayOf(date);
+    for (let off = 0; off <= NEAR_MINUTES; off += 15) {
+      for (const start of off ? [wanted - off, wanted + off] : [wanted]) {
+        if (start >= from && start + length <= to && !busy.some(([s, e]) => start < e && start + length > s)) return { date, time: timeOf(start) };
+      }
+    }
+  }
+  return null;
+}
+
 const isMissed = (task, today) => task.repeat === "once" && !task.done && task.places.length > 0 &&
   task.places.every(p => p.date < today);
 
@@ -630,5 +647,5 @@ function nowAndNext(tasks, today, minutes) {
 
 if (typeof module !== "undefined") {
   module.exports = { upcomingWarnings, keyOf, weekdayOf, minutesOf, timeOf, addDays, addMonths, occurrences, dayPlan, nextOccurrence, showAfter, firstDay, addPlace, movePlace, moveOne, withDone, goalChoices, goalUnder, upgrade, importEvents, cleanTitle, meetingFields, fillMeeting, byProximity, inSync, seriesOf, fitRepeat, kindOf, eventTypeOf, EVENT_TYPES, OCCASIONS, occasionName, occasionOf, rememberOccasions, updateOccasions, classifyByOccasions, nextOccasionDay, tasksOfOccasion,
-    resize, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
+    resize, freeNear, windowFor, stepWindow, isMissed, isOverdue, nowAndNext };
 }

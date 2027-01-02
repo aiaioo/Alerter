@@ -72,6 +72,7 @@ function commit(next, message) {
   tasks = next.map(withTotal);
   const saved = store.set("tasks", tasks);
   $("message").textContent = message;
+  $("undo").hidden = false;
   $("status").hidden = false;
   clearTimeout(commit.timer);
   commit.timer = setTimeout(() => $("status").hidden = true, 8000);
@@ -179,8 +180,80 @@ function draggable(node, id, move) {
     }
     // Redrawing here would remove the node mid-drag and cancel the drag.
   };
-  node.ondragend = () => { document.body.classList.remove("dragging-event"); if (picked) { picked = null; render(); } };
+  node.ondragend = () => { hideStrip(); document.body.classList.remove("dragging-event"); if (picked) { picked = null; render(); } };
   return node;
+}
+
+// While a task not yet done is dragged in "Add tasks", a strip at the calendar's edge takes it to the next week, or in the
+// day view to the next day.
+const nextStrip = element("div", { className: "next-week-strip", textContent: "Next week ›", hidden: true });
+document.body.append(nextStrip);
+let stripFor = null; // The occurrence being dragged that the strip is shown for.
+function showStrip(o) {
+  if (!adding || o.done || kindOf(o.task) || eventTypeOf(o.task) !== "task") return;
+  stripFor = o;
+  nextStrip.textContent = view === "day" ? "Next day ›" : "Next week ›";
+  nextStrip.hidden = false;
+  const grid = $("grid").getBoundingClientRect();
+  nextStrip.style.left = `${Math.min(grid.right + 8, document.documentElement.clientWidth - nextStrip.offsetWidth)}px`;
+  nextStrip.style.top = `${(Math.max(grid.top, 0) + Math.min(grid.bottom, innerHeight) - nextStrip.offsetHeight) / 2}px`;
+}
+function hideStrip() {
+  stripFor = null;
+  nextStrip.hidden = true;
+  nextStrip.classList.remove("over");
+}
+const overStrip = event => {
+  const over = document.elementFromPoint(event.clientX, event.clientY) === nextStrip;
+  nextStrip.classList.toggle("over", over);
+  return over;
+};
+nextStrip.ondragover = event => { if (picked) { event.preventDefault(); nextStrip.classList.add("over"); } };
+nextStrip.ondragleave = () => nextStrip.classList.remove("over");
+nextStrip.ondrop = event => {
+  event.preventDefault();
+  const o = stripFor;
+  hideStrip();
+  document.body.classList.remove("dragging-event");
+  if (o) moveOn(o);
+};
+
+// Moves an occurrence (of a repeat, that one alone) on: in the day view to the day after its own, else to the week after,
+// and to today or this week if that is gone by. It takes the first day there with a free time near its own, between waking
+// and bed. A card with no time keeps its weekday, in a week.
+function moveOn(o) {
+  const today = todayKey(), byDay = view === "day";
+  let days;
+  if (byDay) {
+    const next = addDays(o.date, 1);
+    days = [next > today ? next : today];
+  } else {
+    const next = addDays(weekStart(o.date), 7), monday = next > weekStart(today) ? next : weekStart(today);
+    days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(monday, i)).filter(day => day >= today);
+  }
+  const spot = o.time ? freeNear(days, o.time, o.length, day => dayFree(day, o))
+    : { date: days.find(day => weekdayOf(day) === weekdayOf(o.date)) || days[0] };
+  picked = spot && { id: o.task.id, move: moveOf(o) };
+  if (spot) return place(spot.date, spot.time);
+  render();
+  $("message").textContent = `No free time within 2 hours of ${o.time} ${byDay ? `on ${shortDay(days[0])}` : "next week"}, so “${shortName(o.task)}” has not moved.`;
+  $("undo").hidden = true;
+  $("status").hidden = false;
+  clearTimeout(commit.timer);
+  commit.timer = setTimeout(() => $("status").hidden = true, 8000);
+}
+
+// A day's waking hours and what is already in them (events, getting ready, travel), apart from the card being moved.
+function dayFree(day, moving) {
+  const weekday = weekdayOf(day), shift = shiftOf(store.get("shifts"), day);
+  const routine = withShift(routineOf(store.get("routine")), weekday, shift);
+  const wake = timeMinutes(profileOn(routine, weekday).wake), bed = timeMinutes(routine.bed);
+  const events = tasks.flatMap(t => occurrences(t, day))
+    .filter(o => o.time && !(o.task.id === moving.task.id && o.place.id === moving.place.id && o.orig === moving.orig))
+    .map(o => [minutesOf(o.time), minutesOf(o.time) + o.length]);
+  const band = routineBand(store.get("routine"), weekday, shift);
+  const taken = [...travelBands(goalsOn(day), weekday), ...(band ? [band] : [])].map(b => [b.start, b.end]);
+  return { from: Math.max(wake, day === todayKey() ? minutesNow() : 0), to: bed > wake ? bed : 1440, busy: [...events, ...taken] };
 }
 
 // "time" may be a function of the event, for a drop part of the way down an hour.
@@ -423,14 +496,22 @@ function grip(card, o) {
       at = move;
       moved ||= Math.hypot(move.clientX - down.clientX, move.clientY - down.clientY) > 6;
       if (moved) {
+        if (!stripFor) showStrip(o);
         drag.move(move);
-        show();
+        // Over the strip, the card waits where it last was.
+        if (!stripFor || !overStrip(move)) show();
       }
     };
     node.onpointerup = node.onpointercancel = end => {
       node.onpointermove = node.onpointerup = node.onpointercancel = null;
       drag.stop();
       resizing = false;
+      const toStrip = end.type !== "pointercancel" && moved && stripFor && overStrip(end);
+      hideStrip();
+      if (toStrip) {
+        held = null;
+        return moveOn(o);
+      }
       // Not moved after all: the card goes back.
       if (end.type === "pointercancel" || !moved || !spot || (spot.date === o.date && spot.time === o.time)) return renderCalendar();
       held = null;
@@ -445,6 +526,8 @@ function chip(o) {
   const { task } = o;
   const open = draggable(button("", () => tapCard(o), { className: "open" }),
     task.id, moveOf(o));
+  // Not at once, as for the events letting a drag through: a change to the page may cancel a drag just begun.
+  open.addEventListener("dragstart", () => setTimeout(() => picked && showStrip(o)));
   open.append(element("span", { textContent: `${o.done ? "✓ " : ""}${task.repeat === "once" ? "" : "↻ "}${shortName(task)}` }));
   open.title = `${task.title}${o.time ? ` at ${o.time}, ${o.length} minutes` : ""}`;
   const node = element("div", { className: `chip${o.done ? " done" : ""}` }, open);
