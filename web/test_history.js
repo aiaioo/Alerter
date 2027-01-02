@@ -70,6 +70,13 @@ assert.equal(h.forget(hist, goal("b"), "2027-01-06"), hist); // b had no hours
 const after = h.advance(h.advance(kept, [b], on(2027, 1, 20)), [b], on(2027, 1, 27));
 assert.equal(h.timelines(after)[0].deleted, "2027-01-06");
 assert.equal(after.weeks.length, 4); // The calendar without it is a change too.
+// How far back there are hours to look at: to the earliest week gone by that has any.
+const entry = (week, slots) => ({ week, goals: [{ id: "a", slots }] });
+const some = [[1, 540, 600]];
+assert.equal(h.weeksOfHistory(undefined, "2027-01-02"), 0);
+assert.equal(h.weeksOfHistory({ weeks: [], draft: entry("2026-12-28", some) }, "2027-01-02"), 0);
+assert.equal(h.weeksOfHistory({ weeks: [entry("2026-12-07", []), entry("2026-12-14", some)], draft: entry("2026-12-28", some) }, "2027-01-02"), 2);
+assert.equal(h.weeksOfHistory({ weeks: [], draft: entry("2026-12-21", some) }, "2027-01-02"), 1);
 console.log("history ok");
 {
   const a = goal("a");

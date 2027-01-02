@@ -78,6 +78,14 @@ function forget(history, goal, today) {
 const hoursOf = entry => entry.slots.reduce((sum, [, start, end]) => sum + end - start, 0) / 60;
 const daysBetween = (from, to) => Math.round((historyDate(to) - historyDate(from)) / 86400000);
 
+// How many weeks before "today"'s the history goes: to the earliest week gone by that has hours; 0 if it has none.
+function weeksOfHistory(history, today) {
+  const monday = periodOf(historyDate(today));
+  const first = [...(history?.weeks || []), ...(history?.draft ? [history.draft] : [])]
+    .filter(w => w.week < monday && w.goals.some(hasHours)).map(w => w.week).sort()[0];
+  return first ? Math.round(daysBetween(first, monday) / 7) : 0;
+}
+
 // Each goal that was ever given hours in a saved week, oldest first: how it ended
 // up, how long it took to meet, and the weeks in which its stage, name, type or
 // hours changed.
@@ -114,4 +122,4 @@ function timelines(history, pending = false) {
   });
 }
 
-if (typeof module !== "undefined") module.exports = { HISTORY_KEY, periodOf, savedOnOf, entryOf, advance, forget, timelines };
+if (typeof module !== "undefined") module.exports = { weeksOfHistory, HISTORY_KEY, periodOf, savedOnOf, entryOf, advance, forget, timelines };

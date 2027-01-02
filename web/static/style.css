@@ -1129,6 +1129,7 @@ button.capsule.dragging { position: relative; z-index: 5; cursor: grabbing; poin
 .rough .head span.col { padding: 6px; text-align: center; font-weight: 600; }
 .rough .col.times { touch-action: none; cursor: cell; user-select: none; -webkit-user-select: none; }
 .rough.erasing .col.times { cursor: not-allowed; }
+.rough.past .col.times { touch-action: auto; cursor: default; }
 .rough .col.times > * { pointer-events: none; }
 .rough-cell { box-sizing: border-box; border-bottom: 1px solid var(--line); }
 .rough-cell:nth-child(even) { background: color-mix(in srgb, var(--muted) 6%, transparent); }

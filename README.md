@@ -151,7 +151,8 @@ browsing history and alerts you to these patterns:
   *Make time for goals.* On the Plan page, this mode (left of "Adjust time for goals") asks you to paint at least 3 goals
   into the coming week, and lists only the week's priority goals to paint with. It shows this week and next week (this week first) of the goals calendar and paints a goal's hours
   roughly, three hours at a time. If next week has no hours by Saturday, "Carry over this week's goals" appears, to copy this week's
-  to it (rules in `allocate-core.js`, tested by `node test_allocate.js`). Below the calendar are tabs: Goals (cards, as on the Goals page, which keeps each goal's
+  to it (rules in `allocate-core.js`, tested by `node test_allocate.js`). "‹" goes back a week at a time, as far as the first week that had hours, showing the hours as planned then;
+  weeks gone by are only for looking at. Below the calendar are tabs: Goals (cards, as on the Goals page, which keeps each goal's
   details), Events, Meetings, Content, Progress and Commemorations. Turning from "Add tasks" to a goals mode changes
   the Events tab over to Goals, and turning back changes it to Events; any other tab is left as it is.
 

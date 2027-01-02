@@ -7,7 +7,8 @@ const ROUGH_HOUR = 64; // Height in pixels of an hour, as in the Plan calendar's
 const ROUGH_DAYS = [1, 2, 3, 4, 5, 6, 0];
 let roughBrush = null; // The goal painted with.
 let roughErasing = false; // Whether the pointer erases instead.
-let roughWeekShown = 0; // The week on show: 0 is this week, 1 is next week.
+// The week on show: 0 is this week and 1 next week; -1 is last week, and so on back. Weeks gone by are only for looking at.
+let roughWeekShown = 0;
 let roughDay = Math.max(0, ROUGH_DAYS.indexOf(new Date().getDay())); // The day on show in the Day and Half day views, as a place in ROUGH_DAYS.
 let roughHalf = minutesNow() < 720 ? 0 : 720; // Where the Half day view starts: midnight or noon.
 let roughDraft = null; // { goals, next } as a stroke of paint leaves them, before they are saved.
@@ -15,7 +16,12 @@ let roughDraft = null; // { goals, next } as a stroke of paint leaves them, befo
 // The goals and the next-week calendar as saved, or as a stroke of paint leaves them.
 const roughState = () => roughDraft || { goals: allGoals(), next: store.get(NEXT_KEY) };
 
-// The two weeks of the goals calendar, to switch between: this week's, or next week's (the Goals page once had the same two buttons).
+// The goals of a week gone by, with the hours planned for them then (goal-history), as the goals calendar takes them.
+function roughPast(start) {
+  return intendedNow(store.get(HISTORY_KEY), [], start, todayKey()).map(g => ({ ...g, slots: g.slots.map(([day, from, to]) => ({ day, start: from, end: to })) }));
+}
+
+// The weeks of the goals calendar, to switch between: this week's or next week's, and back a week at a time from there.
 function weekSwitch() {
   const monday = mondayOf(todayKey());
   const say = key => format(key, { day: "numeric", month: "short" });
@@ -26,7 +32,17 @@ function weekSwitch() {
     if (roughWeekShown === week) b.className = "primary";
     return b;
   });
-  return element("div", { className: "mode-switch", role: "group", ariaLabel: "Which week's calendar" }, ...buttons);
+  // Back as far as the first week that had hours.
+  const back = weeksOfHistory(store.get(HISTORY_KEY), todayKey());
+  const turn = (text, by, label, disabled) => button(text, () => { roughWeekShown += by; render(); }, { ariaLabel: label, title: label, disabled });
+  const earlier = [turn("‹", -1, "Earlier week", roughWeekShown <= -back)];
+  if (roughWeekShown < 0) {
+    const start = addDays(monday, roughWeekShown * 7);
+    const shown = button(`${roughWeekShown === -1 ? "Last week" : "Week"} (${say(start)} to ${say(addDays(start, 6))})`, () => {}, { className: "primary" });
+    shown.setAttribute("aria-pressed", true);
+    earlier.push(shown, turn("›", 1, "Later week", false));
+  }
+  return element("div", { className: "mode-switch", role: "group", ariaLabel: "Which week's calendar" }, ...earlier, ...buttons);
 }
 
 // What the view shows: the days (places in ROUGH_DAYS) and the minutes of the day. The Week view is every day, all day; the Day view
@@ -61,6 +77,7 @@ function daySwitch() {
 
 // The goals that can be painted with: the priorities of the week on show (modes.js), less those completed.
 function roughPaintable() {
+  if (roughWeekShown < 0) return [];
   const ids = prioritiesOf(store.get(PRIORITY_KEY), addDays(mondayOf(todayKey()), roughWeekShown * 7));
   return inGoalOrder(allGoals().filter(g => !g.met && ids.includes(g.id)));
 }
@@ -70,6 +87,12 @@ function roughTools() {
   // Painting with a goal that is not active makes it active.
   const paintable = roughPaintable();
   if (!paintable.some(g => g.id === roughBrush)) roughBrush = (paintable.find(g => !g.inactive) ?? paintable[0])?.id ?? null;
+  // A week gone by has nothing to paint with.
+  if (roughWeekShown < 0) {
+    $("brush-tools").replaceChildren();
+    return [...(view === "week" ? [] : daySwitch()), element("p", { className: "muted",
+      textContent: "A week gone by can be looked at, not changed. These are the hours as planned; what you did is in Adjust time for goals." })];
+  }
   // Those at risk (first, in the standard order) are marked, since they are the ones that need hours on the calendar.
   const risks = goalRisks();
   const risky = g => risks.get(g.id)?.status === "risk";
@@ -147,7 +170,7 @@ function roughWeek(week, start, list, { days, from, to }) {
     column.dataset.day = day;
     column.dataset.from = from;
     column.append(...beside(used.filter(s => s.day === day)).map(item => roughBlock(item, from, to)).filter(Boolean));
-    column.onpointerdown = startRough;
+    if (week >= 0) column.onpointerdown = startRough;
     body.append(column);
   });
   return element("div", { className: `timegrid days-${days.length}` }, head, sideGrip(), element("div", { className: "scroll" }, body));
@@ -155,7 +178,9 @@ function roughWeek(week, start, list, { days, from, to }) {
 
 function roughGrid() {
   const { goals, next } = roughState(), today = todayKey(), start = addDays(mondayOf(today), roughWeekShown * 7);
-  return element("div", { className: `rough${roughErasing ? " erasing" : ""}` }, roughWeek(roughWeekShown, start, goalsFor(goals, next, start, today), roughSpan()));
+  const past = roughWeekShown < 0;
+  return element("div", { className: `rough${past ? " past" : roughErasing ? " erasing" : ""}` },
+    roughWeek(roughWeekShown, start, past ? roughPast(start) : goalsFor(goals, next, start, today), roughSpan()));
 }
 
 let roughScrolled = null; // The view whose hours are drawn.
@@ -175,10 +200,12 @@ function drawRough() {
 function renderAllocate() {
   scrollKey = "";
   const start = addDays(mondayOf(todayKey()), roughWeekShown * 7);
-  const note = roughWeekShown ?  (nextPlanned(roughState().next, todayKey()) ? "as planned" : "nothing planned yet") : "the present week";
+  const note = roughWeekShown < 0 ? (roughPast(start).length ? "as planned" : "nothing was planned")
+    : roughWeekShown ? (nextPlanned(roughState().next, todayKey()) ? "as planned" : "nothing planned yet") : "the present week";
   const shown = view === "week" ? `${format(start, { day: "numeric", month: "short" })} to ${format(addDays(start, 6), { day: "numeric", month: "short", year: "numeric" })}`
     : format(addDays(start, roughDay), { weekday: "long", day: "numeric", month: "long" }) + (view === "half" ? (roughHalf ? ", noon to midnight" : ", midnight to noon") : "");
-  $("range").textContent = `${roughWeekShown ? "Next week" : "This week"}: ${shown}, ${note}`;
+  const name = { "-1": "Last week", 0: "This week", 1: "Next week" }[roughWeekShown] || "Earlier week";
+  $("range").textContent = `${name}: ${shown}, ${note}`;
   drawRough();
 }
 
