@@ -554,6 +554,7 @@ let adding = true; // Whether tasks are being added to the calendar. The usual m
 let planning = null; // "brainstorm" (making goals) or "prioritize" (choosing the week's), shown in place of the calendar (modes.js).
 let allocating = false; // Whether the calendar shows this week and next week of the goals calendar, to paint roughly (allocate.js).
 let brush = null; // The goal painted with.
+let tapExplained = false; // Whether what a tap on a goal does has been said since Prioritize goals was turned to.
 let othersOpen = false; // Whether the section of goals that are not priorities is open, in Adjust time for goals.
 let tool = "goal"; // "goal" paints the brush, "erase" is the eraser, which leaves time not spent on a goal.
 let modeSince = 0; // When Make time or Adjust time for goals was last switched to: Undo goes back no further.
@@ -1337,7 +1338,10 @@ function setMode(mode) {
   if (starting || (mode === "paint" && !painting)) modeSince = Date.now();
   // A mode that shows one of two weeks is entered on this week.
   if (starting) roughWeekShown = 0;
-  if (mode === "prioritize" && planning !== "prioritize") priorityWeek = 0;
+  if (mode === "prioritize" && planning !== "prioritize") {
+    priorityWeek = 0;
+    tapExplained = false; // the first tap on a goal is explained again
+  }
   allocating = mode === "allocate";
   painting = mode === "paint";
   if (mode === "timesheet" && !timing) { tsUndone = []; tsNotice = ""; tsSelecting = false; tsSelected = null; }

@@ -41,6 +41,19 @@ function copyPriorities(week, ids) {
   render();
 }
 
+// A tap on a goal moves it. The first after turning to this mode says so, and asks before moving it.
+function tapGoal(goal, week, chosen) {
+  const move = () => prioritize(week, goal.id, !chosen);
+  if (tapExplained) return move();
+  tapExplained = true;
+  const dialog = $("tap-warning"), when = week > mondayOf(todayKey()) ? "next week" : "this week";
+  $("tap-warning-title").textContent = chosen ? "A tap takes a goal off the priorities" : "A tap makes a goal a priority";
+  $("tap-warning-what").textContent = chosen ? `Take “${goal.name}” off ${when}'s priorities?` : `Move “${goal.name}” into ${when}'s priorities?`;
+  dialog.returnValue = ""; // so that Escape, after an earlier "Move it", moves nothing
+  dialog.onclose = () => { if (dialog.returnValue === "move") move(); };
+  dialog.showModal();
+}
+
 // A goal's capsule, which is tapped (or clicked, or pressed from the keyboard) to move it to the other area, or dragged there.
 const TAP_SLACK = 6; // px a pointer may stray and still have only tapped
 function draggableGoal(goal, week, chosen) {
@@ -54,13 +67,19 @@ function draggableGoal(goal, week, chosen) {
     node.textContent = `⚠ ${goal.name}`;
     node.title += `. It is ${criticalText(goal, today, atRisk)}`;
   }
-  // A click with no pointer is from the keyboard.
-  node.onclick = event => { if (!event.detail) prioritize(week, goal.id, !chosen); };
+  let dragged = false;
+  // A click with no pointer is from the keyboard. A tap is taken from its click, the last thing it sends, so that the
+  // click can't land on a button of the dialog the tap opens.
+  node.onclick = event => {
+    if (!event.detail) prioritize(week, goal.id, !chosen);
+    else if (!dragged) tapGoal(goal, week, chosen);
+  };
   node.onpointerdown = down => {
     if (down.button !== 0) return;
     down.preventDefault();
     node.classList.add("dragging");
-    let at = down, dragged = false;
+    let at = down;
+    dragged = false;
     const scrolled = scrollY; // The capsule goes with the page as it scrolls, so that is taken off.
     follow(move => {
       at = move;
@@ -69,8 +88,7 @@ function draggableGoal(goal, week, chosen) {
     }, ok => {
       const zone = ok && dragged && document.elementFromPoint(at.clientX, at.clientY)?.closest(".drop-zone");
       // Moved while the capsule is still where it was let go, as it glides from there.
-      if (ok && !dragged) prioritize(week, goal.id, !chosen);
-      else if (zone) prioritize(week, goal.id, zone.classList.contains("priority"));
+      if (zone) prioritize(week, goal.id, zone.classList.contains("priority"));
       node.classList.remove("dragging");
       node.style.transform = "";
     });

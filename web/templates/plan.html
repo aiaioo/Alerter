@@ -245,6 +245,17 @@
     </div>
   </form>
 </dialog>
+<dialog id="tap-warning" aria-labelledby="tap-warning-title">
+  <form method="dialog">
+    <h2 id="tap-warning-title"></h2>
+    <p id="tap-warning-what"></p>
+    <p class="muted">From now on a tap moves a goal straight away, until you change modes. Tapping it again moves it back.</p>
+    <div class="actions">
+      <button class="primary" value="move" autofocus>Move it</button>
+      <button value="">Cancel</button>
+    </div>
+  </form>
+</dialog>
 <div id="status" role="status" hidden><span id="message"></span> <button type="button" id="undo">Undo</button></div>
 {% endblock %}
 {% block scripts %}
