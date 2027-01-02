@@ -21,6 +21,12 @@ assert.equal(plan(three, { chosen: {} }).step, "priorities");
 assert.equal(plan(three, { chosen: { weeks: { [monday]: ["a"] } } }).step, "priorities");
 const bare = plan([goal("a", [slot]), goal("b"), goal("c")]);
 assert.deepEqual([bare.step, bare.missing.map(g => g.id)], ["hours", ["b", "c"]]);
+// Three priorities with hours are enough, however many there are, and tasks are asked for those alone.
+const four = plan([...three, goal("d")], { chosen: { weeks: { [monday]: ["a", "b", "c", "d"] } } });
+assert.deepEqual([four.step, four.missing.map(g => g.id)], ["tasks", ["a", "b", "c"]]);
+const two = plan([goal("a", [slot]), goal("b", [slot]), goal("c"), goal("d")], { chosen: { weeks: { [monday]: ["a", "b", "c", "d"] } } });
+assert.equal(w.stepText(two, "this week"), "This step needs 3 priority goals with time on the calendar this week, and 2 have it. Give time to 1 more of: C, D");
+assert.equal(w.stepText(plan([goal("a"), goal("b"), goal("c")]), "next week"), "This step needs 3 priority goals with time on the calendar next week, and none has it. Give time to A, B, C");
 assert.equal(plan(three).step, "tasks");
 // A task over a goal's hours, or for the goal at any time that week, is its task.
 assert.equal(plan(three, { tasks: [task({})] }).step, null);

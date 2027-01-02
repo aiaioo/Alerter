@@ -35,12 +35,12 @@ Each step needs the one before it, so they are taken in turn:
 
 1. **Set goals**: at least 3 open goals.
 2. **Prioritize**: 3 priorities for the week.
-3. **Give them time**: each priority has hours on the calendar that week.
-4. **Add tasks** (the Task Shepherd's): each priority has a task that week, for it or over its hours.
+3. **Give them time**: three priorities (all, with fewer goals) have hours on the calendar that week; the rest need not.
+4. **Add tasks** (the Task Shepherd's): each priority with hours has a task that week, for it or over its hours.
 
 The Planners page shows these above the calendar in every mode, with a button for the first not done. It also opens in the
 mode for where the week stands: Create goals with no goals, then Prioritize goals until the week has its priorities, then
-Rough-schedule goals until each has hours, and Add tasks after that. A link to something on the page opens that instead. Until the first three are done,
+Rough-schedule goals until three have hours, and Add tasks after that. A link to something on the page opens that instead. Until the first three are done,
 it does not point out tasks lying on another goal's hours. The rules are in
 [`web/static/weekplan-core.js`](web/static/weekplan-core.js).
 

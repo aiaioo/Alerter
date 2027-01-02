@@ -45,7 +45,8 @@ function firstSession(today, minute) {
 }
 
 // { monday, steps: [{ id, name, done }], step, missing } for the week that begins on "monday". "step" is the first not
-// done (null once all are), and "missing" the goals still without what it asks for.
+// done (null once all are), "missing" the goals still without what it asks for, and "short" how many more of them need
+// hours: not every priority has to be given time, only PRIORITIES of them (all, where there are fewer goals).
 function weekPlan({ goals, next, actuals, chosen, tasks, monday, today, atRisk }) {
   const open = goals.filter(g => !g.met);
   const ids = prioritiesOf(chosen, monday);
@@ -58,31 +59,37 @@ function weekPlan({ goals, next, actuals, chosen, tasks, monday, today, atRisk }
   const slotsOn = (day, id) => day.goals.find(g => g.id === id)?.slots.filter(s => s.day === day.weekday && s.end > s.start) || [];
   const noHours = priorities.filter(g => !days.some(d => slotsOn(d, g.id).length));
   // A task is a goal's if it is for it, or is on the calendar over its hours.
-  const noTask = priorities.filter(g => !days.some(d => d.tasks.some(o => {
+  const noTask = priorities.filter(g => !noHours.includes(g)).filter(g => !days.some(d => d.tasks.some(o => {
     const [h, m] = o.time.split(":").map(Number), start = h * 60 + m, end = start + (o.length || 60);
     return o.task.goal === g.id || slotsOn(d, g.id).some(s => start < s.end && end > s.start);
   })));
-  const enough = priorities.length >= Math.min(PRIORITIES, Math.max(open.length, 1));
+  const need = Math.min(PRIORITIES, Math.max(open.length, 1));
+  const enough = priorities.length >= need, short = Math.max(0, need - (priorities.length - noHours.length));
   const steps = [
     { id: "goals", name: "Set goals", done: open.length >= PRIORITIES, missing: [] },
     { id: "priorities", name: "Prioritize", done: enough, missing: [] },
-    { id: "hours", name: "Give them time", done: enough && !noHours.length, missing: noHours },
-    { id: "tasks", name: "Add tasks", done: enough && !noTask.length, missing: noTask },
+    { id: "hours", name: "Give them time", done: enough && !short, missing: noHours },
+    { id: "tasks", name: "Add tasks", done: enough && !short && !noTask.length, missing: noTask },
   ];
   const first = steps.find(s => !s.done);
   const critical = criticalGoals(open, today, atRisk).filter(g => !ids.includes(g.id));
-  return { monday, steps, step: first?.id ?? null, missing: first?.missing ?? [], priorities: priorities.length, open: open.length, critical };
+  return { monday, steps, step: first?.id ?? null, missing: first?.missing ?? [], priorities: priorities.length, open: open.length, need, short, critical };
 }
 
 // What the step asks for, in a line. "when" is "this week" or "next week".
-function stepText({ step, missing, priorities, open }, when) {
+function stepText({ step, missing, priorities, open, need, short }, when) {
   const names = missing.map(g => g.name).join(", ");
   if (step === "goals") return `Add ${PRIORITIES - open} more ${PRIORITIES - open === 1 ? "goal" : "goals"}, so that there are ${PRIORITIES} to prioritize`;
   if (step === "priorities") {
     return priorities ? `Choose ${PRIORITIES - priorities} more priority ${PRIORITIES - priorities === 1 ? "goal" : "goals"} for ${when}`
       : `Choose ${PRIORITIES} priority goals for ${when}`;
   }
-  if (step === "hours") return `Put time on the calendar ${when} for ${names}`;
+  // Why the step is still to do: how many need hours, and how many have them.
+  if (step === "hours") {
+    const have = need - short;
+    return `This step needs ${need} priority ${need === 1 ? "goal" : "goals"} with time on the calendar ${when}, and ${have || "none"} ${have > 1 ? "have" : "has"} it. `
+      + `Give time to ${short < missing.length ? `${short} more of: ` : ""}${names}`;
+  }
   if (step === "tasks") return `Add a task ${when} for ${names}`;
   return "";
 }
