@@ -48,20 +48,19 @@ assert.deepEqual(keys(late).filter(k => k.startsWith("late:")), ["late:a:2026-12
 assert.deepEqual([a.dueIn(today, "week"), a.dueIn(today, "month"), a.dueIn("2027-01-31", "month")], ["2026-12-23", "2027-01-16", "2027-02-28"]);
 assert.deepEqual(a.withDue(late[0], "2026-12-23", today).slips, [{ on: today, due: "2026-12-23", was: "2026-12-15", dueTime: "17:00", wasTime: "17:00" }]);
 assert.deepEqual(a.withDue(goal("d"), "2026-12-23", today), goal("d", { due: "2026-12-23" }));
-// Habit-forming goals: two of them, both priorities, and one on the calendar this week and next.
+// Habit-forming goals: one at least, and one on the calendar this week and next; none need be a priority.
 const slot1 = [{ day: 1, start: 600, end: 660 }];
 const habit = (id, slots = []) => goal(id, { type: "Habit-forming", target, slots });
 const asked = (now, next = now, picked = ["a", "b"]) => a.aimsToday({ goals: now, chosen: { weeks: { "2026-12-14": picked } }, today,
   timedOn: all, filledOn: full, weeks: [now, next] }).suggestions.filter(s => s.aim === "habits").map(s => s.key);
 const two = [habit("a", slot1), habit("b")], unset = [habit("a"), habit("b")];
 assert.deepEqual(asked(two), []);
-assert.deepEqual(asked([habit("a", slot1)]), ["habits:new"]);
-assert.deepEqual(asked(two, two, ["a"]), ["habits:priority:2026-12-14"]);
-// A habit-forming goal chosen fourth still counts as a priority.
-assert.deepEqual(asked(two, two, ["x", "y", "a", "b"]), []);
+assert.deepEqual(asked([]), ["habits:new"]);
+assert.deepEqual(asked([habit("a", slot1)]), []);
+assert.deepEqual(asked(two, two, []), []);
 assert.deepEqual(asked(unset), ["habit:this week", "habit:next week"]);
 assert.deepEqual(asked(two, unset), ["habit:next week"]);
-assert.equal(a.aimsToday({ goals: two, today, timedOn: all, filledOn: full }).status.habits, "2 of 2 habit-forming goals created, 0 of 2 prioritized");
+assert.equal(a.aimsToday({ goals: two, today, timedOn: all, filledOn: full }).status.habits, "1 of 1 habit-forming goal created");
 // The Task Shepherd: tasks cover half of the goals' time today, and of the priority goals' tomorrow.
 const block = (start, end) => ({ day: 3, start, end });
 assert.deepEqual(a.taskCover([block(600, 720), block(660, 780)], [{ start: 540, end: 630 }, { start: 600, end: 660 }]), { of: 180, covered: 60 });

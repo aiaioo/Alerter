@@ -5,14 +5,13 @@
 //             day short of that is named without naming a goal, and one later than tomorrow goes below the other
 //             suggestions
 //   dates     at least DATED_GOALS goals have a day to finish by
-//   habits    at least HABIT_GOALS goals are active habit-forming (recurring) ones, which have a target such as three
-//             times a week or twice a month; HABIT_GOALS of them are among each week's priorities; and at least one of
-//             them is on the calendar this week and next
+//   habits    at least one goal is an active habit-forming (recurring) one, which has a target such as three times a week
+//             or twice a month; and at least one such goal is on the calendar this week and next
 //   late      a goal not completed by its end date is put off, by a week or a month
 // The priorities are those chosen on the Plan page (Prioritize goals).
 // Needs plan-core.js (addDays, addMonths), weeks-core.js (mondayOf, prioritiesOf) and routine-core.js (isHabitType, goalTarget, hoursText).
 const ACTIVE_GOALS = 7, DATED_GOALS = 6, PRIORITIES = 3, AIM_DAYS = 7;
-const FILLED_SHARE = 0.5, FILLED_DAYS = 5, HABIT_GOALS = 2;
+const FILLED_SHARE = 0.5, FILLED_DAYS = 5;
 
 // The priorities chosen for the week of "today", as the ids of goals still open. "doc" is the "priorities" document.
 const prioritiesOn = (goals, doc, today) =>
@@ -140,20 +139,12 @@ function aimsToday({ goals, chosen, today, timedOn, filledOn, weeks }) {
   for (const goal of priorities.filter(g => !timed.has(g.id))) {
     suggest("priority", `work:${goal.id}:${today}`, `Give time to your priority ${goal.name} today`, "plan", goal.id);
   }
-  // Habit-forming goals: enough of them, enough among this week's priorities, and one on the calendar each week.
+  // Habit-forming goals: one at least, and one on the calendar each week.
   const habits = goals.filter(isHabit);
-  if (habits.length < HABIT_GOALS) {
-    const more = HABIT_GOALS - habits.length;
-    suggest("habits", "habits:new", `Create ${more} more habit-forming ${more === 1 ? "goal" : "goals"}, with a target such as 3 times a week`, "goals");
-  }
-  const picked = prioritiesOf(chosen, mondayOf(today));
-  const prioritized = habits.filter(g => picked.includes(g.id));
-  const unpicked = Math.min(HABIT_GOALS, habits.length) - prioritized.length;
-  if (unpicked > 0) {
-    suggest("habits", `habits:priority:${mondayOf(today)}`, `Make ${unpicked} ${prioritized.length ? "more " : ""}habit-forming ${unpicked === 1 ? "goal a priority" : "goals priorities"} this week`, "priorities");
-  }
+  if (!habits.length) suggest("habits", "habits:new", "Create a habit-forming goal, with a target such as 3 times a week", "goals");
   // A priority is the one asked for, if there is one.
-  const first = prioritized[0] || habits[0];
+  const picked = prioritiesOf(chosen, mondayOf(today));
+  const first = habits.find(g => picked.includes(g.id)) || habits[0];
   const onCalendar = (week, id) => week.some(g => g.id === id && g.slots.some(s => s.end > s.start));
   const bare = first && weeks ? ["this week", "next week"].filter((_, i) => !habits.some(g => onCalendar(weeks[i], g.id))) : [];
   for (const when of bare) {
@@ -162,7 +153,7 @@ function aimsToday({ goals, chosen, today, timedOn, filledOn, weeks }) {
   return {
     status: {
       goals: `${Math.min(active.length, ACTIVE_GOALS)} of ${ACTIVE_GOALS} active goals`,
-      habits: `${Math.min(habits.length, HABIT_GOALS)} of ${HABIT_GOALS} habit-forming goals created, ${Math.min(prioritized.length, HABIT_GOALS)} of ${HABIT_GOALS} prioritized`,
+      habits: `${Math.min(habits.length, 1)} of 1 habit-forming goal created`,
       day: `${filled} of the next ${AIM_DAYS} days have goals in at least ${FILLED_SHARE * 100}% of their waking hours (the aim is ${FILLED_DAYS})`,
       dates: `${Math.min(dated.length, DATED_GOALS)} of ${DATED_GOALS} goals have an end date`,
       priority: `${ids.length} of ${PRIORITIES} priorities chosen for this week`,

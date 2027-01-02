@@ -35,7 +35,7 @@ browsing history and alerts you to these patterns:
   ([its aims](GOAL_SHEPHERD.md), in `web/static/aims-core.js`, listed in the order each depends on the one before; the
   Planners page shows the next step of [planning the week](GOAL_SHEPHERD.md#planning-the-week) above its calendar): goals in half the waking hours of five of the next
   seven days (a short day later than tomorrow is listed last), seven active goals, three priorities each week (chosen on the
-  Plan page), end dates for six, two habit-forming goals
+  Plan page), end dates for six, one habit-forming goal
   (of that type, which takes a target such as 3 times a week; a Keeping-in-touch goal, or one marked
   Recurrent on its page, also takes one, in times a week or a month, but does not count here)
   among the week's priorities with one on the calendar, and a week's or a month's

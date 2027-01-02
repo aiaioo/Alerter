@@ -76,6 +76,23 @@ function weekPlan({ goals, next, actuals, chosen, tasks, monday, today, atRisk }
   return { monday, steps, step: first?.id ?? null, missing: first?.missing ?? [], priorities: priorities.length, open: open.length, need, short, critical };
 }
 
+// Nudges about habit-forming goals for the week that begins on "monday". "habits" are the open, active ones, and
+// "slotsIn(id, week)" the hours one has in a week. One given time in any of the "back" weeks before, and none now (in no
+// week of the month so far, if "monthly"), is to be continued: { kind: "repeat", goal, week, slots } with the latest
+// week it had some. With no habit-forming goal at all: { kind: "create" }; with none ever given time: { kind: "none" }.
+function habitNudges({ habits, monday, back, monthly, slotsIn }) {
+  if (!habits.length) return [{ kind: "create" }];
+  const weeks = Array.from({ length: back + 1 }, (_, i) => addDays(monday, -7 * i));
+  const nudges = habits.flatMap(goal => {
+    const period = monthly(goal) ? weeks.filter(w => w.slice(0, 7) === monday.slice(0, 7)) : [monday];
+    if (period.some(w => slotsIn(goal.id, w).length)) return [];
+    const week = weeks.find(w => !period.includes(w) && slotsIn(goal.id, w).length);
+    return week ? [{ kind: "repeat", goal, week, slots: slotsIn(goal.id, week) }] : [];
+  });
+  if (nudges.length || habits.some(g => weeks.some(w => slotsIn(g.id, w).length))) return nudges;
+  return [{ kind: "none", goal: habits[0] }];
+}
+
 // What the step asks for, in a line. "when" is "this week" or "next week".
 function stepText({ step, missing, priorities, open, need, short }, when) {
   const names = missing.map(g => g.name).join(", ");
@@ -94,4 +111,4 @@ function stepText({ step, missing, priorities, open, need, short }, when) {
   return "";
 }
 
-if (typeof module !== "undefined") module.exports = { PLAN_KEY, criticalGoals, criticalText, planSession, planningMonday, firstSession, weekPlan, stepText };
+if (typeof module !== "undefined") module.exports = { habitNudges, PLAN_KEY, criticalGoals, criticalText, planSession, planningMonday, firstSession, weekPlan, stepText };

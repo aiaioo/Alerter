@@ -9,7 +9,7 @@ The aims of the Goal Shepherd are as follows, in the order they are to be met. T
 | **2. Prioritize** | At least 3 goals are prioritized each week. | Choosing them, and giving time today to any that has none. |
 | **3. A week ahead filled with goals** | Goals fill at least 50% of the waking hours of at least 5 days of the week ahead. | Naming the first day short of that. |
 | **4. Set deadlines** | At least 6 goals have deadlines for completion. | Setting end dates. |
-| **5. Have habit-forming goals** | At least 2 habit-forming (recurring) goals are active, at least 2 are among the week's priorities, and at least one is on the calendar each week. | Creating more, making them priorities, and putting one on the calendar this week or next. |
+| **5. Have habit-forming goals** | At least 1 habit-forming (recurring) goal is active, and at least 1 is on the calendar each week. | Creating one, and putting one on the calendar this week or next. |
 
 A day's **waking hours** run from waking to bed time, as the routine sets them for that day. Hours given to two
 goals at once count once, and travel does not count.
@@ -43,6 +43,11 @@ mode for where the week stands: Create goals with no goals, then Prioritize goal
 Rough-schedule goals until three have hours, and Add tasks after that. A link to something on the page opens that instead. Until the first three are done,
 it does not point out tasks lying on another goal's hours. The rules are in
 [`web/static/weekplan-core.js`](web/static/weekplan-core.js).
+
+The same box nudges about habit-forming goals, each with "Not today". One given time in an earlier week and none in the week
+being planned (for a target by the month, none so far that month) is to be continued: "Repeat those hours" gives it the
+latest such hours again, where they are still to come and free. If none has ever had time, or there is none, it says so.
+Completed and inactive goals are left out.
 
 **Time-critical goals.** An open goal that is at risk, or due within 7 days or overdue, and is not a priority of that
 week, is named in the same place and among the suggestions, with **Make it a priority**. Prioritize goals marks them ⚠.

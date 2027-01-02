@@ -52,4 +52,14 @@ const critical = plan(some, { atRisk: new Set(["g"]) }).critical;
 assert.deepEqual(critical.map(g => g.id), ["g", "e", "d"]);
 assert.deepEqual(critical.map(g => w.criticalText(g, "2026-12-16", new Set(["g"]))), ["at risk of missing its end date", "past its end date", "due in 6 days"]);
 assert.deepEqual(plan([dated("a", "2026-12-17")]).critical, []);
+// Habit-forming goals: continue one that had time before and has none now; by the month, none so far that month.
+const h = { id: "h", name: "H" };
+const nudge = (weeks, monthly = false, habits = [h]) => w.habitNudges({ habits, monday: "2026-12-14", back: 4,
+  monthly: () => monthly, slotsIn: (id, week) => weeks.includes(week) ? [slot] : [] }).map(n => [n.kind, n.week]);
+assert.deepEqual(nudge([], false, []), [["create", undefined]]);
+assert.deepEqual(nudge([]), [["none", undefined]]);
+assert.deepEqual(nudge(["2026-12-14"]), []);
+assert.deepEqual(nudge(["2026-11-30", "2026-11-23"]), [["repeat", "2026-11-30"]]);
+assert.deepEqual(nudge(["2026-12-07"], true), []);
+assert.deepEqual(nudge(["2026-11-30"], true), [["repeat", "2026-11-30"]]);
 console.log("ok");
