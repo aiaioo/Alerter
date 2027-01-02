@@ -159,7 +159,7 @@ function hoursByGoal(slots) {
   return hours;
 }
 
-// The time spent on a goal, in minutes, as the Adjust time calendar has it (what was painted as done, and the intended hours
+// The time spent on a goal, in minutes, as the Fine-tune goals calendar has it (what was painted as done, and the intended hours
 // where nothing was painted over them), from the day the goal became active to the end of day "until", and not past
 // minute "now" of day "today".
 function calendarMinutes(goal, history, goals, actuals, until, today, now) {

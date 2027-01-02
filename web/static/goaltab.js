@@ -82,7 +82,7 @@
     const bar = p.total ? { value: p.done, max: p.total } : estimate && p.minutes ? { value: Math.min(p.minutes, estimate), max: estimate } : null;
     // With no tasks and no time logged, the line already says that nothing is recorded.
     const last = p.last ? `Last progress ${agoText(dayGap(p.last, todayKey()))}.` : p.total || p.minutes ? "Nothing done for it yet." : "";
-    // A goal that is complete says how long it took: its hours on the Adjust time calendar.
+    // A goal that is complete says how long it took: its hours on the Fine-tune goals calendar.
     const complete = goal.met || p.completion === 100, now = new Date();
     const logged = complete ? `${hoursText1(calendarMinutes(goal, store.get(HISTORY_KEY), allGoals(), store.get(ACTUAL_KEY),
       (p.completion === 100 ? goal.completionOn : goal.metOn) || todayKey(), todayKey(), now.getHours() * 60 + now.getMinutes()))} h spent. `
@@ -191,7 +191,7 @@
     button("Delete", () => remove(goal), { className: "danger" }),
     button("Cancel", () => { doomed = null; forced = true; render(); }));
 
-  // Marks the cards that can be clicked to choose the goal to paint with, in Make time for goals, and the one chosen.
+  // Marks the cards that can be clicked to choose the goal to paint with, in Rough-schedule goals, and the one chosen.
   window.markBrushCards = () => {
     const paintable = new Set(typeof allocating !== "undefined" && allocating ? roughPaintable().map(g => g.id) : []);
     for (const item of document.querySelectorAll("#tab-goals li.goal")) {
@@ -298,7 +298,7 @@
     input.value = "";
     $g("goal-search").value = ""; // so that the new goal's card is seen
     keep(before, [...before, goal]);
-    // Only priority goals are given time in Make time for goals, so choosing it as one comes first.
+    // Only priority goals are given time in Rough-schedule goals, so choosing it as one comes first.
     form.nextElementSibling.replaceChildren(`Made “${name}”. It is not active until it has hours. `, button("Prioritize it", () => setMode("prioritize")));
   };
 

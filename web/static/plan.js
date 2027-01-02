@@ -555,9 +555,9 @@ let planning = null; // "brainstorm" (making goals) or "prioritize" (choosing th
 let allocating = false; // Whether the calendar shows this week and next week of the goals calendar, to paint roughly (allocate.js).
 let brush = null; // The goal painted with.
 let tapExplained = false; // Whether what a tap on a goal does has been said since Prioritize goals was turned to.
-let othersOpen = false; // Whether the section of goals that are not priorities is open, in Adjust time for goals.
+let othersOpen = false; // Whether the section of goals that are not priorities is open, in Fine-tune goals.
 let tool = "goal"; // "goal" paints the brush, "erase" is the eraser, which leaves time not spent on a goal.
-let modeSince = 0; // When Make time or Adjust time for goals was last switched to: Undo goes back no further.
+let modeSince = 0; // When Rough-schedule goals or Fine-tune goals was last switched to: Undo goes back no further.
 let draftActuals = null; // The actuals as a stroke of paint leaves them, before it is saved.
 const actualsNow = () => draftActuals || store.get(ACTUAL_KEY) || {};
 const allGoals = () => store.get("goals") || [];
@@ -768,11 +768,11 @@ function renderActualBar() {
       b.setAttribute("aria-pressed", planning === mode);
       return b;
     });
-  const rough = button("Make time for goals", () => setMode("allocate"), { className: allocating ? "paints primary" : "paints",
+  const rough = button("Rough-schedule goals", () => setMode("allocate"), { className: allocating ? "paints primary" : "paints",
     title: "Paint at least 3 goals into the calendar for the coming week" });
   rough.setAttribute("aria-pressed", allocating);
   // The month has no hours to paint, so painting from there opens the Week view (on a narrow screen, the Day view) first.
-  const paint = button("Adjust time for goals", () => { if (view === "month") openView(defaultView()); setMode("paint"); },
+  const paint = button("Fine-tune goals", () => { if (view === "month") openView(defaultView()); setMode("paint"); },
     { className: painting ? "paints primary" : "paints", title: view === "month" ? `Opens the ${VIEWS[defaultView()]} view, where what you did is painted` : "" });
   paint.setAttribute("aria-pressed", painting);
   const add = addTasksButton();
@@ -885,7 +885,7 @@ function goalHours(key, from, to) {
 }
 
 // A card on the hours of a goal it is not for is pointed out above the calendar, one at a time, while adding tasks: the task
-// can take that goal or, if it has one of its own, the hours that day can be painted with it, as in Adjust time for
+// can take that goal or, if it has one of its own, the hours that day can be painted with it, as in Fine-tune
 // goals. Once dismissed it stays so, kept with the account, unless the card or either goal changes.
 function goalMisfits() {
   const size = SPANS[view], goals = allGoals(), found = [];
@@ -1090,7 +1090,7 @@ function previewIn(column, from, to) {
   column.addEventListener("drop", hide);
 }
 
-// The goal being painted with, if one is. roughBrush and roughErasing are allocate.js's, for Make time for goals.
+// The goal being painted with, if one is. roughBrush and roughErasing are allocate.js's, for Rough-schedule goals.
 const paintingWith = () => allocating ? !roughErasing && roughBrush : timing ? tsOpen && !tsErasing && !tsSelecting && tsGoal : painting && tool === "goal" && brush;
 
 // That goal is named above the calendar, by the Today button, with the brush.
@@ -1286,7 +1286,7 @@ function renderCalendar() {
   $("coordinate").hidden = Boolean(painting || timing || allocating || planning); // only for adding tasks, not in the goal modes
   if (typeof renderPlanning === "function") renderPlanning();
   $("grid").classList.toggle("with-brush", Boolean(!planning && paintingWith()));
-  queueMicrotask(showPaintingWith); // once the bar or the Make time tools have settled which goal it is
+  queueMicrotask(showPaintingWith); // once the bar or the Rough-schedule tools have settled which goal it is
   if (typeof renderWeekPlan === "function") renderWeekPlan(); // above the calendar in every mode
   if (planning) return;
   if (allocating) return renderAllocate();
@@ -1373,7 +1373,7 @@ function setMode(mode) {
   renderPicked();
   renderCalendar();
   followMode(wasAdding);
-  // In Make time for goals a goal's card can be clicked to paint with it.
+  // In Rough-schedule goals a goal's card can be clicked to paint with it.
   if (typeof markBrushCards === "function") markBrushCards();
 }
 

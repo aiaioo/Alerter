@@ -148,7 +148,7 @@ browsing history and alerts you to these patterns:
   "Copy to prev week" (`modes.js`). "‹" goes back a week at a time, as far as the first week that has priorities; weeks
   gone by are only for looking at.
 
-  *Make time for goals.* On the Plan page, this mode (left of "Adjust time for goals") asks you to paint at least 3 goals
+  *Rough-schedule goals.* On the Plan page, this mode (left of "Fine-tune goals") asks you to paint at least 3 goals
   into the coming week, and lists only the week's priority goals to paint with. It shows this week and next week (this week first) of the goals calendar and paints a goal's hours
   roughly, three hours at a time. If next week has no hours by Saturday, "Carry over this week's goals" appears, to copy this week's
   to it (rules in `allocate-core.js`, tested by `node test_allocate.js`). "‹" goes back a week at a time, as far as the first week that had hours, showing the hours as planned then;
@@ -156,7 +156,7 @@ browsing history and alerts you to these patterns:
   details), Events, Meetings, Content, Progress and Commemorations. Turning from "Add tasks" to a goals mode changes
   the Events tab over to Goals, and turning back changes it to Events; any other tab is left as it is.
 
-  The two modes that paint on the calendar, "Make time for goals" and "Adjust time for goals", have a paintbrush on
+  The two modes that paint on the calendar, "Rough-schedule goals" and "Fine-tune goals", have a paintbrush on
   their buttons.
 
   *Tasks on another goal's time.* In "Add tasks", a timed card that sits mostly on the hours of a goal it is not for (a
@@ -165,7 +165,7 @@ browsing history and alerts you to these patterns:
 
   *Timesheets.* A goal with "Keep a timesheet" switched on (on its card or its page) can have time entered for it. An entry is a day, a
   start and an end in quarter hours, and an optional note; it is only there because it was put there (nothing comes from the
-  plan, tasks or "Adjust time for goals"), it is never ahead of now, and no two share any time. The "Timesheet" mode paints
+  plan, tasks or "Fine-tune goals"), it is never ahead of now, and no two share any time. The "Timesheet" mode paints
   them over the calendar, each entry a square bracket with its times down the right of its day (tap it for the note), with the goal's name on the bracket; "Select" picks an entry, which a tap on a goal then moves to that goal,
   with the tasks faded behind; a task's details have "Add to timesheet"; and the Timesheet tab lists
   one goal's entries for a week or month, with totals and a CSV download. Rules in `timesheet-core.js`, tested by
@@ -177,7 +177,7 @@ browsing history and alerts you to these patterns:
   *The grip bar.* On a narrow screen, a dotted bar beside a calendar is dragged or swiped to scroll the page past it.
   It is on the right, unless the Account page's "Calendar grip bar" is set to the left.
 
-  *The first touch in a painting mode.* On a narrow screen, after switching to "Make time for goals", "Adjust time for
+  *The first touch in a painting mode.* On a narrow screen, after switching to "Rough-schedule goals", "Fine-tune
   goals" or "Timesheet", the first touch where it would paint changes nothing. A dialog names what it would paint (or says
   that it would erase), and says to scroll with the grips.
 
@@ -186,10 +186,10 @@ browsing history and alerts you to these patterns:
   bottom change when it starts and ends. A second tap opens the card. On a touch screen, holding a card and lifting
   the finger counts as a tap, so there a held card is not dragged.
 
-  *Actual weeks.* On the Plan page, "Adjust time for goals" paints the goals you
+  *Actual weeks.* On the Plan page, "Fine-tune goals" paints the goals you
   actually worked on over the calendar in half hours (a goal's colour, or the
   eraser, which leaves the time empty), with Undo for the strokes made since you switched to the mode (the
-  same in "Make time for goals"). The priority goals of the week in view
+  same in "Rough-schedule goals"). The priority goals of the week in view
   are shown; the rest are under "Other goals", which has to be opened to paint
   with them. An inactive goal is listed too, and
   becomes active once it is painted with. The Goals page keeps the intended

@@ -1,4 +1,4 @@
-// Make time for goals, a mode of the Plan page: the calendar shows this week and next week of the goals calendar, and
+// Rough-schedule goals, a mode of the Plan page: the calendar shows this week and next week of the goals calendar, and
 // sweeping over it paints a goal's hours roughly, three hours at a time, as on the Goals page. The rules of painting, of carrying
 // this week over, and of the weeks, are in allocate-core.js and weeks-core.js. Runs after plan.js, whose
 // `store`, `element`, `button`, `render`, `follow` and the rest it uses, and after goaltab.js, which tells which goals are at risk.
@@ -91,7 +91,7 @@ function roughTools() {
   if (roughWeekShown < 0) {
     $("brush-tools").replaceChildren();
     return [...(view === "week" ? [] : daySwitch()), element("p", { className: "muted",
-      textContent: "A week gone by can be looked at, not changed. These are the hours as planned; what you did is in Adjust time for goals." })];
+      textContent: "A week gone by can be looked at, not changed. These are the hours as planned; what you did is in Fine-tune goals." })];
   }
   // Those at risk (first, in the standard order) are marked, since they are the ones that need hours on the calendar.
   const risks = goalRisks();

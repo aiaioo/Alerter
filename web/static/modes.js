@@ -3,7 +3,7 @@
 // week's priority area. The priorities are kept as in weeks-core.js. Runs after plan.js, whose `store`, `element`, `button`,
 // `allGoals`, `planning` and `render` it uses.
 
-// The week whose priorities are on show: 0 is this week and 1 next week, as in Make time for goals; -1 is last week, and
+// The week whose priorities are on show: 0 is this week and 1 next week, as in Rough-schedule goals; -1 is last week, and
 // so on back. Weeks gone by are only for looking at.
 let priorityWeek = 0;
 

@@ -1120,7 +1120,7 @@ button.capsule.dragging { position: relative; z-index: 5; cursor: grabbing; poin
 .new-panel #new-goal, .new-panel #brainstorm-new, .new-panel #new-todo { max-width: none; }
 .new-panel > form.account { margin-top: 0; }
 
-/* Make time for goals: this week and next week of the goals calendar, in cells of three hours. */
+/* Rough-schedule goals: this week and next week of the goals calendar, in cells of three hours. */
 .calendar.allocating .toolbar .actions > button { display: none; }
 #grid > .mode-switch { margin-bottom: 8px; }
 /* The bar takes its own line, so that the brush and eraser share the next with the goal's capsule. */

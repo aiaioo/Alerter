@@ -326,7 +326,7 @@ function progressSummary(goal) {
   const bar = p.total ? { value: p.done, max: p.total } : estimateMinutes && p.minutes ? { value: Math.min(p.minutes, estimateMinutes), max: estimateMinutes } : null;
   // With no tasks and no time logged, the line already says that nothing is recorded.
   const last = p.last ? `Last progress ${agoText(dayGap(p.last, todayKey()))}.` : p.total || p.minutes ? "Nothing done for it yet." : "";
-  // A goal that is complete says how long it took: its hours on the Adjust time calendar.
+  // A goal that is complete says how long it took: its hours on the Fine-tune goals calendar.
   const complete = goal.met || p.completion === 100, now = new Date();
   const logged = complete ? `${hoursText1(calendarMinutes(goal, store.get(HISTORY_KEY), goals, store.get(ACTUAL_KEY),
     (p.completion === 100 ? goal.completionOn : goal.metOn) || todayKey(), todayKey(), now.getHours() * 60 + now.getMinutes()))} h spent. `

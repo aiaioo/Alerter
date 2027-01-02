@@ -65,7 +65,7 @@ function criticalLines({ critical, atRisk, monday, today }, when) {
 }
 
 const CRITICAL_SHOWN = 3;
-const STEP_BUTTONS = { goals: "Create goals", priorities: "Prioritize goals", hours: "Make time for goals", tasks: "Add tasks" };
+const STEP_BUTTONS = { goals: "Create goals", priorities: "Prioritize goals", hours: "Rough-schedule goals", tasks: "Add tasks" };
 
 function renderWeekPlan() {
   const box = $("week-plan"), plan = weekPlanNow(), { step, monday, today } = plan, session = planSession(tasks);
@@ -93,7 +93,7 @@ function renderWeekPlan() {
 }
 
 if (!openedWith && openingMode() !== "add") {
-  // Make time for goals turns to the screen's usual view; the view last chosen is kept where it has it.
+  // Rough-schedule goals turns to the screen's usual view; the view last chosen is kept where it has it.
   const chosenView = view;
   turnTo(openingMode());
   if (allocating && view !== chosenView && ["half", "day", "week"].includes(chosenView)) {
