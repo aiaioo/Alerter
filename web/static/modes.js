@@ -47,7 +47,7 @@ function tapGoal(goal, week, chosen) {
   if (tapExplained) return move();
   tapExplained = true;
   const dialog = $("tap-warning"), when = week > mondayOf(todayKey()) ? "next week" : "this week";
-  $("tap-warning-title").textContent = chosen ? "A tap takes a goal off the priorities" : "A tap makes a goal a priority";
+  $("tap-warning-title").textContent = chosen ? "Clicking or tapping takes a goal off the priorities" : "Clicking or tapping makes a goal a priority";
   $("tap-warning-what").textContent = chosen ? `Take “${goal.name}” off ${when}'s priorities?` : `Move “${goal.name}” into ${when}'s priorities?`;
   dialog.returnValue = ""; // so that Escape, after an earlier "Move it", moves nothing
   dialog.onclose = () => { if (dialog.returnValue === "move") move(); };
@@ -60,7 +60,7 @@ function draggableGoal(goal, week, chosen) {
   const node = capsuleOf("button", goal);
   node.type = "button";
   node.dataset.goal = goal.id;
-  node.title = chosen ? "Tap or drag out to take it off the priorities" : "Tap or drag into the priority area";
+  node.title = chosen ? "Click, tap or drag out to take it off the priorities" : "Click, tap or drag into the priority area";
   // Time-critical goals are marked, so that they are not passed over.
   const today = todayKey(), atRisk = atRiskIds(today);
   if (criticalGoals([goal], today, atRisk).length) {
@@ -113,7 +113,7 @@ function priorityBoard() {
   const zone = (name, className, list, empty) => element("div", { className: `drop-zone ${className}`, role: "group", ariaLabel: name },
     list.length ? element("div", { className: "capsules" }, ...list.map(g => draggableGoal(g, monday, className === "priority")))
       : element("span", { className: "muted", textContent: empty }));
-  const priorities = zone("Priorities", "priority", chosen, "Tap or drag goals to put them here.");
+  const priorities = zone("Priorities", "priority", chosen, "Click, tap or drag goals to put them here.");
   // This week's priorities can be copied to next week, and next week's back to this one.
   const other = addDays(mondayOf(todayKey()), (1 - priorityWeek) * 7);
   const added = chosen.filter(g => !prioritiesOf(store.get(PRIORITY_KEY), other).includes(g.id));
@@ -122,7 +122,7 @@ function priorityBoard() {
     title: added.length ? `Add these goals to ${priorityWeek ? "this" : "next"} week's priorities` : chosen.length ? "They are all there already" : "There are no priorities to copy" })));
   return [
     element("div", { className: "mode-switch", role: "group", ariaLabel: "Which week's priorities" }, ...weeks),
-    element("p", { className: "muted", textContent: "Tap the goals that matter most in the week to move them into the priority area, and tap them again to take them off. They can be dragged too." }),
+    element("p", { className: "muted", textContent: "Click or tap the goals that matter most in the week to move them into the priority area, and again to take them off. They can be dragged too." }),
     element("h3", { textContent: `Priorities (${chosen.length})` }),
     priorities,
     element("h3", { textContent: "Other goals" }),
