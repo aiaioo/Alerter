@@ -56,4 +56,11 @@ function withPriority(doc, week, id, on) {
   return { ...doc, weeks: { ...doc?.weeks, [week]: on ? [...ids, id] : ids.filter(other => other !== id) } };
 }
 
-if (typeof module !== "undefined") module.exports = { PRIORITY_KEY, prioritiesOf, withPriority, NEXT_KEY, mondayOf, nextMondayOf, withNextWeek, hasNextWeek, rolledOver, goalsFor, nextWeekOf };
+// How many weeks before "today"'s the earliest week with priorities is; 0 if no week gone by has any.
+function weeksOfPriorities(doc, today) {
+  const monday = mondayOf(today);
+  const first = Object.keys(doc?.weeks || {}).filter(week => week < monday && doc.weeks[week].length).sort()[0];
+  return first ? Math.round((Date.parse(monday) - Date.parse(first)) / (7 * 86400000)) : 0;
+}
+
+if (typeof module !== "undefined") module.exports = { weeksOfPriorities, PRIORITY_KEY, prioritiesOf, withPriority, NEXT_KEY, mondayOf, nextMondayOf, withNextWeek, hasNextWeek, rolledOver, goalsFor, nextWeekOf };

@@ -53,4 +53,9 @@ assert.deepEqual(w.prioritiesOf(first, "2026-12-21"), []);
 assert.equal(w.withPriority(first, "2026-12-14", "a", true), first);
 assert.equal(w.withPriority(first, "2026-12-14", "b", false), first);
 assert.deepEqual(w.withPriority(first, "2026-12-14", "a", false).weeks["2026-12-14"], []);
+// How far back priorities go: to the earliest week gone by that has any.
+assert.equal(w.weeksOfPriorities(undefined, today), 0);
+assert.equal(w.weeksOfPriorities({ weeks: { "2026-12-07": ["a"], "2026-12-14": ["b"] } }, today), 0);
+assert.equal(w.weeksOfPriorities({ weeks: { "2026-11-16": [], "2026-11-23": ["a"], "2026-11-30": ["b"] } }, today), 2);
+
 console.log("weeks tests passed");

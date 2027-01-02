@@ -912,16 +912,34 @@ function renderGoalFit() {
   const unplanned = typeof weekPlanNow === "function" && ["goals", "priorities", "hours"].includes(weekPlanNow().step);
   const found = adding && view !== "month" && !picked && !unplanned ? goalMisfits() : [];
   bar.hidden = !found.length;
-  if (!found.length) return bar.replaceChildren();
+  if (!found.length) {
+    bar.dataset.shown = "";
+    return bar.replaceChildren();
+  }
   const { o, key, start, end, mine, under, id } = found[0], { task } = o;
-  const repeats = task.repeat !== "once";
+  // Any other goal not completed can be chosen too, in the standard order.
+  const repeats = task.repeat !== "once" ? "For every repeat of the task" : "";
+  const others = inGoalOrder(allGoals().filter(g => !g.met && g.id !== under.id && g.id !== mine?.id));
+  // While a goal is being chosen, the bar is left alone, as drawing it again would shut the list.
+  const shown = JSON.stringify([id, found.length, task.title, under.name, mine?.name, others.map(g => [g.id, g.name])]);
+  if (bar.dataset.shown === shown && bar.contains(document.activeElement)) return;
+  bar.dataset.shown = shown;
+  const associate = goal => replace({ ...task, goal: goal.id }, `${shortName(task)} is now for ${goal.name}`);
+  const picker = element("select", { ariaLabel: `Associate another goal with ${shortName(task)}`, title: repeats },
+    element("option", { value: "", textContent: "Choose another goal…" }),
+    ...others.map(g => element("option", { value: g.id, textContent: g.name })));
+  picker.onchange = () => {
+    const goal = others.find(g => g.id === picker.value);
+    picker.blur(); // so that the bar is drawn afresh
+    if (goal) associate(goal);
+  };
   const more = found.length > 1 ? ` (${found.length - 1} more)` : "";
   bar.replaceChildren(
     element("span", { textContent: `The task “${shortName(task)}” on ${format(key, { weekday: "short", day: "numeric", month: "short" })} at ${o.time} ` +
       `${mine ? `is associated with the goal “${mine.name}”` : "is not associated with any goals"}, but is over the goal “${under.name}.”${more}` }),
     element("span", { className: "actions" },
-      button(`Associate goal “${under.name}”`, () => replace({ ...task, goal: under.id }, `${shortName(task)} is now for ${under.name}`),
-        { title: repeats ? "For every repeat of the task" : "" }),
+      button(`Associate goal “${under.name}”`, () => associate(under), { title: repeats }),
+      ...(others.length ? [picker] : []),
       // A task with no goal is only ever asked to take one: the goal underneath is not to be cleared for it.
       ...(mine ? [button(`Change the underlying goal to “${mine.name}”`, () => repaint(key, start, end, mine.id),
         { title: "Changes the calendar for this day only, to the half hour" })] : []),

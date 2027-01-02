@@ -3,7 +3,9 @@
 // week's priority area. The priorities are kept as in weeks-core.js. Runs after plan.js, whose `store`, `element`, `button`,
 // `allGoals`, `planning` and `render` it uses.
 
-let priorityWeek = 0; // The week whose priorities are on show: 0 is this week, 1 is next week, as in Make time for goals.
+// The week whose priorities are on show: 0 is this week and 1 next week, as in Make time for goals; -1 is last week, and
+// so on back. Weeks gone by are only for looking at.
+let priorityWeek = 0;
 
 const capsuleOf = (tag, goal) => {
   const node = element(tag, { className: "capsule", textContent: goal.name });
@@ -106,6 +108,27 @@ function priorityBoard() {
     return b;
   });
   const ids = prioritiesOf(store.get(PRIORITY_KEY), monday);
+  // Back as far as the first week that has priorities, a week at a time.
+  const back = weeksOfPriorities(store.get(PRIORITY_KEY), todayKey());
+  const turn = (text, by, label, disabled) => button(text, () => { priorityWeek += by; render(); }, { ariaLabel: label, title: label, disabled });
+  const switcher = [turn("‹", -1, "Earlier week", priorityWeek <= -back)];
+  if (priorityWeek < 0) {
+    const shown = button(`${priorityWeek === -1 ? "Last week" : "Week"} (${say(monday)} to ${say(addDays(monday, 6))})`, () => {}, { className: "primary" });
+    shown.setAttribute("aria-pressed", true);
+    switcher.push(shown, turn("›", 1, "Later week", false));
+  }
+  const bar = element("div", { className: "mode-switch", role: "group", ariaLabel: "Which week's priorities" }, ...switcher, ...weeks);
+  if (priorityWeek < 0) {
+    // As they were chosen, completed goals among them; a goal since deleted has no name left to show.
+    const then = inGoalOrder(allGoals().filter(g => ids.includes(g.id)));
+    const gone = ids.length - then.length;
+    return [bar,
+      element("p", { className: "muted", textContent: "The priorities of a week gone by can be looked at, not changed." }),
+      element("h3", { textContent: `Priorities (${then.length})` }),
+      then.length ? element("div", { className: "capsules" }, ...then.map(g => capsuleOf("span", g)))
+        : element("p", { className: "muted", textContent: gone ? "" : "No priorities were chosen that week." }),
+      ...(gone ? [element("p", { className: "muted", textContent: `${gone} more ${gone === 1 ? "has" : "have"} since been deleted.` })] : [])];
+  }
   // Completed goals are left out; both areas are in the standard order.
   const open = inGoalOrder(allGoals().filter(g => !g.met));
   const chosen = open.filter(g => ids.includes(g.id));
@@ -121,7 +144,7 @@ function priorityBoard() {
   priorities.append(element("div", { className: "actions" }, button(name, () => copyPriorities(other, chosen.map(g => g.id)), { disabled: !added.length,
     title: added.length ? `Add these goals to ${priorityWeek ? "this" : "next"} week's priorities` : chosen.length ? "They are all there already" : "There are no priorities to copy" })));
   return [
-    element("div", { className: "mode-switch", role: "group", ariaLabel: "Which week's priorities" }, ...weeks),
+    bar,
     element("p", { className: "muted", textContent: "Click or tap the goals that matter most in the week to move them into the priority area, and again to take them off. They can be dragged too." }),
     element("h3", { textContent: `Priorities (${chosen.length})` }),
     priorities,

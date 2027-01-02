@@ -197,6 +197,7 @@ small { color: var(--muted); font-size: 0.8125rem; }
 .week-plan .critical li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 4px; }
 .goal-fit { flex-wrap: wrap; }
 .goal-fit .actions { flex-wrap: wrap; }
+.goal-fit select { max-width: 100%; }
 #grid { margin-top: 12px; overflow-x: auto; }
 /* On a narrow screen the calendar takes the swipes made on it, so a dotted strip beside it is left for scrolling the page past it, on the
    right unless the account says left (a finger does that by itself; a mouse or pen is followed in scrollgrip.js). */
