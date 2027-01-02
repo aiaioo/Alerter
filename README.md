@@ -145,7 +145,8 @@ browsing history and alerts you to these patterns:
   *Create goals* and *Prioritize goals.* The first two modes on the Plan page. In the first you create goals; its capsules open each goal's page, and the tabs below stay as they are, as they do in every mode. In the
   second you drag goals' capsules into and out of the priority area for this week or next week (this week first); they are
   kept by the week in the `priorities` document and are not carried over unless copied, with "Copy to next week" or
-  "Copy to prev week" (`modes.js`).
+  "Copy to prev week" (`modes.js`). "‹" goes back a week at a time, as far as the first week that has priorities; weeks
+  gone by are only for looking at.
 
   *Make time for goals.* On the Plan page, this mode (left of "Adjust time for goals") asks you to paint at least 3 goals
   into the coming week, and lists only the week's priority goals to paint with. It shows this week and next week (this week first) of the goals calendar and paints a goal's hours
