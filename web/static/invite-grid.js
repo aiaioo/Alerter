@@ -227,6 +227,13 @@ function paintCalendar(options) {
     const size = erasing ? 1 : options.brush || 1;
     const fits = start => start >= 0 && start + size <= 96 && Array.from({ length: size }, (_, n) => options.canPaint(quarterAt(from.key, (start + n) * 15))).every(Boolean);
     const start = Array.from({ length: size }, (_, n) => from.i - n).find(fits) ?? from.i;
+    let at = event;
+    const drag = edgeScroller(event, () => stroke(at));
+    const moving = e => {
+      at = e;
+      drag.move(e);
+      stroke(e);
+    };
     const stroke = e => {
       const to = under(e);
       if (!to) return;
@@ -246,12 +253,13 @@ function paintCalendar(options) {
     };
     stroke(event);
     const end = () => {
-      removeEventListener("pointermove", stroke); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
+      drag.stop();
+      removeEventListener("pointermove", moving); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
       // A stroke that changed nothing isn't a step to undo.
       if (was.size !== options.painted.size || [...was].some(q => !options.painted.has(q))) before.push(was);
       $("tool-undo").disabled = !before.length;
     };
-    addEventListener("pointermove", stroke);
+    addEventListener("pointermove", moving);
     addEventListener("pointerup", end);
     addEventListener("pointercancel", end);
   }

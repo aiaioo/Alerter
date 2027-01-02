@@ -191,22 +191,6 @@ function dropTarget(node, date, time) {
   return node;
 }
 
-// While something is dragged near the top or bottom of the hours, or of the
-// window, scroll so that every time can be reached.
-addEventListener("dragover", event => {
-  if (!picked) return;
-  const speed = (y, top, bottom) => y < top + 48 ? -16 : y > bottom - 48 ? 16 : 0;
-  const hours = document.querySelector(".scroll");
-  const box = hours?.getBoundingClientRect();
-  if (box && event.clientX >= box.left && event.clientX <= box.right) {
-    // Only the part of the hours that is on screen counts.
-    hours.scrollTop += speed(event.clientY, Math.max(box.top, 0), Math.min(box.bottom, innerHeight));
-  }
-  // Scroll the page only while some of the hours are still off screen that way.
-  const page = speed(event.clientY, 0, innerHeight);
-  if (!box || (page > 0 ? box.bottom > innerHeight : box.top < 0)) scrollBy(0, page);
-});
-
 // ---- Event list ----
 
 const shortDay = key => format(key, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
@@ -412,13 +396,13 @@ function grip(card, o) {
     down.preventDefault();
     node.setPointerCapture(down.pointerId);
     resizing = true; // so that nothing redraws the calendar from under the finger
-    const home = node.parentElement, scroller = home.closest(".scroll");
+    const home = node.parentElement;
     const minutesAt = (column, y) => Number(column.dataset.from) + (y - column.getBoundingClientRect().top) / HOUR * 60;
     const grab = minutesAt(home, down.clientY) - minutesOf(o.time);
     // The finger is beside the card, so the day is the one the card's own left edge is carried over.
     const beside = card.getBoundingClientRect().left + 4 - down.clientX;
     const when = element("div", { className: "drag-time", ariaHidden: "true" });
-    let at = down, spot = null, moved = false, frame = 0;
+    let at = down, spot = null, moved = false;
     const show = () => {
       const x = at.clientX + beside;
       const column = [...$("grid").querySelectorAll(".col.times")].find(c => { const r = c.getBoundingClientRect(); return x >= r.left && x < r.right; });
@@ -434,22 +418,18 @@ function grip(card, o) {
       when.textContent = spot.time;
       if (!when.isConnected) card.append(when);
     };
-    // Held near the top or bottom of the hours, they scroll, so that every time can be reached.
-    const scroll = () => {
-      const r = scroller.getBoundingClientRect();
-      const by = at.clientY < Math.max(r.top, 0) + 40 ? -8 : at.clientY > Math.min(r.bottom, innerHeight) - 40 ? 8 : 0;
-      if (moved && by) { scroller.scrollTop += by; show(); }
-      frame = requestAnimationFrame(scroll);
-    };
-    frame = requestAnimationFrame(scroll);
+    const drag = edgeScroller(down, show);
     node.onpointermove = move => {
       at = move;
       moved ||= Math.hypot(move.clientX - down.clientX, move.clientY - down.clientY) > 6;
-      if (moved) show();
+      if (moved) {
+        drag.move(move);
+        show();
+      }
     };
     node.onpointerup = node.onpointercancel = end => {
       node.onpointermove = node.onpointerup = node.onpointercancel = null;
-      cancelAnimationFrame(frame);
+      drag.stop();
       resizing = false;
       // Not moved after all: the card goes back.
       if (end.type === "pointercancel" || !moved || !spot || (spot.date === o.date && spot.time === o.time)) return renderCalendar();
@@ -509,14 +489,22 @@ function handle(node, o, edge, from) {
     const column = node.parentElement;
     const start = minutesOf(o.time);
     let result = { start, length: o.length };
-    bar.onpointermove = move => {
-      const minutes = from + (move.clientY - column.getBoundingClientRect().top) / HOUR * 60;
+    let at = event;
+    const show = () => {
+      const minutes = from + (at.clientY - column.getBoundingClientRect().top) / HOUR * 60;
       result = resize(start, o.length, edge, minutes);
       node.style.top = `${(result.start - from) / 60 * HOUR}px`;
       node.style.height = `${result.length / 60 * HOUR - 1}px`;
     };
+    const drag = edgeScroller(event, show);
+    bar.onpointermove = move => {
+      at = move;
+      drag.move(move);
+      show();
+    };
     bar.onpointerup = bar.onpointercancel = end => {
       bar.onpointermove = bar.onpointerup = bar.onpointercancel = null;
+      drag.stop();
       resizing = false;
       if (end.type === "pointercancel") return render();
       if (result.start === start && result.length === o.length) {
@@ -713,13 +701,22 @@ function viewWeeks() {
 
 // Follows the pointer for a stroke until it is let go (done(false) if cancelled).
 function follow(move, done) {
+  let drag = null, at = null;
+  const moving = event => {
+    at = event;
+    // The first movement is as good as the press for where it began.
+    drag ||= edgeScroller(event, () => move(at));
+    drag.move(event);
+    move(event);
+  };
   const end = event => {
-    removeEventListener("pointermove", move);
+    drag?.stop();
+    removeEventListener("pointermove", moving);
     removeEventListener("pointerup", end);
     removeEventListener("pointercancel", end);
     done(event.type === "pointerup");
   };
-  addEventListener("pointermove", move);
+  addEventListener("pointermove", moving);
   addEventListener("pointerup", end);
   addEventListener("pointercancel", end);
 }
@@ -1011,14 +1008,22 @@ function grabLine(node, line, key, from) {
     const soonest = Math.max(deferred, key === todayKey() ? Math.ceil(minutesNow() / 15) * 15 : 0);
     const latest = line.kind === "wake" ? Math.max(soonest, bed - 15) : 24 * 60 - 15;
     let at = line.at;
-    node.onpointermove = move => {
-      const minutes = from + (move.clientY - column.getBoundingClientRect().top) / HOUR * 60;
+    let pointer = event;
+    const show = () => {
+      const minutes = from + (pointer.clientY - column.getBoundingClientRect().top) / HOUR * 60;
       at = Math.max(soonest, Math.min(latest, Math.round(minutes / 15) * 15));
       node.style.top = `${(at - from) / 60 * HOUR}px`;
       node.firstChild.textContent = `${word} ${timeOf(at)}`;
     };
+    const drag = edgeScroller(event, show);
+    node.onpointermove = move => {
+      pointer = move;
+      drag.move(move);
+      show();
+    };
     node.onpointerup = node.onpointercancel = end => {
       node.onpointermove = node.onpointerup = node.onpointercancel = null;
+      drag.stop();
       resizing = false;
       if (end.type === "pointercancel" || at === line.at) return render();
       // The deferrals of the day count from the time moved to.

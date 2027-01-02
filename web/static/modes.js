@@ -14,8 +14,23 @@ const capsuleOf = (tag, goal) => {
 function prioritize(week, id, on) {
   const doc = store.get(PRIORITY_KEY), next = withPriority(doc, week, id, on);
   if (next === doc) return;
+  // Where its capsule is now, dragged or not, is where it is seen to set off from.
+  const capsule = () => $("prioritize-panel").querySelector(`[data-goal="${CSS.escape(id)}"]`);
+  const from = planning === "prioritize" ? capsule()?.getBoundingClientRect() : null;
   store.set(PRIORITY_KEY, next);
   render();
+  if (from) glide(capsule(), from);
+}
+
+const GLIDE_MS = 450;
+
+// Shows a node, already in its new place, travelling there from "from", so that it is seen where it has gone.
+function glide(node, from) {
+  if (!node || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const to = node.getBoundingClientRect();
+  node.classList.add("gliding");
+  node.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: "none" }],
+    { duration: GLIDE_MS, easing: "ease-in-out" }).onfinish = () => node.classList.remove("gliding");
 }
 
 // Adds the goals to the priorities of another week; those already there stay.
@@ -26,11 +41,13 @@ function copyPriorities(week, ids) {
   render();
 }
 
-// A goal's capsule, which is dragged from one area to the other (or, from the keyboard, moved by pressing it).
+// A goal's capsule, which is tapped (or clicked, or pressed from the keyboard) to move it to the other area, or dragged there.
+const TAP_SLACK = 6; // px a pointer may stray and still have only tapped
 function draggableGoal(goal, week, chosen) {
   const node = capsuleOf("button", goal);
   node.type = "button";
-  node.title = chosen ? "Drag out to take it off the priorities" : "Drag into the priority area";
+  node.dataset.goal = goal.id;
+  node.title = chosen ? "Tap or drag out to take it off the priorities" : "Tap or drag into the priority area";
   // Time-critical goals are marked, so that they are not passed over.
   const today = todayKey(), atRisk = atRiskIds(today);
   if (criticalGoals([goal], today, atRisk).length) {
@@ -43,15 +60,19 @@ function draggableGoal(goal, week, chosen) {
     if (down.button !== 0) return;
     down.preventDefault();
     node.classList.add("dragging");
-    let at = down;
+    let at = down, dragged = false;
+    const scrolled = scrollY; // The capsule goes with the page as it scrolls, so that is taken off.
     follow(move => {
       at = move;
-      node.style.transform = `translate(${move.clientX - down.clientX}px, ${move.clientY - down.clientY}px)`;
+      dragged ||= Math.hypot(move.clientX - down.clientX, move.clientY - down.clientY) > TAP_SLACK;
+      node.style.transform = `translate(${move.clientX - down.clientX}px, ${move.clientY - down.clientY + scrollY - scrolled}px)`;
     }, ok => {
-      const zone = ok && document.elementFromPoint(at.clientX, at.clientY)?.closest(".drop-zone");
+      const zone = ok && dragged && document.elementFromPoint(at.clientX, at.clientY)?.closest(".drop-zone");
+      // Moved while the capsule is still where it was let go, as it glides from there.
+      if (ok && !dragged) prioritize(week, goal.id, !chosen);
+      else if (zone) prioritize(week, goal.id, zone.classList.contains("priority"));
       node.classList.remove("dragging");
       node.style.transform = "";
-      if (zone) prioritize(week, goal.id, zone.classList.contains("priority"));
     });
   };
   return node;
@@ -74,7 +95,7 @@ function priorityBoard() {
   const zone = (name, className, list, empty) => element("div", { className: `drop-zone ${className}`, role: "group", ariaLabel: name },
     list.length ? element("div", { className: "capsules" }, ...list.map(g => draggableGoal(g, monday, className === "priority")))
       : element("span", { className: "muted", textContent: empty }));
-  const priorities = zone("Priorities", "priority", chosen, "Drag goals here.");
+  const priorities = zone("Priorities", "priority", chosen, "Tap or drag goals to put them here.");
   // This week's priorities can be copied to next week, and next week's back to this one.
   const other = addDays(mondayOf(todayKey()), (1 - priorityWeek) * 7);
   const added = chosen.filter(g => !prioritiesOf(store.get(PRIORITY_KEY), other).includes(g.id));
@@ -83,7 +104,7 @@ function priorityBoard() {
     title: added.length ? `Add these goals to ${priorityWeek ? "this" : "next"} week's priorities` : chosen.length ? "They are all there already" : "There are no priorities to copy" })));
   return [
     element("div", { className: "mode-switch", role: "group", ariaLabel: "Which week's priorities" }, ...weeks),
-    element("p", { className: "muted", textContent: "Drag the goals that matter most in the week into the priority area, and drag them out to take them off." }),
+    element("p", { className: "muted", textContent: "Tap the goals that matter most in the week to move them into the priority area, and tap them again to take them off. They can be dragged too." }),
     element("h3", { textContent: `Priorities (${chosen.length})` }),
     priorities,
     element("h3", { textContent: "Other goals" }),

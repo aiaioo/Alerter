@@ -1094,6 +1094,7 @@ button.undoes::before { background: currentColor; -webkit-mask: var(--undo) cent
 .capsule::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 a.capsule { text-decoration: none; }
 #brainstorm-goals .capsule::before { border-radius: 2px; }
+button.capsule.gliding { position: relative; z-index: 8; }
 button.capsule { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 button.capsule.dragging { position: relative; z-index: 5; cursor: grabbing; pointer-events: none; box-shadow: 0 4px 12px rgb(0 0 0 / 0.2); }
 .drop-zone { min-height: 64px; margin: 8px 0 16px; padding: 12px; border: 2px dashed var(--line); border-radius: 12px; }
